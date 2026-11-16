@@ -1,0 +1,6 @@
+{
+  "name": "conventions",
+  "version": "0.1.0",
+  "description": "Working conventions in an instruction file and an output style, with skills for comments, commit messages, issues, Markdown, prose, pull requests and tests",
+  "dependencies": ["humanizer"]
+}

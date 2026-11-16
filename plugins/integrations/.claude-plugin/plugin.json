@@ -1,0 +1,5 @@
+{
+  "name": "integrations",
+  "version": "0.1.0",
+  "description": "Plannotator reviews of a branch or a worktree in the browser before its pull request opens"
+}

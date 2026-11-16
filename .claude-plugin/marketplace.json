@@ -1,0 +1,17 @@
+{
+  "name": "agent-toolkit",
+  "owner": { "name": "flobernd" },
+  "plugins": [
+    { "name": "conventions", "source": "./plugins/conventions" },
+    {
+      "name": "humanizer",
+      "source": {
+        "source": "github",
+        "repo": "blader/humanizer",
+        "sha": "b48c832f0f809c1b5658edbb838c2521b72f2413"
+      }
+    },
+    { "name": "integrations", "source": "./plugins/integrations" },
+    { "name": "pipeline", "source": "./plugins/pipeline" }
+  ]
+}

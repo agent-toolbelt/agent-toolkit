@@ -1,0 +1,6 @@
+{
+  "name": "pipeline",
+  "version": "0.1.0",
+  "description": "Runs a lane of work from its spec to its close, with role agents, review seats and a hooks module that keeps the records",
+  "dependencies": ["conventions"]
+}
