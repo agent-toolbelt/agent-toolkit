@@ -16,8 +16,8 @@ when squash is the only method that `gh repo view --json mergeCommitAllowed,reba
 allows, or when its merged PRs landed as single commits.
 
 **Description.** Scale it to the change. Do not pad a small PR. Write natural paragraphs without hard wraps (see the
-"Markdown style" rules in CLAUDE.md). Give each section a `##` heading, and leave the heading out when the description
-is a Summary alone. Default structure:
+`writing-markdown` skill). Give each section a `##` heading, and leave the heading out when the description is a Summary
+alone. Default structure:
 
 - **Summary.** What the PR does. Lead with this. It is mandatory. Maximum 5 sentences.
 - **Intention.** Why the change is needed: the problem it solves, the motivation, or the goal it serves. Answers "why is

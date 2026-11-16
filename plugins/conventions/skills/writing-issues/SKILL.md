@@ -21,8 +21,8 @@ only when the repo already uses them on issues. Otherwise rely on the repo's lab
 exist.
 
 **Body.** Scale it to the issue. A reproducible one-liner needs no structure. Write natural paragraphs without hard
-wraps (see the "Markdown style" rules in CLAUDE.md). Give each section a `##` heading, and leave the headings out when
-the body is a single short paragraph. Default structure:
+wraps (see the `writing-markdown` skill). Give each section a `##` heading, and leave the headings out when the body is
+a single short paragraph. Default structure:
 
 - **Summary.** The problem or request in a few sentences. Lead with this. It is the only mandatory part.
 - **Reproduction (bugs).** Minimal steps, expected versus actual behavior, and the environment: affected version or

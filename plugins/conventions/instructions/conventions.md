@@ -29,16 +29,9 @@ comments, commit messages, PRs, and docs.
 
 ## Markdown style
 
-Bullet and numbered lists are for short, scannable items. When an entry runs to multiple sentences or a long paragraph,
-the list loses its scannability and becomes difficult to read. In that case prefer sub-headings, or a bold lead-in
-label followed by prose (as in "Working discipline" below), so each point has room to breathe. Such a label carries the
-point, so the humanizer rule against decorative bold labels leaves it alone. Reserve lists for genuinely terse,
-parallel items.
-
-**Line length.** Hard-wrap Markdown files at 120 columns: fill each line up to that width before breaking, and never
-wrap at a narrower width like 72 or 80. This governs Markdown written to disk - docs, READMEs, and similar files. Do
-not hard-wrap Markdown that is not a file, such as PR descriptions, issue and review text, or chat replies; write
-natural paragraphs there. Commit messages keep their own ~72-column wrap (see the `writing-commit-messages` skill).
+Before you write or edit Markdown, invoke `writing-markdown`. It holds the rules for lists, line length and
+documentation prose. The rule in one line: hard-wrap a Markdown file at 120 columns, and write natural paragraphs in
+Markdown that is no file.
 
 ## Lists: alphabetical unless semantically ordered
 
@@ -171,11 +164,6 @@ When a comment is part WHY and part WHAT, keep only the WHY.
 
 Lines that are not prose are not comments in this sense - never remove them: shebangs, `# shellcheck ...`,
 `# hadolint ...`, `//go:...`, `pipefail` pragmas, license headers, and similar tooling directives.
-
-### Markdown docs
-
-Documentation legitimately describes what a feature does, so keep normal descriptive prose. Still drop
-out-of-the-blue negative/historical asides and redundant restatement.
 
 ## Tests: justify each one or do not write it
 
