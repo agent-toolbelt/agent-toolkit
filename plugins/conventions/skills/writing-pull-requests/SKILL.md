@@ -8,6 +8,8 @@ description: Use when you are about to open a pull request, write or update its 
 **REQUIRED SUB-SKILL:** Use `humanizer:humanizer` before you write the title and description, and run its draft check
 on the result. Keep every claim the draft made: the skill edits wording and never adds or drops a fact.
 
+**REQUIRED SUB-SKILL:** Use `writing-markdown` for the description, which is Markdown that is no file.
+
 **Title.** One line, imperative mood, capitalized, no trailing period, ideally under ~70 chars. State the change, not
 the activity ("Fix transport retry on 429", not "Fixes for retry"). Use a conventional-commit prefix (`feat:`, `fix:`,
 `docs:`, `refactor:`, `test:`, `chore:`) only when the repo already uses them. When the repo squash-merges, the title

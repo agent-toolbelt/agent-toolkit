@@ -8,6 +8,8 @@ description: Use when you are about to open an issue for a bug report or a featu
 **REQUIRED SUB-SKILL:** Use `humanizer:humanizer` before you write the title and body, and run its draft check on the
 result. Keep every claim the draft made: the skill edits wording and never adds or drops a fact.
 
+**REQUIRED SUB-SKILL:** Use `writing-markdown` for the body, which is Markdown that is no file.
+
 **Before you open one.** Search the open and closed issues for the same problem
 (`gh issue list --state all --search "<keywords>"`). When an issue already covers it, tell the user and link it instead
 of opening a duplicate.
