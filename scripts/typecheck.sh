@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Type-checks the hooks module and the tests of each plugin that has a module, against the engine's type file.
+# A session that loads a plugin interactively lays the types into its .claude-plugin/types/. Where that folder is
+# missing, as after a headless load or in a fresh clone, pass the type file that the plugin-authoring skill writes when
+# it loads.
+#
+# Usage: bash scripts/typecheck.sh [<type file>]
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+type_file=${1:-}
+if [[ -n $type_file && $type_file != /* ]]; then
+  type_file=$PWD/$type_file
+fi
+
+scratch=''
+trap '[[ -z $scratch ]] || rm -rf "$scratch"' EXIT
+
+failed=0
+for plugin in conventions pipeline; do
+  dir=$root/plugins/$plugin
+  if [[ ! -f $dir/hooks/register.ts ]]; then
+    echo "$plugin: skipped, no hooks/register.ts"
+    continue
+  fi
+
+  if [[ -d $dir/.claude-plugin/types ]]; then
+    against=.claude-plugin/types/
+    config=$dir
+  elif [[ -n $type_file ]]; then
+    against=$type_file
+    scratch=$(mktemp -d)
+    config=$scratch/tsconfig.json
+    # The include of an extending config resolves against the scratch folder, so each path is absolute.
+    cat >"$config" <<EOF
+{
+  "extends": "$dir/tsconfig.json",
+  "include": ["$type_file", "$dir/hooks", "$dir/tests"]
+}
+EOF
+  else
+    echo "$plugin: failed, no .claude-plugin/types/ and no type file given"
+    failed=1
+    continue
+  fi
+
+  # The diagnostics go to stderr, so stdout keeps one line per plugin.
+  if tsc -p "$config" >&2; then
+    echo "$plugin: passed against $against"
+  else
+    echo "$plugin: failed against $against"
+    failed=1
+  fi
+
+  if [[ -n $scratch ]]; then
+    rm -rf "$scratch"
+    scratch=''
+  fi
+done
+
+exit "$failed"
