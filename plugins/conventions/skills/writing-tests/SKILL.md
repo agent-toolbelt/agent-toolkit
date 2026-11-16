@@ -9,6 +9,10 @@ A test exists to catch one concrete break. Most tests an agent writes unasked ca
 the constant they read, recompute the expected value with the code under test, or confirm that a mock was called.
 This skill is the gate that keeps those out, then the rules for the tests that pass it.
 
+**REQUIRED SUB-SKILL:** Use `humanizer:humanizer` on the prose this skill leads you to write: a tests section, a written
+justification, a review verdict. Run its draft check, and keep every claim the draft made: the skill edits wording and
+never adds or drops a fact.
+
 ## The gate: justify the test or do not write it
 
 Before you write a test, answer the two questions below. Write the answers down where the reader of your work will
