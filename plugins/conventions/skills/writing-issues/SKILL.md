@@ -5,8 +5,9 @@ description: Use when you are about to open an issue for a bug report or a featu
 
 # Writing issues
 
-**REQUIRED SUB-SKILL:** Use `humanizer:humanizer` before you write the title and body, and run its draft check on the
-result. Keep every claim the draft made: the skill edits wording and never adds or drops a fact.
+**REQUIRED SUB-SKILLS:** Use `writing-prose` and `humanizer:humanizer` before you write the title and body, and run the
+humanizer draft check on the result. Keep every claim the draft made: the skill edits wording and never adds or drops a
+fact.
 
 **REQUIRED SUB-SKILL:** Use `writing-markdown` for the body, which is Markdown that is no file.
 
@@ -37,8 +38,8 @@ a single short paragraph. Default structure:
 - **Related.** Links to related issues and PRs (`#123`) or to upstream reports by URL. A list of at most 3 items, with
   no prose beyond a 3 to 4 word description in parentheses after each link.
 
-**Planning and attribution.** Check the title and body against the CLAUDE.md sections "Keep internal planning out of
-published writing" and "Attribution: never mention AI".
+**Planning and attribution.** Check the title and body against the section "Keep internal planning out of published
+writing" of `writing-prose` and the CLAUDE.md section "Attribution: never mention AI".
 
 One problem or request per issue. If the body needs an "and also", file a second issue and link the two. Report what you
 observed, and mark guesses about the cause as guesses. An explicit instruction overrides this: if told to structure the

@@ -5,8 +5,9 @@ description: Use when you are about to open a pull request, write or update its 
 
 # Writing pull requests
 
-**REQUIRED SUB-SKILL:** Use `humanizer:humanizer` before you write the title and description, and run its draft check
-on the result. Keep every claim the draft made: the skill edits wording and never adds or drops a fact.
+**REQUIRED SUB-SKILLS:** Use `writing-prose` and `humanizer:humanizer` before you write the title and description, and
+run the humanizer draft check on the result. Keep every claim the draft made: the skill edits wording and never adds or
+drops a fact.
 
 **REQUIRED SUB-SKILL:** Use `writing-markdown` for the description, which is Markdown that is no file.
 
@@ -31,8 +32,8 @@ alone. Default structure:
 **Stacked PRs.** When the PR builds on the branch of another open PR, set that branch as the base (`--base`), describe
 only the diff against it, and name the lower PR in Related ("Depends on #123").
 
-**Planning and attribution.** Check the title and description against the CLAUDE.md sections "Keep internal planning out
-of published writing" and "Attribution: never mention AI".
+**Planning and attribution.** Check the title and description against the section "Keep internal planning out of
+published writing" of `writing-prose` and the CLAUDE.md section "Attribution: never mention AI".
 
 Keep PRs focused: one logical change per PR, and if the description needs an "and also", consider splitting. Open as a
 draft by default. An explicit instruction overrides this: if told to combine changes, structure the PR a certain way, or

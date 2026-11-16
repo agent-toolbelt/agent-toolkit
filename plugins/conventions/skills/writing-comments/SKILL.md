@@ -8,12 +8,12 @@ description: Use when you are about to write or edit a code comment, when you re
 Comments must earn their place. The code already shows *what* it does. A comment exists to capture *why* - the intent,
 rationale, trade-off, or non-obvious constraint that the code itself cannot convey.
 
-**REQUIRED SUB-SKILL:** Use `humanizer:humanizer` before you write the comment, and run its draft check on the result.
-Keep every claim the draft made: the skill edits wording and never adds or drops a fact.
+**REQUIRED SUB-SKILLS:** Use `writing-prose` and `humanizer:humanizer` before you write the comment, and run the
+humanizer draft check on the result. Keep every claim the draft made: the skill edits wording and never adds or drops a
+fact.
 
-**Planning and attribution.** Check each comment against the CLAUDE.md sections "Keep internal planning out of
-published writing" and "Attribution: never mention AI", and against the dash and semicolon rules of its "Writing style"
-section.
+**Planning and attribution.** Check each comment against the section "Keep internal planning out of published writing"
+of `writing-prose` and the CLAUDE.md section "Attribution: never mention AI".
 
 ## Write a comment only when it adds WHY
 
@@ -46,7 +46,8 @@ ln -sf "$def" /usr/local/bin/python3
 ## Do not write out-of-the-blue negative or historical asides
 
 Do not describe what something *is not*, or what it *used to be*, unless that contrast is essential context the reader
-needs right now. These creep in when code changes and the comment keeps narrating the old state.
+needs right now. These creep in when code changes and the comment keeps narrating the old state. `writing-prose` lets
+history stand in the documents whose purpose is history, and a code comment is never one of them.
 
 - BAD: `# download the binary (not from a local source)` - it was local in a past iteration, and nobody reading the
   current code needs that.
