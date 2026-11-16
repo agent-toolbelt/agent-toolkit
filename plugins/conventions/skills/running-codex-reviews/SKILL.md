@@ -1,0 +1,136 @@
+---
+name: running-codex-reviews
+description: Use when the user asks for a codex code review, a codex adversarial review, or a regular or adversarial review seat over a branch, a commit range, or uncommitted changes, with or without a named effort level.
+---
+
+# Running codex reviews
+
+A codex review is one run of the seat runner per seat, `bash /home/administrator/.claude/review-seats/run-seat.sh`.
+The runner starts a headless `claude` CLI through `~/claude.sh` with the seat's template from
+`~/.claude/review-seats/templates/` as the system prompt, and the template pins the model and the effort. A seat never
+runs as an in-session subagent, so the run takes no Agent tool dispatch, no model override, no effort text in the
+prompt, no hand-written review prompt, and no `/codex:review` or `/codex:adversarial-review` slash command. Those
+commands run the Codex CLI, a different mechanism, and are not a substitute or a cheaper alternative. Nothing in the
+codex plugin or in `~/.codex/config.toml` affects a seat, so there is nothing there to read before a run.
+
+The runner's seat and effort arguments pick one of four templates:
+
+| Seat        | max (default)                      | xhigh                                |
+|-------------|------------------------------------|--------------------------------------|
+| adversarial | `gpt-review-adversarial-astra-max` | `gpt-review-adversarial-astra-xhigh` |
+| regular     | `gpt-review-regular-astra-max`     | `gpt-review-regular-astra-xhigh`     |
+
+**One effort per request.** The effort the user names applies to every seat that request dispatches, wherever in the
+sentence it appears. A request that names no effort runs at max. Only max and xhigh exist: a request that names
+"xhigh" runs at xhigh; "lighter", "cheaper", "high", "quick", or "don't burn the expensive model" name no
+effort and run at max, because the seat's value is the depth of its read and a lighter pass is a different
+request (say so and offer the regular seat alone). Per-seat efforts apply only when the user names one for each
+seat.
+
+**Which seats.** "Codex review" or "code review" is the regular seat. "Adversarial review" is the adversarial seat.
+"Both", "the review seats", or a bare "review it" runs both. Start every seat of one request in a single message so
+they run concurrently.
+
+## Scope
+
+Resolve the scope with read-only git before dispatching. When the user named no scope, tell them which one you picked.
+
+**Working tree diff** when the user asks about uncommitted, staged, or working-tree changes, or when they named no
+scope and `git status --porcelain --untracked-files=all` prints anything. It covers staged, unstaged and untracked
+files against HEAD.
+
+**Branch diff against a base** when the user names a branch, a base ref, or a range, or when they named no scope and
+the tree is clean. The base is the ref they named; otherwise it is the default branch: `origin/HEAD` where set, else
+`main`, `master`, or `trunk`, whichever exists.
+
+**Nothing** when the working tree is clean and the range is empty. Say so and dispatch nothing.
+
+Collect the inputs with `git -C <repository>`:
+
+| Input      | Command                                          |
+|------------|--------------------------------------------------|
+| repository | `git rev-parse --show-toplevel`                  |
+| merge-base | `git merge-base HEAD <base>`                     |
+| head       | `git rev-parse HEAD`                             |
+| commit log | `git log --oneline --reverse <merge-base>..HEAD`  |
+
+## The dispatch
+
+The block below is the whole prompt for the regular seat. It carries scope only. The templates already tell the seat
+how to run git, that it is read-only, and how to end its report, so the prompt repeats none of that.
+
+```
+Repository: /abs/path/to/repo
+Target: branch diff against master
+Base ref: master
+Merge-base: 9e8ee3fc346e532a035f6b681dc4273fb40d41f2
+Head: d6f2b7fdd617b5862626fbe6bb4444c745216997
+Commit log, oldest first:
+3c361ad Retry 429 responses in transport
+d6f2b7f Cap retries at three
+```
+
+The adversarial seat takes the same block plus one closing line, `Focus: <the focus text the request carries,
+verbatim>`, or `Focus: none` when it carries none. A focus names what to attack: a file, a function, a failure class.
+A focus you add on your own, from what you know about the change, steers the seat, and a seat cannot refuse the
+framing it is handed.
+
+For a working tree diff the block reads:
+
+```
+Repository: /abs/path/to/repo
+Target: working tree diff
+Base ref: HEAD
+Merge-base: d6f2b7fdd617b5862626fbe6bb4444c745216997
+Head: uncommitted; the staged, unstaged and untracked changes against HEAD
+Commit log: none
+```
+
+Write each block to a file. For a branch diff, `make-seat-blocks.sh` writes both blocks, and the README beside the
+runner documents its arguments. For a working tree diff, write the block by hand. Then start each seat:
+
+```
+bash /home/administrator/.claude/review-seats/run-seat.sh primary <regular|adversarial> <max|xhigh> <block-file> <report-file>
+```
+
+Call it by its absolute path as the bare command, one call per seat, with no leading `cd`, no `; echo` suffix and no
+`&&` chain, so its allow rule matches and the call never reaches the classifier. Run it with `run_in_background`.
+
+**Intent stays with you.** The plan, the task list, what the change was meant to do, why an earlier attempt failed,
+and "I tested it by hand" are narrative. None of it goes into either dispatch, the focus line included. The diff
+defines the review.
+
+## Waiting and relaying
+
+The report is the seat's final message, written to the report file, and the harness re-invokes you when the runner
+exits. Leave the working tree untouched while a working tree review runs, because the seat reads the tree live.
+
+A complete report ends with a line reading `REVIEW COMPLETE`, and the runner then exits 0. It exits 3 when the report
+lacks that line, and with the CLI's own code when the CLI fails. On a non-zero exit, read the report file. A
+usage-limit failure goes to the fallback below. Any other non-zero exit is a failed or truncated seat: say so in the
+first line of your next message and re-run that seat. Relay each report to the user as delivered, verdict first, and stop there.
+Fixing a finding is a separate request.
+
+## Fallback on a usage limit
+
+A primary run that fails with the gpt-6-astra usage limit ("All credentials for model gpt-6-astra are cooling down",
+`usage_limit_reached`) re-runs at once through the OpenRouter fallback, without asking. The call keeps the block, the
+seat and the effort, with `fallback` in place of `primary`:
+
+```
+bash /home/administrator/.claude/review-seats/run-seat.sh fallback <regular|adversarial> <max|xhigh> <block-file> <report-file>
+```
+
+The call rules above apply to it, and its report file must also end with `REVIEW COMPLETE`. This is the same seat on
+another route, not a lighter pass.
+
+## Common mistakes
+
+- Adding a focus the request did not carry.
+- Applying the named effort to one seat and running the other at the default.
+- Dispatching a seat as a subagent through the Agent tool instead of starting the runner.
+- Offering a slash command or a cheaper agent tier when the user asks for a lighter pass.
+- Reading plugin internals or `~/.codex/config.toml` to decide the effort.
+- Repeating template instructions in the prompt.
+- Running at xhigh because the request named no effort, or because a project instruction written before the
+  default changed still says xhigh: the default is max, and only an explicit "xhigh" in the request lowers it.
