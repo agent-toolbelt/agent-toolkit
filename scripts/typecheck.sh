@@ -12,6 +12,12 @@ type_file=${1:-}
 if [[ -n $type_file && $type_file != /* ]]; then
   type_file=$PWD/$type_file
 fi
+# The folder of the type file changes with each build of the CLI, so a stale path is likely, and tsc names only the
+# module that it cannot find.
+if [[ -n $type_file && ! -f $type_file ]]; then
+  echo "typecheck: no type file at $type_file" >&2
+  exit 1
+fi
 
 scratch=''
 trap '[[ -z $scratch ]] || rm -rf "$scratch"' EXIT
