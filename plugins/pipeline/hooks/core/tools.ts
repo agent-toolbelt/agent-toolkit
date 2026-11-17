@@ -246,8 +246,9 @@ export const TOOLS: ToolDef[] = [
       'Moves a lane to a stage of its kind, adds a journal line and commits the lane. A move to another stage than ' +
       "the next one needs a reason, and a move with a reason gets a journal line marked for the owner's eye. " +
       'Each move deletes the copies spec.md and plan.md that seat_commands wrote into pipeline-review/ of the ' +
-      "lane's worktree for review point 1, and the folder when nothing else is in it. Answers the stage, its " +
-      'skill, the stages of the kind and the inbox entries that the lane had not seen, each with a journal line.',
+      "lane's worktree for review point 1, and the folder when nothing else is in it. In a worktree that tracks a " +
+      'path in that folder it deletes nothing. Answers the stage, its skill, the stages of the kind and the inbox ' +
+      'entries that the lane had not seen, each with a journal line.',
     inputSchema: {
       type: 'object',
       properties: {

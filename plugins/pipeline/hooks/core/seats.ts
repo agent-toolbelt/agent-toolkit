@@ -1,4 +1,4 @@
-import { laneOf, type LaneRef, numberText, REVIEW_COPIES, REVIEWED } from './lanes'
+import { laneOf, type LaneRef, numberText, REVIEW_COPIES, REVIEWED, trackedReviewPath } from './lanes'
 import type { Call, Input, Ports } from './ports'
 import { findProject, type Project, projectIn } from './project'
 import { readText, stamp, writeText } from './records'
@@ -73,12 +73,10 @@ function setupOf(input: Input, project: Project | undefined): Setup {
 async function pointOne(ports: Ports, lane: LaneRef, setup: Setup): Promise<string[]> {
   const { worktree } = lane.file
   // Before the first write, since the worktree is the owner's code checkout and a copy would overwrite a tracked file.
-  const tracked = await ports.host.run(['git', '-C', worktree, 'ls-files', '--', REVIEW_COPIES])
-  if (tracked.exitCode !== 0) throw new Error(`git ls-files in ${worktree} failed: ${tracked.stderr.trim()}`)
-  const first = tracked.stdout.trim().split('\n')[0] ?? ''
-  if (first !== '') {
+  const tracked = await trackedReviewPath(ports, worktree)
+  if (tracked !== undefined) {
     throw new Refusal(
-      `The worktree ${worktree} tracks ${first} in ${REVIEW_COPIES}/, the folder of the copies of the spec and the ` +
+      `The worktree ${worktree} tracks ${tracked} in ${REVIEW_COPIES}/, the folder of the copies of the spec and the ` +
         'plan for review point 1.',
       'Ask the owner how to review the spec and the plan, since the copies cannot go into a tracked folder.',
     )

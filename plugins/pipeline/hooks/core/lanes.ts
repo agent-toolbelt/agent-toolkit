@@ -212,13 +212,25 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
   })
 }
 
+/** The first path that the worktree's git tracks in `REVIEW_COPIES`, or undefined when it tracks none. */
+export async function trackedReviewPath(ports: Ports, worktree: string): Promise<string | undefined> {
+  const ran = await ports.host.run(['git', '-C', worktree, 'ls-files', '--', REVIEW_COPIES])
+  if (ran.exitCode !== 0) throw new Error(`git ls-files in ${worktree} failed: ${ran.stderr.trim()}`)
+  const first = ran.stdout.trim().split('\n')[0] ?? ''
+  return first === '' ? undefined : first
+}
+
 // The worktree is the owner's code checkout, so the removal takes the copies by name and the folder only when it is
-// empty, and another file in the folder stays.
+// empty, and another file in the folder stays. Point 1 writes nothing into a folder that git tracks a path in, so each
+// file of such a folder belongs to the code repository and stays.
 export async function removeReviewCopies(ports: Ports, lane: LaneRef): Promise<void> {
   const folder = `${lane.file.worktree}/${REVIEW_COPIES}`
+  // With no folder there is nothing to remove, and a worktree that is gone after its landing has no git to ask.
+  if (!(await ports.files.exists(folder))) return
+  if ((await trackedReviewPath(ports, lane.file.worktree)) !== undefined) return
   const removed = await ports.host.run(['rm', '-f', ...REVIEWED.map(name => `${folder}/${name}`)])
   if (removed.exitCode !== 0) throw new Error(`rm -f in ${folder} failed: ${removed.stderr.trim()}`)
-  if (!(await ports.files.exists(folder)) || (await ports.files.list(folder)).length > 0) return
+  if ((await ports.files.list(folder)).length > 0) return
   const emptied = await ports.host.run(['rmdir', folder])
   if (emptied.exitCode !== 0) throw new Error(`rmdir ${folder} failed: ${emptied.stderr.trim()}`)
 }

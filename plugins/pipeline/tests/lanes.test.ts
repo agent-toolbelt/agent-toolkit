@@ -100,3 +100,19 @@ test('moveStage from a removes the copies of the spec and the plan and keeps ano
 
   expect(await ports.files.list('/work/api/pipeline-review')).toEqual(['notes.md'])
 })
+
+// Point 1 writes nothing into a worktree that tracks a path in pipeline-review/, so each file there is the owner's.
+test('moveStage in a worktree that tracks pipeline-review/spec.md leaves the file with its text', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  world.put('/plugin/kit/stages.yaml', STAGES)
+  world.script(['git', '-C', '/work/api', 'ls-files'], { exitCode: 0, stdout: 'pipeline-review/spec.md\n', stderr: '' })
+  world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\nworktree: /work/api\n')
+  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: a\n')
+  world.put('/work/api/pipeline-review/spec.md', '# Owner edit\n')
+  const ports = world.ports()
+
+  await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })
+
+  expect(await ports.files.read('/work/api/pipeline-review/spec.md')).toBe('# Owner edit\n')
+})
