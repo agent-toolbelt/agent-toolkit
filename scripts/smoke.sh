@@ -228,6 +228,13 @@ answer_of() {
   " "$scratch/lane.jsonl" 2>/dev/null
 }
 
+# A lane that stopped at a refusal still ends its session with exit 0, and the register sessions would then cost for
+# nothing.
+if ! answer_of mcp__pipeline__lane_close 'true' | grep -q '^landed: '; then
+  echo "FAIL: lane_close answered no landed commit, so no other session starts and no check runs"
+  finish 1
+fi
+
 # The make-seat-blocks.sh line of the point 2 answer, run as the seat skill runs it. A word in quotes would need a shell
 # to split it, so such a line is not run.
 point_two() {
