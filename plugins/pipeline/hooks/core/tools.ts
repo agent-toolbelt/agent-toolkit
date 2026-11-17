@@ -1,5 +1,5 @@
 import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, OUTCOMES, recordCheck } from './closes'
-import { dispatch, laneOfScope, parseRef } from './dispatch'
+import { dispatch, parseRef } from './dispatch'
 import { sendInbox } from './inbox'
 import { LANE_KINDS, moveStage, openLane } from './lanes'
 import { EFFORTS, ROUTES } from './models'
@@ -38,7 +38,7 @@ function inProject(operation: Operation): ToolDef['run'] {
 async function laneOfCall(ports: Ports, project: Project, call: Call): Promise<number | null> {
   if (call.agentId !== undefined) {
     const run = await runOf(ports, call.agentId)
-    return run === undefined ? null : (laneOfScope(parseRef(run.ref).scope) ?? null)
+    return run === undefined ? null : (parseRef(run.ref).lane ?? null)
   }
   const bound = await boundOf(ports, call, project)
   return bound !== undefined && 'lane' in bound ? bound.lane : null

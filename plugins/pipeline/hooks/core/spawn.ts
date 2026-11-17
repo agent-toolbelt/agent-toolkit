@@ -1,4 +1,4 @@
-import { laneOfScope, parseRef, staffingWaits } from './dispatch'
+import { parseRef, staffingWaits } from './dispatch'
 import { type LaneRef, laneOf, readState, writeState } from './lanes'
 import type { Call, Ports } from './ports'
 import { changePrep, prepOf } from './preps'
@@ -6,7 +6,7 @@ import { findProject, type Project } from './project'
 import { Refusal } from './refusal'
 import type { Dispatch } from './types'
 
-export type SpawnDecision = { pass: true } | { deny: string } | { ref: string; model?: string }
+export type SpawnDecision = { deny: string } | { ref: string; model?: string }
 
 /** The newest dispatch of an agent: the product repository of its project and the reference. */
 export type Run = { product: string; ref: string }
@@ -32,7 +32,7 @@ export async function runOf(ports: Ports, agentId: string): Promise<Run | undefi
 export async function forgetLane(ports: Ports, product: string, lane: number): Promise<void> {
   for (const key of await ports.store.keys()) {
     const run = key.startsWith(RUN) ? await runOf(ports, key.slice(RUN.length)) : undefined
-    if (run?.product === product && laneOfScope(parseRef(run.ref).scope) === lane) await ports.store.delete(key)
+    if (run?.product === product && parseRef(run.ref).lane === lane) await ports.store.delete(key)
   }
 }
 
@@ -40,9 +40,8 @@ export async function forgetLane(ports: Ports, product: string, lane: number): P
 export async function decideSpawn(
   ports: Ports,
   call: Call,
-  e: { subagentType?: string; prompt: string; resumeAgentId?: string },
+  e: { subagentType: string; prompt: string; resumeAgentId?: string },
 ): Promise<SpawnDecision> {
-  if (!isPipelineAgent(e.subagentType)) return { pass: true }
   try {
     return await decide(ports, call, e.subagentType.slice(PREFIX.length), e.prompt, e.resumeAgentId)
   } catch (error) {
@@ -88,9 +87,8 @@ async function decide(
 }
 
 async function holderOf(ports: Ports, project: Project, ref: string): Promise<{ lane: LaneRef } | { prep: string }> {
-  const { scope } = parseRef(ref)
-  const number = laneOfScope(scope)
-  return number === undefined ? { prep: scope } : { lane: await laneOf(ports, project, number) }
+  const { scope, lane } = parseRef(ref)
+  return lane === undefined ? { prep: scope } : { lane: await laneOf(ports, project, lane) }
 }
 
 async function recordOf(

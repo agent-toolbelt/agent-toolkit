@@ -1,4 +1,4 @@
-import { laneOfScope, parseRef } from './dispatch'
+import { parseRef } from './dispatch'
 import {
   journal,
   type LaneRef,
@@ -17,7 +17,7 @@ import { nextId, numberText, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { putItem } from './registry'
 import { isBlocking, isDone, reportName, reportText, statusesOf } from './reportform'
-import { isMapping, textOf } from './schema'
+import { isMapping, isText, textOf } from './schema'
 import { runOf } from './spawn'
 import type { Dispatch, Finding, LaneItem, ReportHead, Role, State } from './types'
 import { print } from './yaml'
@@ -52,7 +52,7 @@ type Report = {
 
 export async function submitReport(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const ref = await refOfCall(ports, project, call, input)
-  const { scope, purpose } = parseRef(ref)
+  const { scope, lane, purpose } = parseRef(ref)
   const status = input['status'] as ReportHead['status']
   const statuses = statusesOf(purpose)
   if (!statuses.includes(status)) {
@@ -79,17 +79,13 @@ export async function submitReport(ports: Ports, project: Project, call: Call, i
     questions: textsOf(input['questions'], 'questions'),
   }
 
-  const number = laneOfScope(scope)
-  if (number === undefined) return prepReport(ports, project, call, scope, report)
-  return laneReport(ports, project, call, await laneOf(ports, project, number), report)
+  if (lane === undefined) return prepReport(ports, project, call, scope, report)
+  return laneReport(ports, project, call, await laneOf(ports, project, lane), report)
 }
 
 export async function setLaneItem(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
   const state = input['state'] as LaneItem['state'] | undefined
-  if (state !== undefined && !ITEM_STATES.includes(state)) {
-    throw new Refusal(`A lane item has no state ${String(state)}.`, `Call again with one of ${ITEM_STATES.join(', ')}.`)
-  }
   const id = textOf(input, 'id')
   const fields: Fields = {
     task: input['task'] as number | undefined,
@@ -302,7 +298,7 @@ function residualOf(lane: LaneRef, item: LaneItem): Input {
 function textsOf(value: unknown, name: string): string[] {
   if (value === undefined) return []
   const texts = value as unknown[]
-  if (!texts.every(text => typeof text === 'string' && text.trim() !== '')) {
+  if (!texts.every(isText)) {
     throw new Refusal(
       `The field ${name} holds an entry that is no text.`,
       `Call again with ${name} as a list of texts.`,
@@ -313,7 +309,6 @@ function textsOf(value: unknown, name: string): string[] {
 
 function findingsOf(value: unknown): Finding[] {
   if (value === undefined) return []
-  const isText = (field: unknown): field is string => typeof field === 'string' && field.trim() !== ''
   return (value as unknown[]).map(entry => {
     const fields: Record<string, unknown> = isMapping(entry) ? entry : {}
     const { severity, title, site, fix, ...rest } = fields

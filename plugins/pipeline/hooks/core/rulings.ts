@@ -1,11 +1,11 @@
-import { journal, type LaneRef, laneOf, readState, writeState } from './lanes'
+import { journal, type LaneRef, laneOf, readState, taskRow, writeState } from './lanes'
 import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { prepFolder, prepOf } from './preps'
 import type { Project } from './project'
 import { appendLine, nextId, numberText, readList, stamp } from './records'
 import { Refusal } from './refusal'
-import { textOf } from './schema'
+import { laneOrPrep, textOf } from './schema'
 import { print } from './yaml'
 
 /** A line of `rulings.yaml` of a lane or a prep. */
@@ -31,6 +31,14 @@ export async function loadRulings(ports: Ports, path: string): Promise<Ruling[]>
 
 export function rulingsFile(lane: LaneRef): string {
   return `${lane.folder}/ledger/rulings.yaml`
+}
+
+export function rulingLine(ruling: Ruling): string {
+  return `${ruling.id}: ${ruling.text}`
+}
+
+export async function eyeLines(ports: Ports, lane: LaneRef): Promise<string[]> {
+  return (await loadRulings(ports, rulingsFile(lane))).filter(ruling => ruling.eye === true).map(rulingLine)
 }
 
 export async function addRuling(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
@@ -61,10 +69,7 @@ export async function addRuling(ports: Ports, project: Project, call: Call, inpu
       )
     }
     const state = lane !== undefined && task !== undefined ? await readState(ports, lane) : undefined
-    const row = task === undefined ? undefined : state?.tasks[task]
-    if (task !== undefined && row === undefined) {
-      throw new Refusal(`The ${home.label} holds no task ${task}.`, 'Call again with a task of the lane.')
-    }
+    const row = state !== undefined && lane !== undefined && task !== undefined ? taskRow(state, lane, task) : undefined
 
     const id = nextId(rulings.map(ruling => ruling.id), 'K-', 3, 1)
     const ruling: Ruling = {
@@ -91,19 +96,13 @@ export async function addRuling(ports: Ports, project: Project, call: Call, inpu
 }
 
 async function homeOf(ports: Ports, project: Project, input: Input): Promise<Home> {
-  const number = input['lane'] as number | undefined
-  const prep = textOf(input, 'prep')
-  if (number !== undefined && prep === undefined) {
-    const lane = await laneOf(ports, project, number)
+  const holder = laneOrPrep(input, 'ruling')
+  if ('lane' in holder) {
+    const lane = await laneOf(ports, project, holder.lane)
     const label = `lane ${numberText(lane.number)}`
     return { file: rulingsFile(lane), label, lane }
   }
-  if (prep !== undefined && number === undefined) {
-    await prepOf(ports, project, prep)
-    return { file: `${project.product}/${prepFolder(prep)}/rulings.yaml`, label: `prep ${prep}` }
-  }
-  throw new Refusal(
-    'A ruling belongs to one lane or one prep, and the call names both or neither.',
-    'Call again with lane or prep.',
-  )
+  const { prep } = holder
+  await prepOf(ports, project, prep)
+  return { file: `${project.product}/${prepFolder(prep)}/rulings.yaml`, label: `prep ${prep}` }
 }

@@ -16,8 +16,8 @@ import { prepOf, prepsOf } from './preps'
 import { bind, boundOf, type Project, projectIn } from './project'
 import { numberText } from './records'
 import { Refusal } from './refusal'
-import { KINDS, loadHeads } from './registry'
-import { loadRulings, rulingsFile } from './rulings'
+import { isSettled, KINDS, loadHeads } from './registry'
+import { eyeLines } from './rulings'
 import { textOf } from './schema'
 import { loadStages, type Stage, stageList, stagesOf } from './stages'
 import type { Check, Profile, State } from './types'
@@ -45,7 +45,15 @@ export async function statusText(ports: Ports, project: Project, call: Call, inp
 
 /** The one line of the lane that the session is bound to, or undefined for a session bound to no lane. */
 export async function statusLine(ports: Ports, call: Call): Promise<string | undefined> {
-  const project = await projectIn(ports, call.cwd)
+  return statusLineOf(ports, call, await projectIn(ports, call.cwd))
+}
+
+/** The line of `statusLine` in the project of the call, which the caller resolved. */
+export async function statusLineOf(
+  ports: Ports,
+  call: Call,
+  project: Project | undefined,
+): Promise<string | undefined> {
   const bound = project === undefined ? undefined : await boundOf(ports, call, project)
   const number = bound !== undefined && 'lane' in bound ? bound.lane : undefined
   if (project === undefined || number === undefined) return undefined
@@ -73,7 +81,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
   const inbox = isMainLoop && state.closed === undefined ? await takeNew(ports, lane) : undefined
   const stages = stagesOf(await loadStages(ports), lane.file.kind)
   const items = (await readLaneItems(ports, lane)).filter(item => item.state === 'open')
-  const eye = (await loadRulings(ports, rulingsFile(lane))).filter(ruling => ruling.eye === true)
+  const eye = await eyeLines(ports, lane)
   return print({
     lane: lane.number,
     name: lane.file.name,
@@ -86,7 +94,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     inbox,
     items,
     use: useOf(state, project.profile),
-    eye: eye.map(ruling => `${ruling.id}: ${ruling.text}`),
+    eye,
     next: await nextStep(ports, lane, state, stages.find(stage => stage.id === state.stage)),
     stages: stageList(stages),
   })
@@ -115,7 +123,7 @@ async function projectStatus(ports: Ports, project: Project): Promise<string> {
   const preps = (await prepsOf(ports, project))
     .filter(prep => prep.state !== 'handed-over')
     .map(prep => ({ prep: prep.prep, state: prep.state, next: prep.next }))
-  const open = (await loadHeads(ports, project)).filter(head => head.state !== 'closed' && head.state !== 'dropped')
+  const open = (await loadHeads(ports, project)).filter(head => !isSettled(head.state))
   const register: Record<string, string[]> = {}
   for (const kind of KINDS) {
     const items = open.filter(head => head.kind === kind)

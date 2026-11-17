@@ -6,6 +6,8 @@ import type { Profile, Role } from './types'
 
 export const EFFORTS = ['max', 'xhigh'] as const
 export const ROUTES = ['fallback', 'primary'] as const
+/** The fix round that starts an agent on the escalation model, where the other rounds resume the implementer. */
+export const ESCALATION = 3
 
 /** A run that needs a model. `round` is the round of a fix. */
 export type Need = { role: Role; purpose: string; taskClass?: string; task?: number; round?: number }
@@ -79,7 +81,7 @@ export function rank(model: string, profile: Profile): number | undefined {
 export function modelFor(profile: Profile, option: Option, need: Need): string {
   const { staffing } = profile
   const { role, purpose, taskClass, task } = need
-  if (purpose === 'fix' && need.round === 3) return staffing.escalation
+  if (purpose === 'fix' && need.round === ESCALATION) return staffing.escalation
   return (
     (task === undefined ? undefined : option.tasks?.[task]?.[role]) ??
     (taskClass === undefined ? undefined : option.classes?.[taskClass]?.[role]) ??

@@ -1,9 +1,10 @@
 import { journal, type LaneRef, laneOf, lanesOf, readState, writeState } from './lanes'
 import { floorFault, isFable, limitTokens, modelFor, type Need } from './models'
-import { type Option, type Outline, planOf } from './plan'
+import { implementerOf, type Option, type Outline, planOf } from './plan'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
-import { numberText } from './records'
+import { ROLE_OF } from './purposes'
+import { bullets, numberText } from './records'
 import { Refusal } from './refusal'
 import { textOf } from './schema'
 import type { Profile, Role, State } from './types'
@@ -14,16 +15,16 @@ const RECHECK = 'run it again, since the staffing changed after it passed'
 
 type Staffing = NonNullable<State['staffing']>
 
-/** The runs of a lane of the kind `plan` beside its tasks, by role. */
-const LANE_RUNS: ReadonlyArray<[Role, string]> = [
-  ['author', 'spec'],
-  ['author', 'outline'],
-  ['author', 'plan'],
-  ['author', 'fold'],
-  ['implementer', 'minor-pass'],
-  ['implementer', 'wave'],
-  ['reviewer', 'final-review'],
-  ['reviewer', 'test-gate-scan'],
+/** The runs of a lane of the kind `plan` beside its tasks. */
+const LANE_RUNS: readonly string[] = [
+  'spec',
+  'outline',
+  'plan',
+  'fold',
+  'minor-pass',
+  'wave',
+  'final-review',
+  'test-gate-scan',
 ]
 /** The simplify round reviews each chunk of the code repository from four angles. */
 const ANGLES = 4
@@ -49,7 +50,7 @@ export function fableEstimate(
     total += implement + review + fix_rate * (implement + rereview)
   }
   if (kind === 'plan') {
-    for (const [role, purpose] of LANE_RUNS) total += use({ role, purpose })
+    for (const purpose of LANE_RUNS) total += use({ role: ROLE_OF[purpose] as Role, purpose })
     total += ANGLES * Math.max(1, chunks) * use({ role: 'reviewer', purpose: 'simplify-angle' })
   }
   return Math.round(total)
@@ -121,7 +122,7 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
   const tasks = outline.tasks.map(({ id: task, class: taskClass }) => ({
     task,
     class: taskClass,
-    implementer: modelFor(profile, option, { role: 'implementer', purpose: 'implement', taskClass, task }),
+    implementer: implementerOf(profile, option, task, taskClass),
     reviewer: modelFor(profile, option, { role: 'reviewer', purpose: 'review', taskClass, task }),
   }))
   return print({ option: name, estimate, limit, tasks, ...(recheck ? { plan_check: RECHECK } : {}) })
@@ -183,9 +184,8 @@ function canonical(value: unknown): string {
 async function outlineOf(ports: Ports, lane: LaneRef): Promise<Outline> {
   const { outline, faults } = await planOf(ports, lane)
   if (outline === undefined) {
-    const list = faults.map(fault => `- ${fault}`).join('\n')
     throw new Refusal(
-      `The plan of lane ${numberText(lane.number)} has no outline to staff:\n${list}`,
+      `The plan of lane ${numberText(lane.number)} has no outline to staff:\n${bullets(faults)}`,
       'Have the author write the outline block at the head of plan.md, then call again.',
     )
   }

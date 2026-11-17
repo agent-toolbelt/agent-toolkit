@@ -2,9 +2,10 @@ import { journal, type LaneRef, laneOf, readState, writeState } from './lanes'
 import { isFable, modelFor } from './models'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
-import { numberText, readText } from './records'
+import { ROLES } from './purposes'
+import { bullets, numberText, readText } from './records'
 import { Refusal } from './refusal'
-import { loadHeads } from './registry'
+import { isTakeable, itemStates } from './registry'
 import { isMapping } from './schema'
 import type { Profile, Role, State } from './types'
 import { parse, print } from './yaml'
@@ -29,7 +30,6 @@ export type TaskBlock = {
 export type Plan = { outline?: Outline; blocks: Map<number, TaskBlock>; entries: Map<number, string>; faults: string[] }
 
 const PLAN = 'plan.md'
-const ROLES: ReadonlyArray<Role> = ['author', 'implementer', 'reader', 'reviewer']
 const ENTRY = /^Task (\d+)\b/
 
 type Heading = { line: number; level: number; text: string }
@@ -119,7 +119,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
   const option = optionOfStaffing(staffing)
   const plan = await planOf(ports, lane)
   const known = new Set([...plan.entries.keys(), ...(plan.outline?.tasks.map(row => row.id) ?? [])])
-  const items = new Map((await loadHeads(ports, project)).map(head => [head.id, head.state]))
+  const items = await itemStates(ports, project)
   const blocks = [...plan.blocks.values()].sort((a, b) => a.task - b.task)
 
   const faults = [...plan.faults]
@@ -128,14 +128,14 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
     for (const id of block.delivers) {
       const held = items.get(id)
       if (held === undefined) faults.push(`${at} the register holds no item ${id} of delivers.`)
-      else if (held !== 'open' && held !== 'assigned') faults.push(`${at} the item ${id} of delivers is ${held}.`)
+      else if (!isTakeable(held)) faults.push(`${at} the item ${id} of delivers is ${held}.`)
     }
     for (const task of block.depends) {
       if (!known.has(task)) faults.push(`${at} it depends on task ${task}, which the plan does not hold.`)
     }
     // A task past open already ran on its brief, so a later staffing cannot change the detail that it ran on.
     if ((state.tasks[block.task]?.state ?? 'open') === 'open') {
-      const model = implementerOf(profile, option, block)
+      const model = implementerOf(profile, option, block.task, block.class)
       const detail = isFable(model, profile) ? 'contract' : 'full'
       if (block.detail !== detail) {
         faults.push(`${at} the detail is ${block.detail}, and its implementer ${model} needs ${detail}.`)
@@ -146,9 +146,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
     }
   }
   if (faults.length > 0) {
-    const list = byTask(faults)
-      .map(fault => `- ${fault}`)
-      .join('\n')
+    const list = bullets(byTask(faults))
     throw new Refusal(
       `The plan of ${label} does not pass its check:\n${list}`,
       'Hand the faults to the author, then call plan_check again.',
@@ -172,7 +170,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
       class: block.class,
       detail: block.detail,
       depends: block.depends,
-      implementer: implementerOf(profile, option, block),
+      implementer: implementerOf(profile, option, block.task, block.class),
       state: task.state,
     }
   })
@@ -181,7 +179,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
   return print({ tasks: rows })
 }
 
-function implementerOf(profile: Profile, option: Option, { task, class: taskClass }: TaskBlock): string {
+export function implementerOf(profile: Profile, option: Option, task: number, taskClass: string): string {
   return modelFor(profile, option, { role: 'implementer', purpose: 'implement', taskClass, task })
 }
 

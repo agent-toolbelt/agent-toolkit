@@ -146,6 +146,20 @@ export async function loadHeads(ports: Ports, project: Project): Promise<ItemHea
   return Promise.all(ids.map(async id => (await itemOf(ports, project, id)).head))
 }
 
+export async function itemStates(ports: Ports, project: Project): Promise<Map<string, ItemHead['state']>> {
+  return new Map((await loadHeads(ports, project)).map(head => [head.id, head.state]))
+}
+
+/** Whether a lane can deliver the item or a prep take it into its scope. */
+export function isTakeable(state: ItemHead['state'] | undefined): boolean {
+  return state === 'open' || state === 'assigned'
+}
+
+/** Whether the item is done with, so that the index and the status leave it out of the open items. */
+export function isSettled(state: ItemHead['state']): boolean {
+  return state === 'closed' || state === 'dropped'
+}
+
 /** The path that it answers is relative to the product repository. */
 export async function writeIndex(ports: Ports, project: Project): Promise<string> {
   await writeText(ports, `${project.product}/${INDEX}`, indexOf(await loadHeads(ports, project)))
@@ -155,7 +169,7 @@ export async function writeIndex(ports: Ports, project: Project): Promise<string
 export function indexOf(heads: readonly ItemHead[]): string {
   const sections = KINDS.map(kind => {
     const items = heads.filter(head => head.kind === kind)
-    const open = items.filter(head => head.state !== 'closed' && head.state !== 'dropped')
+    const open = items.filter(head => !isSettled(head.state))
     const count = (state: ItemHead['state']): number => items.filter(head => head.state === state).length
     const rows = open.map(
       head =>

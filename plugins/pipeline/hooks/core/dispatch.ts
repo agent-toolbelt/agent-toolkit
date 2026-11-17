@@ -1,19 +1,29 @@
 import { fill, slotsFor } from './brief'
-import { isTaskClosed, journal, type LaneRef, laneOf, readState, taskFolder, taskText, writeState } from './lanes'
-import { modelFor, type Need } from './models'
+import {
+  isTaskClosed,
+  journal,
+  type LaneRef,
+  laneOf,
+  readState,
+  taskFolder,
+  taskRow,
+  taskText,
+  writeState,
+} from './lanes'
+import { ESCALATION, modelFor, type Need } from './models'
 import { type Option, optionOfStaffing } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { changePrep, checkPrepName, prepOf } from './preps'
 import { bind, type Project } from './project'
-import { OTHER, PURPOSES, ROLE_OF, ROLES } from './purposes'
+import { OTHER, ROLE_OF, ROLES } from './purposes'
 import { numberText, readText, writeText } from './records'
 import { Refusal } from './refusal'
-import { textOf } from './schema'
+import { TASK_PURPOSES } from './reportform'
+import { laneOrPrep, textOf } from './schema'
 import { RECOMMENDED } from './staffing'
 import type { Dispatch, Profile, Role, State } from './types'
 import { print } from './yaml'
 
-const TASK_PURPOSES = ['fix', 'implement', 'rereview', 'review']
 // One author writes the spec, the outline, the plan and the folds of a lane, so each of these runs continues it.
 const AUTHOR_RESUMES = ['fold', 'outline', 'plan']
 const TEMPLATES: Readonly<Record<string, string>> = {
@@ -30,8 +40,6 @@ const TEMPLATES: Readonly<Record<string, string>> = {
   'test-gate-scan': 'brief-reviewer.md',
   wave: 'brief-implementer.md',
 }
-/** The fix round that starts an agent on the escalation model, where the other rounds resume the implementer. */
-const ESCALATION = 3
 /** The folder of the cut briefs of a lane, which `pipeline/.gitignore` keeps out of the commits of the lane. */
 const BRIEFS = 'scratch/briefs'
 
@@ -48,7 +56,8 @@ export function refOf(scope: string, task: number | undefined, purpose: string, 
   return `${headOf(scope, task, purpose)}${n}`
 }
 
-export function parseRef(ref: string): { scope: string; task?: number; purpose: string; n: number } {
+/** `lane` is the number that a scope of digits alone names, since no prep has such a name. */
+export function parseRef(ref: string): { scope: string; lane?: number; task?: number; purpose: string; n: number } {
   const [, scope, task, purpose, n] = /^([a-z0-9-]+)\/(-|\d+)\/([a-z-]+)\/(\d+)$/.exec(ref) ?? []
   if (scope === undefined || task === undefined || purpose === undefined || n === undefined) {
     throw new Refusal(
@@ -56,7 +65,13 @@ export function parseRef(ref: string): { scope: string; task?: number; purpose: 
       'Take the reference from the answer of dispatch.',
     )
   }
-  return task === '-' ? { scope, purpose, n: Number(n) } : { scope, task: Number(task), purpose, n: Number(n) }
+  return {
+    scope,
+    ...(/^\d+$/.test(scope) ? { lane: Number(scope) } : {}),
+    ...(task === '-' ? {} : { task: Number(task) }),
+    purpose,
+    n: Number(n),
+  }
 }
 
 export function staffingWaits(label: string): Refusal {
@@ -66,18 +81,10 @@ export function staffingWaits(label: string): Refusal {
   )
 }
 
-/** The lane that the scope of a reference names, or undefined for the name of a prep. */
-export function laneOfScope(scope: string): number | undefined {
-  return /^\d+$/.test(scope) ? Number(scope) : undefined
-}
-
 export async function dispatch(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const purpose = input['purpose'] as string
-  if (!PURPOSES.includes(purpose)) {
-    throw new Refusal(`A dispatch has no purpose ${purpose}.`, `Call again with one of ${PURPOSES.join(', ')}.`)
-  }
   const role = purpose === OTHER ? (input['role'] as Role | undefined) : ROLE_OF[purpose]
-  if (role === undefined || !ROLES.includes(role)) {
+  if (role === undefined) {
     throw new Refusal('A dispatch of the purpose other needs a role.', `Call again with one of ${ROLES.join(', ')}.`)
   }
   const task = input['task'] as number | undefined
@@ -96,23 +103,16 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
   }
   const request: Request = { purpose, role, task, brief, isFresh: input['fresh'] === true }
 
-  const number = input['lane'] as number | undefined
-  const prep = textOf(input, 'prep')
-  if (number !== undefined && prep === undefined) {
-    const lane = await laneOf(ports, project, number)
+  const holder = laneOrPrep(input, 'dispatch')
+  if ('lane' in holder) {
+    const lane = await laneOf(ports, project, holder.lane)
     const answer = await laneDispatch(ports, project, lane, request)
     await bind(ports, call, project, { lane: lane.number })
     return answer
   }
-  if (prep !== undefined && number === undefined) {
-    const answer = await prepDispatch(ports, project, prep, request)
-    await bind(ports, call, project, { prep })
-    return answer
-  }
-  throw new Refusal(
-    'A dispatch belongs to one lane or one prep, and the call names both or neither.',
-    'Call again with lane or prep.',
-  )
+  const answer = await prepDispatch(ports, project, holder.prep, request)
+  await bind(ports, call, project, { prep: holder.prep })
+  return answer
 }
 
 async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, request: Request): Promise<string> {
@@ -127,10 +127,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
       'Call plan_check, then call again.',
     )
   }
-  const row = task === undefined ? undefined : state.tasks[task]
-  if (task !== undefined && row === undefined) {
-    throw new Refusal(`The ${label} holds no task ${task}.`, 'Call again with a task of the lane.')
-  }
+  const row = task === undefined ? undefined : taskRow(state, lane, task)
   if (isTaskPurpose && row !== undefined && isTaskClosed(row.state)) {
     throw new Refusal(`The task ${task} of ${label} is ${row.state}.`, 'Dispatch a run of an open task.')
   }
@@ -147,7 +144,12 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
       purpose === 'implement' && task !== undefined
         ? `${taskFolder(lane, task)}/brief.md`
         : `${lane.folder}/${BRIEFS}/${run.ref.replaceAll('/', '-')}.md`
-    const slots = await slotsFor(ports, project, lane, { ...need, round: run.round, ref: run.ref })
+    const slots = await slotsFor(ports, project, lane, {
+      ...need,
+      round: run.round,
+      ref: run.ref,
+      commits: row?.commits ?? [],
+    })
     await writeText(ports, path, fill(await templateOf(ports, purpose), slots))
   }
 

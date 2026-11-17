@@ -61,7 +61,23 @@ export function faultOf(schema: Record<string, unknown>, input: Input): string |
 /** A text of the input, or undefined for one that is absent or blank, so each tool treats a blank text as absent. */
 export function textOf(input: Input, name: string): string | undefined {
   const value = input[name]
-  return typeof value === 'string' && value.trim() !== '' ? value : undefined
+  return isText(value) ? value : undefined
+}
+
+export function isText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== ''
+}
+
+/** The lane or the prep that the input names, or a refusal when it names both or neither. */
+export function laneOrPrep(input: Input, what: string): { lane: number } | { prep: string } {
+  const lane = input['lane'] as number | undefined
+  const prep = textOf(input, 'prep')
+  if (lane !== undefined && prep === undefined) return { lane }
+  if (prep !== undefined && lane === undefined) return { prep }
+  throw new Refusal(
+    `A ${what} belongs to one lane or one prep, and the call names both or neither.`,
+    'Call again with lane or prep.',
+  )
 }
 
 /** The module compares paths as text, so a path of the input loses its last slashes, which name the same folder. */

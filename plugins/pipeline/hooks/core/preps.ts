@@ -4,8 +4,8 @@ import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { readYaml, writeYaml } from './records'
 import { Refusal } from './refusal'
-import { changeItem, loadHeads, writeIndex } from './registry'
-import { checkName, isMapping, NAME, textOf } from './schema'
+import { changeItem, isTakeable, loadHeads, writeIndex } from './registry'
+import { checkName, isMapping, isText, NAME, textOf } from './schema'
 import type { PrepFile } from './types'
 import { print } from './yaml'
 
@@ -90,9 +90,6 @@ export async function setPrep(ports: Ports, project: Project, call: Call, input:
   checkName(name)
   checkPrepName(name)
   const state = input['state'] as PrepFile['state'] | undefined
-  if (state !== undefined && !PREP_STATES.includes(state)) {
-    throw new Refusal(`A prep has no state ${String(state)}.`, `Call again with one of ${PREP_STATES.join(', ')}.`)
-  }
   const scope = input['scope'] === undefined ? undefined : idsOf(input['scope'])
   const rows = input['lanes'] === undefined ? undefined : rowsOf(input['lanes'])
   const next = textOf(input, 'next')
@@ -159,7 +156,7 @@ async function moveScope(
   // An item of the scope can close, so a call that repeats the scope checks the ids that enter it alone.
   for (const id of entering) {
     const state = heads.get(id)?.state
-    if (state !== 'open' && state !== 'assigned') {
+    if (!isTakeable(state)) {
       throw new Refusal(
         state === undefined
           ? `The register holds no item ${id}.`
@@ -200,7 +197,7 @@ function rowsOf(value: unknown): Row[] {
     const fields: Record<string, unknown> = isMapping(row) ? row : {}
     const { name, handover, lane, ...rest } = fields
     const isName = typeof name === 'string' && NAME.test(name)
-    const isHandover = typeof handover === 'string' && handover.trim() !== ''
+    const isHandover = isText(handover)
     const isLane = lane === undefined || lane === null || Number.isInteger(lane)
     if (!isName || !isHandover || !isLane || Object.keys(rest).length > 0) {
       throw new Refusal(

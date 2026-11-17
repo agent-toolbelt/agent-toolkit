@@ -1,9 +1,9 @@
-import { laneOfScope, parseRef } from './dispatch'
+import { parseRef } from './dispatch'
 import { journal, laneOf, readState, writeState } from './lanes'
 import { isFable, limitTokens } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep } from './preps'
-import { boundOf, type Project, projectIn } from './project'
+import { boundOf, type Project } from './project'
 import { runOf } from './spawn'
 import type { Dispatch, Profile, State } from './types'
 
@@ -31,15 +31,13 @@ type Source = { ref: string } | { counter: 'controller' | 'other' }
  * Counts the tokens of a turn in the lane or the prep of the newest dispatch of `turn.agentId`, or else in the lane or
  * the prep that the session of `call` is bound to, and ends that dispatch while it is still started. A lane gets a
  * journal line and its totals, and a prep its totals. It makes no commit, so the next commit of the folder takes the
- * records along.
+ * records along. A turn outside a project, whose `project` is undefined, counts nowhere.
  */
-export async function recordTurn(ports: Ports, call: Call, turn: Turn): Promise<void> {
-  const project = await projectIn(ports, call.cwd)
+export async function recordTurn(ports: Ports, project: Project | undefined, call: Call, turn: Turn): Promise<void> {
   if (project === undefined) return
   const run = turn.agentId === undefined ? undefined : await runOf(ports, turn.agentId)
   if (run !== undefined && run.product === project.product) {
-    const { scope } = parseRef(run.ref)
-    const lane = laneOfScope(scope)
+    const { scope, lane } = parseRef(run.ref)
     const source = { ref: run.ref }
     if (lane === undefined) await countInPrep(ports, project, scope, source, turn)
     else await countInLane(ports, project, lane, source, turn)

@@ -1,6 +1,6 @@
 import { type LaneRef, taskFolder } from './lanes'
 import type { Ports } from './ports'
-import { joinHead, readText, splitHead } from './records'
+import { bullets, joinHead, readText, splitHead } from './records'
 import type { Finding, ReportHead } from './types'
 
 type Status = ReportHead['status']
@@ -18,6 +18,8 @@ const TASK_REPORTS: Readonly<Record<string, (n: number) => string>> = {
   rereview: n => `rereview-${n}.md`,
   review: () => 'review.md',
 }
+/** The purposes of a run of a task, whose report lands in the folder of the task. */
+export const TASK_PURPOSES: readonly string[] = Object.keys(TASK_REPORTS).sort()
 
 /** The statuses that a report of the purpose takes: a verdict for a review and a rereview, and a status otherwise. */
 export function statusesOf(purpose: string): readonly Status[] {
@@ -41,8 +43,7 @@ export function reportName(purpose: string, n: number): string {
 /** The text of a report file: the head between two `---` lines, then the text and the questions. */
 export function reportText(head: ReportHead, text: string, questions: readonly string[]): string {
   if (questions.length === 0) return joinHead(head, `\n${text.trim()}\n`)
-  const list = questions.map(question => `- ${question}`).join('\n')
-  return joinHead(head, `\n${text.trim()}\n\n## Questions\n\n${list}\n`)
+  return joinHead(head, `\n${text.trim()}\n\n## Questions\n\n${bullets(questions)}\n`)
 }
 
 export async function reportHeadOf(ports: Ports, path: string): Promise<ReportHead | undefined> {

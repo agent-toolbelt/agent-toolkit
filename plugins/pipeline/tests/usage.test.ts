@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { projectIn } from '../hooks/core/project'
 import type { Profile } from '../hooks/core/types'
 import { recordTurn } from '../hooks/core/usage'
 import { parse, print } from '../hooks/core/yaml'
@@ -34,8 +35,10 @@ async function laneWithRun(): Promise<World> {
 
 async function fableUseAfterTurnOn(model: string): Promise<unknown> {
   const world = await laneWithRun()
+  const ports = world.ports()
   await recordTurn(
-    world.ports(),
+    ports,
+    await projectIn(ports, '/product'),
     { sessionId: 'session-1', cwd: '/product' },
     {
       agentId: 'a1',

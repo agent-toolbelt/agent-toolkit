@@ -81,6 +81,10 @@ export function nextId(used: readonly string[], prefix: string, width: number, f
   return `${prefix}${String(highest === undefined ? first : highest + 1).padStart(width, '0')}`
 }
 
+export function bullets(lines: readonly string[]): string {
+  return lines.map(line => `- ${line}`).join('\n')
+}
+
 export function numberText(number: number): string {
   return String(number).padStart(3, '0')
 }

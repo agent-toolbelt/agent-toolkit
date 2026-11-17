@@ -132,9 +132,6 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
   const name = input['name'] as string
   const kind = input['kind'] as LaneFile['kind']
   const worktree = pathOfInput(input, 'worktree')
-  if (!LANE_KINDS.includes(kind)) {
-    throw new Refusal(`A lane has the kind hotfix or plan, and ${String(kind)} is neither.`, 'Call again with either.')
-  }
   checkName(name)
   const code = project.profile.code.find(entry => entry.name === input['code'])
   if (code === undefined) {
@@ -267,6 +264,18 @@ export function taskText(task: number): string {
 
 export function taskFolder(lane: LaneRef, task: number): string {
   return `${lane.folder}/tasks/${taskText(task)}`
+}
+
+/** The row of the task in the state of the lane, or a refusal when the lane holds no such task. */
+export function taskRow(state: State, lane: LaneRef, task: number): State['tasks'][number] {
+  const row = state.tasks[task]
+  if (row === undefined) {
+    throw new Refusal(
+      `The lane ${numberText(lane.number)} holds no task ${task}.`,
+      'Call again with a task of the lane.',
+    )
+  }
+  return row
 }
 
 export function taskIds(tasks: State['tasks'] | undefined): number[] {

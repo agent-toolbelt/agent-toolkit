@@ -41,6 +41,18 @@ test('setPrep refuses a name of digits alone, which a reference reads as a lane,
   expect(await readYaml(ports, '/product/pipeline/preps/batch-15/prep.yaml')).toMatchObject({ prep: 'batch-15' })
 })
 
+test('setPrep writes the register index with the item that enters its scope as assigned', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  const ports = world.ports()
+  const item = { kind: 'defect', title: 'Totals round twice', body: 'The invoice differs.', origin: 'controller' }
+  await putItem(ports, PROJECT, CALL, item, null)
+
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: ['R-0001'] })
+
+  expect(await world.files.read('/product/pipeline/register/INDEX.md')).toContain('| R-0001 | assigned |')
+})
+
 test('setPrep keeps a closed item of its scope and refuses a closed item that enters it', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')

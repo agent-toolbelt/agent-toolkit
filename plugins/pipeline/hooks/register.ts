@@ -6,15 +6,15 @@ import type {
   ToolCallInput,
   ToolCallResult,
 } from 'claude-code'
-import { laneOfScope, parseRef } from './core/dispatch'
+import { parseRef } from './core/dispatch'
 import { journal, laneOf } from './core/lanes'
 import { rank } from './core/models'
 import type { Call, Input, Ports } from './core/ports'
-import { findProject } from './core/project'
+import { findProject, projectIn } from './core/project'
 import { Refusal } from './core/refusal'
 import { faultOf } from './core/schema'
 import { decideSpawn, isPipelineAgent, recordSpawn } from './core/spawn'
-import { statusLine } from './core/status'
+import { statusLine, statusLineOf } from './core/status'
 import { TOOLS, type ToolDef } from './core/tools'
 import { recordTurn, type Turn } from './core/usage'
 
@@ -106,10 +106,10 @@ function messageOf(error: unknown): string {
 }
 
 // The line comes after a change that already landed, so its fault shows in the line and fails no call and no turn.
-async function showStatus($: EngineInterface, ports: Ports, call: Call): Promise<void> {
+async function showStatus($: EngineInterface, lineOf: () => Promise<string | undefined>): Promise<void> {
   let line: string | undefined
   try {
-    line = await statusLine(ports, call)
+    line = await lineOf()
   } catch (error) {
     line = `pipeline: no status (${messageOf(error)})`
   }
@@ -138,7 +138,7 @@ async function answer(
   try {
     const result = await inQueue(e.tool_use_id, signal, async () => {
       const text = await tool.run(ports, call, input)
-      await showStatus($, ports, call)
+      await showStatus($, () => statusLine(ports, call))
       return text
     })
     return { result }
@@ -170,10 +170,18 @@ async function markModel(ports: Ports, call: Call, ref: string, staffed: string,
   const project = await findProject(ports, call.cwd)
   const ranked = rank(started.model, project.profile)
   if (ranked !== undefined && ranked === rank(staffed, project.profile)) return
-  const number = laneOfScope(parseRef(ref).scope)
+  const number = parseRef(ref).lane
   if (number === undefined) return
   const line = { event: 'spawn', ref, agent: started.agentId, staffed, model: started.model, eye: true }
   await journal(ports, await laneOf(ports, project, number), line)
+}
+
+function agentText(started: Started): string {
+  return started.agentId === undefined ? 'an agent' : `the agent ${started.agentId}`
+}
+
+async function tell($: EngineInterface, text: string): Promise<void> {
+  await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
 }
 
 // The agent runs already, and a deny after next would fail the hook, so the controller learns of the fault from a note.
@@ -184,7 +192,7 @@ async function tellUnrecorded(
   isResume: boolean,
   error: unknown,
 ): Promise<void> {
-  const agent = started.agentId === undefined ? 'an agent' : `the agent ${started.agentId}`
+  const agent = agentText(started)
   const lands = isResume
     ? `A report_submit of the agent goes to its earlier dispatch and not to ${ref}`
     : 'A report_submit of the agent finds no dispatch'
@@ -192,7 +200,7 @@ async function tellUnrecorded(
     `The pipeline started ${agent} for the dispatch ${ref} and could not record the start: ${messageOf(error)} ` +
     `The dispatch still reads as prepared, so do not spawn it again. ${lands}, so have the agent hand its report ` +
     `back in its answer, and call report_submit with ref ${ref} and that report.`
-  await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
+  await tell($, text)
 }
 
 async function tellUnmarked(
@@ -202,12 +210,12 @@ async function tellUnmarked(
   started: Started,
   error: unknown,
 ): Promise<void> {
-  const agent = started.agentId === undefined ? 'an agent' : `the agent ${started.agentId}`
+  const agent = agentText(started)
   const text =
     `The pipeline started ${agent} for the dispatch ${ref} on the model ${started.model}, staffed on ${staffed}, ` +
     `and could not mark a model of another rank for the owner's eye: ${messageOf(error)} If the two models differ ` +
     `in rank, tell the owner that the agent ran on ${started.model}.`
-  await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
+  await tell($, text)
 }
 
 export const register: Register = on => {
@@ -240,7 +248,6 @@ export const register: Register = on => {
       prompt: e.prompt,
       resumeAgentId: e.resume?.agentId,
     })
-    if ('pass' in decision) return next(e)
     if ('deny' in decision) return { deny: decision.deny }
 
     // A resume keeps the model of its agent, and the engine ignores a model that a hook sets on one.
@@ -280,8 +287,9 @@ export const register: Register = on => {
     if (e.agentId !== undefined) turn.agentId = e.agentId
     if (e.usage !== undefined) turn.usage = e.usage
     await queued(async () => {
-      await recordTurn(ports, call, turn)
-      await showStatus($, ports, call)
+      const project = await projectIn(ports, call.cwd)
+      await recordTurn(ports, project, call, turn)
+      await showStatus($, () => statusLineOf(ports, call, project))
     })
     return done
   }).catch(($, e, next) => (next.called ? next(e) : undefined))

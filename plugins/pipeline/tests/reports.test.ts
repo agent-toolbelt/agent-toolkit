@@ -197,7 +197,7 @@ const DROPPED = [
 ].join('\n')
 
 // The owner dropped R-0002 after the plan check, and the full gate passed at the landed commit.
-test('closeLane closes the assigned item that task 7 delivers, and leaves the dropped one as it is', async () => {
+test('closeLane closes the item that task 7 delivers in its file and the index, and leaves the dropped one', async () => {
   const world = laneAt(
     [
       'stage: landing',
@@ -232,6 +232,8 @@ test('closeLane closes the assigned item that task 7 delivers, and leaves the dr
 
   expect(await world.files.read(`${ITEMS}/R-0002.md`)).toBe(DROPPED)
   expect(splitHead(await world.files.read(`${ITEMS}/R-0001.md`)).head).toMatchObject({ state: 'closed' })
+  // R-0001 is the one defect, so its section counts it closed only in an index written after the close.
+  expect(await world.files.read('/product/pipeline/register/INDEX.md')).toContain('Closed: 1, dropped: 0.')
   expect(answer).toMatchObject({ not_closed: { 'R-0002': 'dropped' } })
 })
 

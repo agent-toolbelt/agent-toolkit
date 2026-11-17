@@ -11,6 +11,7 @@ import {
   takeNew,
   taskFolder,
   taskIds,
+  taskRow,
   writeState,
 } from './lanes'
 import { planOf } from './plan'
@@ -18,10 +19,10 @@ import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { numberText, stamp } from './records'
 import { Refusal } from './refusal'
-import { changeItem, loadHeads, writeIndex } from './registry'
+import { changeItem, isTakeable, itemStates, writeIndex } from './registry'
 import { isDone, newestReview, reportHeadOf, reportName } from './reportform'
 import { fileOpenItems } from './reports'
-import { loadRulings, type Ruling, rulingsFile } from './rulings'
+import { eyeLines, loadRulings, type Ruling, rulingsFile } from './rulings'
 import { textOf } from './schema'
 import { forgetLane } from './spawn'
 import { loadStages, stagesOf } from './stages'
@@ -43,12 +44,6 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   const lane = await laneOf(ports, project, input['lane'] as number)
   const kind = input['kind'] as Check['kind']
   const result = input['result'] as Check['result']
-  if (!CHECK_KINDS.includes(kind)) {
-    throw new Refusal(`A check has no kind ${String(kind)}.`, `Call again with one of ${CHECK_KINDS.join(', ')}.`)
-  }
-  if (!CHECK_RESULTS.includes(result)) {
-    throw new Refusal(`A check has no result ${String(result)}.`, `Call again with one of ${CHECK_RESULTS.join(', ')}.`)
-  }
   const name = textOf(input, 'name')
   if (name === undefined) throw new Refusal('A check needs the name of what ran.', 'Call again with name.')
   const head = textOf(input, 'head')
@@ -65,21 +60,9 @@ export async function closeTask(ports: Ports, project: Project, call: Call, inpu
   const lane = await laneOf(ports, project, input['lane'] as number)
   const task = input['task'] as number
   const outcome = input['outcome'] as Outcome
-  if (!OUTCOMES.includes(outcome)) {
-    throw new Refusal(
-      `A task closes as complete or dropped, and ${String(outcome)} is neither.`,
-      'Call again with either.',
-    )
-  }
   const label = `task ${task} of lane ${numberText(lane.number)}`
   const state = await readState(ports, lane)
-  const row = state.tasks[task]
-  if (row === undefined) {
-    throw new Refusal(
-      `The lane ${numberText(lane.number)} holds no task ${task}.`,
-      'Call again with a task of the lane.',
-    )
-  }
+  const row = taskRow(state, lane, task)
   const ruling = await rulingOf(ports, lane, textOf(input, 'ruling'), entry => entry.task === task)
   if (outcome === 'dropped' && ruling === undefined) {
     throw new Refusal(
@@ -147,12 +130,12 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   const closed = await writeAndCommit(ports, project.gitDir, project.product, async ports => {
     const paths = new Set([pathOf(lane)])
     // A drop carries the owner's words and a close by another lane its commit, so the close writes over neither.
-    const held = new Map((await loadHeads(ports, project)).map(head => [head.id, head.state]))
+    const held = await itemStates(ports, project)
     const notClosed: Record<string, string> = {}
     let changed = 0
     for (const id of delivers) {
       const itemState = held.get(id)
-      if (itemState !== 'open' && itemState !== 'assigned') {
+      if (!isTakeable(itemState)) {
         notClosed[id] = itemState ?? 'not in the register'
         continue
       }
@@ -177,12 +160,11 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   // After the commit, so that a close that failed keeps the keys that the reports of its agents need. A fault here
   // leaves keys of a closed lane, which the refusal of a new close of the lane clears.
   await forgetLane(ports, project.product, lane.number)
-  const eye = (await loadRulings(ports, rulingsFile(lane))).filter(entry => entry.eye === true)
   return print({
     landed,
     open_points: closed.filed.map(item => `${item.id} as ${item.register}: ${item.title}`),
     not_closed: closed.notClosed,
-    eye: eye.map(entry => `${entry.id}: ${entry.text}`),
+    eye: await eyeLines(ports, lane),
     usage: closed.usage,
   })
 }

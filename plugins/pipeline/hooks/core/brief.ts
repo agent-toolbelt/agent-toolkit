@@ -1,13 +1,13 @@
-import { type LaneRef, readLaneItems, readState } from './lanes'
+import { type LaneRef, readLaneItems } from './lanes'
 import type { Need } from './models'
 import { planOf } from './plan'
 import type { Ports } from './ports'
 import { loadPrep, prepFolder } from './preps'
 import { CONSTRAINTS, type Project } from './project'
-import { numberText } from './records'
+import { bullets, numberText } from './records'
 import { Refusal } from './refusal'
 import { isBlocking, newestReview, statusesOf } from './reportform'
-import { loadRulings, type Ruling, rulingsFile } from './rulings'
+import { loadRulings, type Ruling, rulingLine, rulingsFile } from './rulings'
 
 /** The text of a slot that a run has no value for, so that one template serves each of its purposes. */
 const NONE = 'none'
@@ -52,7 +52,7 @@ export async function slotsFor(
   ports: Ports,
   project: Project,
   lane: LaneRef,
-  need: Need & { ref: string },
+  need: Need & { ref: string; commits: readonly string[] },
 ): Promise<Record<string, string>> {
   const { purpose, task } = need
   const { base, worktree } = lane.file
@@ -77,7 +77,7 @@ export async function slotsFor(
     ref: need.ref,
     round: need.round === undefined ? NONE : String(need.round),
     rubric: rubric === undefined ? NONE : `${ports.pluginRoot}/kit/${rubric}`,
-    rulings: listOf(rulings.map(ruling => `${ruling.id}: ${ruling.text}`)),
+    rulings: listOf(rulings.map(rulingLine)),
     spec: `${lane.folder}/spec.md`,
     statuses: statusesOf(purpose).join(', '),
     task: NONE,
@@ -94,20 +94,19 @@ export async function slotsFor(
       'Have the author write the entry, call plan_check, then call again.',
     )
   }
-  const state = await readState(ports, lane)
   return {
     ...slots,
     checks: listOf(plan.blocks.get(task)?.checks ?? []),
     entry,
     findings: await findingsOf(ports, lane, task),
-    range: rangeOf(log, state.tasks[task]?.commits ?? []) ?? range,
+    range: rangeOf(log, need.commits) ?? range,
     task: String(task),
     title: plan.outline?.tasks.find(row => row.id === task)?.title ?? NONE,
   }
 }
 
 function listOf(lines: readonly string[]): string {
-  return lines.length === 0 ? NONE : lines.map(line => `- ${line}`).join('\n')
+  return lines.length === 0 ? NONE : bullets(lines)
 }
 
 async function logOf(ports: Ports, lane: LaneRef): Promise<Commit[]> {
