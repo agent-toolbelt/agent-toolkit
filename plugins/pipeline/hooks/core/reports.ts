@@ -251,7 +251,7 @@ async function changedItem(ports: Ports, lane: LaneRef, id: string, fields: Fiel
   if (earlier === undefined) {
     throw new Refusal(
       `The lane ${numberText(lane.number)} has no item ${id}.`,
-      'Find the id in ledger/open-items.yaml of the lane and call again.',
+      'Find the id among the items of the lane, which its status lists while they are open, and call again.',
     )
   }
   const item: LaneItem = {
