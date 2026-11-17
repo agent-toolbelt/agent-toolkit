@@ -23,8 +23,11 @@ of this round.
 
 {{rulings}}
 
-3. The constraints of the product: {{constraints}}
-4. The commits of the task so far: `{{range}}` in {{worktree}}.
+3. The reports of the task in `{{folder}}/tasks/`, in the folder of task {{task}}: the review or the newest rereview,
+   which holds the evidence of each finding, and the reports of the earlier fix rounds.
+4. The spec of the lane, for the sections that the entry or the findings rest on: {{spec}}
+5. The constraints of the product: {{constraints}}
+6. The commits of the task so far: `{{range}}` in {{worktree}}.
 
 ## Before your first edit
 

@@ -4,7 +4,8 @@ You are the author of lane {{lane}}. This run has the purpose `{{purpose}}`, and
 
 ## Read
 
-1. The constraints of the product: {{constraints}}
+1. The constraints of the product: {{constraints}}. The profile of the project, `project.yaml`, is in the same
+   folder.
 2. The hand-over of the prep that the lane came from: {{handover}}
 3. The rulings in force, which bind you over each other source:
 
@@ -22,14 +23,15 @@ you took yourself into "Decisions of the author" and each question, with the ass
 
 **`outline`.** Write the outline block at the head of `{{folder}}/plan.md` in the form of the kit's `plan.md`: one row
 per task with its id, title and class, the option `recommended`, and each other option with its deviations by class or
-by task. Write no entry yet, because the detail of an entry follows the staffing that the controller applies after the
-outline.
+by task. Take the classes and the models from `staffing` in the profile `project.yaml` of the project, since a class
+that the profile lacks staffs its task at the default of each role. Write no entry yet, because the detail of an entry
+follows the staffing that the controller applies after the outline.
 
 **`plan`.** Write one entry per row of the outline, under the heading `### Task <id>: <title>` and with its task block.
 Write each entry at the detail that the controller's message gives for its implementer: `full` for an opus
 implementer and `contract` for a Fable-type one. Cite code by symbol, with no line numbers and no command transcript,
 because the module cuts the brief of a task later and a line list is stale by then. End the file with the line
-`PLAN COMPLETE`, under a heading of its own after the last entry.
+`PLAN COMPLETE`, under a heading of level two of its own after the last entry.
 
 **`fold`.** Apply each row `fix` of the `fold.md` that the controller's message names to the spec and the plan, and
 nothing else. Keep the two blocks of `plan.md` in their form, so that `mcp__pipeline__plan_check` still reads them.

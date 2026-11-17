@@ -32,7 +32,8 @@ The checks of the task, whose commands and results the implementer's report must
 **`review`.** Judge the range against the entry and the rubric.
 
 **`rereview`.** Judge each finding of the task's newest review, listed below, by its title: fixed, or still open with
-the reason. Then judge the commits of the fix round for a new break.
+the reason. Then judge the commits of the fix round for a new break. The `commits` of its report `fix-{{round}}.md`,
+in the folder of the task, list them.
 
 {{findings}}
 
@@ -43,7 +44,8 @@ the reason. Then judge the commits of the fix round for a new break.
 ## Your limits
 
 Change no file and make no commit, since the implementer is the one writer of the worktree. Run no build, no test and
-no gate. Judge the evidence in the reports, and the code and the tests in the range.
+no gate. Judge the evidence in the reports, and the code and the tests in the range. A doubt that only a run can
+settle goes into `questions` with the command, and the controller runs it.
 
 ## Your report
 

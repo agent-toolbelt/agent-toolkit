@@ -3,8 +3,8 @@
 The author writes `plan.md` in the folder of a lane in two runs: the outline first, and the entries after the
 controller applied the staffing. `mcp__pipeline__plan_check` reads the two kinds of YAML block that this file shows,
 and `mcp__pipeline__dispatch` cuts the entry of a task word for word into the brief of each run for that task. The
-example below is a plan of the invented project `shop` and passes the check. Write a plan in its form, without this
-part.
+example below is a plan of the invented project `shop` and passes the check. Write a plan in its form: copy from the
+heading `## Plan of lane` on, and leave out this title and the section "How the module reads the file".
 
 ## How the module reads the file
 
@@ -32,8 +32,8 @@ the tests with the break that each one catches, all by symbol. An entry at `cont
 behind, and its checks. Neither holds a line list or a command transcript, because the brief is cut at the dispatch
 and the lines move before then. Each test passes the gate of `conventions:writing-tests`.
 
-**The end.** The line `PLAN COMPLETE` stands under a heading of its own after the last entry, since an entry runs to
-the next heading and would carry the line into its brief.
+**The end.** The line `PLAN COMPLETE` stands under a heading of level two of its own after the last entry. An entry
+runs to the next heading of its level or a higher one, so under a lower heading the line would go into its brief.
 
 ## Plan of lane 012: the order list
 
@@ -65,7 +65,7 @@ checks: ["make -C /work/shop-api test-orders"]
 #### Design
 
 `orders::list` sorts by `orders::sort_key`, which returns the creation time and then the order id. The id breaks a
-tie, so two orders of one minute keep their places in whatever order the store returns them.
+tie, so two orders of one minute keep one order, whatever order the store returns them in.
 
 #### Interfaces
 

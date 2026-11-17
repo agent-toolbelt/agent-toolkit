@@ -18,7 +18,9 @@ the scale at the end.
 
 Judge each test that the range adds or changes under the gate of `conventions:writing-tests`:
 
-- A test passes the gate when the report names its break, the input that shows it and its red run.
+- A test passes the gate when it catches a break that it names, with an input that shows it, nothing else in the tree
+  catches that break, and the report holds its red run. A named break that is a decision, or that another test or the
+  compiler catches, fails the gate.
 - A test that fails the gate is a finding for its removal, with the answer of the gate that it fails.
 - A test that the entry names and the range lacks is a finding.
 - A weakened, skipped or deleted test that made a suite green is a finding, because a failing test is evidence about
