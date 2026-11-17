@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Starts one headless session with the plugins of this repository against scratch repositories, and checks the records
-# that the pipeline module leaves in the product repository. The session runs through the launcher that the argument
-# names, so the owner's credentials and model routing stay in the launcher.
+# Starts one headless session with copies of the plugins of this repository against scratch repositories, and checks
+# the records that the pipeline module leaves in the product repository. The session runs through the launcher that the
+# argument names, so the owner's credentials and model routing stay in the launcher.
 #
 # The scratch folder goes when each check passes, and stays for a look when one fails. The session writes the project
 # map and its binding into the store of the plugin, which the engine keeps as plugins/store/pipeline_*.json in its
-# configuration folder. The script removes each key that points into the scratch folder, because a later session would
-# otherwise resolve a project whose repositories are gone.
+# configuration folder. The session loads the plugins from the scratch folder, so its store file belongs to a plugin
+# path that no other session loads. The script removes a store file that the run made, whole. It writes no store file
+# that was there before the run, because another session can write that file at the same moment, and it names each key
+# of such a file that points into the scratch folder.
 #
 # Usage: bash scripts/smoke.sh <launcher>
 set -uo pipefail
@@ -32,7 +34,8 @@ setup() {
     git -C "$code" commit -q -m 'Start the code' &&
     git -C "$code" worktree add -q -b smoke "$worktree" &&
     # The product repository starts with no commit, so each commit in it is one that the module made.
-    git init -q -b main "$product"
+    git init -q -b main "$product" &&
+    cp -R "$root/plugins" "$scratch/plugins"
 }
 if ! setup; then
   echo "smoke: the scratch repositories in $scratch could not be made" >&2
@@ -51,9 +54,9 @@ env -C "$worktree" \
   -u CLAUDE_CODE_ENTRYPOINT \
   "$launcher" -p "$(cat "$scratch/prompt.md")" \
   --model opus \
-  --plugin-dir "$root/plugins/conventions" \
-  --plugin-dir "$root/plugins/integrations" \
-  --plugin-dir "$root/plugins/pipeline" \
+  --plugin-dir "$scratch/plugins/conventions" \
+  --plugin-dir "$scratch/plugins/integrations" \
+  --plugin-dir "$scratch/plugins/pipeline" \
   --allowedTools 'mcp__pipeline__*' \
   --debug-file "$scratch/session.debug" \
   --output-format json >"$scratch/session.json" 2>"$scratch/session.err"
@@ -64,25 +67,22 @@ echo "--- answer of the session"
 jq -r '.result // "(no result)"' "$scratch/session.json" 2>/dev/null || cat "$scratch/session.json"
 echo "---"
 
-stores=("$store"/pipeline_*.json)
-# A launcher that sets another configuration folder keeps the store there, out of the script's sight.
-[[ ${#stores[@]} -gt 0 ]] || echo "store: $store holds no store file of pipeline"
-for file in "${stores[@]}"; do
-  kept=$(jq --arg root "$scratch/" '
-    def scratch: type == "string" and startswith($root);
-    (if (.projects | type) == "object" then .projects |= with_entries(select(.value | scratch | not)) else . end)
-    | (if .projects == {} then del(.projects) else . end)
-    | with_entries(select((.value | type) != "object" or ((.value.product // null) | scratch | not)))
-  ' "$file") || { echo "store: $file could not be read, so its keys stay"; continue; }
-  if [[ $kept == '{}' && " ${stores_before[*]} " != *" $file "* ]]; then
+made=0
+for file in "$store"/pipeline_*.json; do
+  if [[ " ${stores_before[*]} " != *" $file "* ]]; then
     rm -f "$file"
-    echo "store: removed $file, which the session made"
-  else
-    # Written in place, so the file keeps the mode that the engine gave it.
-    printf '%s\n' "$kept" >"$file"
-    echo "store: removed the scratch keys from $file"
+    echo "store: removed $file, which the run made"
+    made=1
+    continue
   fi
+  keys=$(jq -r --arg root "$scratch/" 'to_entries[] | select(.value | tostring | contains($root)) | .key' "$file") ||
+    { echo "store: $file could not be read"; continue; }
+  while IFS= read -r key; do
+    if [[ -n $key ]]; then echo "store: $file holds the key $key, which points into the scratch folder"; fi
+  done <<<"$keys"
 done
+# A launcher that sets another configuration folder keeps the store there, out of the script's sight.
+[[ $made -eq 1 ]] || echo "store: the run made no store file of pipeline in $store"
 
 failed=0
 check() {
