@@ -36,11 +36,7 @@ export async function forgetLane(ports: Ports, product: string, lane: number): P
   }
 }
 
-/**
- * Passes a spawn of an agent type outside the plugin, and holds a spawn of a role agent to its prepared dispatch: the
- * reference on the first line of the prompt, the role, a staffing that does not wait, and the agent of a resume. The
- * answer names the model for a start and none for a resume, whose agent keeps its model.
- */
+/** The answer names no model for a resume, since its agent keeps its model. */
 export async function decideSpawn(
   ports: Ports,
   call: Call,
@@ -91,7 +87,6 @@ async function decide(
   return record.agent === undefined ? { ref, model: record.model } : { ref }
 }
 
-/** The lane or the prep whose records hold the dispatch of `ref`. */
 async function holderOf(ports: Ports, project: Project, ref: string): Promise<{ lane: LaneRef } | { prep: string }> {
   const { scope } = parseRef(ref)
   const number = laneOfScope(scope)
