@@ -1,4 +1,4 @@
-import { dispatch, PURPOSES, ROLES } from './dispatch'
+import { dispatch, laneOfScope, parseRef, PURPOSES, ROLES } from './dispatch'
 import { sendInbox } from './inbox'
 import { LANE_KINDS, moveStage, openLane } from './lanes'
 import { checkPlan } from './plan'
@@ -7,6 +7,7 @@ import { PREP_STATES, setPrep } from './preps'
 import { boundOf, findProject, initProject, type Project } from './project'
 import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
 import { addRuling, RULERS } from './rulings'
+import { runOf } from './spawn'
 import { apply, propose } from './staffing'
 
 export type ToolDef = {
@@ -24,12 +25,15 @@ function inProject(operation: Operation): ToolDef['run'] {
 }
 
 /**
- * The lane that a call comes from: the lane that the session is bound to for the main loop. The binding is the main
- * loop's, which can look at another lane than the one that a role agent works in, so a call of a role agent answers
- * null.
+ * The lane that a call comes from: for a role agent the lane of its newest dispatch, and for the main loop the lane
+ * that the session is bound to. The binding is the main loop's, which can look at another lane than the one that a role
+ * agent works in, so a role agent's lane comes from its dispatch alone, and a run of a prep has none.
  */
 async function laneOfCall(ports: Ports, call: Call): Promise<number | null> {
-  if (call.agentId !== undefined) return null
+  if (call.agentId !== undefined) {
+    const run = await runOf(ports, call.agentId)
+    return run === undefined ? null : (laneOfScope(parseRef(run.ref).scope) ?? null)
+  }
   return (await boundOf(ports, call)).lane ?? null
 }
 
