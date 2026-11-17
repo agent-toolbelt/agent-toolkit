@@ -11,27 +11,31 @@ lane's records at the landed commit and give the owner the close-out message. Th
 
 ## Landing
 
-Call `mcp__pipeline__status` with `lane` first. It names the worktree, its HEAD and the next step, and `lane.yaml` of
-the lane names its code repository and branch. `landing` of `project.yaml` names how the lane lands.
+Call `mcp__pipeline__status` with `lane` first. It names the HEAD of the worktree and the next step. `lane.yaml` of the
+lane names its worktree, its code repository and its branch, and the `path` of that repository's entry under `code` of
+`project.yaml` is the `<code path>` below. `landing` of `project.yaml` names how the lane lands.
 
 **A fast-forward merge.** The lane lands by a fast-forward merge alone, as the owner ordered on 2026-11-02, so the
-default branch takes the commits that the gate and the reviews read and gets no merge commit. In the checkout of the
-code repository on its default branch, that is `git -C <code path> merge --ff-only <lane branch>`.
+default branch takes the commits that the gate and the reviews read and gets no merge commit. Before the merge, check
+that the checkout at `<code path>` has the default branch checked out, because the merge goes into the branch that the
+checkout holds. Then merge with `git -C <code path> merge --ff-only <lane branch>`.
 
 **When the base moved.** When `git -C <worktree> merge-base --is-ancestor <default branch> HEAD` fails, another lane
-landed first and the merge cannot go fast forward. Rebase the lane's branch onto the default branch in the worktree
-while no run of an implementer is open, because the implementer is the one writer of the worktree. A rebase that stops
-on a conflict is aborted, and the conflict goes to an implementer through a `mcp__pipeline__dispatch` of the purpose
-`other` with `role: implementer` and a brief file that names the conflicting paths. After the rebase, run the full gate
+landed first and the merge cannot go fast forward. Close each task of the lane with `mcp__pipeline__task_close` before
+the rebase, because a rebase changes the commits that a task has on record, and `mcp__pipeline__task_close` then
+refuses the task. Rebase the lane's branch onto the default branch in the worktree yourself while no run of the lane is
+active, because a clean rebase decides nothing on the content. A rebase that stops on a conflict is aborted, and the
+conflict goes to an implementer through a `mcp__pipeline__dispatch` of the purpose `other` with `role: implementer` and
+a brief file that names the conflicting paths. After the rebase, run the full gate
 again as the stage `final-gate` of `pipeline:running-lanes` orders, and record it with `mcp__pipeline__check_record`,
 `kind: gate`, `name: full` and `head` at the new HEAD. `mcp__pipeline__lane_close` reads that pass at the landed commit,
 and a pass at the old head no longer names the commit that lands.
 
 **The owner's word.** With `landing.push: ask`, the merge and the push wait for the owner's word for this lane. Show
 the owner the two commands with the lane's number, and wait. A word for another lane does not count, because the owner
-gives it for the state of that lane. Record the word with `mcp__pipeline__ruling_add`, `lane`, `by: owner` and the
-`words` as typed, because a later session knows of the lane only what its records hold. Then merge, and push the
-default branch to the remote that it tracks.
+gives it for the state of that lane. Record the word with `mcp__pipeline__ruling_add`, `lane`, `by: owner`, a `text`
+such as `Land lane 012` and the `words` as typed, because a later session knows of the lane only what its records hold.
+Then merge, and push the default branch to the remote that it tracks.
 
 **A refused merge or push.** A merge or a push that the harness refuses goes to the owner as the exact command in the
 first line of your next message, under the rule on a refused command in `pipeline:running-lanes`.
@@ -50,9 +54,12 @@ line and commits the lane with the register files.
 
 **What it refuses.** It refuses a lane that closed already, and a lane with a task that is neither complete nor
 dropped, which you close first with `mcp__pipeline__task_close`. It refuses a lane with a complete task when its checks
-hold no pass of the gate `full` at `landed`. Run the gate at the landed commit and record it, or take the point to the
-owner and pass a ruling of the owner with the owner's words as `ruling`. A close by such a ruling gets a journal line
-marked for the owner's eye.
+hold no pass of the gate `full` at `landed`. Run the gate at the landed commit and record it, or take the missing gate
+to the owner. Record the owner's answer with `mcp__pipeline__ruling_add`, `lane`, `by: owner`, a `text` and the
+`words` as typed, and call `mcp__pipeline__lane_close` again with the id of that ruling as `ruling`. That ruling must be
+the owner's word on a close without the gate, so the ruling of the landing word does not serve for it, although the
+module takes each ruling of the owner with words. A close by such a ruling gets a journal line marked for the owner's
+eye.
 
 **The close-out message.** The answer of the tool is the close-out message, and you pass it to the owner as it stands:
 the landed commit, each filed point with its register id (`open_points`), each id of `delivers` that the close left
@@ -61,8 +68,8 @@ ends there, so a summary of your own would drop what the records hold.
 
 **The worktree and the branch.** Remove the worktree and delete the lane's branch only after
 `mcp__pipeline__lane_close` answered, because a refusal of the tool can still need a fix in the worktree. Use
-`git worktree remove <worktree>` and `git -C <code path> branch -d <lane branch>`, which refuses a branch that the
-default branch does not hold.
+`git -C <code path> worktree remove <worktree>`, because git knows the worktree from its code repository alone, and
+`git -C <code path> branch -d <lane branch>`, which refuses a branch that the default branch does not hold.
 
 ## Stops
 
