@@ -184,8 +184,8 @@ The script checks these points, one printed line each:
 7. The copies of review point 1 left the worktree, and `make-seat-blocks.sh` wrote the two blocks of point 2.
 8. The run of each role gave its start context, which the script prints as `cache_write` plus `in`.
 
-`claude plugin validate` passes an agent definition with a key that the engine does not know, and the engine logs a
-warning when it loads the plugin. So each session writes a debug log (`--debug-file`), and the script prints each line
+`claude plugin validate` passes an agent definition with a key that the engine does not know. So that a warning of the
+engine about such a key would show, each session writes a debug log (`--debug-file`), and the script prints each line
 of the logs that warns about an agent or a skill of the three plugins.
 
 The run needs `git` with a configuration that signs commits, and `jq`. It removes the scratch folder when each check
