@@ -101,6 +101,35 @@ test('two starts of one dispatch at once start one agent and deny the other', as
   expect(answers.filter(answer => answer.deny !== undefined)).toHaveLength(1)
 })
 
+// The second read of the state file answers the text that it read once the other start settled, so the start that
+// made it reads the dispatch as prepared after the other start was recorded.
+test('a start whose read of its dispatch comes back after another start of it ended is denied', async ($, on) => {
+  const world = await laneWith('applied')
+  let starts = 0
+  on('agent.spawn', () => {
+    starts += 1
+    return { model: 'claude-opus-5-5', agentId: `a${starts}` }
+  })
+  let reads = 0
+  let settled: Promise<unknown> = Promise.resolve()
+  on('fs.read', { path: STATE }, async (_, e) => {
+    reads += 1
+    const read = reads
+    const value = await world.files.read(e.path)
+    if (read === 2) await settled
+    return { value }
+  })
+  beneath(on, world)
+
+  const first = $.agent.spawn(IMPLEMENT)
+  const again = $.agent.spawn({ ...IMPLEMENT, tool_use_id: 'toolu_implement_again' })
+  settled = Promise.race([first, again])
+  const answers = await Promise.all([first, again])
+
+  expect(starts).toBe(1)
+  expect(answers.filter(answer => answer.deny !== undefined)).toHaveLength(1)
+})
+
 test('a spawn under a staffing that waits for the owner is denied and starts no agent', async ($, on) => {
   const world = await laneWith('waiting')
   let isStarted = false

@@ -21,6 +21,11 @@ export function isPipelineAgent(subagentType: string | undefined): subagentType 
   return subagentType !== undefined && subagentType.startsWith(PREFIX)
 }
 
+/** The reference of the dispatch that the first line of a prompt names. */
+export function refOf(prompt: string): string | undefined {
+  return PROMPT.exec(prompt.split('\n', 1)[0] ?? '')?.[1]
+}
+
 export async function runOf(ports: Ports, agentId: string): Promise<Run | undefined> {
   const run = (await ports.store.get(`${RUN}${agentId}`)) as Partial<Run> | null | undefined
   return typeof run?.product === 'string' && typeof run.ref === 'string'
@@ -57,7 +62,7 @@ async function decide(
   prompt: string,
   resumeAgentId: string | undefined,
 ): Promise<SpawnDecision> {
-  const ref = PROMPT.exec(prompt.split('\n', 1)[0] ?? '')?.[1]
+  const ref = refOf(prompt)
   if (ref === undefined) {
     throw new Refusal(
       'The first line of the prompt of a pipeline agent names no dispatch.',

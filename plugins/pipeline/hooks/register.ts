@@ -13,7 +13,7 @@ import type { Call, Input, Ports } from './core/ports'
 import { findProject, projectIn } from './core/project'
 import { Refusal } from './core/refusal'
 import { faultOf } from './core/schema'
-import { decideSpawn, isPipelineAgent, recordSpawn } from './core/spawn'
+import { decideSpawn, isPipelineAgent, recordSpawn, refOf } from './core/spawn'
 import { statusLine, statusLineOf } from './core/status'
 import { TOOLS, type ToolDef } from './core/tools'
 import { recordTurn, type Turn } from './core/usage'
@@ -54,8 +54,9 @@ function inQueue<T>(id: string, signal: AbortSignal, work: () => Promise<T>): Pr
   return Promise.race([run, aborted])
 }
 
-// The references whose start lies between the check of the spawn hook and its record. The engine can run the hooks of
-// two Agent calls of one message at once, and the state of a dispatch reads prepared until its start is recorded.
+// The references whose start the spawn hook has in hand, from its entry to the record of the start. The engine can run
+// the hooks of two Agent calls of one message at once, and the state of a dispatch reads prepared until its start is
+// recorded, so a check of the state that began before the record can come back after it.
 const starting = new Set<string>()
 
 function portsOf($: EngineInterface): Ports {
@@ -245,23 +246,24 @@ export const register: Register = on => {
   on('agent.spawn', async ($, e, next) => {
     // Before any other work, so that no fault of this plugin stands in the way of a start of another plugin's agent.
     if (!isPipelineAgent(e.subagentType)) return next(e)
-    const ports = portsOf($)
-    const call = await callOf($)
-    const decision = await decideSpawn(ports, call, {
-      subagentType: e.subagentType,
-      prompt: e.prompt,
-      resumeAgentId: e.resume?.agentId,
-    })
-    if ('deny' in decision) return { deny: decision.deny }
-
-    // A resume keeps the model of its agent, and the engine ignores a model that a hook sets on one.
-    const { ref, model: staffed } = decision
     // No await between the check and the claim, so that a second start of the dispatch cannot pass in between.
-    if (starting.has(ref)) {
-      return denial(`The dispatch ${ref} is starting in another call.`, 'Wait for that start, and spawn it once.')
+    const claimed = refOf(e.prompt)
+    if (claimed !== undefined && starting.has(claimed)) {
+      return denial(`The dispatch ${claimed} is starting in another call.`, 'Wait for that start, and spawn it once.')
     }
-    starting.add(ref)
+    if (claimed !== undefined) starting.add(claimed)
     try {
+      const ports = portsOf($)
+      const call = await callOf($)
+      const decision = await decideSpawn(ports, call, {
+        subagentType: e.subagentType,
+        prompt: e.prompt,
+        resumeAgentId: e.resume?.agentId,
+      })
+      if ('deny' in decision) return { deny: decision.deny }
+
+      // A resume keeps the model of its agent, and the engine ignores a model that a hook sets on one.
+      const { ref, model: staffed } = decision
       const started = await next(staffed === undefined ? e : { ...e, model: staffed })
       if (started.deny !== undefined) return started
       try {
@@ -279,7 +281,7 @@ export const register: Register = on => {
       }
       return started
     } finally {
-      starting.delete(ref)
+      if (claimed !== undefined) starting.delete(claimed)
     }
   }).catch(($, e, next) =>
     next.called || !isPipelineAgent(e.subagentType)
