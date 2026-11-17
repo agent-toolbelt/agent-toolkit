@@ -173,7 +173,7 @@ The script checks these points, one printed line each:
 1. The session loaded `pipeline` with `conventions` from their folders.
 2. `mcp__pipeline__lane_open` answered the 14 stages of the kind `plan` and recorded the merge base of the worktree.
 3. Each commit of the product repository is signed and touches `pipeline/` alone, no lock folder is left, and the
-   register holds the 11 items of the three sessions.
+   register holds the request item of the lane and the 10 items of the two register sessions.
 4. The journal holds a run line per role with four counts and an opus model, and a resumed agent keeps its id.
 5. The spec ends with `SPEC COMPLETE`, each of the four brief templates gave a brief, task 1 holds its brief, report
    and review, and the register item is closed with the lane and the landed commit.

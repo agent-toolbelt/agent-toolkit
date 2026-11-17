@@ -320,10 +320,11 @@ commits_are_signed_records() {
     if grep -qv '^pipeline/' <<<"$files"; then return 1; fi
   done
   [[ ! -e $product/.git/pipeline.lock ]] || return 1
-  # The lane's item and five of each register session, under ids that no two calls shared.
-  items=("$product"/pipeline/register/items/R-*.md)
-  echo "  register: ${#items[@]} item files"
-  [[ ${#items[@]} -eq 11 ]]
+  # The lane can file items of its own, a residual of lane_close among them, so the count takes the titles of the
+  # register sessions alone. Two sessions that took one id would leave fewer than ten.
+  items=$(grep -lE "^title: '?Item register-" "$product"/pipeline/register/items/R-*.md 2>/dev/null | wc -l)
+  echo "  register: $items items of the register sessions"
+  [[ $items -eq 10 && -f $product/pipeline/register/items/R-0001.md ]]
 }
 
 lane_opened() {
