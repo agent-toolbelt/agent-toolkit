@@ -185,4 +185,18 @@ test("staffing_apply holds an option above the limit for the owner's words and r
     estimate: 150_000,
     words,
   })
+  const journal = parse(await world.files.read(`${LANES}/014-batch-15-api/ledger/journal.yaml`)) as unknown[]
+  expect(journal[journal.length - 1]).toMatchObject({ event: 'staffing', option: 'recommended', words })
+})
+
+// The owner applied fable-on-7 with words, and the author ran outline again, after which the controller proposes anew.
+test('staffing_propose names the option of the owner that it replaced, and none when recommended was applied', async () => {
+  const project = projectWith(2_000_000, 100_000)
+  const applied = (option: string): string =>
+    `stage: outline\ntasks: {}\nstaffing: {state: applied, option: ${option}, estimate: 150000, words: take fable}\n`
+  const proposal = async (option: string): Promise<unknown> =>
+    parse(await propose(worldWithPlan([RECOMMENDED, FABLE_ON_7], applied(option)).ports(), project, CALL, { lane: 14 }))
+
+  expect(await proposal('fable-on-7')).toMatchObject({ replaced: { option: 'fable-on-7', words: 'take fable' } })
+  expect(await proposal('recommended')).not.toHaveProperty('replaced')
 })

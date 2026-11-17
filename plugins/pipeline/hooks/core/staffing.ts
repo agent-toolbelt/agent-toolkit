@@ -76,7 +76,13 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
 
   const line: Record<string, unknown> = { event: 'staffing', state: verdict, option: RECOMMENDED, estimate: ours }
   if (verdict === 'applied') line['eye'] = true
-  const recheck = await restaff(ports, lane, recordOf(recommended, verdict, ours), line)
+  const staffing = recordOf(recommended, verdict, ours)
+  const { recheck, before } = await restaff(ports, lane, staffing, line)
+  // The owner may have applied another option with words, which this write takes the place of.
+  const replaced =
+    before?.state === 'applied' && !sameStaffing(before, staffing)
+      ? { option: before.option, words: before.words }
+      : undefined
   return print({
     options: outline.options.map(option => ({
       option: option.name,
@@ -86,6 +92,7 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
     })),
     limit,
     state: verdict,
+    replaced,
     ...(recheck ? { plan_check: RECHECK } : {}),
   })
 }
@@ -115,10 +122,10 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
     )
   }
 
-  const line: Record<string, unknown> = { event: 'staffing', state: 'applied', option: name, estimate }
+  const line: Record<string, unknown> = { event: 'staffing', state: 'applied', option: name, estimate, words }
   // With the owner's words on record the owner chose the option, and without them the owner has yet to see it.
   if (words === undefined) line['eye'] = true
-  const recheck = await restaff(ports, lane, { ...recordOf(option, 'applied', estimate), words }, line)
+  const { recheck } = await restaff(ports, lane, { ...recordOf(option, 'applied', estimate), words }, line)
   const tasks = outline.tasks.map(({ id: task, class: taskClass }) => ({
     task,
     class: taskClass,
@@ -152,14 +159,14 @@ async function restaff(
   lane: LaneRef,
   staffing: Staffing,
   line: Record<string, unknown>,
-): Promise<boolean> {
+): Promise<{ recheck: boolean; before: State['staffing'] }> {
   const state = await readState(ports, lane)
   const recheck = state.plan_checked === true && !sameStaffing(state.staffing, staffing)
   const next: State = { ...state, staffing }
   if (recheck) delete next.plan_checked
   await writeState(ports, lane, next)
   await journal(ports, lane, recheck ? { ...line, plan_check: RECHECK } : line)
-  return recheck
+  return { recheck, before: state.staffing }
 }
 
 // The estimate and the words leave the model of each run as it was, so they count for no change.

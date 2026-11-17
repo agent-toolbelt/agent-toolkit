@@ -571,8 +571,9 @@ export const TOOLS: ToolDef[] = [
     name: 'staffing_apply',
     description:
       "Applies an option of the outline in the lane's plan.md as the staffing of the lane: records the option with " +
-      "its deviations, its estimated Fable use and the owner's words, and adds a journal line. It makes no commit, " +
-      'and the next commit of the lane takes the records along. Refuses an option that the outline lacks, an option ' +
+      "its deviations, its estimated Fable use and the owner's words, and adds a journal line with the words. It " +
+      'makes no commit, and the next commit of the lane takes the records along. Refuses an option that the outline ' +
+      'lacks, an option ' +
       'whose deviation names a model below the floor of the profile or of no known family, and an option above the ' +
       "Fable limit of the profile without the owner's words. An option at or below the limit passes without words, " +
       "and its journal line is marked for the owner's eye. A staffing other than the one that a passed plan_check " +
@@ -605,7 +606,7 @@ export const TOOLS: ToolDef[] = [
       "owner's words. A staffing other than the one that a passed plan_check saw takes the pass back, and the " +
       'journal line and the answer say to run plan_check again. It makes no commit, and the next commit of the lane ' +
       'takes the records along. Answers one row per option with its deviations and its estimate, the limit and the ' +
-      'state.',
+      "state, and under replaced an applied staffing that the write took the place of, with the owner's words.",
     inputSchema: {
       type: 'object',
       properties: { lane: LANE },
