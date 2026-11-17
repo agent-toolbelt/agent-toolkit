@@ -87,7 +87,8 @@ the new run of a failed seat start no seat, and a review beyond the two points r
 line, goes to `mcp__pipeline__check_record` with `kind: seat`, its `name` (`adversarial` or `regular`) and
 `result: failed-run`, and into the first line of your next message to the owner. Follow the answer: the first failed
 run goes once through the route `fallback` at once and without asking, and after a second one the seat runs again when
-a route is available. The new run takes the place of the failed one and is no third pass.
+a route is available. The new run takes the place of the failed one and is no third pass. A complete report goes
+there as `pass` with `head`, so a later failed run is the first, and the lane waits for both seats and the fold.
 
 **One simplify round.** A lane of the kind `plan` gets one round, at `simplify`, after the review of its last task and
 the minor pass and before `test-gate-scan`, `final-gate` and `branch-review`. So each later read sees the simplified
