@@ -1,6 +1,6 @@
 ---
 name: running-simplify-rounds
-description: Use when an implementation plan's last task is complete and reviewed, before the test-gate scan, the final gate, the whole-branch review and the second review point, to run the plan's one simplify round over its full change range, with four read-only angle reviews that the profile staffs at or above its floor of opus, the fold of their findings and the fix wave under the pipeline's gates.
+description: Use when an implementation plan's last task is complete and reviewed and the minor pass is done, before the test-gate scan, the final gate, the whole-branch review and the second review point, to run the plan's one simplify round over its full change range, with four read-only angle reviews that the profile staffs at or above its floor of opus, the fold of their findings and the fix wave under the pipeline's gates.
 ---
 
 # Running simplify rounds
