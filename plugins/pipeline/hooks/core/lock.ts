@@ -7,10 +7,7 @@ export const STALE_MS = 120_000
 export const WAIT_MS = 6_000
 export const POLL_MS = 250
 
-/**
- * Runs `work` while the call holds the lock of the repository whose git directory is `gitDir`. A second `mkdir` would
- * wait for the first, so `work` calls no function that takes the lock.
- */
+/** A second `mkdir` would wait for the first, so `work` calls no function that takes the lock. */
 export async function withLock<T>(ports: Ports, gitDir: string, work: () => Promise<T>): Promise<T> {
   const lock = `${gitDir}/pipeline.lock`
   const deadline = (await ports.clock.now()) + WAIT_MS
