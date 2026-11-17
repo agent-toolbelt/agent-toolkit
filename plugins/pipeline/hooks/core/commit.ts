@@ -31,10 +31,17 @@ export async function commitPaths(
 }
 
 /** Stages and commits the changes under `paths`, and answers false when they hold no change. */
-async function commitSteps(ports: Ports, repo: string, paths: readonly string[], subject: string): Promise<boolean> {
+async function commitSteps(
+  ports: Ports,
+  repo: string,
+  paths: readonly string[],
+  subject: string,
+  onStaged: () => void = () => undefined,
+): Promise<boolean> {
   // With no path, `git commit --` would commit the whole index.
   if (paths.length === 0) return false
   await git(ports, repo, ['add', '--', ...paths])
+  onStaged()
   if ((await git(ports, repo, ['status', '--porcelain', '--', ...paths])).trim() === '') return false
   await git(ports, repo, ['commit', '-m', subject, '--', ...paths])
   return true
@@ -57,10 +64,11 @@ export async function writeAndCommit<T>(
     let staged: readonly string[] = []
     try {
       const written = await work(recording(ports, earlier, made))
-      staged = written.paths
       // No step follows the commit in this block, since a step that failed after it would take back records that the
-      // commit holds.
-      await commitSteps(ports, repo, written.paths, written.subject)
+      // commit holds. A failed git add stages nothing, so the paths need a reset only once it passed.
+      await commitSteps(ports, repo, written.paths, written.subject, () => {
+        staged = written.paths
+      })
       return written.answer
     } catch (failure) {
       const faults = await putBack(ports, repo, staged, earlier, made)

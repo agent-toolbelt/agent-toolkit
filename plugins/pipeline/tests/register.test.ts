@@ -192,14 +192,30 @@ function changedRegister(): World {
   return world
 }
 
-test('addItem puts the files back when a held index.lock fails git add and git reset', async () => {
+test('addItem puts the files back when a held index.lock fails git commit and git reset', async () => {
   const world = changedRegister()
-  world.script([...GIT, 'add'], LOCKED)
+  world.script([...GIT, 'commit'], LOCKED)
   world.script([...GIT, 'reset'], LOCKED)
   const ports = world.ports()
 
   await expect(addItem(ports, PROJECT, CALL, IDEA, null)).rejects.toThrow('pipeline/register/INDEX.md')
 
+  expect(await loadHeads(ports, PROJECT)).toEqual([])
+})
+
+test('addItem whose git add fails puts the files back and runs no git reset', async () => {
+  const world = changedRegister()
+  world.script([...GIT, 'add'], LOCKED)
+  let isReset = false
+  world.script([...GIT, 'reset'], () => {
+    isReset = true
+    return { exitCode: 0, stdout: '', stderr: '' }
+  })
+  const ports = world.ports()
+
+  await expect(addItem(ports, PROJECT, CALL, IDEA, null)).rejects.toThrow('git add in /product failed')
+
+  expect(isReset).toBe(false)
   expect(await loadHeads(ports, PROJECT)).toEqual([])
 })
 
