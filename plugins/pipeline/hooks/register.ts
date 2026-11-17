@@ -51,9 +51,10 @@ function portsOf($: EngineInterface): Ports {
   return {
     clock: {
       now: () => $.clock.now(),
-      // A wait on $.clock counts against the ten seconds of a hook, and a wait on a process does not.
+      // A wait on $.clock counts against the ten seconds of a hook, and a wait on a process does not. The engine kills
+      // a process after 30 seconds unless timeoutMs says otherwise, and takes ten minutes at most.
       sleep: async ms => {
-        const slept = await $.process.run(['sleep', String(ms / 1000)])
+        const slept = await $.process.run(['sleep', String(ms / 1000)], { timeoutMs: Math.min(ms + 5_000, 600_000) })
         if (slept.exitCode !== 0) throw new Error(`sleep ${ms / 1000} failed: ${slept.stderr.trim()}`)
       },
     },
