@@ -5,24 +5,15 @@ import { Refusal } from '../hooks/core/refusal'
 import { apply, propose } from '../hooks/core/staffing'
 import type { Profile, State } from '../hooks/core/types'
 import { World } from './support/fakes'
+import { PROFILE as BASE } from './support/profile'
 
 // The reviewer of the class design is the one Fable-type model, so the use of a task is one review and half a
 // rereview: 100,000 + 0.5 x 100,000 = 150,000.
 const PROFILE: Profile = {
-  project: 'shop',
-  lanes: { first: 12 },
-  code: [],
-  gates: { full: 'make gate' },
-  landing: { merge: 'ff-only', push: 'ask' },
-  seats: { route: 'primary', effort: 'max' },
+  ...BASE,
   staffing: {
-    floor: 'opus',
-    roles: { author: 'opus', implementer: 'opus', reader: 'opus', reviewer: 'opus' },
+    ...BASE.staffing,
     classes: { design: { reviewer: 'fable' } },
-    purposes: {},
-    escalation: 'opus',
-    fable_models: ['claude-fable-*'],
-    fable_limit: 0,
     estimates: { author: 900_000, implementer: 300_000, reviewer: 100_000, fix_rate: 0.5 },
   },
 }

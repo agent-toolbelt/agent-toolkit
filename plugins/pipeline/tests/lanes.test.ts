@@ -5,6 +5,7 @@ import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import type { Profile } from '../hooks/core/types'
 import { World } from './support/fakes'
+import { PROFILE } from './support/profile'
 
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const STAGES = 'stages:\n  - {id: a, skill: s}\n  - {id: b, skill: s, skip: [hotfix]}\n  - {id: c, skill: s}\n'
@@ -25,24 +26,7 @@ test('openLane numbers the first lane by lanes.first and the next one after the 
   checkout(world, '/work/shop-api/.claude/worktrees/batch-15-api')
   checkout(world, '/work/shop-api/.claude/worktrees/batch-15-web')
   const ports = world.ports()
-  await initProject(ports, CALL, {
-    product: '/product',
-    first_lane: 12,
-    code: [{ name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: [] }],
-    gates: { full: 'make gate' },
-    landing: { merge: 'ff-only', push: 'ask' },
-    seats: { route: 'primary', effort: 'max' },
-    staffing: {
-      floor: 'opus',
-      roles: { author: 'opus', implementer: 'opus', reader: 'opus', reviewer: 'opus' },
-      classes: {},
-      purposes: {},
-      escalation: 'opus',
-      fable_models: [],
-      fable_limit: 0,
-      estimates: { author: 1, implementer: 1, reviewer: 1, fix_rate: 0 },
-    },
-  })
+  await initProject(ports, CALL, { ...PROFILE, product: '/product', first_lane: 12, code: CODE })
   const project = await findProject(ports, '/product')
 
   await openLane(ports, project, CALL, {

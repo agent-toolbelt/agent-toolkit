@@ -5,6 +5,7 @@ import { addItem, indexOf, loadHeads, putItem, setItem } from '../hooks/core/reg
 import { TOOLS } from '../hooks/core/tools'
 import type { Profile } from '../hooks/core/types'
 import { World } from './support/fakes'
+import { PROFILE } from './support/profile'
 
 const PROJECT: Project = {
   product: '/product',
@@ -132,23 +133,7 @@ test('register_add of the main loop records the lane that its session is bound t
   world.folder('/product/.git')
   world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
   const ports = world.ports()
-  await initProject(ports, CALL, {
-    product: '/product',
-    code: [],
-    gates: { full: 'make gate' },
-    landing: { merge: 'ff-only', push: 'ask' },
-    seats: { route: 'primary', effort: 'max' },
-    staffing: {
-      floor: 'opus',
-      roles: { author: 'opus', implementer: 'opus', reader: 'opus', reviewer: 'opus' },
-      classes: {},
-      purposes: {},
-      escalation: 'opus',
-      fable_models: [],
-      fable_limit: 0,
-      estimates: { author: 1, implementer: 1, reviewer: 1, fix_rate: 0 },
-    },
-  })
+  await initProject(ports, CALL, { ...PROFILE, product: '/product' })
   await bind(ports, CALL, { lane: 12 })
 
   await TOOLS.find(tool => tool.name === 'register_add')?.run(ports, CALL, {

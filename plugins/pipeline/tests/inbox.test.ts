@@ -4,6 +4,7 @@ import { moveStage } from '../hooks/core/lanes'
 import { bind, findProject, initProject } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
 import { World } from './support/fakes'
+import { PROFILE } from './support/profile'
 
 const RECEIVER = { sessionId: 'session-1', cwd: '/product' }
 const SENDER = { sessionId: 'session-2', cwd: '/product' }
@@ -19,23 +20,7 @@ test('inbox_send leaves the journal of the receiving lane to that lane, which re
   world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: a\n')
   world.put(JOURNAL, '- {at: 2026-11-16T09:00Z, event: open}\n')
   const ports = world.ports()
-  await initProject(ports, RECEIVER, {
-    product: '/product',
-    code: [],
-    gates: { full: 'make gate' },
-    landing: { merge: 'ff-only', push: 'ask' },
-    seats: { route: 'primary', effort: 'max' },
-    staffing: {
-      floor: 'opus',
-      roles: { author: 'opus', implementer: 'opus', reader: 'opus', reviewer: 'opus' },
-      classes: {},
-      purposes: {},
-      escalation: 'opus',
-      fable_models: [],
-      fable_limit: 0,
-      estimates: { author: 1, implementer: 1, reviewer: 1, fix_rate: 0 },
-    },
-  })
+  await initProject(ports, RECEIVER, { ...PROFILE, product: '/product' })
   const project = await findProject(ports, '/product')
   await bind(ports, SENDER, { lane: 11 })
 

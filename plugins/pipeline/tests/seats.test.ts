@@ -1,29 +1,17 @@
 import { expect, test } from 'claude-code/testing'
 import { Refusal } from '../hooks/core/refusal'
 import { seatCommands } from '../hooks/core/seats'
-import { parse } from '../hooks/core/yaml'
+import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { PROFILE as BASE } from './support/profile'
 
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const POINT_1 = `${LANE}/reviews/point-1`
 const WORKTREE = '/work/shop-api/.claude/worktrees/batch-15-api'
-const PROFILE = `project: shop
-lanes: {first: 12}
-code: [{name: api, path: /work/shop-api, branch: main, sources: [src], chunks: []}]
-gates: {full: make gate}
-landing: {merge: ff-only, push: ask}
-seats: {route: primary, effort: xhigh}
-staffing:
-  floor: opus
-  roles: {author: opus, implementer: opus, reader: opus, reviewer: opus}
-  classes: {}
-  purposes: {}
-  escalation: opus
-  fable_models: []
-  fable_limit: 0
-  estimates: {author: 1, implementer: 1, reviewer: 1, fix_rate: 0}
-`
+// The effort xhigh reaches each command of a seat.
+const CODE = [{ name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: [] }]
+const PROFILE = print({ ...BASE, code: CODE, seats: { route: 'primary', effort: 'xhigh' } })
 
 /** Lane 012 with its spec and plan, whose worktree answers `status` to the git status of the copies. */
 async function laneAtPointOne(status: string): Promise<World> {

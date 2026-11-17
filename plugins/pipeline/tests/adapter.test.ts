@@ -1,29 +1,11 @@
 import type { AgentSpawnInput, On, TurnCompleteInput } from 'claude-code'
 import { expect, mock, type Plugin, test } from 'claude-code/testing'
-import type { Profile, State } from '../hooks/core/types'
+import type { State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { beneath } from './support/engine'
 import { World } from './support/fakes'
+import { PROFILE } from './support/profile'
 
-// Each role runs on opus.
-const PROFILE: Profile = {
-  project: 'shop',
-  lanes: { first: 12 },
-  code: [],
-  gates: { full: 'make gate' },
-  landing: { merge: 'ff-only', push: 'ask' },
-  seats: { route: 'primary', effort: 'max' },
-  staffing: {
-    floor: 'opus',
-    roles: { author: 'opus', implementer: 'opus', reader: 'opus', reviewer: 'opus' },
-    classes: {},
-    purposes: {},
-    escalation: 'opus',
-    fable_models: ['claude-fable-*'],
-    fable_limit: 0,
-    estimates: { author: 1, implementer: 1, reviewer: 1, fix_rate: 0 },
-  },
-}
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const STATE = `${LANE}/ledger/state.yaml`
 const PREP = '/product/pipeline/preps/batch-15'

@@ -3,25 +3,9 @@ import type { Profile } from '../hooks/core/types'
 import { recordTurn } from '../hooks/core/usage'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { PROFILE as BASE } from './support/profile'
 
-const PROFILE: Profile = {
-  project: 'shop',
-  lanes: { first: 12 },
-  code: [],
-  gates: { full: 'make gate' },
-  landing: { merge: 'ff-only', push: 'ask' },
-  seats: { route: 'primary', effort: 'max' },
-  staffing: {
-    floor: 'opus',
-    roles: { author: 'opus', implementer: 'opus', reader: 'opus', reviewer: 'opus' },
-    classes: {},
-    purposes: {},
-    escalation: 'opus',
-    fable_models: ['claude-fable-*'],
-    fable_limit: 2000000,
-    estimates: { author: 1, implementer: 1, reviewer: 1, fix_rate: 0 },
-  },
-}
+const PROFILE: Profile = { ...BASE, staffing: { ...BASE.staffing, fable_limit: 2000000 } }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 
 /** Lane 012 of a project, whose implement run of task 7 runs as the agent a1, staffed on opus. */

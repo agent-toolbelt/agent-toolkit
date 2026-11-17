@@ -11,26 +11,10 @@ import { apply, propose } from '../hooks/core/staffing'
 import type { PrepFile, Profile } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { PROFILE as BASE } from './support/profile'
 
-// Each role runs on opus, and the third fix round on a Fable-type model.
-const PROFILE: Profile = {
-  project: 'shop',
-  lanes: { first: 12 },
-  code: [],
-  gates: { full: 'make gate' },
-  landing: { merge: 'ff-only', push: 'ask' },
-  seats: { route: 'primary', effort: 'max' },
-  staffing: {
-    floor: 'opus',
-    roles: { author: 'opus', implementer: 'opus', reader: 'opus', reviewer: 'opus' },
-    classes: {},
-    purposes: {},
-    escalation: 'claude-fable-5-2',
-    fable_models: ['claude-fable-*'],
-    fable_limit: 0,
-    estimates: { author: 1, implementer: 1, reviewer: 1, fix_rate: 0 },
-  },
-}
+// The third fix round runs on a Fable-type model.
+const PROFILE: Profile = { ...BASE, staffing: { ...BASE.staffing, escalation: 'claude-fable-5-2' } }
 const PROJECT: Project = { product: '/product', root: '/product/pipeline', gitDir: '/product/.git', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
