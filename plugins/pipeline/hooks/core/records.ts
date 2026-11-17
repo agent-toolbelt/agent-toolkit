@@ -30,8 +30,11 @@ export async function writeYaml(ports: Ports, path: string, value: unknown): Pro
 }
 
 export async function appendLine(ports: Ports, path: string, mapping: Record<string, unknown>): Promise<void> {
-  const text = (await readText(ports, path)) ?? ''
-  const head = text === '' || text.endsWith('\n') ? text : `${text}\n`
+  let head = (await readText(ports, path)) ?? ''
+  const list = parse(head)
+  // An empty list prints in the flow form `[]`, which a block entry cannot follow, so the entry takes its place.
+  if (Array.isArray(list) && list.length === 0) head = ''
+  else if (head !== '' && !head.endsWith('\n')) head += '\n'
   await writeText(ports, path, `${head}- ${printLine(mapping)}\n`)
 }
 
