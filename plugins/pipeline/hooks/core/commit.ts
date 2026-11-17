@@ -14,7 +14,8 @@ export async function gitDirOf(ports: Ports, path: string): Promise<string | und
 // A literal pathspec keeps a path such as `:/` or `lanes/01*` from matching files beyond the path itself.
 async function git(ports: Ports, repo: string, args: readonly string[]): Promise<string> {
   const ran = await ports.host.run(['git', '-C', repo, '--literal-pathspecs', ...args])
-  if (ran.exitCode !== 0) throw new Error(`git ${args[0]} in ${repo} failed: ${ran.stderr.trim()}`)
+  // git commit writes "nothing to commit" to stdout.
+  if (ran.exitCode !== 0) throw new Error(`git ${args[0]} in ${repo} failed: ${ran.stderr.trim() || ran.stdout.trim()}`)
   return ran.stdout
 }
 
