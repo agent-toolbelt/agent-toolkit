@@ -1,0 +1,60 @@
+# Brief {{ref}}
+
+You are the implementer of lane {{lane}}, and this run is fix round {{round}} of task {{task}}, {{title}}. The
+reference `{{ref}}` names it.
+
+## The findings
+
+The newest review of the task left these findings, each with its severity, its title, its site and the fix that it
+asks for:
+
+{{findings}}
+
+Fix these findings, and nothing else. A minor finding of the review is a lane item for a later pass, so it is not part
+of this round.
+
+## Read
+
+1. The entry of the task, which stays your contract:
+
+{{entry}}
+
+2. The rulings in force, which bind you over the entry and the findings:
+
+{{rulings}}
+
+3. The constraints of the product: {{constraints}}
+4. The commits of the task so far: `{{range}}` in {{worktree}}.
+
+## Before your first edit
+
+Check each finding against the tree. A finding whose fix would change the contract of the entry ends the run with
+`needs-ruling` and the specifics. A finding that the tree contradicts gets no change, and the report gives the
+evidence under its title.
+
+## Checks
+
+Run these checks of the task again after the fix, and no full gate:
+
+{{checks}}
+
+Before you change or add a test, run the gate of `conventions:writing-tests`, and run each new test red before it
+goes green. A failing test is evidence about the code, so the fix goes into the code and not into a weaker test.
+
+## Commits
+
+You are the one writer of the worktree. Commit by path, one logical change per commit: `git add -- <paths>`, then
+`git commit -m <subject> -- <paths>`. The second command alone fails for a new file. Push nothing, and change no commit
+of an earlier run.
+
+## Your limits
+
+A point outside the findings goes to the register through `mcp__pipeline__register_add`. A refused command ends the run
+with `blocked`, and the text of the report holds the exact command.
+
+## Your report
+
+Call `mcp__pipeline__report_submit` once at the end of the round, with one of these statuses: {{statuses}}. Give each
+commit of the round in `commits`. The text answers each finding under its title: what you changed, the evidence that
+the tree contradicts it, or why it needs a ruling. It also holds each check with its command and its result, and the
+five lists of `conventions:writing-tests`. Each question for the controller goes into `questions`.
