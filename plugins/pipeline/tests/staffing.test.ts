@@ -4,6 +4,7 @@ import type { Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
 import { apply, fableEstimate, propose } from '../hooks/core/staffing'
 import type { Profile, State } from '../hooks/core/types'
+import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { PROFILE as BASE } from './support/profile'
 
@@ -123,6 +124,20 @@ test('staffing_apply drops plan_checked for another option or deviation and keep
   expect(await checkedAfter('{state: applied, option: recommended}', 'fable-on-7')).toBeUndefined()
   const other = '{state: applied, option: fable-on-7, tasks: {7: {reviewer: fable}}}'
   expect(await checkedAfter(other, 'fable-on-7')).toBeUndefined()
+})
+
+// The key tells the controller to run plan_check again, which the drop of plan_checked alone would leave unsaid.
+test('a staffing write names plan_check in its answer when it takes the pass back and not when it keeps it', async () => {
+  const checked = 'stage: tasks\ntasks: {}\nplan_checked: true\nstaffing: {state: applied, option: recommended}\n'
+  const project = projectWith(2_000_000, 100_000)
+  const ports = (): ReturnType<World['ports']> => worldWithPlan([RECOMMENDED, FABLE_ON_7], checked).ports()
+  const keysOf = (answer: string): string[] => Object.keys(parse(answer) as Record<string, unknown>)
+
+  expect(keysOf(await apply(ports(), project, CALL, { lane: 14, option: 'fable-on-7' }))).toContain('plan_check')
+  expect(keysOf(await apply(ports(), project, CALL, { lane: 14, option: 'recommended' }))).not.toContain('plan_check')
+  const other = checked.replace('option: recommended', 'option: fable-on-7, tasks: {7: {implementer: fable}}')
+  const proposed = await propose(worldWithPlan([RECOMMENDED, FABLE_ON_7], other).ports(), project, CALL, { lane: 14 })
+  expect(keysOf(proposed)).toContain('plan_check')
 })
 
 test('staffing_propose refuses an option on a model below the floor or of no known family', async () => {
