@@ -10,14 +10,20 @@ const CALL = { sessionId: 'session-1', cwd: '/product' }
 const STAGES = 'stages:\n  - {id: a, skill: s}\n  - {id: b, skill: s, skip: [hotfix]}\n  - {id: c, skill: s}\n'
 const API_GIT_DIR = { exitCode: 0, stdout: '/work/shop-api/.git\n', stderr: '' }
 
+/** Scripts `path` as a folder of a worktree of shop-api whose checkout has its top at `top`. */
+function checkout(world: World, path: string, top = path): void {
+  world.script(['git', '-C', path, 'rev-parse'], API_GIT_DIR)
+  world.script(['git', '-C', path, 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: `${top}\n`, stderr: '' })
+}
+
 test('openLane numbers the first lane by lanes.first and the next one after the folder of lane 012', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')
   world.put('/plugin/kit/stages.yaml', STAGES)
   world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
   world.script(['git', '-C', '/work/shop-api', 'rev-parse'], API_GIT_DIR)
-  world.script(['git', '-C', '/work/shop-api/.claude/worktrees/batch-15-api', 'rev-parse'], API_GIT_DIR)
-  world.script(['git', '-C', '/work/shop-api/.claude/worktrees/batch-15-web', 'rev-parse'], API_GIT_DIR)
+  checkout(world, '/work/shop-api/.claude/worktrees/batch-15-api')
+  checkout(world, '/work/shop-api/.claude/worktrees/batch-15-web')
   const ports = world.ports()
   await initProject(ports, CALL, {
     product: '/product',
@@ -77,10 +83,23 @@ async function laneWorld(stages: string): Promise<World> {
   world.put('/plugin/kit/stages.yaml', stages)
   world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
   world.script(['git', '-C', '/work/shop-api', 'rev-parse'], API_GIT_DIR)
-  world.script(['git', '-C', WORKTREE, 'rev-parse'], API_GIT_DIR)
+  checkout(world, WORKTREE)
   await world.ports().store.set('projects', { '/product/.git': '/product' })
   return world
 }
+
+test('openLane refuses a folder below the top of the worktree and opens the lane at the top', async () => {
+  const world = await laneWorld(STAGES)
+  checkout(world, `${WORKTREE}/src`, WORKTREE)
+  const ports = world.ports()
+
+  await expect(openLane(ports, LANE_PROJECT, CALL, { ...LANE, worktree: `${WORKTREE}/src` })).rejects.toBeInstanceOf(
+    Refusal,
+  )
+  await openLane(ports, LANE_PROJECT, CALL, LANE)
+
+  expect(await ports.files.list('/product/pipeline/lanes')).toEqual(['012-batch-15-api'])
+})
 
 test('openLane starts a hotfix lane at the first stage of the kit that hotfix lanes do not skip', async () => {
   const world = await laneWorld('stages:\n  - {id: a, skill: s, skip: [hotfix]}\n  - {id: b, skill: s}\n')

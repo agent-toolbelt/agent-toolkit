@@ -145,6 +145,11 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
       `Call again with a worktree of ${code.path}.`,
     )
   }
+  // A lane whose worktree lies below the top of its checkout fails review point 1.
+  const top = (await ports.host.run(['git', '-C', worktree, 'rev-parse', '--show-toplevel'])).stdout.trim()
+  if (top !== worktree) {
+    throw new Refusal(`The path ${worktree} is not the top ${top} of its checkout.`, `Call again with ${top}.`)
+  }
   const base = textOf(input, 'base') ?? (await mergeBase(ports, worktree, code.branch))
   const stages = stagesOf(await loadStages(ports), kind)
   const first = stages[0]
