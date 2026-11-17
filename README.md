@@ -107,8 +107,8 @@ The owner cuts over all sessions at once, in these steps:
    bundled file holds no such line.
 4. Remove the copies in `~/.claude` that the plugins now hold. Nine of the ten skill folders of the list below and the
    seat runner differ from their versions in the plugins, so a session that loads a copy reads the older text. The other
-   two copies, `asd-ste100.md` and `showing-plannotator-reviews`, equal their versions in the plugins and fall behind at
-   the next change of a plugin.
+   two copies, `~/.claude/output-styles/asd-ste100.md` and `~/.claude/skills/showing-plannotator-reviews/`, equal their
+   versions in the plugins and fall behind at the next change of a plugin.
 
 ```
 ~/.claude/output-styles/asd-ste100.md
