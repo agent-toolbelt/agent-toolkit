@@ -1,5 +1,4 @@
-import { commitPaths, gitDirOf } from './commit'
-import { withLock } from './lock'
+import { gitDirOf, writeAndCommit } from './commit'
 import { checkProfile } from './models'
 import type { Call, Input, Ports } from './ports'
 import { readYaml, stamp, writeText, writeYaml } from './records'
@@ -71,7 +70,7 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
     )
   }
 
-  return withLock(ports, gitDir, async () => {
+  const { gitDirs, index } = await writeAndCommit(ports, gitDir, product, async ports => {
     const earlier = (await readYaml(ports, `${product}/${PROFILE}`)) as { lanes?: { first?: unknown } } | null
     const kept = earlier?.lanes?.first
     const profile = checkProfile({
@@ -104,16 +103,14 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
     await writeText(ports, `${product}/${IGNORE}`, 'scratch/\n')
     // From the items on disk, so a later call keeps the open items of a register that holds some.
     const index = await writeIndex(ports, { product, root: `${product}/pipeline`, gitDir, profile })
-    // The constraints file is committed also when this call kept it, since a stub whose commit failed in an earlier
-    // call is still uncommitted.
     const paths = [PROFILE, CONSTRAINTS, IGNORE, index]
-    await commitPaths(ports, product, paths, 'Set up the pipeline records')
-
-    const projects = await projectsOf(ports)
-    for (const dir of gitDirs) projects[dir] = product
-    await ports.store.set(PROJECTS, projects)
-    return print({ paths: paths.map(path => `${product}/${path}`) })
+    return { paths, subject: 'Set up the pipeline records', answer: { gitDirs, index } }
   })
+
+  const projects = await projectsOf(ports)
+  for (const dir of gitDirs) projects[dir] = product
+  await ports.store.set(PROJECTS, projects)
+  return print({ paths: [PROFILE, CONSTRAINTS, IGNORE, index].map(path => `${product}/${path}`) })
 }
 
 export async function bind(ports: Ports, call: Call, scope: { lane: number } | { prep: string }): Promise<void> {

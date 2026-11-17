@@ -1,6 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 import { checkProfile } from '../hooks/core/models'
+import { initProject } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
+import { World } from './support/fakes'
 
 const PROFILE = {
   project: 'shop',
@@ -33,4 +35,32 @@ test('checkProfile refuses a reviewer on claude-sonnet-5 under the floor opus an
 
 test('checkProfile refuses a floor of no known family', () => {
   expect(() => checkProfile({ ...PROFILE, staffing: { ...PROFILE.staffing, floor: 'gpt-6' } })).toThrow(Refusal)
+})
+
+const CALL = { sessionId: 'session-1', cwd: '/product' }
+const INIT = { ...PROFILE, product: '/product', code: [] }
+const GIT = ['git', '-C', '/product', '--literal-pathspecs']
+
+function productWorld(): World {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  world.script([...GIT, 'status'], { exitCode: 0, stdout: 'A  pipeline/project.yaml\n', stderr: '' })
+  return world
+}
+
+test('initProject leaves none of its files behind when its commit fails', async () => {
+  const world = productWorld()
+  world.script([...GIT, 'commit'], { exitCode: 1, stdout: '', stderr: 'error: gpg failed to sign the data\n' })
+  const ports = world.ports()
+
+  await expect(initProject(ports, CALL, INIT)).rejects.toThrow('gpg failed to sign the data')
+
+  const paths = ['project.yaml', 'constraints.md', '.gitignore', 'register/INDEX.md']
+  expect(await Promise.all(paths.map(path => ports.files.exists(`/product/pipeline/${path}`)))).toEqual([
+    false,
+    false,
+    false,
+    false,
+  ])
 })
