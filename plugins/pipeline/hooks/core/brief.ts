@@ -148,7 +148,10 @@ async function itemsOf(ports: Ports, lane: LaneRef): Promise<string> {
 }
 
 async function findingsOf(ports: Ports, lane: LaneRef, task: number): Promise<string> {
-  const findings = (await newestReview(ports, lane, task))?.findings
-  const blocking = (Array.isArray(findings) ? findings : []).filter(isBlocking)
+  const findings = (await newestReview(ports, lane, task))?.findings ?? []
+  if (!Array.isArray(findings)) {
+    throw new Error(`The newest review of task ${task} of lane ${numberText(lane.number)} holds no list of findings.`)
+  }
+  const blocking = findings.filter(isBlocking)
   return listOf(blocking.map(finding => `${finding.severity}: ${finding.title} (${finding.site}). Fix: ${finding.fix}`))
 }

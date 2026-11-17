@@ -69,8 +69,11 @@ export async function journal(ports: Ports, lane: LaneRef, entry: Record<string,
 }
 
 export async function readLaneItems(ports: Ports, lane: LaneRef): Promise<LaneItem[]> {
-  const items = await readYaml(ports, `${lane.folder}/${ITEMS}`)
-  return Array.isArray(items) ? (items as LaneItem[]) : []
+  const path = `${lane.folder}/${ITEMS}`
+  const items = await readYaml(ports, path)
+  if (items === undefined || items === null) return []
+  if (!Array.isArray(items)) throw new Error(`The file ${path} holds no list of lane items.`)
+  return items as LaneItem[]
 }
 
 // One flow mapping per line, as in the journal, so that the change of one item is one changed line of the diff.

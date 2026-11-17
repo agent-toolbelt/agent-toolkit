@@ -67,6 +67,38 @@ test('the brief of task 7 carries its ruling in force and neither a revised ruli
   expect(brief).not.toContain('Keep the CSV export')
 })
 
+/** The text of the brief that a dispatch of lane 012 with `input` writes. */
+async function briefOf(world: World, input: Record<string, unknown>): Promise<string | undefined> {
+  const { ref } = await dispatchIn(world, input)
+  const state = await readState(world.ports(), await laneOf(world.ports(), PROJECT, 12))
+  return world.files.read(state.dispatches[String(ref)]?.brief ?? '')
+}
+
+// A mapping where the list belongs stands for a hand edit gone wrong, which a brief must not read as no entries.
+test('a brief faults on lane items that hold no list and carries the open items of a list', async () => {
+  const world = await laneAt('stage: tasks\nplan_checked: true\ntasks: {}\n')
+  world.put('/plugin/kit/brief-implementer.md', '{{items}}\n')
+  world.put(`${LANE}/ledger/open-items.yaml`, 'id: L-001\n')
+
+  await expect(dispatchIn(world, { purpose: 'minor-pass' })).rejects.toThrow('holds no list')
+  world.put(
+    `${LANE}/ledger/open-items.yaml`,
+    '- {id: L-001, source: review, title: Name the sort key, site: orders::sort_key, state: open}\n',
+  )
+  expect(await briefOf(world, { purpose: 'minor-pass' })).toContain('L-001: Name the sort key (orders::sort_key)')
+})
+
+test('a fix brief faults on a newest review whose findings hold no list and carries the findings of a list', async () => {
+  const world = await laneAt(AFTER_ROUND_1)
+  world.put('/plugin/kit/brief-fix.md', '{{findings}}\n')
+  const finding = '{severity: critical, title: The sort is unstable, site: orders::sort_key, fix: Add the id}'
+  world.put(`${LANE}/tasks/07/review.md`, `---\nfindings: ${finding}\n---\n`)
+
+  await expect(dispatchIn(world, { purpose: 'fix', task: 7 })).rejects.toThrow('holds no list')
+  world.put(`${LANE}/tasks/07/review.md`, `---\nfindings: [${finding}]\n---\n`)
+  expect(await briefOf(world, { purpose: 'fix', task: 7 })).toContain('critical: The sort is unstable (orders::sort_key)')
+})
+
 test('fill refuses a template slot with no value by its name and fills a template whose slots all have one', () => {
   expect(() => fill('{{entry}} {{round}}', { entry: 'x' })).toThrow(Refusal)
   expect(() => fill('{{entry}} {{round}}', { entry: 'x' })).toThrow('{{round}}')
