@@ -10,6 +10,7 @@ import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
 import { REPORT_STATUSES } from './reportform'
 import { ITEM_STATES, SEVERITIES, setLaneItem, submitReport } from './reports'
 import { addRuling, RULERS } from './rulings'
+import { EFFORTS, POINTS, ROUTES, SEAT_CHOICES, seatCommands } from './seats'
 import { runOf } from './spawn'
 import { apply, propose } from './staffing'
 import { statusText } from './status'
@@ -493,6 +494,53 @@ export const TOOLS: ToolDef[] = [
     },
     isForRoleAgents: false,
     run: inProject(addRuling),
+  },
+  {
+    name: 'seat_commands',
+    description:
+      'Answers the commands of the review seats, one per line, each a bare Bash command with the absolute path of ' +
+      'make-seat-blocks.sh or run-seat.sh in seats/ of the plugin, and starts no seat. With lane and point 2: the ' +
+      "blocks of the branch diff of the lane's worktree against its base into reviews/point-2/ of the lane, and one " +
+      'run per seat with its report there. With lane and point 1: copies spec.md and plan.md of the lane into ' +
+      'pipeline-review/ of its worktree, refuses when git status does not show both copies as untracked, since a ' +
+      'seat would then review a diff without them, writes the blocks of the working tree diff into reviews/point-1/ ' +
+      'and answers the runs alone. The move of the lane out of review-point-1 removes the copies. With repo, base ' +
+      'and head: the commands of point 2 for that range, in pipeline/scratch/reviews/<time>/ of the project or in a ' +
+      'folder of mktemp -d with no project, and with head working-tree it writes the blocks of the working tree ' +
+      'diff itself. The route and the effort come from seats of the profile, or primary and max with no project. ' +
+      'It makes no commit, and the next commit of the lane takes its files along.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: { type: 'integer', description: 'The number of the lane. Give lane and point, or repo, base and head.' },
+        point: {
+          type: 'integer',
+          enum: [...POINTS],
+          description: "The review point: 1 over the lane's spec and plan, 2 over its branch diff against its base.",
+        },
+        repo: { type: 'string', description: 'The absolute path of the checkout to review.' },
+        base: { type: 'string', description: 'The base ref of the branch diff.' },
+        head: {
+          type: 'string',
+          description:
+            'The head of the range, or working-tree for the staged, unstaged and untracked changes against HEAD, ' +
+            'for which base is not read.',
+        },
+        seats: { type: 'string', enum: [...SEAT_CHOICES], description: 'The seats to run. Without it both.' },
+        effort: { type: 'string', enum: [...EFFORTS] },
+        route: {
+          type: 'string',
+          enum: [...ROUTES],
+          description: 'fallback for a seat whose run on primary failed on the usage limit.',
+        },
+        focus: {
+          type: 'string',
+          description: 'What the adversarial seat attacks, as the Focus line of its block. Without it Focus: none.',
+        },
+      },
+    },
+    isForRoleAgents: false,
+    run: seatCommands,
   },
   {
     name: 'staffing_apply',
