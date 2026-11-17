@@ -192,6 +192,9 @@ export async function stepAfterCheck(
 ): Promise<string> {
   const label = `lane ${numberText(lane.number)}`
   const { name } = check
+  if (check.result === 'pass' && check.kind === 'seat') {
+    return `Wait for the other seat of the review point, then go on as the skill of the stage ${stage} orders.`
+  }
   if (check.result === 'pass') {
     const ids = stagesOf(await loadStages(ports), lane.file.kind).map(entry => entry.id)
     const at = ids.indexOf(stage)

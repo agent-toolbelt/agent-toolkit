@@ -47,6 +47,20 @@ test('status of a1 takes no inbox note and binds no session, and status of the m
   expect(await world.store.get('session/session-1')).toMatchObject({ product: '/product', lane: 12 })
 })
 
+// The lane goes on once both seats of a review point passed and their findings are folded, so one seat moves no stage.
+test('check_record after a pass of a seat answers no stage move, and after a pass of a gate the move to landing', async () => {
+  const world = await laneAtTasks()
+  world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: tasks, skill: a}\n  - {id: landing, skill: b}\n')
+  const ports = world.ports()
+  const nextAfter = async (kind: string): Promise<string> => {
+    const check = { lane: 12, kind, name: 'regular', result: 'pass' }
+    return (parse(await recordCheck(ports, PROJECT, CALL, check)) as { next: string }).next
+  }
+
+  expect(await nextAfter('seat')).not.toContain('lane_stage')
+  expect(await nextAfter('gate')).toContain('landing with lane_stage')
+})
+
 // A session that takes the lane up again saw no answer of check_record, and a seat whose one run failed goes once more
 // through the fallback route.
 test('status answers the next step that check_record gave for the failed run of the seat regular', async () => {
