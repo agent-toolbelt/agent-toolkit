@@ -218,8 +218,8 @@ id=${id%%-*}
 journal=$lane/ledger/journal.yaml
 state=$lane/ledger/state.yaml
 
-# The answer of the first call of the main loop to the tool $1 whose input passes the jq filter $2, or with a third
-# argument all the answers of such calls in their order.
+# The answer of the first call of the main loop to the tool $1 whose input passes the jq filter $2, or with true as $3
+# the answers of each such call in their order.
 answer_of() {
   jq -rs --arg name "$1" --argjson all "${3:-false}" "
     def text: if type == \"string\" then . else map(select(.type == \"text\") | .text) | join(\"\n\") end;
