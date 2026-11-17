@@ -231,6 +231,16 @@ test('a turn of the agent a1 counts under the role of its dispatch and not under
   expect(state.usage).toEqual({ implementer: { runs: 1, in: 4, cache_write: 23_865, cache_read: 37_679, out: 563 } })
 })
 
+// With no world beneath, each call of the plugin on $ fails.
+test('a start of an agent type of another plugin passes when the hook cannot read its session', async ($, on) => {
+  on('agent.spawn', () => ({ model: 'claude-opus-5-5', agentId: 'g1' }))
+  on('session.id', () => ({ deny: 'The session is gone.' }))
+
+  const answer = await $.agent.spawn({ ...IMPLEMENT, subagentType: 'general-purpose', prompt: 'Find the order list.' })
+
+  expect(answer).toEqual({ model: 'claude-opus-5-5', agentId: 'g1' })
+})
+
 test('a role agent is denied lane_close and answered by status', async ($, on) => {
   const world = await laneWith('applied')
   beneath(on, world)

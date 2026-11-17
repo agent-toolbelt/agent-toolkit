@@ -16,6 +16,11 @@ const PREFIX = 'pipeline:'
 const RUN = 'run/'
 const PROMPT = /^Dispatch ([^\s/]+\/[^\s/]+\/[^\s/]+\/\d+)/
 
+/** Whether an agent type is one of this plugin, which the spawn hook holds to a dispatch. */
+export function isPipelineAgent(subagentType: string | undefined): subagentType is string {
+  return subagentType !== undefined && subagentType.startsWith(PREFIX)
+}
+
 export async function runOf(ports: Ports, agentId: string): Promise<Run | undefined> {
   const run = (await ports.store.get(`${RUN}${agentId}`)) as Partial<Run> | null | undefined
   return typeof run?.product === 'string' && typeof run.ref === 'string'
@@ -41,7 +46,7 @@ export async function decideSpawn(
   call: Call,
   e: { subagentType?: string; prompt: string; resumeAgentId?: string },
 ): Promise<SpawnDecision> {
-  if (e.subagentType === undefined || !e.subagentType.startsWith(PREFIX)) return { pass: true }
+  if (!isPipelineAgent(e.subagentType)) return { pass: true }
   try {
     return await decide(ports, call, e.subagentType.slice(PREFIX.length), e.prompt, e.resumeAgentId)
   } catch (error) {

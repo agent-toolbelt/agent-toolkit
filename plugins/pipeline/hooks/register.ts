@@ -13,7 +13,7 @@ import type { Call, Input, Ports } from './core/ports'
 import { findProject } from './core/project'
 import { Refusal } from './core/refusal'
 import { faultOf } from './core/schema'
-import { decideSpawn, recordSpawn } from './core/spawn'
+import { decideSpawn, isPipelineAgent, recordSpawn } from './core/spawn'
 import { statusLine } from './core/status'
 import { TOOLS, type ToolDef } from './core/tools'
 import { recordTurn, type Turn } from './core/usage'
@@ -206,6 +206,8 @@ export const register: Register = on => {
   }
 
   on('agent.spawn', async ($, e, next) => {
+    // Before any other work, so that no fault of this plugin stands in the way of a start of another plugin's agent.
+    if (!isPipelineAgent(e.subagentType)) return next(e)
     const ports = portsOf($)
     const call = await callOf($)
     const decision = await decideSpawn(ports, call, {
@@ -231,7 +233,7 @@ export const register: Register = on => {
     }
     return started
   }).catch(($, e, next) =>
-    next.called
+    next.called || !isPipelineAgent(e.subagentType)
       ? next(e)
       : denial(
           `The pipeline could not check the start of ${e.subagentType} (${next.error.message ?? next.error.kind}).`,
