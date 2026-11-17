@@ -1,9 +1,13 @@
-import { type LaneRef, numberText } from './lanes'
-import type { Ports } from './ports'
+import { writeAndCommit } from './commit'
+import { journal, type LaneRef, laneOf, numberText, pathOf, readState, writeState } from './lanes'
+import { isFable, modelFor } from './models'
+import type { Call, Input, Ports } from './ports'
+import type { Project } from './project'
 import { readText } from './records'
 import { Refusal } from './refusal'
-import type { Role } from './types'
-import { parse } from './yaml'
+import { loadHeads } from './registry'
+import type { Profile, Role, State } from './types'
+import { parse, print } from './yaml'
 
 export type Deviations = Partial<Record<Role, string>>
 export type Option = { name: string; classes?: Record<string, Deviations>; tasks?: Record<number, Deviations> }
@@ -87,6 +91,93 @@ export async function planOf(ports: Ports, lane: LaneRef): Promise<Plan> {
     )
   }
   return readPlan(text)
+}
+
+export async function checkPlan(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  const lane = await laneOf(ports, project, input['lane'] as number)
+  const label = `lane ${numberText(lane.number)}`
+  const { profile } = project
+
+  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
+    const state = await readState(ports, lane)
+    const { staffing } = state
+    if (staffing?.state !== 'applied') {
+      throw new Refusal(
+        `The staffing of ${label} is ${staffing?.state ?? 'not proposed'}, and the detail of an entry follows the ` +
+          'applied staffing.',
+        "Call staffing_propose, and staffing_apply with the owner's words when the proposal waits, then call again.",
+      )
+    }
+    const option: Option = { name: staffing.option, classes: staffing.classes, tasks: staffing.tasks }
+    const plan = await planOf(ports, lane)
+    const known = new Set([...plan.entries.keys(), ...(plan.outline?.tasks.map(row => row.id) ?? [])])
+    const items = new Map((await loadHeads(ports, project)).map(head => [head.id, head.state]))
+    const blocks = [...plan.blocks.values()].sort((a, b) => a.task - b.task)
+
+    const faults = [...plan.faults]
+    for (const block of blocks) {
+      const at = `Task ${block.task}:`
+      for (const id of block.delivers) {
+        const held = items.get(id)
+        if (held === undefined) faults.push(`${at} the register holds no item ${id} of delivers.`)
+        else if (held !== 'open' && held !== 'assigned') faults.push(`${at} the item ${id} of delivers is ${held}.`)
+      }
+      for (const task of block.depends) {
+        if (!known.has(task)) faults.push(`${at} it depends on task ${task}, which the plan does not hold.`)
+      }
+      const model = implementerOf(profile, option, block)
+      const detail = isFable(model, profile) ? 'contract' : 'full'
+      if (block.detail !== detail) {
+        faults.push(`${at} the detail is ${block.detail}, and its implementer ${model} needs ${detail}.`)
+      }
+      for (const check of block.checks) {
+        if (check.trim() === profile.gates.full.trim()) faults.push(`${at} the check ${check} is the full gate.`)
+      }
+    }
+    if (faults.length > 0) {
+      const list = byTask(faults)
+        .map(fault => `- ${fault}`)
+        .join('\n')
+      throw new Refusal(
+        `The plan of ${label} does not pass its check:\n${list}`,
+        'Hand the faults to the author, then call plan_check again.',
+      )
+    }
+
+    const tasks: State['tasks'] = { ...state.tasks }
+    const titles = new Map(plan.outline?.tasks.map(row => [row.id, row.title]))
+    const added: number[] = []
+    const rows = blocks.map(block => {
+      const existing = tasks[block.task]
+      const task = existing ?? { state: 'open' as const, class: block.class, round: 0, commits: [] }
+      if (existing === undefined) {
+        tasks[block.task] = task
+        added.push(block.task)
+      }
+      return {
+        task: block.task,
+        title: titles.get(block.task) ?? '',
+        class: block.class,
+        detail: block.detail,
+        depends: block.depends,
+        implementer: implementerOf(profile, option, block),
+        state: task.state,
+      }
+    })
+    await writeState(ports, lane, { ...state, tasks, plan_checked: true })
+    await journal(ports, lane, { event: 'plan-check', added })
+    return { paths: [pathOf(lane)], subject: `Check the plan of ${label}`, answer: print({ tasks: rows }) }
+  })
+}
+
+function implementerOf(profile: Profile, option: Option, { task, class: taskClass }: TaskBlock): string {
+  return modelFor(profile, option, { role: 'implementer', purpose: 'implement', taskClass, task })
+}
+
+// The sort is stable, so the faults of one task keep the order of the plan, and the faults of no task come first.
+function byTask(faults: readonly string[]): string[] {
+  const task = (fault: string): number => Number(/^Task (\d+):/.exec(fault)?.[1] ?? -1)
+  return [...faults].sort((a, b) => task(a) - task(b))
 }
 
 // A heading or a fence line inside a fence is text of the fence, so the scan tracks the open fence.

@@ -71,6 +71,8 @@ export type Profile = {
 /** The keys of `ledger/state.yaml` of a lane. */
 export type State = {
   stage: string
+  /** Set when `plan_check` passes. */
+  plan_checked?: boolean
   /** The option of the plan's outline that staffs the lane, with its deviations and its estimated Fable use. */
   staffing?: {
     state: 'applied' | 'waiting'
