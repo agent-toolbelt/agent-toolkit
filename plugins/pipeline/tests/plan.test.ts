@@ -29,12 +29,21 @@ const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const FENCE = '```'
 
-/** Lane 012 under the applied option recommended, with R-0001 closed, R-0002 open and a plan of task 7. */
-function worldWith(detail: string, delivers: string): World {
+/** The task block of task 7 and the tasks of the lane's state, as YAML text. */
+type Fixture = { detail: string; delivers: string; blockClass?: string; tasks?: string }
+
+/**
+ * Lane 012 under the applied option recommended, with R-0001 closed, R-0002 open and a plan of task 7, whose outline
+ * row has the class design.
+ */
+function worldWith({ detail, delivers, blockClass = 'design', tasks = '{}' }: Fixture): World {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')
   world.put(`${LANE}/lane.yaml`, 'lane: 12\nkind: plan\n')
-  world.put(`${LANE}/ledger/state.yaml`, 'stage: plan\ntasks: {}\nstaffing: {state: applied, option: recommended}\n')
+  world.put(
+    `${LANE}/ledger/state.yaml`,
+    `stage: plan\ntasks: ${tasks}\nstaffing: {state: applied, option: recommended}\n`,
+  )
   world.put('/product/pipeline/register/items/R-0001.md', '---\nid: R-0001\nstate: closed\n---\n')
   world.put('/product/pipeline/register/items/R-0002.md', '---\nid: R-0002\nstate: open\n---\n')
   world.put(
@@ -54,7 +63,7 @@ function worldWith(detail: string, delivers: string): World {
       '',
       `${FENCE}yaml`,
       'task: 7',
-      'class: design',
+      `class: ${blockClass}`,
       `detail: ${detail}`,
       'depends: []',
       `delivers: ${delivers}`,
@@ -68,7 +77,7 @@ function worldWith(detail: string, delivers: string): World {
 }
 
 test('checkPlan names a closed id in delivers and not the open id beside it', async () => {
-  const world = worldWith('full', '[R-0001, R-0002]')
+  const world = worldWith({ detail: 'full', delivers: '[R-0001, R-0002]' })
 
   const refusal = await checkPlan(world.ports(), PROJECT, CALL, { lane: 12 }).then(
     () => undefined,
@@ -81,8 +90,8 @@ test('checkPlan names a closed id in delivers and not the open id beside it', as
 })
 
 test('checkPlan refuses detail contract under an opus implementer and passes detail full', async () => {
-  const contract = worldWith('contract', '[R-0002]')
-  const full = worldWith('full', '[R-0002]')
+  const contract = worldWith({ detail: 'contract', delivers: '[R-0002]' })
+  const full = worldWith({ detail: 'full', delivers: '[R-0002]' })
 
   await expect(checkPlan(contract.ports(), PROJECT, CALL, { lane: 12 })).rejects.toBeInstanceOf(Refusal)
   await checkPlan(full.ports(), PROJECT, CALL, { lane: 12 })
@@ -91,4 +100,11 @@ test('checkPlan refuses detail contract under an opus implementer and passes det
   expect((await readState(full.ports(), lane)).tasks).toEqual({
     7: { state: 'open', class: 'design', round: 0, commits: [] },
   })
+})
+
+// The plan of the case detail full above with the class docs in the block, so the class is the one fault.
+test('checkPlan refuses a task block whose class differs from the class of its outline row', async () => {
+  const world = worldWith({ detail: 'full', delivers: '[R-0002]', blockClass: 'docs' })
+
+  await expect(checkPlan(world.ports(), PROJECT, CALL, { lane: 12 })).rejects.toBeInstanceOf(Refusal)
 })

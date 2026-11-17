@@ -128,11 +128,12 @@ export const TOOLS: ToolDef[] = [
     name: 'plan_check',
     description:
       "Checks plan.md of a lane against the register, the profile and the lane's applied staffing, and refuses " +
-      'with the faults by task: a task without an entry or an outline row, a task block with a missing key, an id ' +
-      'in delivers that the register holds neither open nor assigned, a dependency on an unknown task, a detail ' +
-      'other than full for an opus implementer or contract for a Fable-type one, and a check that is the full ' +
-      'gate. Refuses while the staffing is not applied. On a pass it adds each new task to the state as open, marks ' +
-      'the plan as checked, adds a journal line, commits the lane and answers the task table.',
+      'with the faults by task: a task without an entry or an outline row, a task block with a missing key or with ' +
+      'another class than its outline row, an id in delivers that the register holds neither open nor assigned, a ' +
+      'dependency on an unknown task, a detail other than full for an opus implementer or contract for a Fable-type ' +
+      'one, and a check that is the full gate. Refuses while the staffing is not applied. On a pass it adds each new ' +
+      'task to the state as open, marks the plan as checked, adds a journal line, commits the lane and answers the ' +
+      'task table.',
     inputSchema: {
       type: 'object',
       properties: { lane: { type: 'integer', description: 'The number of the lane.' } },

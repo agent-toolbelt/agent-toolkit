@@ -22,7 +22,10 @@ export type TaskBlock = {
   checks: string[]
 }
 
-/** What `plan.md` holds: the outline, the task blocks that have no fault and the text of each entry, by task. */
+/**
+ * What `plan.md` holds: the outline, the task blocks whose keys are complete and of their types, and the text of each
+ * entry, by task.
+ */
 export type Plan = { outline?: Outline; blocks: Map<number, TaskBlock>; entries: Map<number, string>; faults: string[] }
 
 const PLAN = 'plan.md'
@@ -77,6 +80,13 @@ export function readPlan(text: string): Plan {
     const rows = new Set(outline.tasks.map(row => row.id))
     for (const id of rows) if (!entries.has(id)) faults.push(`Task ${id}: the outline has a row and the plan no entry.`)
     for (const id of entries.keys()) if (!rows.has(id)) faults.push(`Task ${id}: the entry has no row in the outline.`)
+    // The estimate reads the class of the row and a dispatch the class of the block, so the two must agree.
+    for (const row of outline.tasks) {
+      const block = blocks.get(row.id)
+      if (block !== undefined && block.class !== row.class) {
+        faults.push(`Task ${row.id}: the block has the class ${block.class} and the outline row ${row.class}.`)
+      }
+    }
   }
   return { outline, blocks, entries, faults }
 }
