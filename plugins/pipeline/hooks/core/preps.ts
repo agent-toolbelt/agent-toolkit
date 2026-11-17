@@ -140,7 +140,9 @@ async function moveScope(
   after: readonly string[],
 ): Promise<string[]> {
   const heads = new Map((await loadHeads(ports, project)).map(head => [head.id, head]))
-  for (const id of after) {
+  const entering = after.filter(id => !before.includes(id))
+  // An item of the scope can close, so a call that repeats the scope checks the ids that enter it alone.
+  for (const id of entering) {
     const state = heads.get(id)?.state
     if (state !== 'open' && state !== 'assigned') {
       throw new Refusal(
@@ -153,7 +155,7 @@ async function moveScope(
   }
 
   const paths: string[] = []
-  for (const id of after.filter(id => !before.includes(id))) {
+  for (const id of entering) {
     const input = { id, note: `scope of ${name}`, state: 'assigned', target: { prep: name } }
     paths.push(...(await changeItem(ports, project, call, input)).paths)
   }

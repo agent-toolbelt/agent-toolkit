@@ -3,6 +3,7 @@ import { setPrep } from '../hooks/core/preps'
 import type { Project } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
+import { putItem, setItem } from '../hooks/core/registry'
 import type { Profile } from '../hooks/core/types'
 import { World } from './support/fakes'
 
@@ -27,4 +28,24 @@ test('setPrep refuses two lane rows of one name and takes rows of two names', as
 
   const prep = (await readYaml(ports, '/product/pipeline/preps/batch-15/prep.yaml')) as { lanes: unknown[] }
   expect(prep.lanes).toHaveLength(2)
+})
+
+test('setPrep keeps a closed item of its scope and refuses a closed item that enters it', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  const ports = world.ports()
+  const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' }
+  for (const title of ['Totals round twice', 'The tax line is blank', 'The date is off by one']) {
+    await putItem(ports, PROJECT, CALL, { ...item, title }, null)
+  }
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: ['R-0001'] })
+  const close = { note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' }
+  for (const id of ['R-0001', 'R-0003']) await setItem(ports, PROJECT, CALL, { ...close, id })
+
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: ['R-0001', 'R-0002'] })
+  const all = { name: 'batch-15', scope: ['R-0001', 'R-0002', 'R-0003'] }
+  await expect(setPrep(ports, PROJECT, CALL, all)).rejects.toBeInstanceOf(Refusal)
+
+  const prep = (await readYaml(ports, '/product/pipeline/preps/batch-15/prep.yaml')) as { scope: string[] }
+  expect(prep.scope).toEqual(['R-0001', 'R-0002'])
 })
