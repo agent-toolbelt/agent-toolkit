@@ -1,16 +1,12 @@
 import { writeAndCommit } from './commit'
-import { journal, type LaneRef, laneOf, numberText, pathOf, readState, writeState } from './lanes'
+import { INBOX, journal, laneOf, numberText, pathOf } from './lanes'
 import type { Call, Input, Ports } from './ports'
 import { boundOf, type Project } from './project'
-import { readYaml, stamp, writeText } from './records'
+import { stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { textOf } from './schema'
 import type { InboxEntry } from './types'
 import { print, printLine } from './yaml'
-
-// Relative to the folder of a lane.
-const INBOX = 'ledger/inbox'
-const SUFFIX = '.yaml'
 
 export async function sendInbox(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const to = await laneOf(ports, project, input['to'] as number)
@@ -33,8 +29,8 @@ export async function sendInbox(ports: Ports, project: Project, call: Call, inpu
     const names = await ports.files.list(folder)
     // A file name holds no colon, and the notes of one sender in one minute need a name each.
     const base = `${at.replace(':', '')}-${sender}`
-    let name = `${base}${SUFFIX}`
-    for (let n = 2; names.includes(name); n += 1) name = `${base}-${n}${SUFFIX}`
+    let name = `${base}.yaml`
+    for (let n = 2; names.includes(name); n += 1) name = `${base}-${n}.yaml`
 
     const entry: InboxEntry = { at, from, ...(ruling === undefined ? {} : { ruling }), text: input['text'] as string }
     await writeText(ports, `${folder}/${name}`, `${printLine(entry)}\n`)
@@ -46,28 +42,4 @@ export async function sendInbox(ports: Ports, project: Project, call: Call, inpu
       answer: print({ path: `${folder}/${name}` }),
     }
   })
-}
-
-/**
- * Answers the entries of the lane's inbox that the lane has not seen and records them as seen, with no lock and no
- * commit, so that a caller runs it inside its own lock and commits the folder of the lane.
- */
-export async function takeNew(ports: Ports, lane: LaneRef): Promise<InboxEntry[]> {
-  const state = await readState(ports, lane)
-  const seen = state.inbox_seen ?? []
-  // A write that failed before its mv leaves `<name>.yaml.tmp` beside the entries. The stems sort a name before its
-  // `-2`, which a listing of the full names puts first.
-  const stems = (await ports.files.list(`${lane.folder}/${INBOX}`))
-    .filter(name => name.endsWith(SUFFIX))
-    .map(name => name.slice(0, -SUFFIX.length))
-  const names = stems
-    .sort()
-    .map(stem => `${stem}${SUFFIX}`)
-    .filter(name => !seen.includes(name))
-  if (names.length === 0) return []
-
-  const entries: InboxEntry[] = []
-  for (const name of names) entries.push((await readYaml(ports, `${lane.folder}/${INBOX}/${name}`)) as InboxEntry)
-  await writeState(ports, lane, { ...state, inbox_seen: [...seen, ...names] })
-  return entries
 }

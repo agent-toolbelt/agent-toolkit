@@ -1,5 +1,4 @@
 import { gitDirOf, writeAndCommit } from './commit'
-import { takeNew } from './inbox'
 import type { Call, Input, Ports } from './ports'
 import { linkLane } from './preps'
 import { bind, type Project } from './project'
@@ -7,7 +6,7 @@ import { appendLine, nextId, readYaml, stamp, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { checkName, textOf } from './schema'
 import { loadStages, needsReason, type Stage, stagesOf } from './stages'
-import type { LaneFile, State } from './types'
+import type { InboxEntry, LaneFile, State } from './types'
 import { print } from './yaml'
 
 /** A lane with its absolute folder and the keys of its `lane.yaml`. */
@@ -19,6 +18,9 @@ export const LANE_KINDS: ReadonlyArray<LaneFile['kind']> = ['hotfix', 'plan']
 const LANES = 'pipeline/lanes'
 const STATE = 'ledger/state.yaml'
 const JOURNAL = 'ledger/journal.yaml'
+/** The folder of the notes that other lanes and preps send, relative to the folder of a lane. */
+export const INBOX = 'ledger/inbox'
+const NOTE = '.yaml'
 
 export async function laneOf(ports: Ports, project: Project, number: number): Promise<LaneRef> {
   const lanes = `${project.product}/${LANES}`
@@ -49,6 +51,30 @@ export async function writeState(ports: Ports, lane: LaneRef, state: State): Pro
 export async function journal(ports: Ports, lane: LaneRef, entry: Record<string, unknown>): Promise<string> {
   await appendLine(ports, `${lane.folder}/${JOURNAL}`, { at: stamp(await ports.clock.now()), ...entry })
   return `${pathOf(lane)}/${JOURNAL}`
+}
+
+/**
+ * Answers the notes of the lane's inbox that the lane has not seen and records them as seen, with no lock and no
+ * commit, so that a caller runs it inside its own lock and commits the folder of the lane.
+ */
+export async function takeNew(ports: Ports, lane: LaneRef): Promise<InboxEntry[]> {
+  const state = await readState(ports, lane)
+  const seen = state.inbox_seen ?? []
+  // A write that failed before its mv leaves `<name>.yaml.tmp` beside the notes. The stems sort a name before its
+  // `-2`, which a listing of the full names puts first.
+  const stems = (await ports.files.list(`${lane.folder}/${INBOX}`))
+    .filter(name => name.endsWith(NOTE))
+    .map(name => name.slice(0, -NOTE.length))
+  const names = stems
+    .sort()
+    .map(stem => `${stem}${NOTE}`)
+    .filter(name => !seen.includes(name))
+  if (names.length === 0) return []
+
+  const entries: InboxEntry[] = []
+  for (const name of names) entries.push((await readYaml(ports, `${lane.folder}/${INBOX}/${name}`)) as InboxEntry)
+  await writeState(ports, lane, { ...state, inbox_seen: [...seen, ...names] })
+  return entries
 }
 
 /**
