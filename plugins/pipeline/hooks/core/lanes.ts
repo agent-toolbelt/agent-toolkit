@@ -2,7 +2,7 @@ import { gitDirOf, writeAndCommit } from './commit'
 import type { Call, Input, Ports } from './ports'
 import { linkLane } from './preps'
 import { bind, type Project } from './project'
-import { appendLine, nextId, numberText, readYaml, stamp, writeText, writeYaml } from './records'
+import { appendLine, mustRun, nextId, numberText, readList, readYaml, stamp, writeText, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { checkName, pathOfInput, textOf } from './schema'
 import { loadStages, needsReason, stageList, stagesOf } from './stages'
@@ -29,7 +29,7 @@ export const REVIEWED = ['spec.md', 'plan.md']
 
 export async function laneOf(ports: Ports, project: Project, number: number): Promise<LaneRef> {
   const lanes = `${project.product}/${LANES}`
-  const name = (await ports.files.list(lanes)).find(entry => Number(/^(\d+)-/.exec(entry)?.[1]) === number)
+  const name = (await ports.files.list(lanes)).find(entry => numberOfLane(entry) === number)
   const file = name === undefined ? undefined : await readYaml(ports, `${lanes}/${name}/lane.yaml`)
   if (name === undefined || file === undefined) {
     throw new Refusal(
@@ -44,11 +44,18 @@ export async function lanesOf(ports: Ports, project: Project): Promise<LaneRef[]
   const lanes = `${project.product}/${LANES}`
   const found: LaneRef[] = []
   for (const name of await ports.files.list(lanes)) {
-    const number = /^(\d+)-/.exec(name)?.[1]
+    const number = numberOfLane(name)
     const file = number === undefined ? undefined : await readYaml(ports, `${lanes}/${name}/lane.yaml`)
-    if (file !== undefined) found.push({ number: Number(number), folder: `${lanes}/${name}`, file: file as LaneFile })
+    if (number !== undefined && file !== undefined) {
+      found.push({ number, folder: `${lanes}/${name}`, file: file as LaneFile })
+    }
   }
   return found
+}
+
+function numberOfLane(name: string): number | undefined {
+  const digits = /^(\d+)-/.exec(name)?.[1]
+  return digits === undefined ? undefined : Number(digits)
 }
 
 export async function readState(ports: Ports, lane: LaneRef): Promise<State> {
@@ -68,11 +75,7 @@ export async function journal(ports: Ports, lane: LaneRef, entry: Record<string,
 }
 
 export async function readLaneItems(ports: Ports, lane: LaneRef): Promise<LaneItem[]> {
-  const path = `${lane.folder}/${ITEMS}`
-  const items = await readYaml(ports, path)
-  if (items === undefined || items === null) return []
-  if (!Array.isArray(items)) throw new Error(`The file ${path} holds no list of lane items.`)
-  return items as LaneItem[]
+  return readList<LaneItem>(ports, `${lane.folder}/${ITEMS}`, 'lane items')
 }
 
 // One flow mapping per line, as in the journal, so that the change of one item is one changed line of the diff.
@@ -180,7 +183,7 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
     return { paths: [pathOf(opened), ...linked], subject: `Open lane ${number} ${name}`, answer: opened }
   })
 
-  await bind(ports, call, { lane: lane.number })
+  await bind(ports, call, project, { lane: lane.number })
   return print({ lane: lane.number, folder: lane.folder, stages: stageList(stages) })
 }
 
@@ -223,8 +226,8 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
 }
 
 export async function trackedReviewPath(ports: Ports, worktree: string): Promise<string | undefined> {
-  const ran = await ports.host.run(['git', '-C', worktree, 'ls-files', '--', REVIEW_COPIES])
-  if (ran.exitCode !== 0) throw new Error(`git ls-files in ${worktree} failed: ${ran.stderr.trim()}`)
+  const argv = ['git', '-C', worktree, 'ls-files', '--', REVIEW_COPIES]
+  const ran = await mustRun(ports, argv, `git ls-files in ${worktree}`)
   const first = ran.stdout.trim().split('\n')[0] ?? ''
   return first === '' ? undefined : first
 }
@@ -237,11 +240,9 @@ export async function removeReviewCopies(ports: Ports, lane: LaneRef): Promise<v
   // A worktree that is gone after its landing has no git to ask.
   if (!(await ports.files.exists(folder))) return
   if ((await trackedReviewPath(ports, lane.file.worktree)) !== undefined) return
-  const removed = await ports.host.run(['rm', '-f', ...REVIEWED.map(name => `${folder}/${name}`)])
-  if (removed.exitCode !== 0) throw new Error(`rm -f in ${folder} failed: ${removed.stderr.trim()}`)
+  await mustRun(ports, ['rm', '-f', ...REVIEWED.map(name => `${folder}/${name}`)], `rm -f in ${folder}`)
   if ((await ports.files.list(folder)).length > 0) return
-  const emptied = await ports.host.run(['rmdir', folder])
-  if (emptied.exitCode !== 0) throw new Error(`rmdir ${folder} failed: ${emptied.stderr.trim()}`)
+  await mustRun(ports, ['rmdir', folder], `rmdir ${folder}`)
 }
 
 async function mergeBase(ports: Ports, worktree: string, branch: string): Promise<string> {

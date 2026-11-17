@@ -29,7 +29,7 @@ const HAIKU_ON_7 = '{name: haiku-on-7, tasks: {7: {implementer: claude-haiku-4-5
 function projectWith(limit: number, reviewer: number): Project {
   const estimates = { ...PROFILE.staffing.estimates, reviewer }
   const profile = { ...PROFILE, staffing: { ...PROFILE.staffing, fable_limit: limit, estimates } }
-  return { product: '/product', root: '/product/pipeline', gitDir: '/product/.git', profile }
+  return { product: '/product', gitDir: '/product/.git', profile }
 }
 
 /** Lane 014 with the state `state` and a plan of task 7 of the class design, whose outline offers `options`. */

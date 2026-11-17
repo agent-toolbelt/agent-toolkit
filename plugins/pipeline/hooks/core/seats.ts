@@ -1,7 +1,7 @@
 import { laneOf, type LaneRef, REVIEW_COPIES, REVIEWED, readState, trackedReviewPath } from './lanes'
 import type { Call, Input, Ports } from './ports'
 import { findProject, type Project, projectIn } from './project'
-import { nameStamp, numberText, readText, stamp, writeText } from './records'
+import { mustRun, nameStamp, numberText, readText, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { textOf } from './schema'
 import { print } from './yaml'
@@ -99,8 +99,7 @@ async function pointOne(ports: Ports, lane: LaneRef, setup: Setup): Promise<stri
 
   // An ignore rule keeps a copy out of the working tree diff, and the seat would review the plan without reading it.
   const argv = ['git', '-C', worktree, 'status', '--porcelain', '--untracked-files=all', '--', REVIEW_COPIES]
-  const status = await ports.host.run(argv)
-  if (status.exitCode !== 0) throw new Error(`git status in ${worktree} failed: ${status.stderr.trim()}`)
+  const status = await mustRun(ports, argv, `git status in ${worktree}`)
   const lines = status.stdout.split('\n')
   const hidden = REVIEWED.filter(name => !lines.includes(`?? ${REVIEW_COPIES}/${name}`))
   if (hidden.length > 0) {
@@ -174,14 +173,9 @@ async function writeWorkingTreeBlocks(
 }
 
 async function reviewFolder(ports: Ports, project: Project | undefined): Promise<string> {
-  if (project === undefined) {
-    const made = await ports.host.run(['mktemp', '-d'])
-    if (made.exitCode !== 0) throw new Error(`mktemp -d failed: ${made.stderr.trim()}`)
-    return made.stdout.trim()
-  }
-  const reviews = `${project.root}/scratch/reviews`
-  const made = await ports.host.run(['mkdir', '-p', reviews])
-  if (made.exitCode !== 0) throw new Error(`mkdir -p ${reviews} failed: ${made.stderr.trim()}`)
+  if (project === undefined) return (await mustRun(ports, ['mktemp', '-d'], 'mktemp -d')).stdout.trim()
+  const reviews = `${project.product}/pipeline/scratch/reviews`
+  await mustRun(ports, ['mkdir', '-p', reviews], `mkdir -p ${reviews}`)
   // Two reviews of one minute get a folder each, since the seats of each write regular.md and adversarial.md. A
   // mkdir without -p fails on a folder that exists, so of two sessions in one minute one claims the name and the other
   // takes the next.

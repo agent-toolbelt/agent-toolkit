@@ -15,7 +15,7 @@ import { PROFILE as BASE } from './support/profile'
 
 // The third fix round runs on a Fable-type model.
 const PROFILE: Profile = { ...BASE, staffing: { ...BASE.staffing, escalation: 'claude-fable-5-2' } }
-const PROJECT: Project = { product: '/product', root: '/product/pipeline', gitDir: '/product/.git', profile: PROFILE }
+const PROJECT: Project = { product: '/product', gitDir: '/product/.git', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 

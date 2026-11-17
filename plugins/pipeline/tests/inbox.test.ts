@@ -22,7 +22,7 @@ test('inbox_send leaves the journal of the receiving lane to that lane, which re
   const ports = world.ports()
   await initProject(ports, RECEIVER, { ...PROFILE, product: '/product' })
   const project = await findProject(ports, '/product')
-  await bind(ports, SENDER, { lane: 11 })
+  await bind(ports, SENDER, project, { lane: 11 })
 
   await sendInbox(ports, project, SENDER, { to: 12, text: 'Lane 11 landed first. Rebase before your final gate.' })
 

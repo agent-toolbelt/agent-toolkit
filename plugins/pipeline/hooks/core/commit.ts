@@ -1,6 +1,6 @@
 import { withLock } from './lock'
 import type { Ports } from './ports'
-import { writeText } from './records'
+import { mustRun, writeText } from './records'
 
 /** What the work of `writeAndCommit` answers: the paths to commit, relative to the repository, and the subject. */
 export type Written<T> = { paths: readonly string[]; subject: string; answer: T }
@@ -19,27 +19,23 @@ async function git(ports: Ports, repo: string, args: readonly string[]): Promise
   return ran.stdout
 }
 
-/**
- * A commit by path leaves what the owner or another lane staged elsewhere in the index. Answers false when the paths
- * hold no change.
- */
+/** A commit by path leaves what the owner or another lane staged elsewhere in the index. */
 async function commitSteps(
   ports: Ports,
   repo: string,
   paths: readonly string[],
   subject: string,
-  onStaged: () => void = () => undefined,
-): Promise<boolean> {
+  onStaged: () => void,
+): Promise<void> {
   // With no path, `git commit --` would commit the whole index.
-  if (paths.length === 0) return false
+  if (paths.length === 0) return
   // An absolute path or a `.` or `..` segment can name the whole repository and so what another party staged.
   const wide = paths.find(path => path.startsWith('/') || path.split('/').some(part => part === '.' || part === '..'))
   if (wide !== undefined) throw new Error(`The commit path ${wide} is absolute or holds a segment . or ..`)
   await git(ports, repo, ['add', '--', ...paths])
   onStaged()
-  if ((await git(ports, repo, ['status', '--porcelain', '--', ...paths])).trim() === '') return false
+  if ((await git(ports, repo, ['status', '--porcelain', '--', ...paths])).trim() === '') return
   await git(ports, repo, ['commit', '-m', subject, '--', ...paths])
-  return true
 }
 
 /**
@@ -148,8 +144,7 @@ function parentOf(path: string): string {
 }
 
 async function remove(ports: Ports, path: string): Promise<void> {
-  const removed = await ports.host.run(['rm', '-f', path])
-  if (removed.exitCode !== 0) throw new Error(`rm ${path} failed: ${removed.stderr.trim()}`)
+  await mustRun(ports, ['rm', '-f', path], `rm ${path}`)
 }
 
 function messageOf(error: unknown): string {

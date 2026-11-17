@@ -4,11 +4,14 @@ import type { Call, Input, Ports } from './ports'
 import { readYaml, stamp, writeText, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { writeIndex } from './registry'
-import { pathOfInput } from './schema'
+import { isMapping, pathOfInput } from './schema'
 import type { Profile } from './types'
 import { print } from './yaml'
 
-export type Project = { product: string; root: string; gitDir: string; profile: Profile }
+export type Project = { product: string; gitDir: string; profile: Profile }
+
+/** The lane or the prep that a session is bound to. */
+export type Scope = { lane: number } | { prep: string }
 
 /** The store key of the map from the git common directory of a repository to the root of its product repository. */
 const PROJECTS = 'projects'
@@ -28,8 +31,7 @@ The permanent rules of this project for its implementers and reviewers. A brief 
 
 async function projectsOf(ports: Ports): Promise<Record<string, unknown>> {
   const projects = await ports.store.get(PROJECTS)
-  const isMap = typeof projects === 'object' && projects !== null && !Array.isArray(projects)
-  return isMap ? (projects as Record<string, unknown>) : {}
+  return isMapping(projects) ? projects : {}
 }
 
 async function productOf(ports: Ports, cwd: string): Promise<string> {
@@ -51,7 +53,7 @@ async function projectAt(ports: Ports, product: string): Promise<Project> {
   }
   const raw = await readYaml(ports, `${product}/${PROFILE}`)
   if (raw === undefined) throw new Refusal(`The product repository ${product} has no ${PROFILE}.`, INIT)
-  return { product, root: `${product}/pipeline`, gitDir, profile: checkProfile(raw) }
+  return { product, gitDir, profile: checkProfile(raw) }
 }
 
 /**
@@ -130,7 +132,7 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
       written.push(path)
     }
     // From the items on disk, so a later call keeps the open items of a register that holds some.
-    const index = await writeIndex(ports, { product, root: `${product}/pipeline`, gitDir, profile })
+    const index = await writeIndex(ports, { product, gitDir, profile })
     return { paths: [...written, index], subject: 'Set up the pipeline records', answer: { gitDirs, index } }
   })
 
@@ -140,10 +142,9 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
   return print({ paths: [PROFILE, CONSTRAINTS, IGNORE, index].map(path => `${product}/${path}`) })
 }
 
-export async function bind(ports: Ports, call: Call, scope: { lane: number } | { prep: string }): Promise<void> {
+export async function bind(ports: Ports, call: Call, project: Project, scope: Scope): Promise<void> {
   const now = await ports.clock.now()
-  const product = await productOf(ports, call.cwd)
-  await ports.store.set(`${SESSION}${call.sessionId}`, { product, ...scope, at: stamp(now) })
+  await ports.store.set(`${SESSION}${call.sessionId}`, { product: project.product, ...scope, at: stamp(now) })
 
   for (const key of await ports.store.keys()) {
     if (!key.startsWith(SESSION)) continue
@@ -153,14 +154,13 @@ export async function bind(ports: Ports, call: Call, scope: { lane: number } | {
   }
 }
 
-export async function boundOf(ports: Ports, call: Call, project: Project): Promise<{ lane?: number; prep?: string }> {
+export async function boundOf(ports: Ports, call: Call, project: Project): Promise<Scope | undefined> {
   const entry = (await ports.store.get(`${SESSION}${call.sessionId}`)) as
     | { product?: unknown; lane?: unknown; prep?: unknown }
     | null
-  const bound: { lane?: number; prep?: string } = {}
   // A session that changed its folder to another project must not write into a lane of the project it left.
-  if (entry?.product !== project.product) return bound
-  if (typeof entry?.lane === 'number') bound.lane = entry.lane
-  if (typeof entry?.prep === 'string') bound.prep = entry.prep
-  return bound
+  if (entry?.product !== project.product) return undefined
+  if (typeof entry?.lane === 'number') return { lane: entry.lane }
+  if (typeof entry?.prep === 'string') return { prep: entry.prep }
+  return undefined
 }

@@ -6,7 +6,7 @@ import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { PROFILE } from './support/profile'
 
-const PROJECT: Project = { product: '/product', root: '/product/pipeline', gitDir: '/product/.git', profile: PROFILE }
+const PROJECT: Project = { product: '/product', gitDir: '/product/.git', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 

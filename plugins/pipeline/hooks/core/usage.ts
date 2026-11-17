@@ -48,8 +48,9 @@ export async function recordTurn(ports: Ports, call: Call, turn: Turn): Promise<
 
   const source: Source = { counter: turn.agentId === undefined ? 'controller' : 'other' }
   const bound = await boundOf(ports, call, project)
-  if (bound.lane !== undefined) await countInLane(ports, project, bound.lane, source, turn)
-  else if (bound.prep !== undefined) await countInPrep(ports, project, bound.prep, source, turn)
+  if (bound === undefined) return
+  if ('lane' in bound) await countInLane(ports, project, bound.lane, source, turn)
+  else await countInPrep(ports, project, bound.prep, source, turn)
 }
 
 // Only the session of the lane writes its journal and its state, and the adapter runs the writes of a session in

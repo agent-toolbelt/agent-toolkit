@@ -4,8 +4,8 @@ import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { readYaml, writeYaml } from './records'
 import { Refusal } from './refusal'
-import { changeItem, loadHeads } from './registry'
-import { checkName, NAME, textOf } from './schema'
+import { changeItem, loadHeads, writeIndex } from './registry'
+import { checkName, isMapping, NAME, textOf } from './schema'
 import type { PrepFile } from './types'
 import { print } from './yaml'
 
@@ -29,6 +29,10 @@ export function prepFolder(name: string): string {
   return `${PREPS}/${name}`
 }
 
+function prepFile(name: string): string {
+  return `${prepFolder(name)}/prep.yaml`
+}
+
 /** Refuses a prep name of digits alone, which the scope of a reference reads as the number of a lane. */
 export function checkPrepName(name: string): void {
   if (/^\d+$/.test(name)) {
@@ -42,7 +46,7 @@ export function checkPrepName(name: string): void {
 export async function loadPrep(ports: Ports, project: Project, name: string): Promise<PrepFile | undefined> {
   // A name with a slash or `..` would read a file outside the folder of the preps.
   if (!NAME.test(name)) return undefined
-  return (await readYaml(ports, `${project.product}/${prepFolder(name)}/prep.yaml`)) as PrepFile | undefined
+  return (await readYaml(ports, `${project.product}/${prepFile(name)}`)) as PrepFile | undefined
 }
 
 export async function prepOf(ports: Ports, project: Project, name: string): Promise<PrepFile> {
@@ -76,7 +80,7 @@ export async function changePrep(
 ): Promise<PrepFile> {
   return withLock(ports, project.gitDir, async () => {
     const changed = change(await prepOf(ports, project, name))
-    await writeYaml(ports, `${project.product}/${prepFolder(name)}/prep.yaml`, changed)
+    await writeYaml(ports, `${project.product}/${prepFile(name)}`, changed)
     return changed
   })
 }
@@ -109,7 +113,7 @@ export async function setPrep(ports: Ports, project: Project, call: Call, input:
       lanes: rows === undefined ? (earlier?.lanes ?? []) : rows.map(row => ({ ...row, lane: numberOf(row) })),
       next: next ?? earlier?.next ?? null,
     }
-    await writeYaml(ports, `${project.product}/${prepFolder(name)}/prep.yaml`, prep)
+    await writeYaml(ports, `${project.product}/${prepFile(name)}`, prep)
     return {
       paths: [...new Set(paths)],
       subject: earlier === undefined ? `Start prep ${name}` : `Change prep ${name}`,
@@ -136,7 +140,7 @@ export async function linkLane(
       'Add the lane to the lanes of the prep with prep_set, or open the lane under the name of its row.',
     )
   }
-  const path = `${prepFolder(prep)}/prep.yaml`
+  const path = prepFile(prep)
   const lanes = file.lanes.map(row => (row.name === name ? { ...row, lane } : row))
   await writeYaml(ports, `${project.product}/${path}`, { ...file, lanes })
   return [path]
@@ -177,6 +181,7 @@ async function moveScope(
     const input = { id, note: `left the scope of ${name}`, state: 'open', target: { prep: null } }
     paths.push(...(await changeItem(ports, project, call, input)).paths)
   }
+  if (paths.length > 0) paths.push(await writeIndex(ports, project))
   return paths
 }
 
@@ -192,7 +197,7 @@ function idsOf(value: unknown): string[] {
 // The schema check of the adapter stops at the top level of an input, so the keys of a row are checked here.
 function rowsOf(value: unknown): Row[] {
   const rows = (value as unknown[]).map(row => {
-    const fields = (typeof row === 'object' && row !== null ? row : {}) as Record<string, unknown>
+    const fields: Record<string, unknown> = isMapping(row) ? row : {}
     const { name, handover, lane, ...rest } = fields
     const isName = typeof name === 'string' && NAME.test(name)
     const isHandover = typeof handover === 'string' && handover.trim() !== ''

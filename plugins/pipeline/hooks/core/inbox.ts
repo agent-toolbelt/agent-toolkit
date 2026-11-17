@@ -10,9 +10,7 @@ import { print, printLine } from './yaml'
 
 export async function sendInbox(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const to = await laneOf(ports, project, input['to'] as number)
-  const bound = await boundOf(ports, call, project)
-  const from: InboxEntry['from'] | undefined =
-    bound.lane !== undefined ? { lane: bound.lane } : bound.prep !== undefined ? { prep: bound.prep } : undefined
+  const from = await boundOf(ports, call, project)
   if (from === undefined) {
     throw new Refusal(
       'The session is bound to no lane and no prep, so the note would have no sender.',

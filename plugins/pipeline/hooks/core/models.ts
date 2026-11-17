@@ -1,6 +1,7 @@
 import type { Option } from './plan'
-import { PURPOSES } from './purposes'
+import { PURPOSES, ROLES } from './purposes'
 import { Refusal } from './refusal'
+import { isMapping, TYPES } from './schema'
 import type { Profile, Role } from './types'
 
 export const EFFORTS = ['max', 'xhigh'] as const
@@ -43,12 +44,6 @@ const PROFILE: ShapeOf<Profile> = {
     fable_limit: 'number',
     estimates: { author: 'number', implementer: 'number', reviewer: 'number', fix_rate: 'number' },
   },
-}
-
-const IS: Record<Leaf, (value: unknown) => boolean> = {
-  integer: value => Number.isInteger(value),
-  number: value => typeof value === 'number',
-  string: value => typeof value === 'string',
 }
 
 const FIX = 'Correct the profile through the skill pipeline:init.'
@@ -115,11 +110,10 @@ export function checkProfile(raw: unknown): Profile {
   const profile = raw as Profile
   const { fable_limit } = profile.staffing
   // The shape takes any key in a class, so a misspelt role would pass and its deviation would never apply.
-  const roles = Object.keys(PROFILE.staffing.roles)
   for (const [name, deviations] of Object.entries(profile.staffing.classes)) {
-    const unknown = Object.keys(deviations).find(role => !roles.includes(role))
+    const unknown = Object.keys(deviations).find(role => !ROLES.includes(role as Role))
     if (unknown !== undefined) {
-      throw new Refusal(`The class ${name} names the role ${unknown}, and a role is one of ${roles.join(', ')}.`, FIX)
+      throw new Refusal(`The class ${name} names the role ${unknown}, and a role is one of ${ROLES.join(', ')}.`, FIX)
     }
   }
   // A misspelt purpose would staff its runs at the default with no message.
@@ -157,7 +151,7 @@ function modelsOf({ staffing }: Profile): Array<[string, string]> {
 
 function faultIn(value: unknown, shape: Shape, path: string): string | undefined {
   const where = path === '' ? 'The profile' : `The key ${path} of the profile`
-  if (typeof shape === 'string') return IS[shape](value) ? undefined : `${where} is no ${shape}.`
+  if (typeof shape === 'string') return TYPES[shape](value) ? undefined : `${where} is no ${shape}.`
 
   if (Array.isArray(shape)) {
     if (!Array.isArray(value)) return `${where} is no list.`
@@ -168,12 +162,12 @@ function faultIn(value: unknown, shape: Shape, path: string): string | undefined
     return undefined
   }
 
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return `${where} is no mapping.`
+  if (!isMapping(value)) return `${where} is no mapping.`
   const each = shape[EACH]
   for (const key of each === undefined ? Object.keys(shape) : Object.keys(value)) {
     const at = path === '' ? key : `${path}.${key}`
     if (!Object.hasOwn(value, key)) return `The profile lacks the key ${at}.`
-    const fault = faultIn((value as Record<string, unknown>)[key], each ?? (shape[key] as Shape), at)
+    const fault = faultIn(value[key], each ?? (shape[key] as Shape), at)
     if (fault !== undefined) return fault
   }
   return undefined

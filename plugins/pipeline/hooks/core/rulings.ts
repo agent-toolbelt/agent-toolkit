@@ -3,7 +3,7 @@ import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { prepFolder, prepOf } from './preps'
 import type { Project } from './project'
-import { appendLine, nextId, numberText, readYaml, stamp } from './records'
+import { appendLine, nextId, numberText, readList, stamp } from './records'
 import { Refusal } from './refusal'
 import { textOf } from './schema'
 import { print } from './yaml'
@@ -26,10 +26,7 @@ export const RULERS: ReadonlyArray<Ruling['by']> = ['controller', 'owner']
 type Home = { file: string; label: string; lane?: LaneRef }
 
 export async function loadRulings(ports: Ports, path: string): Promise<Ruling[]> {
-  const rulings = await readYaml(ports, path)
-  if (rulings === undefined || rulings === null) return []
-  if (!Array.isArray(rulings)) throw new Error(`The file ${path} holds no list of rulings.`)
-  return rulings as Ruling[]
+  return readList<Ruling>(ports, path, 'rulings')
 }
 
 export function rulingsFile(lane: LaneRef): string {

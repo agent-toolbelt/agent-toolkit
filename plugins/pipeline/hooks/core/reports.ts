@@ -17,7 +17,7 @@ import { nextId, numberText, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { putItem } from './registry'
 import { isBlocking, isDone, reportName, reportText, statusesOf } from './reportform'
-import { textOf } from './schema'
+import { isMapping, textOf } from './schema'
 import { runOf } from './spawn'
 import type { Dispatch, Finding, LaneItem, ReportHead, Role, State } from './types'
 import { print } from './yaml'
@@ -315,7 +315,7 @@ function findingsOf(value: unknown): Finding[] {
   if (value === undefined) return []
   const isText = (field: unknown): field is string => typeof field === 'string' && field.trim() !== ''
   return (value as unknown[]).map(entry => {
-    const fields = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>
+    const fields: Record<string, unknown> = isMapping(entry) ? entry : {}
     const { severity, title, site, fix, ...rest } = fields
     const isSeverity = SEVERITIES.some(known => known === severity)
     if (!isSeverity || !isText(title) || !isText(site) || !isText(fix) || Object.keys(rest).length > 0) {

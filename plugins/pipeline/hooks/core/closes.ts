@@ -18,7 +18,7 @@ import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { numberText, stamp } from './records'
 import { Refusal } from './refusal'
-import { changeItem, loadHeads } from './registry'
+import { changeItem, loadHeads, writeIndex } from './registry'
 import { isDone, newestReview, reportHeadOf, reportName } from './reportform'
 import { fileOpenItems } from './reports'
 import { loadRulings, type Ruling, rulingsFile } from './rulings'
@@ -149,6 +149,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     // A drop carries the owner's words and a close by another lane its commit, so the close writes over neither.
     const held = new Map((await loadHeads(ports, project)).map(head => [head.id, head.state]))
     const notClosed: Record<string, string> = {}
+    let changed = 0
     for (const id of delivers) {
       const itemState = held.get(id)
       if (itemState !== 'open' && itemState !== 'assigned') {
@@ -158,9 +159,11 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
       const target = { lane: lane.number }
       const change = { id, note: `delivered by ${label}`, state: 'closed', target, commit: landed }
       for (const path of (await changeItem(ports, project, call, change)).paths) paths.add(path)
+      changed += 1
     }
     const { filed, paths: filedPaths } = await fileOpenItems(ports, project, call, lane)
     for (const path of filedPaths) paths.add(path)
+    if (changed + filed.length > 0) paths.add(await writeIndex(ports, project))
     const current = await readState(ports, lane)
     await writeState(ports, lane, { ...current, closed: { landed, at: stamp(await ports.clock.now()) } })
     await journal(ports, lane, { event: 'lane-close', landed, ...(ruling ? { ruling: ruling.id, eye: true } : {}) })

@@ -101,12 +101,12 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
   if (number !== undefined && prep === undefined) {
     const lane = await laneOf(ports, project, number)
     const answer = await laneDispatch(ports, project, lane, request)
-    await bind(ports, call, { lane: lane.number })
+    await bind(ports, call, project, { lane: lane.number })
     return answer
   }
   if (prep !== undefined && number === undefined) {
     const answer = await prepDispatch(ports, project, prep, request)
-    await bind(ports, call, { prep })
+    await bind(ports, call, project, { prep })
     return answer
   }
   throw new Refusal(

@@ -40,9 +40,11 @@ async function laneOfCall(ports: Ports, project: Project, call: Call): Promise<n
     const run = await runOf(ports, call.agentId)
     return run === undefined ? null : (laneOfScope(parseRef(run.ref).scope) ?? null)
   }
-  return (await boundOf(ports, call, project)).lane ?? null
+  const bound = await boundOf(ports, call, project)
+  return bound !== undefined && 'lane' in bound ? bound.lane : null
 }
 
+const LANE = { type: 'integer', description: 'The number of the lane.' }
 const STRINGS = { type: 'array', items: { type: 'string' } }
 
 const TARGET = {
@@ -67,7 +69,7 @@ export const TOOLS: ToolDef[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        lane: { type: 'integer', description: 'The number of the lane.' },
+        lane: LANE,
         kind: { type: 'string', enum: [...CHECK_KINDS] },
         name: {
           type: 'string',
@@ -160,7 +162,7 @@ export const TOOLS: ToolDef[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        lane: { type: 'integer', description: 'The number of the lane.' },
+        lane: LANE,
         id: { type: 'string', description: 'The id of the item to change, as M-03. Without it the call adds an item.' },
         title: { type: 'string', description: 'One line on the point.' },
         site: { type: 'string', description: 'Where the point is, by symbol, as orders::sort_key.' },
@@ -187,7 +189,7 @@ export const TOOLS: ToolDef[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        lane: { type: 'integer', description: 'The number of the lane.' },
+        lane: LANE,
         landed: { type: 'string', description: 'The commit that landed the lane.' },
         ruling: {
           type: 'string',
@@ -256,7 +258,7 @@ export const TOOLS: ToolDef[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        lane: { type: 'integer', description: 'The number of the lane.' },
+        lane: LANE,
         to: { type: 'string', description: "The id of a stage of the lane's kind." },
         reason: { type: 'string', description: 'Why the lane leaves the order of the stages.' },
       },
@@ -277,7 +279,7 @@ export const TOOLS: ToolDef[] = [
       'line and answers the task table. It makes no commit, and the next commit of the lane takes the records along.',
     inputSchema: {
       type: 'object',
-      properties: { lane: { type: 'integer', description: 'The number of the lane.' } },
+      properties: { lane: LANE },
       required: ['lane'],
     },
     isForRoleAgents: false,
@@ -576,7 +578,7 @@ export const TOOLS: ToolDef[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        lane: { type: 'integer', description: 'The number of the lane.' },
+        lane: LANE,
         option: { type: 'string', description: 'The name of an option of the outline.' },
         words: {
           type: 'string',
@@ -603,7 +605,7 @@ export const TOOLS: ToolDef[] = [
       'state.',
     inputSchema: {
       type: 'object',
-      properties: { lane: { type: 'integer', description: 'The number of the lane.' } },
+      properties: { lane: LANE },
       required: ['lane'],
     },
     isForRoleAgents: false,
@@ -645,7 +647,7 @@ export const TOOLS: ToolDef[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        lane: { type: 'integer', description: 'The number of the lane.' },
+        lane: LANE,
         task: { type: 'integer', description: 'The task of the lane.' },
         outcome: { type: 'string', enum: [...OUTCOMES] },
         ruling: { type: 'string', description: 'The id of a ruling of the lane for the task.' },

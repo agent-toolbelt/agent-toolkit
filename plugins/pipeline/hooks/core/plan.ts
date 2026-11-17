@@ -5,6 +5,7 @@ import type { Project } from './project'
 import { numberText, readText } from './records'
 import { Refusal } from './refusal'
 import { loadHeads } from './registry'
+import { isMapping } from './schema'
 import type { Profile, Role, State } from './types'
 import { parse, print } from './yaml'
 
@@ -342,8 +343,4 @@ function blockIn(
   }
   if (faults.length > before) return undefined
   return Object.fromEntries(BLOCK.map(([key]) => [key, value[key]])) as TaskBlock
-}
-
-function isMapping(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

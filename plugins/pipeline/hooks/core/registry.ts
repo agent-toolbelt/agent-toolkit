@@ -8,10 +8,10 @@ import type { ItemHead } from './types'
 import { print } from './yaml'
 
 /**
- * An item's id and the paths that its change wrote, relative to the product repository as `writeAndCommit` takes
- * them.
+ * An item's id, the paths that its change wrote, relative to the product repository as `writeAndCommit` takes them,
+ * and its head as written.
  */
-export type Change = { id: string; paths: string[] }
+export type Change = { id: string; paths: string[]; head: ItemHead }
 
 type Target = ItemHead['target']
 type Line = ItemHead['history'][number]
@@ -32,8 +32,8 @@ const INTRO =
   'lost at the next change.'
 
 /**
- * The new item, with no lock and no commit, so that a caller can run it inside its own lock. `lane` is the lane that
- * the point came up in, which the caller finds.
+ * The new item, with no lock, no commit and no write of the index, so that a caller can run it inside its own lock and
+ * write the index once after its changes. `lane` is the lane that the point came up in, which the caller finds.
  */
 export async function putItem(
   ports: Ports,
@@ -74,11 +74,13 @@ export async function putItem(
     history: [],
   }
   const body = (input['body'] as string).trimEnd()
-  await writeText(ports, `${project.product}/${ITEMS}/${id}.md`, joinHead(head, `\n${body}\n`))
-  return { id, paths: [`${ITEMS}/${id}.md`, await writeIndex(ports, project)] }
+  return saveItem(ports, project, head, `\n${body}\n`)
 }
 
-/** The change of an item, with no lock and no commit, so that a caller can run it inside its own lock. */
+/**
+ * The change of an item, with no lock, no commit and no write of the index, so that a caller can run it inside its own
+ * lock and write the index once after its changes.
+ */
 export async function changeItem(ports: Ports, project: Project, call: Call, input: Input): Promise<Change> {
   const id = input['id'] as string
   const { head, body } = await itemOf(ports, project, id)
@@ -101,8 +103,17 @@ export async function changeItem(ports: Ports, project: Project, call: Call, inp
   if (commit !== undefined) line.commit = commit
   if (words !== undefined) line.words = words
   const changed: ItemHead = { ...head, state, target, history: [...head.history, line] }
-  await writeText(ports, `${project.product}/${ITEMS}/${id}.md`, joinHead(changed, body))
-  return { id, paths: [`${ITEMS}/${id}.md`, await writeIndex(ports, project)] }
+  return saveItem(ports, project, changed, body)
+}
+
+async function saveItem(ports: Ports, project: Project, head: ItemHead, body: string): Promise<Change> {
+  const path = itemPath(head.id)
+  await writeText(ports, `${project.product}/${path}`, joinHead(head, body))
+  return { id: head.id, paths: [path], head }
+}
+
+function itemPath(id: string): string {
+  return `${ITEMS}/${id}.md`
 }
 
 export async function addItem(
@@ -114,14 +125,16 @@ export async function addItem(
 ): Promise<string> {
   return writeAndCommit(ports, project.gitDir, project.product, async ports => {
     const { id, paths } = await putItem(ports, project, call, input, lane)
-    return { paths, subject: `Add register item ${id}`, answer: print({ id }) }
+    const index = await writeIndex(ports, project)
+    return { paths: [...paths, index], subject: `Add register item ${id}`, answer: print({ id }) }
   })
 }
 
 export async function setItem(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   return writeAndCommit(ports, project.gitDir, project.product, async ports => {
-    const { id, paths } = await changeItem(ports, project, call, input)
-    return { paths, subject: `Change register item ${id}`, answer: print((await itemOf(ports, project, id)).head) }
+    const { id, paths, head } = await changeItem(ports, project, call, input)
+    const index = await writeIndex(ports, project)
+    return { paths: [...paths, index], subject: `Change register item ${id}`, answer: print(head) }
   })
 }
 
@@ -159,7 +172,7 @@ export function indexOf(heads: readonly ItemHead[]): string {
 }
 
 async function itemOf(ports: Ports, project: Project, id: string): Promise<{ head: ItemHead; body: string }> {
-  const text = ID.test(id) ? await readText(ports, `${project.product}/${ITEMS}/${id}.md`) : undefined
+  const text = ID.test(id) ? await readText(ports, `${project.product}/${itemPath(id)}`) : undefined
   if (text === undefined) {
     throw new Refusal(`The register holds no item ${id}.`, 'Find the id in pipeline/register/INDEX.md and call again.')
   }

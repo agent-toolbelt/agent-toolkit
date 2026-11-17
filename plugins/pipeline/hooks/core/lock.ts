@@ -21,13 +21,13 @@ export async function withLock<T>(ports: Ports, gitDir: string, work: () => Prom
     const now = await ports.clock.now()
     const isStale = modified !== undefined && now - modified > STALE_MS
     if (isStale && (await ports.host.run(['rmdir', lock])).exitCode === 0) continue
-    if (now >= deadline && modified === undefined) {
-      throw new Refusal(
-        `The lock ${lock} could not be made for ${WAIT_MS / 1000} seconds (${made.stderr.trim()}).`,
-        `Check that the git directory ${gitDir} exists and can be written, then call the tool again.`,
-      )
-    }
     if (now >= deadline) {
+      if (modified === undefined) {
+        throw new Refusal(
+          `The lock ${lock} could not be made for ${WAIT_MS / 1000} seconds (${made.stderr.trim()}).`,
+          `Check that the git directory ${gitDir} exists and can be written, then call the tool again.`,
+        )
+      }
       throw new Refusal(`The lock ${lock} stayed taken for ${WAIT_MS / 1000} seconds.`, 'Call the tool again.')
     }
     // A mkdir that fails with no folder present, as in a missing git directory, would otherwise retry with no pause

@@ -1,4 +1,4 @@
-import type { Ports } from './ports'
+import type { Ports, Ran } from './ports'
 import { parse, print, printLine } from './yaml'
 
 const FENCE = '---\n'
@@ -22,12 +22,26 @@ export async function readYaml(ports: Ports, path: string): Promise<unknown> {
   return text === undefined ? undefined : parse(text)
 }
 
+/** The entries of a YAML list file, none for a file that is absent or empty. */
+export async function readList<T>(ports: Ports, path: string, what: string): Promise<T[]> {
+  const list = await readYaml(ports, path)
+  if (list === undefined || list === null) return []
+  if (!Array.isArray(list)) throw new Error(`The file ${path} holds no list of ${what}.`)
+  return list as T[]
+}
+
+/** Runs a host command and throws `<what> failed: <stderr>` when it exits with another code than 0. */
+export async function mustRun(ports: Ports, argv: readonly string[], what: string): Promise<Ran> {
+  const ran = await ports.host.run(argv)
+  if (ran.exitCode !== 0) throw new Error(`${what} failed: ${ran.stderr.trim()}`)
+  return ran
+}
+
 // The move replaces the file in one step, so a reader never meets a record that is half written.
 export async function writeText(ports: Ports, path: string, text: string): Promise<void> {
   const temporary = `${path}.tmp`
   await ports.files.write(temporary, text)
-  const moved = await ports.host.run(['mv', temporary, path])
-  if (moved.exitCode !== 0) throw new Error(`mv ${temporary} ${path} failed: ${moved.stderr.trim()}`)
+  await mustRun(ports, ['mv', temporary, path], `mv ${temporary} ${path}`)
 }
 
 export async function writeYaml(ports: Ports, path: string, value: unknown): Promise<void> {

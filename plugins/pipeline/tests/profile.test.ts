@@ -135,14 +135,13 @@ test('boundOf answers no binding for a call in another project and the lane for 
   const world = productWorld()
   const ports = world.ports()
   await ports.store.set('projects', { '/product/.git': '/product' })
-  await bind(ports, CALL, { lane: 12 })
   const project = (product: string): Project => ({
     product,
-    root: `${product}/pipeline`,
     gitDir: `${product}/.git`,
     profile: {} as Profile,
   })
+  await bind(ports, CALL, project('/product'), { lane: 12 })
 
-  expect(await boundOf(ports, CALL, project('/other'))).toEqual({})
+  expect(await boundOf(ports, CALL, project('/other'))).toBeUndefined()
   expect(await boundOf(ports, CALL, project('/product'))).toEqual({ lane: 12 })
 })

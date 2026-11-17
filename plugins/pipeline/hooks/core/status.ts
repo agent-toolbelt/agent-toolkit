@@ -46,7 +46,8 @@ export async function statusText(ports: Ports, project: Project, call: Call, inp
 /** The one line of the lane that the session is bound to, or undefined for a session bound to no lane. */
 export async function statusLine(ports: Ports, call: Call): Promise<string | undefined> {
   const project = await projectIn(ports, call.cwd)
-  const number = project === undefined ? undefined : (await boundOf(ports, call, project)).lane
+  const bound = project === undefined ? undefined : await boundOf(ports, call, project)
+  const number = bound !== undefined && 'lane' in bound ? bound.lane : undefined
   if (project === undefined || number === undefined) return undefined
   const lane = await laneOf(ports, project, number)
   const state = await readState(ports, lane)
@@ -66,7 +67,7 @@ export async function statusLine(ports: Ports, call: Call): Promise<string | und
 async function laneStatus(ports: Ports, project: Project, call: Call, lane: LaneRef): Promise<string> {
   const state = await readState(ports, lane)
   const isMainLoop = call.agentId === undefined
-  if (isMainLoop) await bind(ports, call, { lane: lane.number })
+  if (isMainLoop) await bind(ports, call, project, { lane: lane.number })
   // A note that a role agent took up would never reach the controller, and a closed lane gets no further commit to
   // take the journal line of a note along.
   const inbox = isMainLoop && state.closed === undefined ? await takeNew(ports, lane) : undefined
@@ -93,7 +94,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
 
 async function prepStatus(ports: Ports, project: Project, call: Call, name: string): Promise<string> {
   const file = await prepOf(ports, project, name)
-  if (call.agentId === undefined) await bind(ports, call, { prep: name })
+  if (call.agentId === undefined) await bind(ports, call, project, { prep: name })
   const runs = Object.entries(file.dispatches ?? {}).filter(([, run]) => run.state !== 'ended')
   return print({
     prep: name,

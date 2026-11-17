@@ -9,7 +9,6 @@ import { PROFILE } from './support/profile'
 
 const PROJECT: Project = {
   product: '/product',
-  root: '/product/pipeline',
   gitDir: '/product/.git',
   profile: {} as Profile,
 }
@@ -134,7 +133,7 @@ test('register_add of the main loop records the lane that its session is bound t
   world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
   const ports = world.ports()
   await initProject(ports, CALL, { ...PROFILE, product: '/product' })
-  await bind(ports, CALL, { lane: 12 })
+  await bind(ports, CALL, PROJECT, { lane: 12 })
 
   await TOOLS.find(tool => tool.name === 'register_add')?.run(ports, CALL, {
     kind: 'defect',

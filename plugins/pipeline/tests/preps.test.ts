@@ -9,7 +9,6 @@ import { World } from './support/fakes'
 
 const PROJECT: Project = {
   product: '/product',
-  root: '/product/pipeline',
   gitDir: '/product/.git',
   profile: {} as Profile,
 }

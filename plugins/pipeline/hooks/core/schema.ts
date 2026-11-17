@@ -13,12 +13,19 @@ export function checkName(name: string): void {
   }
 }
 
-const TYPES: Record<string, (value: unknown) => boolean> = {
+export function isMapping(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export const TYPES: Record<
+  'array' | 'boolean' | 'integer' | 'number' | 'object' | 'string',
+  (value: unknown) => boolean
+> = {
   array: value => Array.isArray(value),
   boolean: value => typeof value === 'boolean',
   integer: value => Number.isInteger(value),
   number: value => typeof value === 'number',
-  object: value => typeof value === 'object' && value !== null && !Array.isArray(value),
+  object: isMapping,
   string: value => typeof value === 'string',
 }
 
@@ -35,7 +42,8 @@ export function faultOf(schema: Record<string, unknown>, input: Input): string |
 
     const type = property['type']
     if (type !== undefined) {
-      const isType = typeof type === 'string' ? TYPES[type] : undefined
+      const isType =
+        typeof type === 'string' && Object.hasOwn(TYPES, type) ? TYPES[type as keyof typeof TYPES] : undefined
       // A type outside the table is a mistake in a tool's schema, so it fails loudly and passes no input unchecked.
       if (isType === undefined) throw new Error(`The schema of the field ${name} has the unknown type ${String(type)}.`)
       if (!isType(value)) return `The field ${name} is not of the type ${type}.`
