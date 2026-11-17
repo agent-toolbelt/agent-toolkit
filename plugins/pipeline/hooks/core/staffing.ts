@@ -10,6 +10,9 @@ import type { Profile, Role, State } from './types'
 import { print } from './yaml'
 
 const RECOMMENDED = 'recommended'
+const RECHECK = 'run it again, since the staffing changed after it passed'
+
+type Staffing = NonNullable<State['staffing']>
 
 /** The runs of a lane of the kind `plan` beside its tasks, by role. */
 const LANE_RUNS: ReadonlyArray<[Role, string]> = [
@@ -70,11 +73,9 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
     const ours = estimateOf(recommended)
     const verdict = ours <= limit ? 'applied' : 'waiting'
 
-    const state = await readState(ports, lane)
-    await writeState(ports, lane, { ...state, staffing: recordOf(recommended, verdict, ours) })
     const line: Record<string, unknown> = { event: 'staffing', state: verdict, option: RECOMMENDED, estimate: ours }
     if (verdict === 'applied') line['eye'] = true
-    await journal(ports, lane, line)
+    const recheck = await restaff(ports, lane, recordOf(recommended, verdict, ours), line)
     return {
       paths: [pathOf(lane)],
       subject: `Propose the staffing of ${label}`,
@@ -87,6 +88,7 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
         })),
         limit,
         state: verdict,
+        ...(recheck ? { plan_check: RECHECK } : {}),
       }),
     }
   })
@@ -118,12 +120,10 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
       )
     }
 
-    const state = await readState(ports, lane)
-    await writeState(ports, lane, { ...state, staffing: { ...recordOf(option, 'applied', estimate), words } })
     const line: Record<string, unknown> = { event: 'staffing', state: 'applied', option: name, estimate }
     // With the owner's words on record the owner chose the option, and without them the owner has yet to see it.
     if (words === undefined) line['eye'] = true
-    await journal(ports, lane, line)
+    const recheck = await restaff(ports, lane, { ...recordOf(option, 'applied', estimate), words }, line)
     const tasks = outline.tasks.map(({ id: task, class: taskClass }) => ({
       task,
       class: taskClass,
@@ -133,9 +133,47 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
     return {
       paths: [pathOf(lane)],
       subject: `Apply the staffing ${name} to ${label}`,
-      answer: print({ option: name, estimate, limit, tasks }),
+      answer: print({ option: name, estimate, limit, tasks, ...(recheck ? { plan_check: RECHECK } : {}) }),
     }
   })
+}
+
+/**
+ * Writes the staffing of the lane with its journal line, and answers whether a passed plan check lost its pass. The
+ * detail of each entry follows the staffing, so a plan checked under another staffing needs the check again.
+ */
+async function restaff(
+  ports: Ports,
+  lane: LaneRef,
+  staffing: Staffing,
+  line: Record<string, unknown>,
+): Promise<boolean> {
+  const state = await readState(ports, lane)
+  const recheck = state.plan_checked === true && !sameStaffing(state.staffing, staffing)
+  const next: State = { ...state, staffing }
+  if (recheck) delete next.plan_checked
+  await writeState(ports, lane, next)
+  await journal(ports, lane, recheck ? { ...line, plan_check: RECHECK } : line)
+  return recheck
+}
+
+// The estimate and the words leave the model of each run as it was, so they count for no change.
+function sameStaffing(before: State['staffing'], after: Staffing): boolean {
+  return (
+    before !== undefined &&
+    before.state === after.state &&
+    before.option === after.option &&
+    canonical(before.classes ?? {}) === canonical(after.classes ?? {}) &&
+    canonical(before.tasks ?? {}) === canonical(after.tasks ?? {})
+  )
+}
+
+// The order of the keys of a mapping carries no meaning, so two deviations compare with their keys sorted.
+function canonical(value: unknown): string {
+  if (typeof value !== 'object' || value === null) return JSON.stringify(value)
+  const fields = value as Record<string, unknown>
+  const keys = Object.keys(fields).sort()
+  return `{${keys.map(key => `${JSON.stringify(key)}:${canonical(fields[key])}`).join(',')}}`
 }
 
 async function outlineOf(ports: Ports, lane: LaneRef): Promise<Outline> {
@@ -195,6 +233,6 @@ async function meansOf(ports: Ports, project: Project): Promise<Record<Role, num
 }
 
 // The printer leaves a key with an undefined value out, so an option with no deviations records none.
-function recordOf(option: Option, state: 'applied' | 'waiting', estimate: number): NonNullable<State['staffing']> {
+function recordOf(option: Option, state: 'applied' | 'waiting', estimate: number): Staffing {
   return { state, option: option.name, estimate, classes: option.classes, tasks: option.tasks }
 }

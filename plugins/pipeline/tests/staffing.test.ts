@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { laneOf, readState } from '../hooks/core/lanes'
 import type { Project } from '../hooks/core/project'
-import { propose } from '../hooks/core/staffing'
+import { apply, propose } from '../hooks/core/staffing'
 import type { Profile, State } from '../hooks/core/types'
 import { World } from './support/fakes'
 
@@ -28,16 +28,8 @@ const PROFILE: Profile = {
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANES = '/product/pipeline/lanes'
 const FENCE = '```'
-const PLAN = [
-  `${FENCE}yaml`,
-  'outline:',
-  '  tasks:',
-  '    - {id: 7, title: Stable sort key for the order list, class: design}',
-  '  options:',
-  '    - {name: recommended}',
-  FENCE,
-  '',
-].join('\n')
+const RECOMMENDED = '{name: recommended}'
+const FABLE_ON_7 = '{name: fable-on-7, tasks: {7: {implementer: fable}}}'
 
 /** The project under the Fable limit `limit`, with `reviewer` as the start value of the reviewer's mean. */
 function projectWith(limit: number, reviewer: number): Project {
@@ -46,12 +38,25 @@ function projectWith(limit: number, reviewer: number): Project {
   return { product: '/product', root: '/product/pipeline', gitDir: '/product/.git', profile }
 }
 
-function worldWithPlan(): World {
+/** Lane 014 with the state `state` and a plan of task 7 of the class design, whose outline offers `options`. */
+function worldWithPlan(options = [RECOMMENDED], state = 'stage: outline\ntasks: {}\n'): World {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')
   world.put(`${LANES}/014-batch-15-api/lane.yaml`, 'lane: 14\nkind: plan\ncode: api\n')
-  world.put(`${LANES}/014-batch-15-api/ledger/state.yaml`, 'stage: outline\ntasks: {}\n')
-  world.put(`${LANES}/014-batch-15-api/plan.md`, PLAN)
+  world.put(`${LANES}/014-batch-15-api/ledger/state.yaml`, state)
+  world.put(
+    `${LANES}/014-batch-15-api/plan.md`,
+    [
+      `${FENCE}yaml`,
+      'outline:',
+      '  tasks:',
+      '    - {id: 7, title: Stable sort key for the order list, class: design}',
+      '  options:',
+      ...options.map(option => `    - ${option}`),
+      FENCE,
+      '',
+    ].join('\n'),
+  )
   return world
 }
 
@@ -95,4 +100,20 @@ test('staffing_propose takes the mean of a role from the closed lanes alone and 
   world.put(`${LANES}/013-batch-14-web/lane.yaml`, 'lane: 13\nkind: plan\ncode: api\n')
 
   expect((await staffingOf(world, projectWith(2_000_000, 1)))?.estimate).toBe(150_000)
+})
+
+/** Whether lane 014, whose plan passed its check under `staffing`, stays checked after staffing_apply of `option`. */
+async function checkedAfter(staffing: string, option: string): Promise<boolean | undefined> {
+  const state = `stage: tasks\ntasks: {}\nplan_checked: true\nstaffing: ${staffing}\n`
+  const world = worldWithPlan([RECOMMENDED, FABLE_ON_7], state)
+  const project = projectWith(2_000_000, 100_000)
+  await apply(world.ports(), project, CALL, { lane: 14, option })
+  return (await readState(world.ports(), await laneOf(world.ports(), project, 14))).plan_checked
+}
+
+test('staffing_apply drops plan_checked for another option or deviation and keeps it for the same one', async () => {
+  expect(await checkedAfter('{state: applied, option: recommended}', 'recommended')).toBe(true)
+  expect(await checkedAfter('{state: applied, option: recommended}', 'fable-on-7')).toBeUndefined()
+  const other = '{state: applied, option: fable-on-7, tasks: {7: {reviewer: fable}}}'
+  expect(await checkedAfter(other, 'fable-on-7')).toBeUndefined()
 })

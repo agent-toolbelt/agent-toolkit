@@ -135,10 +135,13 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
       for (const task of block.depends) {
         if (!known.has(task)) faults.push(`${at} it depends on task ${task}, which the plan does not hold.`)
       }
-      const model = implementerOf(profile, option, block)
-      const detail = isFable(model, profile) ? 'contract' : 'full'
-      if (block.detail !== detail) {
-        faults.push(`${at} the detail is ${block.detail}, and its implementer ${model} needs ${detail}.`)
+      // A task past open already ran on its brief, so a later staffing cannot change the detail that it ran on.
+      if ((state.tasks[block.task]?.state ?? 'open') === 'open') {
+        const model = implementerOf(profile, option, block)
+        const detail = isFable(model, profile) ? 'contract' : 'full'
+        if (block.detail !== detail) {
+          faults.push(`${at} the detail is ${block.detail}, and its implementer ${model} needs ${detail}.`)
+        }
       }
       for (const check of block.checks) {
         if (check.trim() === profile.gates.full.trim()) faults.push(`${at} the check ${check} is the full gate.`)

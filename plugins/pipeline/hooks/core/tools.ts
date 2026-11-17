@@ -130,10 +130,10 @@ export const TOOLS: ToolDef[] = [
       "Checks plan.md of a lane against the register, the profile and the lane's applied staffing, and refuses " +
       'with the faults by task: a task without an entry or an outline row, a task block with a missing key or with ' +
       'another class than its outline row, an id in delivers that the register holds neither open nor assigned, a ' +
-      'dependency on an unknown task, a detail other than full for an opus implementer or contract for a Fable-type ' +
-      'one, and a check that is the full gate. Refuses while the staffing is not applied. On a pass it adds each new ' +
-      'task to the state as open, marks the plan as checked, adds a journal line, commits the lane and answers the ' +
-      'task table.',
+      'dependency on an unknown task, a check that is the full gate, and for a task that has not started a detail ' +
+      'other than full for an opus implementer or contract for a Fable-type one. Refuses while the staffing is not ' +
+      'applied. On a pass it adds each new task to the state as open, marks the plan as checked, adds a journal ' +
+      'line, commits the lane and answers the task table.',
     inputSchema: {
       type: 'object',
       properties: { lane: { type: 'integer', description: 'The number of the lane.' } },
@@ -326,7 +326,8 @@ export const TOOLS: ToolDef[] = [
       "its deviations, its estimated Fable use and the owner's words, adds a journal line and commits the lane. " +
       'Refuses an option that the outline lacks, and an option above the Fable limit of the profile without the ' +
       "owner's words. An option at or below the limit passes without words, and its journal line is marked for the " +
-      "owner's eye. Answers the models of each task by role.",
+      "owner's eye. A staffing other than the one that a passed plan_check saw takes the pass back, and the journal " +
+      'line and the answer say to run plan_check again. Answers the models of each task by role.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -347,9 +348,11 @@ export const TOOLS: ToolDef[] = [
     description:
       "Estimates the Fable use of each option of the outline in the lane's plan.md, from the mean use of a run " +
       "per role in the project's closed lanes or the profile's start values. Writes the option recommended as the " +
-      "staffing of the lane: applied, with a journal line marked for the owner's eye, at or below the Fable limit of " +
-      "the profile, and waiting above it, which holds the lane until staffing_apply gets the owner's words. Commits " +
-      'the lane and answers one row per option with its deviations and its estimate, the limit and the state.',
+      "staffing of the lane: applied, with a journal line marked for the owner's eye, at or below " +
+      "the Fable limit of the profile, and waiting above it, which holds the lane until staffing_apply gets the " +
+      "owner's words. A staffing other than the one that a passed plan_check saw takes the pass back, and the " +
+      'journal line and the answer say to run plan_check again. Commits the lane and answers one row per option ' +
+      'with its deviations and its estimate, the limit and the state.',
     inputSchema: {
       type: 'object',
       properties: { lane: { type: 'integer', description: 'The number of the lane.' } },

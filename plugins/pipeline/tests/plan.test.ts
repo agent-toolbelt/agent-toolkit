@@ -108,3 +108,12 @@ test('checkPlan refuses a task block whose class differs from the class of its o
 
   await expect(checkPlan(world.ports(), PROJECT, CALL, { lane: 12 })).rejects.toBeInstanceOf(Refusal)
 })
+
+test('checkPlan holds an open task to the detail of its implementer and a running task to none', async () => {
+  const task = (state: string): string => `{7: {state: ${state}, class: design, round: 0, commits: []}}`
+  const open = worldWith({ detail: 'contract', delivers: '[R-0002]', tasks: task('open') })
+  const running = worldWith({ detail: 'contract', delivers: '[R-0002]', tasks: task('running') })
+
+  await expect(checkPlan(open.ports(), PROJECT, CALL, { lane: 12 })).rejects.toBeInstanceOf(Refusal)
+  await checkPlan(running.ports(), PROJECT, CALL, { lane: 12 })
+})
