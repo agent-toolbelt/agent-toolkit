@@ -40,7 +40,6 @@ export async function laneOf(ports: Ports, project: Project, number: number): Pr
   return { number, folder: `${lanes}/${name}`, file: file as LaneFile }
 }
 
-/** Each lane of the project, open or closed. */
 export async function lanesOf(ports: Ports, project: Project): Promise<LaneRef[]> {
   const lanes = `${project.product}/${LANES}`
   const found: LaneRef[] = []
@@ -223,7 +222,6 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
   })
 }
 
-/** The first path that the worktree's git tracks in `REVIEW_COPIES`, or undefined when it tracks none. */
 export async function trackedReviewPath(ports: Ports, worktree: string): Promise<string | undefined> {
   const ran = await ports.host.run(['git', '-C', worktree, 'ls-files', '--', REVIEW_COPIES])
   if (ran.exitCode !== 0) throw new Error(`git ls-files in ${worktree} failed: ${ran.stderr.trim()}`)
@@ -236,7 +234,7 @@ export async function trackedReviewPath(ports: Ports, worktree: string): Promise
 // file of such a folder belongs to the code repository and stays.
 export async function removeReviewCopies(ports: Ports, lane: LaneRef): Promise<void> {
   const folder = `${lane.file.worktree}/${REVIEW_COPIES}`
-  // With no folder there is nothing to remove, and a worktree that is gone after its landing has no git to ask.
+  // A worktree that is gone after its landing has no git to ask.
   if (!(await ports.files.exists(folder))) return
   if ((await trackedReviewPath(ports, lane.file.worktree)) !== undefined) return
   const removed = await ports.host.run(['rm', '-f', ...REVIEWED.map(name => `${folder}/${name}`)])
@@ -262,12 +260,10 @@ export function pathOf(lane: LaneRef): string {
   return `${LANES}/${lane.folder.slice(lane.folder.lastIndexOf('/') + 1)}`
 }
 
-/** A task id as the two digits of its folder and of a reference, as `07`. */
 export function taskText(task: number): string {
   return String(task).padStart(2, '0')
 }
 
-/** The folder of a task, which holds its brief and its reports. */
 export function taskFolder(lane: LaneRef, task: number): string {
   return `${lane.folder}/tasks/${taskText(task)}`
 }
