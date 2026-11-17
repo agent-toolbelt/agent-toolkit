@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { bind, initProject, type Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
-import { addItem, loadHeads, putItem, setItem } from '../hooks/core/registry'
+import { addItem, indexOf, loadHeads, putItem, setItem } from '../hooks/core/registry'
 import { TOOLS } from '../hooks/core/tools'
 import type { Profile } from '../hooks/core/types'
 import { World } from './support/fakes'
@@ -60,6 +60,41 @@ test('setItem refuses to take the lane from a closed item and takes a note that 
 
   const [head] = await loadHeads(ports, PROJECT)
   expect(head).toMatchObject({ state: 'closed', target: { lane: 12 } })
+})
+
+test("setItem refuses a drop without the owner's words and drops the item with them", async () => {
+  const world = new World(Date.parse('2026-11-17T02:00Z'))
+  world.folder('/product/.git')
+  const ports = world.ports()
+  const item = { kind: 'idea', title: 'Sort the orders by price', body: 'They sort by date.', origin: 'controller' }
+  const { id } = await putItem(ports, PROJECT, CALL, item, null)
+  const drop = { id, note: 'The owner dropped it', state: 'dropped' }
+
+  await expect(setItem(ports, PROJECT, CALL, drop)).rejects.toBeInstanceOf(Refusal)
+  await setItem(ports, PROJECT, CALL, { ...drop, words: 'leave the price sort' })
+
+  const [head] = await loadHeads(ports, PROJECT)
+  expect(head).toMatchObject({ state: 'dropped' })
+})
+
+test('indexOf lists the open item and leaves the closed and the dropped one out of the table', async () => {
+  const world = new World(Date.parse('2026-11-17T02:00Z'))
+  world.folder('/product/.git')
+  const ports = world.ports()
+  const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' }
+  const ids = []
+  for (const title of ['Totals round twice', 'The tax line is blank', 'The date is off by one']) {
+    ids.push((await putItem(ports, PROJECT, CALL, { ...item, title }, null)).id)
+  }
+  const close = { note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' }
+  await setItem(ports, PROJECT, CALL, { ...close, id: ids[1] })
+  await setItem(ports, PROJECT, CALL, { id: ids[2], note: 'Dropped', state: 'dropped', words: 'leave it' })
+
+  const index = indexOf(await loadHeads(ports, PROJECT))
+
+  expect(index).toContain('| R-0001 | open | Totals round twice |')
+  expect(index).not.toContain('R-0002')
+  expect(index).not.toContain('R-0003')
 })
 
 test("putItem refuses an owner item from a role agent and records the owner's words from the main loop", async () => {
