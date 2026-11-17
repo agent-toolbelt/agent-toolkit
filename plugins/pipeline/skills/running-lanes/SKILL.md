@@ -75,10 +75,10 @@ that `mcp__pipeline__dispatch` orders, and closes each task with `mcp__pipeline_
 
 ## The cadence
 
-**Two review points, both seats at each.** A lane of the kind `plan` gets review point 1 at `review-point-1` and
-review point 2 at `branch-review`, and no other point. At each point the regular seat and the adversarial seat run
-over the same range, and the lane waits for both before it moves on. Point 1 runs once over the spec and the plan, when
-each amendment of the design is in and before the first task is dispatched. The amended plan gets no second pass, because
+**Two review points, both seats at each.** A lane of the kind `plan` gets review point 1 at `review-point-1` and review
+point 2 at `branch-review`, and no other point. At each point the regular seat and the adversarial seat run over the
+same range, and the lane waits for both before it moves on. Point 1 runs once over the spec and the plan, when each
+amendment of the design is in and before the first task is dispatched. The amended plan gets no second pass, because
 point 2 catches what the fold missed. Point 2 runs once over the lane's whole change, from its base to the final head.
 The review of a task at `tasks` is another gate and counts as no seat. An amendment, a task boundary, a fix round and
 the new run of a failed seat start no seat, and a review beyond the two points runs only when the owner asks.
@@ -122,10 +122,13 @@ through a `mcp__pipeline__dispatch` of the purpose `test-gate-scan`. It hands in
 `important` finding, and its report lands in `reviews/test-gate/`. You rule on each finding as a row of
 `reviews/test-gate/fold.md`: `fix`, `hold` or `decline` with the reason. When a row reads `fix`, one dispatch of the
 purpose `wave` applies the `fix` rows as the one removal commit, and its prompt carries a second line that names that
-`fold.md`. One implementer makes the commit because it is the one writer of the worktree. The scan runs after the
-minor pass, because a minor finding becomes a lane item, and before the final gate, so the gate and the branch review
-read the tree without the removed tests. It exists because change detectors and duplicate tests landed in earlier
-lanes.
+`fold.md`. One implementer makes the commit because it is the one writer of the worktree. Record the scan with
+`mcp__pipeline__check_record`, `kind: scan` and `name: test-gate`. The result is `pass` once the removal commit is in,
+with `head` at that commit, or when no row reads `fix`, and the answer names the next stage. A run of the reviewer that
+ended with no report is `failed-run`, and the scan starts again. The scan takes no `fail`, because its findings go
+through the fold and the one wave. The record lets `status` show that the scan ran. The scan runs after the minor pass,
+because a minor finding becomes a lane item, and before the final gate, so the gate and the branch review read the tree
+without the removed tests. It exists because change detectors and duplicate tests landed in earlier lanes.
 
 **`final-gate`.** Run `gates.full` of `project.yaml` in the worktree as a background command, because a command that
 the module starts ends after ten minutes, and your turn goes on beside it. Then call `mcp__pipeline__check_record`
