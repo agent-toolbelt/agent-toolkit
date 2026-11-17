@@ -71,13 +71,23 @@ stores=("$store"/pipeline_inline-*.json)
 # A launcher that sets another configuration folder keeps the store there, out of the script's sight.
 [[ ${#stores[@]} -gt 0 ]] || echo "store: $store holds no store file of pipeline@inline after the run"
 for file in "${stores[@]}"; do
-  # One line per key, led by true when its value points into the scratch folder and by false otherwise.
-  if ! keys=$(jq -r --arg root "$scratch/" 'to_entries[] | "\(.value | tostring | contains($root)) \(.key)"' \
-    "$file"); then
+  # One line per key, led by all, some or none: how much of its value points into the scratch folder. A record of a
+  # session or an agent points there by its product, and a map such as projects by each of its entries, because another
+  # session can add its own project to the map of a file that the run made.
+  if ! keys=$(jq -r --arg root "$scratch/" '
+    def inside: tostring | contains($root);
+    def share:
+      if type == "object" and has("product") then (if .product | inside then "all" else "none" end)
+      elif type == "object" and length > 0 then
+        [to_entries[] | (.key | inside) or (.value | inside)] | if all then "all" elif any then "some" else "none" end
+      elif inside then "all"
+      else "none" end;
+    to_entries[] | "\(.value | share) \(.key)"
+  ' "$file"); then
     echo "store: $file could not be read"
     continue
   fi
-  others=$(grep -c '^false ' <<<"$keys")
+  others=$(grep -cv -e '^all ' -e '^$' <<<"$keys")
   if [[ " ${stores_before[*]} " != *" $file "* && $others -eq 0 ]]; then
     rm -f "$file"
     echo "store: deleted $file, which the run made and whose keys each point into the scratch folder"
@@ -85,7 +95,10 @@ for file in "${stores[@]}"; do
   fi
   while IFS= read -r key; do
     echo "store: $file holds the key $key, which points into the scratch folder"
-  done < <(sed -n 's/^true //p' <<<"$keys")
+  done < <(sed -n 's/^all //p' <<<"$keys")
+  while IFS= read -r key; do
+    echo "store: $file holds the key $key, with an entry that points into the scratch folder"
+  done < <(sed -n 's/^some //p' <<<"$keys")
 done
 
 failed=0
