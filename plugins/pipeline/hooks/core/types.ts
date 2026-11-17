@@ -68,6 +68,8 @@ export type State = {
       state: 'approved' | 'complete' | 'dropped' | 'fixes' | 'open' | 'review' | 'running' | 'waiting'
       class: string
       round: number
+      /** The round of the task when its newest ruling was added, so a later fix round can tell that one came after. */
+      ruled_round?: number
       commits: string[]
     }
   >

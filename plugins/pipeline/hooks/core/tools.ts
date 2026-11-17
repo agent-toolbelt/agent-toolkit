@@ -3,6 +3,7 @@ import type { Call, Input, Ports } from './ports'
 import { PREP_STATES, setPrep } from './preps'
 import { boundOf, findProject, initProject, type Project } from './project'
 import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
+import { addRuling, RULERS } from './rulings'
 
 export type ToolDef = {
   name: string
@@ -249,5 +250,33 @@ export const TOOLS: ToolDef[] = [
     },
     isForRoleAgents: false,
     run: inProject(setItem),
+  },
+  {
+    name: 'ruling_add',
+    description:
+      'Records a ruling of a lane or of a prep as a line of its rulings.yaml and answers the id. Refuses an ' +
+      "owner's ruling without the owner's words as typed and a controller's ruling without its reason. A ruling " +
+      "for a task records the task's current round, which the fix ladder reads. For a lane it adds a journal line. " +
+      'Commits the folder of the lane or of the prep.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: { type: 'integer', description: 'The number of the lane. Give lane or prep.' },
+        prep: { type: 'string', description: 'The name of the prep. Give lane or prep.' },
+        by: { type: 'string', enum: [...RULERS] },
+        text: { type: 'string', description: 'The ruling.' },
+        reason: { type: 'string', description: 'Why the ruling holds. Needed when by is controller.' },
+        words: { type: 'string', description: "The owner's words as typed. Needed when by is owner." },
+        task: { type: 'integer', description: 'The task of the lane that the ruling is for.' },
+        eye: { type: 'boolean', description: "Marks the ruling for the owner's eye." },
+        revises: {
+          type: 'string',
+          description: 'The id of an earlier ruling of the same lane or prep that the ruling revises.',
+        },
+      },
+      required: ['by', 'text'],
+    },
+    isForRoleAgents: false,
+    run: inProject(addRuling),
   },
 ]

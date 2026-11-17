@@ -161,11 +161,13 @@ async function mergeBase(ports: Ports, worktree: string, branch: string): Promis
   return ran.stdout.trim()
 }
 
-function pathOf(lane: LaneRef): string {
+/** The folder of a lane, relative to the product repository as `commitPaths` takes it. */
+export function pathOf(lane: LaneRef): string {
   return `${LANES}/${lane.folder.slice(lane.folder.lastIndexOf('/') + 1)}`
 }
 
-function numberText(number: number): string {
+/** A lane number as the three digits of its folder, as `012`. */
+export function numberText(number: number): string {
   return String(number).padStart(3, '0')
 }
 
