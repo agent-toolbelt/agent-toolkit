@@ -75,6 +75,24 @@ test('a second report for the dispatch of a7 is refused by the report on record,
   expect(await world.files.read(`${LANE}/tasks/07/report.md`)).toContain('Task 7 is done.')
 })
 
+// The turn of a7 ended with no report, which ended its dispatch, and the controller holds the report from its answer.
+test('the main loop hands in the report of a dispatch that ended with no report', async () => {
+  const world = laneAt(
+    [
+      'stage: tasks',
+      'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
+      'dispatches:',
+      `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/b.md, agent: a7}`,
+      '',
+    ].join('\n'),
+  )
+  const report = { ref: '012/07/implement/1', status: 'done', text: 'Task 7 is done.' }
+
+  await submitReport(world.ports(), PROJECT, CALL, report)
+
+  expect(await world.files.read(`${LANE}/tasks/07/report.md`)).toContain('Task 7 is done.')
+})
+
 // Task 7 has a done report of its implementer and a review that asks for fixes. K-002 is a ruling of task 8.
 test('closeTask refuses task 7 with no approving review, and passes with a ruling of task 7 for the eye', async () => {
   const world = laneAt(

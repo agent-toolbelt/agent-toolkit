@@ -136,7 +136,7 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
   const state = await readState(ports, lane)
   const folder = task === undefined ? `${lane.folder}/${REVIEW_FOLDERS[purpose] ?? REVIEWS}` : taskFolder(lane, task)
   const path = `${folder}/${reportName(purpose, n)}`
-  const dispatch = openDispatch(state.dispatches?.[ref], ref, path)
+  const dispatch = openDispatch(state.dispatches?.[ref], ref)
   await writeText(ports, path, await reportOf(ports, call, dispatch, report))
 
   const minor = findings.filter(finding => finding.severity === 'minor')
@@ -157,7 +157,7 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
             commits: [...new Set([...row.commits, ...commits])],
           },
         }
-  const dispatches = { ...state.dispatches, [ref]: { ...dispatch, state: 'ended' as const } }
+  const dispatches = { ...state.dispatches, [ref]: { ...dispatch, state: 'ended' as const, report: path } }
   await writeState(ports, lane, { ...state, tasks, dispatches })
   const file = path.slice(lane.folder.length + 1)
   const ids = items.length === 0 ? undefined : items.map(item => item.id)
@@ -170,11 +170,14 @@ async function prepReport(ports: Ports, project: Project, call: Call, name: stri
   const { ref } = report
   const { purpose, n } = parseRef(ref)
   const path = `${project.product}/${prepFolder(name)}/${NOTES}/${reportName(purpose, n)}`
-  const dispatch = openDispatch((await prepOf(ports, project, name)).dispatches?.[ref], ref, path)
+  const dispatch = openDispatch((await prepOf(ports, project, name)).dispatches?.[ref], ref)
   await writeText(ports, path, await reportOf(ports, call, dispatch, report))
   await changePrep(ports, project, name, file => ({
     ...file,
-    dispatches: { ...file.dispatches, [ref]: { ...(file.dispatches?.[ref] ?? dispatch), state: 'ended' } },
+    dispatches: {
+      ...file.dispatches,
+      [ref]: { ...(file.dispatches?.[ref] ?? dispatch), state: 'ended', report: path },
+    },
   }))
   return print({ path })
 }
@@ -201,16 +204,20 @@ async function refOfCall(ports: Ports, project: Project, call: Call, input: Inpu
   return run.ref
 }
 
-/** The dispatch of `ref`, or a refusal when no dispatch has the reference or its report is on record at `path`. */
-function openDispatch(dispatch: Dispatch | undefined, ref: string, path: string): Dispatch {
+/**
+ * The dispatch of `ref`, or a refusal when no dispatch has the reference or when a report of the dispatch is on record.
+ * A dispatch that ended with its turn and has no report on record takes its first one.
+ */
+function openDispatch(dispatch: Dispatch | undefined, ref: string): Dispatch {
   if (dispatch === undefined) {
     throw new Refusal(`No dispatch has the reference ${ref}.`, 'Take the reference from the answer of dispatch.')
   }
-  if (dispatch.state === 'ended') {
+  // A second report would add its minor findings again and could move an approved task back to review.
+  if (dispatch.report !== undefined) {
     throw new Refusal(
-      `The dispatch ${ref} ended with the report ${path}.`,
-      'A role agent hands its report to the controller in its answer. The main loop calls again with the reference ' +
-        'of the dispatch of the run.',
+      `The dispatch ${ref} has its report ${dispatch.report} on record, and a dispatch takes one report.`,
+      'Leave the report on record as it is. A role agent hands what it adds to the controller in its answer, and ' +
+        'the controller dispatches a new run for work that the report leaves open.',
     )
   }
   return dispatch

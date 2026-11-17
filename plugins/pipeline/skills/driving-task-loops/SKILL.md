@@ -21,6 +21,9 @@ Take the tasks in the order of the task table of `mcp__pipeline__plan_check`. Fo
 3. Call `mcp__pipeline__dispatch` with `purpose: review` and the task, and pass its prompt the same way.
 4. With `approved`, call `mcp__pipeline__task_close` with `outcome: complete`. With `needs-fixes`, start a fix round.
 
+When a run of the loop ended with no report in the folder of the task, hand in the report that the agent's answer holds
+with `mcp__pipeline__report_submit` and the `ref` of its dispatch, or dispatch the run again when the answer holds none.
+
 `mcp__pipeline__task_close` answers the next task, the lowest open one whose dependencies are complete, and the inbox
 notes that the lane had not seen. It refuses a close as `complete` with no done report of the implementer, with no
 approving newest review or with a commit of the task that the worktree lacks below its HEAD. A ruling for the task

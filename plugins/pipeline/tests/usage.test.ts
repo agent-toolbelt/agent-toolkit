@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { projectIn } from '../hooks/core/project'
-import type { Profile } from '../hooks/core/types'
+import type { Profile, State } from '../hooks/core/types'
 import { recordTurn } from '../hooks/core/usage'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
@@ -55,6 +55,18 @@ async function fableUseAfterTurnOn(model: string): Promise<unknown> {
   )
   return (parse(await world.files.read(`${LANE}/ledger/state.yaml`)) as { fable_use?: unknown }).fable_use
 }
+
+// An interrupt ends the turn with no report and no usage.
+test('a turn end of a1 with no report ends its started dispatch', async () => {
+  const world = await laneWithRun()
+  const ports = world.ports()
+  const turn = { agentId: 'a1', durationMs: 4000, reason: 'interrupt' }
+
+  await recordTurn(ports, await projectIn(ports, '/product'), { sessionId: 'session-1', cwd: '/product' }, turn)
+
+  const state = parse(await world.files.read(`${LANE}/ledger/state.yaml`)) as State
+  expect(state.dispatches['012/07/implement/1']?.state).toBe('ended')
+})
 
 test('a turn of a1 adds cache writes, input and output to fable_use on a Fable-type model, and nothing on opus', async () => {
   expect(await fableUseAfterTurnOn('claude-fable-5-2')).toBe(24432)

@@ -20,6 +20,8 @@ export type Dispatch = {
   brief: string
   /** The agent of a run that started, or the agent that a prepared resume continues. */
   agent?: string
+  /** The absolute path of the report of the run, once one came in. A run can end with its turn and no report. */
+  report?: string
 }
 
 /** A finding of a report. A minor one becomes a lane item, and the others start a fix round. */
