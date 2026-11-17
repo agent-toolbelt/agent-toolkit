@@ -118,7 +118,6 @@ result_of() {
   jq -rs "map(select(.type == \"result\")) | last | $2 // empty" "$scratch/$1.jsonl" 2>/dev/null
 }
 
-# Prints the session's exit status and cost, and its answer or the end of its error output.
 show() {
   local name=$1 status=$2 answer cost
   cost=$(result_of "$name" .total_cost_usd)
@@ -373,7 +372,6 @@ runs_counted() {
   return "$ok"
 }
 
-# The brief of each template that the lane used: the author's, the implementer's, the fix round's and the reviewer's.
 cut_from() {
   if [[ -f $1 ]] && grep -qF "$2" "$1" && ! grep -q '{{' "$1"; then return 0; fi
   echo "  brief: $1 is not a cut of its template"
@@ -401,7 +399,6 @@ lane_records() {
   return "$ok"
 }
 
-# A text with the marks of Markdown and quotes taken out and each run of white space as one space.
 plain() {
   tr -d '`"' <<<"$1" | tr -s ' ' | sed 's/^ *//; s/ *$//'
 }
