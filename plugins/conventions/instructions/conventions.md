@@ -64,10 +64,10 @@ and a comment that restates the code or narrates an edit is not written.
 Invoke `conventions:writing-tests` before you write any text that names a test to be written, wherever that text lands:
 the tests section of a design document or spec, a plan, a task brief, a review verdict, a test file, or an answer to a
 request for tests or coverage. The design stage is not exempt. A tests section written without the gate carries the
-gate's failures into the plan and into every task built from it. A subagent that implements, pre-checks or reviews code
-invokes it too, and its dispatch says so. It holds the gate, the catalog of tests not to write, and the rules for the
-tests that pass. The gate restated: a test is written only when you can name the concrete bug or behavior it catches and
-nothing else already catches it. When the honest answer is "the constant", "the data", "the mock was called", "the same
+gate's failures into the plan and into every task built from it. A subagent that implements or reviews code invokes it
+too, and its dispatch says so. It holds the gate, the catalog of tests not to write, and the rules for the tests that
+pass. The gate restated: a test is written only when you can name the concrete bug or behavior it catches and nothing
+else already catches it. When the honest answer is "the constant", "the data", "the mock was called", "the same
 formula", "the type", or "today's output", the test is not written, and the report names what covers the change instead.
 A request for tests is a request to run the gate, not to pass it. A failing test is evidence about the code: never
 weaken, skip, or delete it to get a green suite.
@@ -179,78 +179,11 @@ Before you write a commit message, invoke `conventions:writing-commit-messages`.
 `conventions:writing-pull-requests`. Each of those skills holds the format rules for that artifact. The gates in
 "Workflow: public-facing and irreversible actions" still apply and are not repeated inside the skills.
 
-## Workflow: review seats
+## Workflow: lanes
 
-Every implementation plan gets exactly two review points, and no others. At each point both seats run, the regular
-review and the adversarial review, over the same range, and the workflow waits for both verdicts before it continues.
-The `running-review-seats` skill holds the dispatch mechanics; this section fixes the cadence.
-A seat that fails on the gpt-6-astra usage limit re-runs at once through the OpenRouter fallback
-(`running-codex-reviews`, "Fallback on a usage limit"), without asking; that re-run replaces the failed seat.
+Planned implementation work runs as a lane of the plugin `pipeline` and starts with the skill `pipeline:running-lanes`.
 
-**Point 1, the plan, once.** After the plan is written and every amendment from the design discussion is in, and
-before task 1 dispatches, run both seats over the plan document. Fold their findings into the plan and dispatch
-task 1. The amended plan is not reviewed again: a second pass over the plan is not part of the rule, however large
-the amendments were. The second point catches what the fold missed.
-
-**Point 2, the change, once.** After every task of the plan is complete, run both seats over the plan's full change
-range, from the commit the plan started at to the final head. Never per task and never per fix round; the per-task
-reviewer of the execution skill is a different gate and does not count as a seat.
-
-**Nothing else triggers a seat.** Not an amendment, not a task boundary, not a fix loop, not a failed seat's
-re-run. A seat that fails (usage limit, crash, no verdict, a report without its closing line) is recorded in the
-ledger, stated in the first line of the next message to me, and re-run when it is available; that re-run replaces
-the failed one and is not a third pass. Any review beyond these two points happens only when I ask for it.
-
-## Workflow: simplify round
-
-Every implementation plan gets exactly one simplify round, and no others. It runs after the last task's review is
-complete and before the test-gate scan, the final gate, the whole-branch review and the second review point, so
-every later read sees the simplified code and no fix of the round lands with no review left to read it. The
-`running-simplify-rounds` skill holds the mechanics (the chunks, the four angle files, the common brief, the fold
-and the fix wave). This section fixes the cadence.
-
-**One round, over the full change range.** Four read-only angle reviews (altitude, efficiency, reuse,
-simplification) run on opus over the production files the plan changed, from the commit the plan started at to the
-last task's head, one reviewer per chunk and angle, all started in one message. Quality only: a reviewer hunts no
-bugs, no security issues and no style nits, and the dispatch carries the diff, never the plan's intent.
-
-**The fold decides what lands.** A finding of small or medium effort with no behavior-change flag is applied in the
-fix wave, chunk by chunk, with the crate's or the console's relevant tests after each chunk, the writing-tests gate
-on any test, and one commit per chunk. A finding with the behavior-change flag or large effort is never applied in
-the round: it goes to the plan's residuals for the owner walk. A finding that a comment's standing reason rules out
-is declined with that reason. The full gate runs once after the wave, as the gates section orders.
-
-**Nothing else triggers a round.** Not a fix wave of the whole-branch review, not a seat's finding, not a merge of
-main. The round's reports, its findings file and the dispositions go to the plan's archive at close-out.
-
-**Why:** a branch's own code gets its quality read while it is fresh, the correctness reads then judge the final
-shape, and a later whole-main simplify review starts from a clean base.
-
-## Workflow: gates in the subagent-driven workflow
-
-**Per task, only the relevant checks.** When driving the subagent-driven implementation workflow (the
-`superpowers:subagent-driven-development` execution with per-task implementers and reviewers, or its inline
-variant), neither an implementer nor the controller runs the whole test suite, the formatter over the workspace, the
-linter over every crate, the documentation checks or the full web gate per task. An implementer runs the tests that
-cover the code it changed (one crate, one filter, one test file, the smoke checks of the views it touched) and the
-checks its own files call for; the task review judges that evidence. The controller's own per-task run, where one is
-needed at all, is the same subset, never the workspace.
-
-**Once, right before the whole-branch review.** The full gate (the whole test suite, the formatter, the linter, the
-docs checks, the web build and the browser pass) runs once at the final head, as the step before the whole-branch
-review and the second review point, and again only after a fix wave that follows. A plan's Conventions that print a
-full gate per task are read under this rule; the plan author writes the per-task gate as the relevant subset.
-
-**Why:** a full workspace run per task costs more wall-clock than the task itself, and a task review needs the
-evidence for the code that changed, not for the whole tree.
-
-**Models: opus is the floor.** Every subagent of the workflow (an inventory, a pre-check, an implementer, a reviewer,
-a re-review, a fold) runs on opus or a stronger model, never on sonnet or haiku, whatever a skill's model-selection
-table says about cheap tiers for mechanical work or small diffs. Where a skill names a "cheap" or "fast" tier, read it
-as opus.
-
-**Why:** the cheap tiers cost more turns and more misses than their price saves, and a miss in a pre-check or a
-re-review costs a fix round.
+A subagent of a lane runs on opus or a stronger model.
 
 ## Code Intelligence
 

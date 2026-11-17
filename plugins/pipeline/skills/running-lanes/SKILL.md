@@ -1,0 +1,155 @@
+---
+name: running-lanes
+description: Use when the owner asks for planned implementation work, when a session takes a lane up again, or when a skill of the plugin `pipeline` needs the order of the stages of a lane.
+---
+
+# Running lanes
+
+A lane is one piece of planned implementation work in one worktree, and its records live under `pipeline/lanes/` of the
+product repository. You are its controller. This skill holds the cadence of a lane, the stages `test-gate-scan` and
+`final-gate` and your rules, and it hands each other stage to the skill that the stage list names for it.
+
+## First acts
+
+**`status` first.** In a new session, call `mcp__pipeline__status` before anything else. With no input it lists the
+open lanes, the preps and the open register items. With `lane` it binds the session to the lane, takes up the lane's
+new inbox notes and names the next step. A session knows of a lane only what its records hold.
+
+**No project.** When a tool answers that the session has no project, follow `pipeline:init`, then call the tool again.
+
+**REQUIRED SUB-SKILLS:** Use `conventions:writing-comments`, `conventions:writing-markdown`, `conventions:writing-prose`
+and `conventions:writing-tests`, because you write the folds, the rulings, the entry of a hotfix and the messages to
+the owner, and you rule on the tests of a lane.
+
+## The stage list
+
+`kit/stages.yaml` in the folder of this plugin, two levels above the folder of this skill, is the one list of the
+stages: their order, the skill of each and the kinds that skip one. The module reads it at each stage move, and
+`mcp__pipeline__lane_open`, `mcp__pipeline__lane_stage` and `mcp__pipeline__status` print it. This skill holds no copy
+of the order, because a copy would drift from the file, so the paragraphs below go by id in alphabetical order.
+
+`mcp__pipeline__lane_stage` moves the lane and answers the stage, its skill and the new inbox notes. A move past the
+next stage needs `reason` and gets a mark for the owner's eye. Each move deletes the copies of review point 1 from the
+worktree, so no move runs while a seat of point 1 reads them.
+
+**`branch-review`.** `pipeline:running-review-seats` runs both seats of review point 2 over the branch diff of the
+worktree against the lane's base, through `mcp__pipeline__seat_commands` with `point: 2`. The whole-branch review runs
+beside them as a `mcp__pipeline__dispatch` of the purpose `final-review`.
+
+**`close-out`.** `pipeline:closing-out-lanes` calls `mcp__pipeline__lane_close` at the landed commit and gives the
+owner the close-out lines.
+
+**`final-gate`.** This skill, in the section on its two stages.
+
+**`fold`.** `pipeline:folding-review-findings` folds the findings of both seats and of the whole-branch review into one
+`fold.md`, then runs one fix wave, its scoped review and the full gate again.
+
+**`landing`.** `pipeline:closing-out-lanes` merges the branch as `landing` of `project.yaml` orders, after a rebase and
+a new full gate when the base moved.
+
+**`minor-pass`.** `pipeline:driving-task-loops` has one implementer apply the open lane items, through a dispatch of
+the purpose `minor-pass`.
+
+**`open`.** This skill calls `mcp__pipeline__lane_open` with `name`, `kind` (`hotfix` or `plan`), `code` and
+`worktree`, and with `prep` for a lane that a prep handed over. A hotfix skips the stages that the list marks for it.
+
+**`outline`.** `pipeline:authoring-specs-and-plans` has the author write the outline block of `plan.md` with the
+staffing options, and `mcp__pipeline__staffing_propose` estimates them. A waiting proposal holds the lane until
+`mcp__pipeline__staffing_apply` gets the owner's words.
+
+**`plan`.** `pipeline:authoring-specs-and-plans` has the author write the entries of `plan.md`, and
+`mcp__pipeline__plan_check` passes before the first task is dispatched. In a hotfix you write the outline row and the
+entry of its one task yourself.
+
+**`review-point-1`.** `pipeline:running-review-seats` runs both seats over the spec and the plan, through
+`mcp__pipeline__seat_commands` with `point: 1`, and the author applies the fix rows of the fold.
+
+**`simplify`.** `pipeline:running-simplify-rounds` runs the lane's one simplify round.
+
+**`spec`.** `pipeline:authoring-specs-and-plans` has one author write `spec.md` from the hand-over.
+
+**`tasks`.** `pipeline:driving-task-loops` dispatches the implementer and the review of each task and the fix rounds
+that `mcp__pipeline__dispatch` orders, and closes each task with `mcp__pipeline__task_close`.
+
+**`test-gate-scan`.** This skill, in the section on its two stages.
+
+## The cadence
+
+**Two review points, both seats at each.** A lane of the kind `plan` gets review point 1 at `review-point-1` and
+review point 2 at `branch-review`, and no other point. At each point the regular seat and the adversarial seat run
+over the same range, and the lane waits for both before it moves on. Point 1 runs once over the spec and the plan, when
+each amendment of the design is in and before the first task is dispatched. The amended plan gets no second pass, because
+point 2 catches what the fold missed. Point 2 runs once over the lane's whole change, from its base to the final head.
+The review of a task at `tasks` is another gate and counts as no seat. An amendment, a task boundary, a fix round and
+the new run of a failed seat start no seat, and a review beyond the two points runs only when the owner asks.
+
+**A failed seat.** A seat that ends without its verdict, through a usage limit, a crash or a report without its closing
+line, goes to `mcp__pipeline__check_record` with `kind: seat`, its `name` (`adversarial` or `regular`) and
+`result: failed-run`, and into the first line of your next message to the owner. Follow the answer: the first failed
+run goes once through the route `fallback` at once and without asking, and after a second one the seat runs again when
+a route is available. The new run takes the place of the failed one and is no third pass.
+
+**One simplify round.** A lane of the kind `plan` gets one round, at `simplify`, after the review of its last task and
+the minor pass and before `test-gate-scan`, `final-gate` and `branch-review`. So each later read sees the simplified
+code, and no fix of the round lands with no review left to read it. Four read-only angle reviews (altitude,
+efficiency, reuse, simplification) read the production files that the lane changed, one reviewer per chunk of
+`project.yaml` and angle, all started in one message. They judge quality alone and hunt no bugs, security issues or
+style nits. Their brief carries the diff alone, with nothing of the plan's intent, so the diff defines the review. A
+finding of small or medium effort with no `behavior-change` flag lands in the fix wave, chunk by chunk with the
+relevant tests after each, the gate of `conventions:writing-tests` on each test and one commit per chunk. A finding
+with that flag or of large effort goes to the owner's walk and stays out of the round. A finding that a standing reason
+in a comment rules out is declined with that reason. The fix wave of the fold, a finding of a seat and a merge of the
+default branch start no round. The round's reports and findings stay in `reviews/simplify/` of the lane. The reason:
+the lane's own code gets its quality read while it is fresh, the correctness reads then judge its final shape, and a
+later simplify review of the whole default branch starts from a clean base.
+
+**The gate rule.** A task runs the checks of its block in `plan.md`, which cover the code that it changed, and its
+review judges that evidence. Your own run for a task, where one is needed, is the same subset.
+`mcp__pipeline__plan_check` refuses a check that is the full gate, so an author writes the subset. The full gate,
+`gates.full` of `project.yaml`, runs once at `final-gate` and again only after a fix wave that follows. The reason: a
+run of the full gate per task costs more time than the task, and a review needs the evidence for the code that
+changed.
+
+**The model floor.** Each subagent of a lane, as author, implementer, reader or reviewer, runs on opus or a stronger
+model. The module refuses a staffing option below the floor of the profile, and you pass no model to the Agent tool. A
+skill that names a cheap or fast tier means opus here. The reason: the cheaper models cost more turns and more misses
+than their price saves, and a miss in a review costs a fix round.
+
+## The two stages of this skill
+
+**`test-gate-scan`.** One reviewer judges each test that the lane added under the kit's rubric `rubric-test-gate.md`,
+through a `mcp__pipeline__dispatch` of the purpose `test-gate-scan`. It hands in each merge and each removal as an
+`important` finding, and its report lands in `reviews/test-gate/`. You rule on each finding as a row of
+`reviews/test-gate/fold.md`: `fix`, `hold` or `decline` with the reason. When a row reads `fix`, one dispatch of the
+purpose `wave` applies the `fix` rows as the one removal commit, and its prompt carries a second line that names that
+`fold.md`. One implementer makes the commit because it is the one writer of the worktree. The scan runs after the
+minor pass, because a minor finding becomes a lane item, and before the final gate, so the gate and the branch review
+read the tree without the removed tests. It exists because change detectors and duplicate tests landed in earlier
+lanes.
+
+**`final-gate`.** Run `gates.full` of `project.yaml` in the worktree as a background command, because a command that
+the module starts ends after ten minutes, and your turn goes on beside it. Then call `mcp__pipeline__check_record`
+with `kind: gate`, `name: full`, the `result` and `head` at the commit that the gate ran on. `mcp__pipeline__lane_close`
+reads that pass at the landed commit. After a pass the answer names the next stage. After a fail it asks for the fix
+and a new run of the gate, and `status` repeats that step until a pass is on record. A fix goes to an implementer
+through a dispatch of the purpose `other` with `role: implementer` and a brief file that names the failure.
+
+## Your rules
+
+**Ask before Fable use outside the estimate.** Before a run on a Fable-type model that the lane's applied estimate does
+not hold, ask the owner a blocking question that states the cost first, because the Fable limit is the owner's to spend.
+
+**Inbox notes when you differ.** Send `mcp__pipeline__inbox_send` only for a ruling that adds to, answers or differs
+from the default of the other lane, because the owner wants a note only where the lanes differ.
+
+**No new session.** Ask for no new session. The owner said on 2026-09-28 to just continue, and the records hold the
+state of each lane.
+
+**Short output.** Write one to three lines per message unless the owner asks for more, to save tokens, as the owner
+asked on 2026-11-13.
+
+**A blocking question ends the turn.** A question whose default costs hours is the whole final message of a turn, so
+the owner sees it. A question that did not block cost about seven hours on 2026-11-11.
+
+**A refused command goes first.** Put a refused command, as typed, into the first line of your next message, and go on
+with the rest of the work. A refusal that stopped the work cost eight hours on 2026-09-30.
