@@ -65,6 +65,16 @@ test('the report of the agent zz, which no dispatch names, is refused', async ()
   await expect(submitReport(world.ports(), PROJECT, { ...CALL, agentId: 'zz' }, report)).rejects.toThrow(Refusal)
 })
 
+test('a second report for the dispatch of a7 is refused by the report on record, which keeps its text', async () => {
+  const world = await twoRuns()
+  const call = { ...CALL, agentId: 'a7' }
+  await submitReport(world.ports(), PROJECT, call, { status: 'done', text: 'Task 7 is done.' })
+
+  const again = submitReport(world.ports(), PROJECT, call, { status: 'blocked', text: 'Task 7 is blocked.' })
+  await expect(again).rejects.toThrow(`${LANE}/tasks/07/report.md`)
+  expect(await world.files.read(`${LANE}/tasks/07/report.md`)).toContain('Task 7 is done.')
+})
+
 // Task 7 has a done report of its implementer and a review that asks for fixes. K-002 is a ruling of task 8.
 test('closeTask refuses task 7 with no approving review, and passes with a ruling of task 7 for the eye', async () => {
   const world = laneAt(

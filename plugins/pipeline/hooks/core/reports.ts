@@ -138,9 +138,9 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
   const { ref, status, commits, findings } = report
   const { task, purpose, n } = parseRef(ref)
   const state = await readState(ports, lane)
-  const dispatch = knownDispatch(state.dispatches?.[ref], ref)
   const folder = task === undefined ? `${lane.folder}/${REVIEW_FOLDERS[purpose] ?? REVIEWS}` : taskFolder(lane, task)
   const path = `${folder}/${reportName(purpose, n)}`
+  const dispatch = openDispatch(state.dispatches?.[ref], ref, path)
   await writeText(ports, path, await reportOf(ports, call, dispatch, report))
 
   const minor = findings.filter(finding => finding.severity === 'minor')
@@ -173,8 +173,8 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
 async function prepReport(ports: Ports, project: Project, call: Call, name: string, report: Report): Promise<string> {
   const { ref } = report
   const { purpose, n } = parseRef(ref)
-  const dispatch = knownDispatch((await prepOf(ports, project, name)).dispatches?.[ref], ref)
   const path = `${project.product}/${prepFolder(name)}/${NOTES}/${reportName(purpose, n)}`
+  const dispatch = openDispatch((await prepOf(ports, project, name)).dispatches?.[ref], ref, path)
   await writeText(ports, path, await reportOf(ports, call, dispatch, report))
   await changePrep(ports, project, name, file => ({
     ...file,
@@ -205,9 +205,17 @@ async function refOfCall(ports: Ports, project: Project, call: Call, input: Inpu
   return run.ref
 }
 
-function knownDispatch(dispatch: Dispatch | undefined, ref: string): Dispatch {
+/** The dispatch of `ref`, or a refusal when no dispatch has the reference or its report is on record at `path`. */
+function openDispatch(dispatch: Dispatch | undefined, ref: string, path: string): Dispatch {
   if (dispatch === undefined) {
     throw new Refusal(`No dispatch has the reference ${ref}.`, 'Take the reference from the answer of dispatch.')
+  }
+  if (dispatch.state === 'ended') {
+    throw new Refusal(
+      `The dispatch ${ref} ended with the report ${path}.`,
+      'A role agent hands its report to the controller in its answer. The main loop calls again with the reference ' +
+        'of the dispatch of the run.',
+    )
   }
   return dispatch
 }

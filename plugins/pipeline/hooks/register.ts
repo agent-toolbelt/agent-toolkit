@@ -183,14 +183,18 @@ async function markModel(ports: Ports, call: Call, ref: string, staffed: string,
 async function tellUnrecorded(
   $: EngineInterface,
   ref: string,
-  agentId: string | undefined,
+  started: Started,
+  isResume: boolean,
   error: unknown,
 ): Promise<void> {
-  const agent = agentId === undefined ? 'an agent' : `the agent ${agentId}`
+  const agent = started.agentId === undefined ? 'an agent' : `the agent ${started.agentId}`
+  const lands = isResume
+    ? `A report_submit of the agent goes to its earlier dispatch and not to ${ref}`
+    : 'A report_submit of the agent finds no dispatch'
   const text =
     `The pipeline started ${agent} for the dispatch ${ref} and could not record the start: ${messageOf(error)} ` +
-    `The dispatch still reads as prepared, so do not spawn it again. A report_submit of the agent finds no dispatch, ` +
-    `so when the agent hands its report back in its answer, call report_submit with ref ${ref} and that report.`
+    `The dispatch still reads as prepared, so do not spawn it again. ${lands}, so have the agent hand its report ` +
+    `back in its answer, and call report_submit with ref ${ref} and that report.`
   await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
 }
 
@@ -234,7 +238,7 @@ export const register: Register = on => {
     try {
       await queued(() => recordSpawn(ports, call, ref, started.agentId, started.model))
     } catch (error) {
-      await tellUnrecorded($, ref, started.agentId, error)
+      await tellUnrecorded($, ref, started, e.resume !== undefined, error)
       return started
     }
     if (staffed !== undefined) {
