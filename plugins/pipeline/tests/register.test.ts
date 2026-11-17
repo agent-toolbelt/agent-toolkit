@@ -116,6 +116,17 @@ test("putItem refuses an owner item from a role agent and records the owner's wo
   ])
 })
 
+test('putItem refuses words for the origin agent and takes the item of that origin without words', async () => {
+  const world = new World(Date.parse('2026-11-17T02:00Z'))
+  const ports = world.ports()
+  const item = { kind: 'idea', title: 'Cache the price table', body: 'Each request reads it again.', origin: 'agent' }
+
+  await expect(putItem(ports, PROJECT, CALL, { ...item, words: 'cache it' }, null)).rejects.toBeInstanceOf(Refusal)
+  await putItem(ports, PROJECT, CALL, item, null)
+
+  expect((await loadHeads(ports, PROJECT)).map(head => head.origin.words)).toEqual([null])
+})
+
 test('register_add of the main loop records the lane that its session is bound to as the origin', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
   world.folder('/product/.git')

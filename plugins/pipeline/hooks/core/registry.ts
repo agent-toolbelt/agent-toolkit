@@ -54,6 +54,13 @@ export async function putItem(
   if (by === 'owner' && words === undefined) {
     throw new Refusal("An item that the owner raised needs the owner's words as typed.", 'Call again with words.')
   }
+  // The field holds the owner's words as typed, so words of another origin would pass as the owner's.
+  if (by !== 'owner' && words !== undefined) {
+    throw new Refusal(
+      `An item of the origin ${by} takes no words, which hold the owner's words alone.`,
+      'Call again without words.',
+    )
+  }
   const target = targetOf(input['target'], { prep: null, lane: null })
 
   const id = nextId(await ports.files.list(`${project.product}/${ITEMS}`), 'R-', 4, 1)
