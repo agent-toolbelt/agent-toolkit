@@ -13,8 +13,8 @@ the whole-branch review at the stage `fold`, and the test-gate scan. The cadence
 ## The fold file
 
 Write `fold.md` in the folder of the review: `reviews/point-1/` for point 1, `reviews/point-2/` for the seats of point 2
-and the whole-branch review in `reviews/final/`, and `reviews/test-gate/` for the scan. It holds one row per finding
-with its number, its source, its title and one of these dispositions:
+together with the whole-branch review, whose report is in `reviews/final/`, and `reviews/test-gate/` for the scan. It
+holds one row per finding with its number, its source, its title and one of these dispositions:
 
 - `decline`, with the reason.
 - `fix`.
