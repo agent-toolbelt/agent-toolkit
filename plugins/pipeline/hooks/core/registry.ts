@@ -1,5 +1,4 @@
-import { commitPaths } from './commit'
-import { withLock } from './lock'
+import { writeAndCommit } from './commit'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { joinHead, nextId, readText, splitHead, stamp, writeText } from './records'
@@ -101,18 +100,16 @@ export async function addItem(
   input: Input,
   lane: number | null,
 ): Promise<string> {
-  return withLock(ports, project.gitDir, async () => {
+  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
     const { id, paths } = await putItem(ports, project, call, input, lane)
-    await commitPaths(ports, project.product, paths, `Add register item ${id}`)
-    return print({ id })
+    return { paths, subject: `Add register item ${id}`, answer: print({ id }) }
   })
 }
 
 export async function setItem(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
-  return withLock(ports, project.gitDir, async () => {
+  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
     const { id, paths } = await changeItem(ports, project, call, input)
-    await commitPaths(ports, project.product, paths, `Change register item ${id}`)
-    return print((await itemOf(ports, project, id)).head)
+    return { paths, subject: `Change register item ${id}`, answer: print((await itemOf(ports, project, id)).head) }
   })
 }
 

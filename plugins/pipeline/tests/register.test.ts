@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { bind, initProject, type Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
-import { loadHeads, putItem, setItem } from '../hooks/core/registry'
+import { addItem, loadHeads, putItem, setItem } from '../hooks/core/registry'
 import { TOOLS } from '../hooks/core/tools'
 import type { Profile } from '../hooks/core/types'
 import { World } from './support/fakes'
@@ -96,4 +96,30 @@ test('register_add of the main loop records the lane that its session is bound t
 
   const [head] = await loadHeads(ports, PROJECT)
   expect(head?.origin.lane).toBe(12)
+})
+
+test('addItem whose commit fails puts the register back, so the next call takes the same id', async () => {
+  const world = new World(Date.parse('2026-11-17T02:00Z'))
+  world.folder('/product/.git')
+  world.put('/product/pipeline/register/INDEX.md', '# Register\n')
+  world.script(['git', '-C', '/product', '--literal-pathspecs', 'status'], {
+    exitCode: 0,
+    stdout: 'A  pipeline/register/items/R-0001.md\n',
+    stderr: '',
+  })
+  let isSigning = false
+  world.script(['git', '-C', '/product', '--literal-pathspecs', 'commit'], () =>
+    isSigning
+      ? { exitCode: 0, stdout: '', stderr: '' }
+      : { exitCode: 1, stdout: '', stderr: 'error: cannot run ssh-keygen\n' },
+  )
+  const ports = world.ports()
+  const item = { kind: 'idea', title: 'Cache the price table', body: 'Each request reads it again.', origin: 'agent' }
+
+  await expect(addItem(ports, PROJECT, CALL, item, null)).rejects.toThrow('error: cannot run ssh-keygen')
+
+  expect(await loadHeads(ports, PROJECT)).toEqual([])
+  expect(await ports.files.read('/product/pipeline/register/INDEX.md')).toBe('# Register\n')
+  isSigning = true
+  expect(await addItem(ports, PROJECT, CALL, item, null)).toBe('id: R-0001\n')
 })
