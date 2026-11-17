@@ -11,7 +11,6 @@ export const SEAT_CHOICES = ['adversarial', 'both', 'regular'] as const
 
 type Seat = 'adversarial' | 'regular'
 
-/** What one call prints the seats with: the route, the effort, the seats and the focus of the adversarial seat. */
 type Setup = { route: string; effort: string; seats: Seat[]; focus: string | undefined }
 
 const WORKING_TREE = 'working-tree'
@@ -117,7 +116,6 @@ async function pointOne(ports: Ports, lane: LaneRef, setup: Setup): Promise<stri
   return runCommands(ports, setup, folder, 'point1')
 }
 
-/** The call of make-seat-blocks.sh for the range `[repo, base, head]` and the runs of the seats on its blocks. */
 async function branchCommands(
   ports: Ports,
   setup: Setup,
@@ -175,7 +173,6 @@ async function writeWorkingTreeBlocks(
   await writeText(ports, `${folder}/${prefix}-adversarial-seat.md`, `${block}Focus: ${focus ?? 'none'}\n`)
 }
 
-/** A new folder for the blocks and the reports of a range: under scratch/ of the project, or a temporary one. */
 async function reviewFolder(ports: Ports, project: Project | undefined): Promise<string> {
   if (project === undefined) {
     const made = await ports.host.run(['mktemp', '-d'])
