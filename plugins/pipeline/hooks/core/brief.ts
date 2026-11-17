@@ -22,13 +22,11 @@ const SLOT = /\{\{([^{}]*)\}\}/g
 
 type Commit = { hash: string; subject: string }
 
-/** The rulings that bind a run: each one that no ruling revises, of the whole lane or of the given task. */
 export function inForce(rulings: readonly Ruling[], task: number | undefined): Ruling[] {
   const revised = new Set(rulings.flatMap(ruling => (ruling.revises === undefined ? [] : [ruling.revises])))
   return rulings.filter(ruling => !revised.has(ruling.id) && (ruling.task === undefined || ruling.task === task))
 }
 
-/** The template with each `{{name}}` replaced, or a refusal that names the first slot with no value. */
 export function fill(template: string, slots: Readonly<Record<string, string>>): string {
   const missing = [...template.matchAll(SLOT)].map(match => match[1] ?? '').find(name => !Object.hasOwn(slots, name))
   if (missing !== undefined) {
