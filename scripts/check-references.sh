@@ -43,6 +43,7 @@ read_status "$!" 0 'the search for YAML files'
 mapfile -d '' modules < <(find plugins/*/hooks -path '*/vendor' -prune -o -type f -name '*.ts' -print0)
 read_status "$!" 0 'the search for TypeScript files'
 
+token='(^|[^A-Za-z0-9_-])(conventions|integrations|pipeline):[A-Za-z0-9_-]+'
 while IFS= read -r hit; do
   file=${hit%%:*}
   rest=${hit#*:}
@@ -53,8 +54,7 @@ while IFS= read -r hit; do
   if [[ ! -d plugins/$plugin/skills/$name && ! -f plugins/$plugin/agents/$name.md ]]; then
     fault "$file" "$line" "$plugin:$name names no skill folder and no agent file of the plugin $plugin"
   fi
-done < <(grep -HnoE '(^|[^A-Za-z0-9_-])(conventions|integrations|pipeline):[A-Za-z0-9_-]+' \
-  "${markdown[@]}" "${yaml[@]}" "${modules[@]}" "${readme[@]}")
+done < <(grep -HnoE "$token" "${markdown[@]}" "${yaml[@]}" "${modules[@]}" "${readme[@]}")
 read_status "$!" 1 'the search for <plugin>:<name>'
 
 # Prints the line number of the closing --- of the file's frontmatter, or nothing when the file has none.
@@ -68,8 +68,9 @@ for dir in plugins/*/skills/*/; do
   plugin=${dir#plugins/}
   plugin=${plugin%%/*}
   # A one-word name such as init is a common word in prose, so it counts only as the whole of a code span.
+  bare="(^|[^A-Za-z0-9_/-])$name(\$|[^A-Za-z0-9_-])"
   if [[ $name == *-* ]]; then
-    pattern=(-E "(^|[^A-Za-z0-9_:/-])$name(\$|[^A-Za-z0-9_-])")
+    pattern=(-E "$bare")
   else
     pattern=(-F "\`$name\`")
   fi
@@ -78,6 +79,13 @@ for dir in plugins/*/skills/*/; do
     rest=${hit#*:}
     line=${rest%%:*}
     text=${rest#*:}
+    if [[ $name == *-* ]]; then
+      # Only a prefix of the three plugins makes a name not bare, so a misspelt or foreign prefix stays a fault.
+      while [[ $text =~ $token ]]; do
+        text=${text/"${BASH_REMATCH[0]}"/"${BASH_REMATCH[1]}"}
+      done
+      [[ $text =~ $bare ]] || continue
+    fi
     if [[ $text =~ ^name: ]]; then
       end=$(frontmatter_end "$file")
       [[ -z $end || $line -ge $end ]] || continue
