@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { laneOf, readState } from '../hooks/core/lanes'
-import { checkPlan } from '../hooks/core/plan'
+import { checkPlan, readPlan } from '../hooks/core/plan'
 import type { Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
 import { World } from './support/fakes'
@@ -56,6 +56,45 @@ function worldWith({ detail, delivers, rowClass = 'design', blockClass = 'design
   )
   return world
 }
+
+/** An outline with a row for each of `ids`. */
+const outlineOf = (ids: readonly number[]): string =>
+  [
+    `${FENCE}yaml`,
+    'outline:',
+    '  tasks:',
+    ...ids.map(id => `    - {id: ${id}, title: Sort, class: design}`),
+    '  options:',
+    '    - {name: recommended}',
+    FENCE,
+    '',
+  ].join('\n')
+
+/** The entry of task `id`, whose block names the task `task`. */
+const entryOf = (id: number, task: number): string =>
+  [
+    `### Task ${id}: Sort`,
+    '',
+    `${FENCE}yaml`,
+    `task: ${task}`,
+    'class: design',
+    'detail: full',
+    'depends: []',
+    'delivers: []',
+    'touches: ["orders::sort_key"]',
+    'checks: ["make test-orders"]',
+    FENCE,
+    '',
+  ].join('\n')
+
+// A dispatch of task 7 would take a block that another task wrote, and task 9 would reach no entry until its dispatch.
+test('readPlan faults on a block of task 7 that names task 8 and on a row of task 9 with no entry', () => {
+  const faults = readPlan(outlineOf([7, 9]) + entryOf(7, 8)).faults
+
+  expect(faults.filter(fault => fault.startsWith('Task 7:'))).toHaveLength(1)
+  expect(faults.filter(fault => fault.startsWith('Task 9:'))).toHaveLength(1)
+  expect(readPlan(outlineOf([7]) + entryOf(7, 7)).faults).toEqual([])
+})
 
 test('checkPlan names a closed id in delivers and not the open id beside it', async () => {
   const world = worldWith({ detail: 'full', delivers: '[R-0001, R-0002]' })
