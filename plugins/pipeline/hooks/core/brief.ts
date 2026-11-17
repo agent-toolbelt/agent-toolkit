@@ -1,31 +1,15 @@
-import { type LaneRef, numberText, readLaneItems, readState, taskFolder } from './lanes'
+import { type LaneRef, numberText, readLaneItems, readState } from './lanes'
 import type { Need } from './models'
 import { planOf } from './plan'
 import type { Ports } from './ports'
 import { loadPrep, prepFolder } from './preps'
 import { CONSTRAINTS, type Project } from './project'
-import { readText, splitHead } from './records'
 import { Refusal } from './refusal'
+import { isBlocking, newestReview, statusesOf } from './reportform'
 import { loadRulings, type Ruling, rulingsFile } from './rulings'
-import type { Finding, ReportHead } from './types'
-
-type Status = ReportHead['status']
 
 /** The text of a slot that a run has no value for, so that one template serves each of its purposes. */
 const NONE = 'none'
-const VERDICT_PURPOSES = ['rereview', 'review']
-const VERDICTS: readonly Status[] = ['approved', 'needs-fixes']
-const STATUSES: readonly Status[] = ['blocked', 'done', 'done-with-concerns', 'needs-ruling']
-const DONE: readonly Status[] = ['done', 'done-with-concerns']
-/** Each status that a report can hand in. */
-export const REPORT_STATUSES: readonly Status[] = [...VERDICTS, ...STATUSES].sort()
-// A fix and a rereview take the round as the number of their reference.
-const TASK_REPORTS: Readonly<Record<string, (n: number) => string>> = {
-  fix: n => `fix-${n}.md`,
-  implement: () => 'report.md',
-  rereview: n => `rereview-${n}.md`,
-  review: () => 'review.md',
-}
 const RUBRICS: Readonly<Record<string, string>> = {
   'final-review': 'rubric-final-review.md',
   rereview: 'rubric-review.md',
@@ -36,41 +20,6 @@ const RUBRICS: Readonly<Record<string, string>> = {
 const SLOT = /\{\{([^{}]*)\}\}/g
 
 type Commit = { hash: string; subject: string }
-
-/** The statuses that a report of the purpose takes: a verdict for a review and a rereview, and a status otherwise. */
-export function statusesOf(purpose: string): readonly Status[] {
-  return VERDICT_PURPOSES.includes(purpose) ? VERDICTS : STATUSES
-}
-
-export function isDone(status: string | undefined): boolean {
-  return DONE.some(done => done === status)
-}
-
-/** A finding that starts a fix round, where a minor one goes to the lane items. */
-export function isBlocking(finding: Finding): boolean {
-  return finding.severity === 'critical' || finding.severity === 'important'
-}
-
-/** The file name of the report of a run, by the purpose and the number of its reference. */
-export function reportName(purpose: string, n: number): string {
-  return TASK_REPORTS[purpose]?.(n) ?? `${purpose}-${n}.md`
-}
-
-export async function reportHeadOf(ports: Ports, path: string): Promise<ReportHead | undefined> {
-  const text = await readText(ports, path)
-  return text === undefined ? undefined : (splitHead(text).head as ReportHead)
-}
-
-// A rereview follows the review and each fix round, so the rereview of the highest round is the newest verdict.
-export async function newestReview(ports: Ports, lane: LaneRef, task: number): Promise<ReportHead | undefined> {
-  const folder = taskFolder(lane, task)
-  const names = await ports.files.list(folder)
-  const rounds = names.flatMap(name => /^rereview-(\d+)\.md$/.exec(name)?.[1] ?? []).map(Number)
-  const review = reportName('review', 1)
-  const newest =
-    rounds.length > 0 ? reportName('rereview', Math.max(...rounds)) : names.includes(review) ? review : undefined
-  return newest === undefined ? undefined : reportHeadOf(ports, `${folder}/${newest}`)
-}
 
 /** The rulings that bind a run: each one that no ruling revises, of the whole lane or of the given task. */
 export function inForce(rulings: readonly Ruling[], task: number | undefined): Ruling[] {

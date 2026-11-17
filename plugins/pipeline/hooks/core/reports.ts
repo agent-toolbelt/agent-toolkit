@@ -1,4 +1,3 @@
-import { isBlocking, isDone, reportName, statusesOf } from './brief'
 import { laneOfScope, parseRef } from './dispatch'
 import {
   journal,
@@ -15,9 +14,10 @@ import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { changePrep, prepFolder, prepOf } from './preps'
 import type { Project } from './project'
-import { joinHead, nextId, stamp, writeText } from './records'
+import { nextId, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { putItem } from './registry'
+import { isBlocking, isDone, reportName, reportText, statusesOf } from './reportform'
 import { textOf } from './schema'
 import { runOf } from './spawn'
 import type { Dispatch, Finding, LaneItem, ReportHead, Role, State } from './types'
@@ -42,7 +42,14 @@ type Point = Omit<LaneItem, 'id'>
 /** The fields of a lane item that a call of `item_set` gives. */
 type Fields = { task?: number; title?: string; site?: string; state?: LaneItem['state']; note?: string }
 /** A report whose input passed its checks, before the module knows its dispatch. */
-type Report = { ref: string; status: ReportHead['status']; commits: string[]; findings: Finding[]; body: string }
+type Report = {
+  ref: string
+  status: ReportHead['status']
+  commits: string[]
+  findings: Finding[]
+  text: string
+  questions: string[]
+}
 
 export async function submitReport(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const ref = await refOfCall(ports, project, call, input)
@@ -69,7 +76,8 @@ export async function submitReport(ports: Ports, project: Project, call: Call, i
     status,
     commits: textsOf(input['commits'], 'commits'),
     findings,
-    body: bodyOf(text, textsOf(input['questions'], 'questions')),
+    text,
+    questions: textsOf(input['questions'], 'questions'),
   }
 
   const number = laneOfScope(scope)
@@ -134,7 +142,7 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
   const dispatch = knownDispatch(state.dispatches?.[ref], ref)
   const folder = task === undefined ? `${lane.folder}/${REVIEW_FOLDERS[purpose] ?? REVIEWS}` : taskFolder(lane, task)
   const path = `${folder}/${reportName(purpose, n)}`
-  await writeText(ports, path, joinHead(await headOf(ports, call, dispatch, report), report.body))
+  await writeText(ports, path, await reportOf(ports, call, dispatch, report))
 
   const minor = findings.filter(finding => finding.severity === 'minor')
   const points = minor.map(
@@ -168,7 +176,7 @@ async function prepReport(ports: Ports, project: Project, call: Call, name: stri
   const { purpose, n } = parseRef(ref)
   const dispatch = knownDispatch((await prepOf(ports, project, name)).dispatches?.[ref], ref)
   const path = `${project.product}/${prepFolder(name)}/${NOTES}/${reportName(purpose, n)}`
-  await writeText(ports, path, joinHead(await headOf(ports, call, dispatch, report), report.body))
+  await writeText(ports, path, await reportOf(ports, call, dispatch, report))
   await changePrep(ports, project, name, file => ({
     ...file,
     dispatches: { ...file.dispatches, [ref]: { ...(file.dispatches?.[ref] ?? dispatch), state: 'ended' } },
@@ -205,10 +213,11 @@ function knownDispatch(dispatch: Dispatch | undefined, ref: string): Dispatch {
   return dispatch
 }
 
-async function headOf(ports: Ports, call: Call, dispatch: Dispatch, report: Report): Promise<ReportHead> {
+async function reportOf(ports: Ports, call: Call, dispatch: Dispatch, report: Report): Promise<string> {
   const { ref, status, commits, findings } = report
   const agent = call.agentId ?? dispatch.agent ?? null
-  return { ref, agent, status, at: stamp(await ports.clock.now()), commits, findings }
+  const head: ReportHead = { ref, agent, status, at: stamp(await ports.clock.now()), commits, findings }
+  return reportText(head, report.text, report.questions)
 }
 
 function taskStateAfter(role: Role, status: ReportHead['status']): TaskState | undefined {
@@ -281,12 +290,6 @@ function residualOf(lane: LaneRef, item: LaneItem): Input {
     body: lines.join('\n\n'),
     origin: item.source === CONTROLLER ? 'controller' : 'agent',
   }
-}
-
-function bodyOf(text: string, questions: readonly string[]): string {
-  if (questions.length === 0) return `\n${text.trim()}\n`
-  const list = questions.map(question => `- ${question}`).join('\n')
-  return `\n${text.trim()}\n\n## Questions\n\n${list}\n`
 }
 
 // The schema check of the adapter stops at the top level of an input, so the entries of a list are checked here.
