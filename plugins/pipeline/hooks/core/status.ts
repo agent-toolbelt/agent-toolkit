@@ -1,5 +1,15 @@
 import { stepAfterCheck } from './closes'
-import { type LaneRef, laneOf, lanesOf, readLaneItems, readState, takeNew, unseenNotes } from './lanes'
+import {
+  isTaskClosed,
+  type LaneRef,
+  laneOf,
+  lanesOf,
+  readLaneItems,
+  readState,
+  takeNew,
+  taskIds,
+  unseenNotes,
+} from './lanes'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
 import { bind, boundOf, type Project, projectIn } from './project'
@@ -40,7 +50,7 @@ export async function statusLine(ports: Ports, call: Call): Promise<string | und
   const lane = await laneOf(ports, project, number)
   const state = await readState(ports, lane)
   const ids = taskIds(state.tasks)
-  const closed = ids.filter(id => isClosed(state.tasks[id]?.state)).length
+  const closed = ids.filter(id => isTaskClosed(state.tasks[id]?.state)).length
   // Counted without taking the notes up, so that the next status or stage move of the main loop still answers them.
   const notes = (await unseenNotes(ports, lane, state.inbox_seen ?? [])).length
   return [
@@ -118,16 +128,6 @@ async function headOf(ports: Ports, worktree: string): Promise<string | null> {
   return ran.exitCode === 0 && head !== '' ? head : null
 }
 
-function taskIds(tasks: Tasks | undefined): number[] {
-  return Object.keys(tasks ?? {})
-    .map(Number)
-    .sort((a, b) => a - b)
-}
-
-function isClosed(state: string | undefined): boolean {
-  return state === 'complete' || state === 'dropped'
-}
-
 function tasksByState(tasks: Tasks): Record<string, number[]> {
   const byState: Record<string, number[]> = {}
   for (const id of taskIds(tasks)) {
@@ -140,7 +140,7 @@ function tasksByState(tasks: Tasks): Record<string, number[]> {
 function fixRounds(tasks: Tasks): Array<{ task: number; round: number }> {
   return taskIds(tasks).flatMap(task => {
     const row = tasks[task]
-    return row !== undefined && row.round > 0 && !isClosed(row.state) ? [{ task, round: row.round }] : []
+    return row !== undefined && row.round > 0 && !isTaskClosed(row.state) ? [{ task, round: row.round }] : []
   })
 }
 

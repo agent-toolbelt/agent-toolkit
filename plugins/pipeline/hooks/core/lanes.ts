@@ -271,3 +271,13 @@ export function taskText(task: number): string {
 export function taskFolder(lane: LaneRef, task: number): string {
   return `${lane.folder}/tasks/${taskText(task)}`
 }
+
+export function taskIds(tasks: State['tasks'] | undefined): number[] {
+  return Object.keys(tasks ?? {})
+    .map(Number)
+    .sort((a, b) => a - b)
+}
+
+export function isTaskClosed(state: string | undefined): boolean {
+  return state === 'complete' || state === 'dropped'
+}

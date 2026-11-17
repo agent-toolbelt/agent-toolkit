@@ -1,7 +1,18 @@
 import { inForce } from './brief'
 import { writeAndCommit } from './commit'
 import { parseRef } from './dispatch'
-import { journal, type LaneRef, laneOf, pathOf, readState, takeNew, taskFolder, writeState } from './lanes'
+import {
+  isTaskClosed,
+  journal,
+  type LaneRef,
+  laneOf,
+  pathOf,
+  readState,
+  takeNew,
+  taskFolder,
+  taskIds,
+  writeState,
+} from './lanes'
 import { planOf } from './plan'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
@@ -107,10 +118,8 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
       'Leave the lane as it is, and open a new lane for work that is left.',
     )
   }
-  const ids = Object.keys(state.tasks)
-    .map(Number)
-    .sort((a, b) => a - b)
-  const open = ids.filter(id => state.tasks[id]?.state !== 'complete' && state.tasks[id]?.state !== 'dropped')
+  const ids = taskIds(state.tasks)
+  const open = ids.filter(id => !isTaskClosed(state.tasks[id]?.state))
   if (open.length > 0) {
     throw new Refusal(
       `The tasks ${open.join(', ')} of ${label} are neither complete nor dropped.`,
@@ -282,10 +291,7 @@ async function missingCommit(ports: Ports, lane: LaneRef, commits: readonly stri
 async function nextTask(ports: Ports, lane: LaneRef, tasks: State['tasks']): Promise<number | undefined> {
   const { blocks } = await planOf(ports, lane)
   const isComplete = (id: number): boolean => tasks[id]?.state === 'complete'
-  return Object.keys(tasks)
-    .map(Number)
-    .sort((a, b) => a - b)
-    .find(id => tasks[id]?.state === 'open' && (blocks.get(id)?.depends ?? []).every(isComplete))
+  return taskIds(tasks).find(id => tasks[id]?.state === 'open' && (blocks.get(id)?.depends ?? []).every(isComplete))
 }
 
 function isFullPass(check: Check, landed: string): boolean {

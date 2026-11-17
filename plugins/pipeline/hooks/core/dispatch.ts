@@ -1,5 +1,5 @@
 import { fill, slotsFor } from './brief'
-import { journal, type LaneRef, laneOf, readState, taskFolder, taskText, writeState } from './lanes'
+import { isTaskClosed, journal, type LaneRef, laneOf, readState, taskFolder, taskText, writeState } from './lanes'
 import { modelFor, type Need } from './models'
 import { type Option, optionOfStaffing } from './plan'
 import type { Call, Input, Ports } from './ports'
@@ -131,7 +131,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   if (task !== undefined && row === undefined) {
     throw new Refusal(`The ${label} holds no task ${task}.`, 'Call again with a task of the lane.')
   }
-  if (isTaskPurpose && (row?.state === 'complete' || row?.state === 'dropped')) {
+  if (isTaskPurpose && row !== undefined && isTaskClosed(row.state)) {
     throw new Refusal(`The task ${task} of ${label} is ${row.state}.`, 'Dispatch a run of an open task.')
   }
 
