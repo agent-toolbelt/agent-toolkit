@@ -23,7 +23,6 @@ export type Ruling = {
 
 export const RULERS: ReadonlyArray<Ruling['by']> = ['controller', 'owner']
 
-/** The file of the rulings and a name for the texts. */
 type Home = { file: string; label: string; lane?: LaneRef }
 
 export async function loadRulings(ports: Ports, path: string): Promise<Ruling[]> {

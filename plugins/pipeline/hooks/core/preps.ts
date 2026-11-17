@@ -19,7 +19,6 @@ export const PREP_STATES: ReadonlyArray<PrepFile['state']> = [
   'walk',
 ]
 
-/** A row of the input `lanes`, whose lane number may be left out. */
 type Row = { name: string; handover: string; lane?: number | null }
 
 // Relative to the product repository, as commitPaths takes it.
@@ -132,7 +131,6 @@ export async function linkLane(
   return [path]
 }
 
-/** Assigns the ids that enter the scope to the prep, opens the ones that leave it, and answers the changed paths. */
 async function moveScope(
   ports: Ports,
   project: Project,

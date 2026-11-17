@@ -259,7 +259,6 @@ export function pathOf(lane: LaneRef): string {
   return `${LANES}/${lane.folder.slice(lane.folder.lastIndexOf('/') + 1)}`
 }
 
-/** A lane number as the three digits of its folder, as `012`. */
 export function numberText(number: number): string {
   return String(number).padStart(3, '0')
 }
