@@ -21,12 +21,12 @@ that the checkout at `<code path>` has the default branch checked out, because t
 checkout holds. Then merge with `git -C <code path> merge --ff-only <lane branch>`.
 
 **When the base moved.** When `git -C <worktree> merge-base --is-ancestor <default branch> HEAD` fails, another lane
-landed first and the merge cannot go fast forward. Close each task of the lane with `mcp__pipeline__task_close` before
-the rebase, because a rebase changes the commits that a task has on record, and `mcp__pipeline__task_close` then
-refuses the task. Rebase the lane's branch onto the default branch in the worktree yourself while no run of the lane is
-active, because a clean rebase decides nothing on the content. A rebase that stops on a conflict is aborted, and the
-conflict goes to an implementer through a `mcp__pipeline__dispatch` of the purpose `other` with `role: implementer` and
-a brief file that names the conflicting paths. After the rebase, run the full gate
+landed first and the merge cannot go fast forward. Close each task of the lane that is neither complete nor dropped with
+`mcp__pipeline__task_close` before the rebase, because a rebase changes the commits that a task has on record, and
+`mcp__pipeline__task_close` then refuses the task. Rebase the lane's branch onto the default branch in the worktree
+yourself while no run of the lane is active, because a clean rebase decides nothing on the content. A rebase that stops
+on a conflict is aborted, and the conflict goes to an implementer through a `mcp__pipeline__dispatch` of the purpose
+`other` with `role: implementer` and a brief file that names the conflicting paths. After the rebase, run the full gate
 again as the stage `final-gate` of `pipeline:running-lanes` orders, and record it with `mcp__pipeline__check_record`,
 `kind: gate`, `name: full` and `head` at the new HEAD. `mcp__pipeline__lane_close` reads that pass at the landed commit,
 and a pass at the old head no longer names the commit that lands.
