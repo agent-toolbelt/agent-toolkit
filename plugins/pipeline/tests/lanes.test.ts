@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { laneOf, moveStage, openLane, readState } from '../hooks/core/lanes'
 import { findProject, initProject, type Project } from '../hooks/core/project'
+import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import type { Profile } from '../hooks/core/types'
 import { World } from './support/fakes'
@@ -63,7 +64,7 @@ const PROJECT: Project = {
   profile: {} as Profile,
 }
 
-test('moveStage refuses the skip of a plan lane from a to c with no reason and moves a hotfix lane to c', async () => {
+test('moveStage lets a plan lane skip b only with its reason on record and moves a hotfix lane past b', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')
   world.put('/plugin/kit/stages.yaml', STAGES)
@@ -74,7 +75,11 @@ test('moveStage refuses the skip of a plan lane from a to c with no reason and m
   const ports = world.ports()
 
   await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'c' })).rejects.toBeInstanceOf(Refusal)
+  await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'c', reason: 'The owner ruled b out.' })
   await moveStage(ports, PROJECT, CALL, { lane: 13, to: 'c' })
 
+  expect(await readYaml(ports, '/product/pipeline/lanes/012-batch-15-api/ledger/journal.yaml')).toMatchObject([
+    { from: 'a', to: 'c', reason: 'The owner ruled b out.', eye: true },
+  ])
   expect(await readState(ports, await laneOf(ports, PROJECT, 13))).toEqual({ stage: 'c' })
 })
