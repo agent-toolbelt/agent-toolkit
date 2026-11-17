@@ -1,5 +1,16 @@
 export type Role = 'author' | 'implementer' | 'reader' | 'reviewer'
 
+/** An entry of `checks` in the state of a lane: one run of a gate, a scan or a seat. */
+export type Check = {
+  at: string
+  kind: 'gate' | 'scan' | 'seat'
+  name: string
+  result: 'fail' | 'failed-run' | 'pass'
+  /** The commit that the run checked. */
+  head?: string
+  note?: string
+}
+
 /** A run of a role agent, by its reference in `dispatches` of a lane's state or of a prep's file. */
 export type Dispatch = {
   state: 'ended' | 'prepared' | 'started'
@@ -141,7 +152,7 @@ export type State = {
   dispatches: Record<string, Dispatch>
   /** By role, with `controller` for the main loop and `other` for an agent that no dispatch names. */
   usage: Partial<Record<Role | 'controller' | 'other', Usage>>
-  checks: unknown[]
+  checks: Check[]
   /** The names of the files in `ledger/inbox/` that the lane has seen. */
   inbox_seen: string[]
 }

@@ -1,3 +1,5 @@
+import { REPORT_STATUSES } from './brief'
+import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, OUTCOMES, recordCheck } from './closes'
 import { dispatch, laneOfScope, parseRef, PURPOSES, ROLES } from './dispatch'
 import { sendInbox } from './inbox'
 import { LANE_KINDS, moveStage, openLane } from './lanes'
@@ -6,6 +8,7 @@ import type { Call, Input, Ports } from './ports'
 import { PREP_STATES, setPrep } from './preps'
 import { boundOf, findProject, initProject, type Project } from './project'
 import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
+import { ITEM_STATES, SEVERITIES, setLaneItem, submitReport } from './reports'
 import { addRuling, RULERS } from './rulings'
 import { runOf } from './spawn'
 import { apply, propose } from './staffing'
@@ -49,6 +52,37 @@ const TARGET = {
 }
 
 export const TOOLS: ToolDef[] = [
+  {
+    name: 'check_record',
+    description:
+      "Records a run of a gate, a scan or a seat of a lane with its time in the checks of the lane's state and in " +
+      'the journal, and answers the check and the next step: after a pass the stage that follows the current one, ' +
+      'after a fail the fix and a new run, and after a failed run a new run, which takes a seat once through the ' +
+      'fallback route. lane_close takes a pass of the gate full with head at the landed commit. It makes no ' +
+      'commit, and the next commit of the lane takes the records along.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: { type: 'integer', description: 'The number of the lane.' },
+        kind: { type: 'string', enum: [...CHECK_KINDS] },
+        name: {
+          type: 'string',
+          description:
+            'What ran: the name of a gate of the profile such as full, a scan, or the seat regular or adversarial.',
+        },
+        result: {
+          type: 'string',
+          enum: [...CHECK_RESULTS],
+          description: 'failed-run for a run that ended before it gave a result, such as a seat on a usage limit.',
+        },
+        head: { type: 'string', description: 'The commit that the run checked.' },
+        note: { type: 'string', description: 'What the run showed, such as the failing test.' },
+      },
+      required: ['lane', 'kind', 'name', 'result'],
+    },
+    isForRoleAgents: false,
+    run: inProject(recordCheck),
+  },
   {
     name: 'dispatch',
     description:
@@ -110,6 +144,55 @@ export const TOOLS: ToolDef[] = [
     },
     isForRoleAgents: false,
     run: inProject(sendInbox),
+  },
+  {
+    name: 'item_set',
+    description:
+      'Adds a lane item to ledger/open-items.yaml of a lane, or changes the item that id names. A new item needs ' +
+      'title and site, takes the next M- id and is open unless state says otherwise. A change sets the fields that ' +
+      'the call gives and keeps the others. Adds a journal line and answers the item. It makes no commit, and the ' +
+      'next commit of the lane takes the records along. lane_close files each item that is still open as a residual ' +
+      'of the register.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: { type: 'integer', description: 'The number of the lane.' },
+        id: { type: 'string', description: 'The id of the item to change, as M-03. Without it the call adds an item.' },
+        title: { type: 'string', description: 'One line on the point.' },
+        site: { type: 'string', description: 'Where the point is, by symbol, as orders::sort_key.' },
+        task: { type: 'integer', description: 'The task of the lane that the point belongs to.' },
+        state: { type: 'string', enum: [...ITEM_STATES] },
+        note: { type: 'string', description: 'Why the item changes, such as the reason of a decline.' },
+      },
+      required: ['lane'],
+    },
+    isForRoleAgents: false,
+    run: inProject(setLaneItem),
+  },
+  {
+    name: 'lane_close',
+    description:
+      'Closes a lane whose tasks are each complete or dropped, at the commit that landed it. A lane with a complete ' +
+      'task needs a pass of the gate full at that commit in its checks, or a ruling of the owner with words, and a ' +
+      "close by such a ruling gets a journal line marked for the owner's eye. Closes each register id in delivers " +
+      'of a complete task with the lane and the commit, files each open lane item as a register item of the kind ' +
+      'residual, records the close in the state with a journal line, and commits the lane with the register files. ' +
+      'Answers the landed commit, the filed points with their register ids, the rulings marked for the eye and the ' +
+      'token use.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: { type: 'integer', description: 'The number of the lane.' },
+        landed: { type: 'string', description: 'The commit that landed the lane.' },
+        ruling: {
+          type: 'string',
+          description: "The id of a ruling of the owner's words that lets the lane close without the full gate.",
+        },
+      },
+      required: ['lane', 'landed'],
+    },
+    isForRoleAgents: false,
+    run: inProject(closeLane),
   },
   {
     name: 'lane_open',
@@ -341,6 +424,47 @@ export const TOOLS: ToolDef[] = [
     run: inProject(setItem),
   },
   {
+    name: 'report_submit',
+    description:
+      'Hands in the report of a run. A role agent calls it once at the end of its run, and the module finds the ' +
+      'dispatch by the agent. Writes the report with a YAML head into the folder of the task, into reviews/ of the ' +
+      'lane or into notes/ of the prep, and answers its path. A review and a rereview take approved or needs-fixes, ' +
+      'and needs-fixes needs a critical or important finding. Each other run takes blocked, done, ' +
+      'done-with-concerns or needs-ruling. Each minor finding becomes a lane item. Marks the dispatch ended, records ' +
+      "the commits on the task and sets the task's state: review after a done report of an implementer, fixes after " +
+      'needs-fixes, approved after approved, and waiting after blocked or needs-ruling. It makes no commit.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        status: { type: 'string', enum: [...REPORT_STATUSES] },
+        text: { type: 'string', description: 'The report: what was done or found, and the evidence.' },
+        commits: { ...STRINGS, description: 'The commits that the run made.' },
+        findings: {
+          type: 'array',
+          description: 'The findings of a review, each with its severity, title, site by symbol and fix.',
+          items: {
+            type: 'object',
+            properties: {
+              severity: { type: 'string', enum: [...SEVERITIES] },
+              title: { type: 'string' },
+              site: { type: 'string', description: 'Where, by symbol, as orders::sort_key.' },
+              fix: { type: 'string' },
+            },
+            required: ['severity', 'title', 'site', 'fix'],
+          },
+        },
+        questions: { ...STRINGS, description: 'The questions for the controller.' },
+        ref: {
+          type: 'string',
+          description: 'The reference of the dispatch, for a report that the main loop hands in for a run.',
+        },
+      },
+      required: ['status', 'text'],
+    },
+    isForRoleAgents: true,
+    run: inProject(submitReport),
+  },
+  {
     name: 'ruling_add',
     description:
       'Records a ruling of a lane or of a prep as a line of its rulings.yaml and answers the id. Refuses an ' +
@@ -413,5 +537,27 @@ export const TOOLS: ToolDef[] = [
     },
     isForRoleAgents: false,
     run: inProject(propose),
+  },
+  {
+    name: 'task_close',
+    description:
+      'Closes a task of a lane as complete or dropped, adds a journal line and commits the lane. A close as ' +
+      "complete needs a done report of the task's implementer, an approving newest review and each commit of the " +
+      'task below the HEAD of the worktree, and a ruling for the task stands in for the approving review. A drop ' +
+      "needs such a ruling. A close by a ruling gets a journal line marked for the owner's eye. Answers the inbox " +
+      'entries that the lane had not seen, each with a journal line, and the next task: the lowest open one whose ' +
+      'dependencies are complete.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: { type: 'integer', description: 'The number of the lane.' },
+        task: { type: 'integer', description: 'The task of the lane.' },
+        outcome: { type: 'string', enum: [...OUTCOMES] },
+        ruling: { type: 'string', description: 'The id of a ruling of the lane for the task.' },
+      },
+      required: ['lane', 'task', 'outcome'],
+    },
+    isForRoleAgents: false,
+    run: inProject(closeTask),
   },
 ]

@@ -23,6 +23,14 @@ export async function runOf(ports: Ports, agentId: string): Promise<Run | undefi
     : undefined
 }
 
+/** Deletes the store key of each agent whose newest dispatch is of the lane, for a lane that has closed. */
+export async function forgetLane(ports: Ports, product: string, lane: number): Promise<void> {
+  for (const key of await ports.store.keys()) {
+    const run = key.startsWith(RUN) ? await runOf(ports, key.slice(RUN.length)) : undefined
+    if (run?.product === product && laneOfScope(parseRef(run.ref).scope) === lane) await ports.store.delete(key)
+  }
+}
+
 /**
  * Passes a spawn of an agent type outside the plugin, and holds a spawn of a role agent to its prepared dispatch: the
  * reference on the first line of the prompt, the role, a staffing that does not wait, and the agent of a resume. The

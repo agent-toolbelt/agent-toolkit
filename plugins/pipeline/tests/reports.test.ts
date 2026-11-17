@@ -1,0 +1,152 @@
+import { expect, test } from 'claude-code/testing'
+import { closeLane, closeTask } from '../hooks/core/closes'
+import type { Project } from '../hooks/core/project'
+import { Refusal } from '../hooks/core/refusal'
+import { submitReport } from '../hooks/core/reports'
+import type { Profile } from '../hooks/core/types'
+import { parse, print } from '../hooks/core/yaml'
+import { World } from './support/fakes'
+
+const PROFILE: Profile = {
+  project: 'shop',
+  lanes: { first: 12 },
+  code: [],
+  gates: { full: 'make gate' },
+  landing: { merge: 'ff-only', push: 'ask' },
+  seats: { route: 'primary', effort: 'max' },
+  staffing: {
+    floor: 'opus',
+    roles: { author: 'opus', implementer: 'opus', reader: 'opus', reviewer: 'opus' },
+    classes: {},
+    purposes: {},
+    escalation: 'opus',
+    fable_models: ['claude-fable-*'],
+    fable_limit: 0,
+    estimates: { author: 1, implementer: 1, reviewer: 1, fix_rate: 0 },
+  },
+}
+const PROJECT: Project = { product: '/product', root: '/product/pipeline', gitDir: '/product/.git', profile: PROFILE }
+const CALL = { sessionId: 'session-1', cwd: '/product' }
+const LANE = '/product/pipeline/lanes/012-batch-15-api'
+
+/** Lane 012 at `state`, with the plan that a close reads and the git directory that the lock of a close needs. */
+function laneAt(state: string): World {
+  const world = new World(Date.parse('2026-11-17T09:00Z'))
+  world.folder('/product/.git')
+  world.put(
+    `${LANE}/lane.yaml`,
+    'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
+  )
+  world.put(`${LANE}/ledger/state.yaml`, state)
+  world.put(`${LANE}/plan.md`, '### Task 7: Stable sort key for the order list\n')
+  return world
+}
+
+async function lastJournalLine(world: World): Promise<unknown> {
+  const lines = parse(await world.files.read(`${LANE}/ledger/journal.yaml`)) as unknown[]
+  return lines[lines.length - 1]
+}
+
+// The dispatch of task 7 is the newer one, so a report that follows the lane's newest dispatch lands in tasks/07/.
+const TWO_RUNS = [
+  'stage: tasks',
+  'tasks:',
+  '  7: {state: running, class: design, round: 0, commits: []}',
+  '  8: {state: running, class: design, round: 0, commits: []}',
+  'dispatches:',
+  `  012/08/implement/1: {state: started, role: implementer, model: opus, brief: ${LANE}/tasks/08/brief.md, agent: a8}`,
+  `  012/07/implement/1: {state: started, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a7}`,
+  '',
+].join('\n')
+
+async function twoRuns(): Promise<World> {
+  const world = laneAt(TWO_RUNS)
+  await world.store.set('run/a7', { product: '/product', ref: '012/07/implement/1' })
+  await world.store.set('run/a8', { product: '/product', ref: '012/08/implement/1' })
+  return world
+}
+
+test('the report of the agent a8 lands in the folder of task 8, and the folder of task 7 gets no file', async () => {
+  const world = await twoRuns()
+
+  await submitReport(world.ports(), PROJECT, { ...CALL, agentId: 'a8' }, { status: 'done', text: 'Task 8 is done.' })
+
+  expect(await world.files.exists(`${LANE}/tasks/08/report.md`)).toBe(true)
+  expect(await world.files.list(`${LANE}/tasks/07`)).toEqual([])
+})
+
+test('the report of the agent zz, which no dispatch names, is refused', async () => {
+  const world = await twoRuns()
+  const report = { status: 'done', text: 'Done.' }
+
+  await expect(submitReport(world.ports(), PROJECT, { ...CALL, agentId: 'zz' }, report)).rejects.toThrow(Refusal)
+})
+
+// Task 7 has a done report of its implementer and a review that asks for fixes. K-002 is a ruling of task 8.
+test('closeTask refuses task 7 with no approving review, and passes with a ruling of task 7 for the eye', async () => {
+  const world = laneAt(
+    [
+      'stage: tasks',
+      'plan_checked: true',
+      'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
+      'dispatches:',
+      `  012/07/implement/1: {state: started, role: implementer, model: opus, brief: ${LANE}/b.md, agent: a7}`,
+      `  012/07/review/1: {state: started, role: reviewer, model: opus, brief: ${LANE}/r.md, agent: r7}`,
+      '',
+    ].join('\n'),
+  )
+  world.put(
+    `${LANE}/ledger/rulings.yaml`,
+    [
+      '- {id: K-001, at: 2026-11-17T08:00Z, by: controller, task: 7, text: Close task 7 as it is, reason: a}',
+      '- {id: K-002, at: 2026-11-17T08:10Z, by: controller, task: 8, text: Close task 8 as it is, reason: b}',
+      '',
+    ].join('\n'),
+  )
+  const ports = world.ports()
+  await submitReport(ports, PROJECT, CALL, { ref: '012/07/implement/1', status: 'done', text: 'Done.' })
+  const finding = { severity: 'important', title: 'Unstable sort', site: 'orders::sort_key', fix: 'Sort by id too' }
+  await submitReport(ports, PROJECT, CALL, {
+    ref: '012/07/review/1',
+    status: 'needs-fixes',
+    text: 'One finding.',
+    findings: [finding],
+  })
+  const close = { lane: 12, task: 7, outcome: 'complete' }
+
+  await expect(closeTask(ports, PROJECT, CALL, close)).rejects.toThrow(Refusal)
+  await expect(closeTask(ports, PROJECT, CALL, { ...close, ruling: 'K-002' })).rejects.toThrow(Refusal)
+  await closeTask(ports, PROJECT, CALL, { ...close, ruling: 'K-001' })
+
+  expect(await lastJournalLine(world)).toMatchObject({ event: 'task-close', ruling: 'K-001', eye: true })
+})
+
+// One full gate passed at an earlier head, and the one at the landed head failed. K-001 is the controller's ruling.
+test("closeLane refuses landed with no full gate passed there, and passes with the owner's ruling", async () => {
+  const world = laneAt(
+    [
+      'stage: landing',
+      'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
+      'dispatches: {}',
+      'checks:',
+      '  - {at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: 7652c3e0a1f0}',
+      '  - {at: 2026-11-17T08:30Z, kind: gate, name: full, result: fail, head: 9f1c2d3e4b5a}',
+      '',
+    ].join('\n'),
+  )
+  world.put(
+    `${LANE}/ledger/rulings.yaml`,
+    print([
+      { id: 'K-001', at: '2026-11-17T08:40Z', by: 'controller', text: 'Land without the gate', reason: 'CI ran it' },
+      { id: 'K-002', at: '2026-11-17T08:50Z', by: 'owner', text: 'Land without the gate', words: 'land it' },
+    ]),
+  )
+  const ports = world.ports()
+  const close = { lane: 12, landed: '9f1c2d3e4b5a' }
+
+  await expect(closeLane(ports, PROJECT, CALL, close)).rejects.toThrow(Refusal)
+  await expect(closeLane(ports, PROJECT, CALL, { ...close, ruling: 'K-001' })).rejects.toThrow(Refusal)
+  await closeLane(ports, PROJECT, CALL, { ...close, ruling: 'K-002' })
+
+  expect(await lastJournalLine(world)).toMatchObject({ event: 'lane-close', ruling: 'K-002', eye: true })
+})

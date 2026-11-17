@@ -1,0 +1,291 @@
+import { isDone, newestReview, reportHeadOf, reportName } from './brief'
+import { writeAndCommit } from './commit'
+import { parseRef } from './dispatch'
+import {
+  journal,
+  type LaneRef,
+  laneOf,
+  numberText,
+  pathOf,
+  readState,
+  takeNew,
+  taskFolder,
+  writeState,
+} from './lanes'
+import { planOf } from './plan'
+import type { Call, Input, Ports } from './ports'
+import type { Project } from './project'
+import { stamp } from './records'
+import { Refusal } from './refusal'
+import { changeItem } from './registry'
+import { fileOpenItems } from './reports'
+import { loadRulings, type Ruling, rulingsFile } from './rulings'
+import { textOf } from './schema'
+import { forgetLane } from './spawn'
+import { loadStages, stagesOf } from './stages'
+import type { Check, State } from './types'
+import { print } from './yaml'
+
+type Outcome = 'complete' | 'dropped'
+
+export const CHECK_KINDS: ReadonlyArray<Check['kind']> = ['gate', 'scan', 'seat']
+export const CHECK_RESULTS: ReadonlyArray<Check['result']> = ['fail', 'failed-run', 'pass']
+export const OUTCOMES: readonly Outcome[] = ['complete', 'dropped']
+
+/** The name of the gate in `gates` of the profile that a lane with a complete task passes at its landed commit. */
+const FULL = 'full'
+/** The shortest abbreviation of a commit that a check or a close can name, as git prints it. */
+const SHORT = 7
+
+export async function recordCheck(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  const lane = await laneOf(ports, project, input['lane'] as number)
+  const kind = input['kind'] as Check['kind']
+  const result = input['result'] as Check['result']
+  if (!CHECK_KINDS.includes(kind)) {
+    throw new Refusal(`A check has no kind ${String(kind)}.`, `Call again with one of ${CHECK_KINDS.join(', ')}.`)
+  }
+  if (!CHECK_RESULTS.includes(result)) {
+    throw new Refusal(`A check has no result ${String(result)}.`, `Call again with one of ${CHECK_RESULTS.join(', ')}.`)
+  }
+  const name = textOf(input, 'name')
+  if (name === undefined) throw new Refusal('A check needs the name of what ran.', 'Call again with name.')
+  const head = textOf(input, 'head')
+  const check: Check = { at: stamp(await ports.clock.now()), kind, name, result, head, note: textOf(input, 'note') }
+
+  const state = await readState(ports, lane)
+  const earlier = state.checks ?? []
+  await writeState(ports, lane, { ...state, checks: [...earlier, check] })
+  await journal(ports, lane, { event: 'check', kind, name, result, head })
+  return print({ check, next: await nextStep(ports, lane, state.stage, earlier, check) })
+}
+
+export async function closeTask(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  const lane = await laneOf(ports, project, input['lane'] as number)
+  const task = input['task'] as number
+  const outcome = input['outcome'] as Outcome
+  if (!OUTCOMES.includes(outcome)) {
+    throw new Refusal(
+      `A task closes as complete or dropped, and ${String(outcome)} is neither.`,
+      'Call again with either.',
+    )
+  }
+  const label = `task ${task} of lane ${numberText(lane.number)}`
+  const state = await readState(ports, lane)
+  const row = state.tasks[task]
+  if (row === undefined) {
+    throw new Refusal(
+      `The lane ${numberText(lane.number)} holds no task ${task}.`,
+      'Call again with a task of the lane.',
+    )
+  }
+  const ruling = await rulingOf(ports, lane, textOf(input, 'ruling'), entry => entry.task === task)
+  if (outcome === 'dropped' && ruling === undefined) {
+    throw new Refusal(
+      `A drop of ${label} needs a ruling for the task.`,
+      `Record a ruling for task ${task} with ruling_add, then call again with its id as ruling.`,
+    )
+  }
+  // A close that the records do not support passes with a ruling, and the journal marks it for the owner's eye.
+  const isByRuling = outcome === 'dropped' || (await isCompleteByRuling(ports, lane, state, task, ruling))
+
+  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
+    const current = await readState(ports, lane)
+    const tasks = { ...current.tasks, [task]: { ...(current.tasks[task] ?? row), state: outcome } }
+    await writeState(ports, lane, { ...current, tasks })
+    const line = { event: 'task-close', task, outcome, ...(isByRuling ? { ruling: ruling?.id, eye: true } : {}) }
+    await journal(ports, lane, line)
+    const inbox = await takeNew(ports, lane)
+    const next = await nextTask(ports, lane, tasks)
+    return {
+      paths: [pathOf(lane)],
+      subject: `${outcome === 'complete' ? 'Close' : 'Drop'} task ${task} of lane ${numberText(lane.number)}`,
+      answer: print({ task, state: outcome, inbox, next_task: next ?? null }),
+    }
+  })
+}
+
+export async function closeLane(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  const lane = await laneOf(ports, project, input['lane'] as number)
+  const label = `lane ${numberText(lane.number)}`
+  const landed = textOf(input, 'landed')
+  if (landed === undefined) throw new Refusal(`A close of ${label} needs the landed commit.`, 'Call again with landed.')
+  const state = await readState(ports, lane)
+  const ids = Object.keys(state.tasks)
+    .map(Number)
+    .sort((a, b) => a - b)
+  const open = ids.filter(id => state.tasks[id]?.state !== 'complete' && state.tasks[id]?.state !== 'dropped')
+  if (open.length > 0) {
+    throw new Refusal(
+      `The tasks ${open.join(', ')} of ${label} are neither complete nor dropped.`,
+      'Close each of them with task_close, then call again.',
+    )
+  }
+  const complete = ids.filter(id => state.tasks[id]?.state === 'complete')
+
+  let ruling: Ruling | undefined
+  if (complete.length > 0 && !(state.checks ?? []).some(check => isFullPass(check, landed))) {
+    const isOwners = (entry: Ruling): boolean => entry.by === 'owner' && (entry.words ?? '').trim() !== ''
+    ruling = await rulingOf(ports, lane, textOf(input, 'ruling'), isOwners)
+    if (ruling === undefined) {
+      throw new Refusal(
+        `The checks of ${label} hold no pass of the gate ${FULL} at ${landed}, and the lane has complete tasks.`,
+        `Run the gate ${FULL} at the landed commit and record it with check_record, or call again with a ruling of ` +
+          "the owner's words as ruling.",
+      )
+    }
+  }
+  const blocks = complete.length === 0 ? undefined : (await planOf(ports, lane)).blocks
+  const delivers = complete.flatMap(task => blocks?.get(task)?.delivers ?? [])
+
+  const closed = await writeAndCommit(ports, project.gitDir, project.product, async ports => {
+    const paths = new Set([pathOf(lane)])
+    for (const id of delivers) {
+      const target = { lane: lane.number }
+      const change = { id, note: `delivered by ${label}`, state: 'closed', target, commit: landed }
+      for (const path of (await changeItem(ports, project, call, change)).paths) paths.add(path)
+    }
+    const { filed, paths: filedPaths } = await fileOpenItems(ports, project, call, lane)
+    for (const path of filedPaths) paths.add(path)
+    const current = await readState(ports, lane)
+    await writeState(ports, lane, { ...current, closed: { landed, at: stamp(await ports.clock.now()) } })
+    await journal(ports, lane, { event: 'lane-close', landed, ...(ruling ? { ruling: ruling.id, eye: true } : {}) })
+    return {
+      paths: [...paths],
+      subject: `Close lane ${numberText(lane.number)} ${lane.file.name}`,
+      answer: { filed, usage: current.usage ?? {} },
+    }
+  })
+
+  // After the commit, so that a close that failed keeps the keys that the reports of its agents need.
+  await forgetLane(ports, project.product, lane.number)
+  const eye = (await loadRulings(ports, rulingsFile(lane))).filter(entry => entry.eye === true)
+  return print({
+    landed,
+    open_points: closed.filed.map(item => `${item.id} as ${item.register}: ${item.title}`),
+    eye: eye.map(entry => `${entry.id}: ${entry.text}`),
+    usage: closed.usage,
+  })
+}
+
+async function nextStep(
+  ports: Ports,
+  lane: LaneRef,
+  stage: string,
+  earlier: readonly Check[],
+  check: Check,
+): Promise<string> {
+  const label = `lane ${numberText(lane.number)}`
+  const { name } = check
+  if (check.result === 'pass') {
+    const ids = stagesOf(await loadStages(ports), lane.file.kind).map(entry => entry.id)
+    const at = ids.indexOf(stage)
+    const next = at === -1 ? undefined : ids[at + 1]
+    if (next !== undefined) return `Move ${label} to the stage ${next} with lane_stage.`
+    return at === -1 ? `Move ${label} to its next stage with lane_stage.` : `Close ${label} with lane_close.`
+  }
+  if (check.result === 'fail') {
+    return `Have what failed in ${name} fixed, then run ${name} again and record the run with check_record.`
+  }
+  if (check.kind !== 'seat') return `Run ${name} again and record the run with check_record.`
+  // A seat whose run failed runs once more through the fallback route, so a second failed run in a row stops there.
+  const last = [...earlier].reverse().find(entry => entry.kind === 'seat' && entry.name === name)
+  if (last?.result === 'failed-run') {
+    return (
+      `The seat ${name} failed on the fallback route as well. Name the failed seat in the first line of your next ` +
+      'message to the owner, and run it again once a route is available.'
+    )
+  }
+  return (
+    `Run the seat ${name} again on the route fallback: call seat_commands with route fallback, run the line of the ` +
+    'seat and record the run with check_record.'
+  )
+}
+
+/** The ruling of the lane with the id, when it fits, or undefined for no id. */
+async function rulingOf(
+  ports: Ports,
+  lane: LaneRef,
+  id: string | undefined,
+  fits: (ruling: Ruling) => boolean,
+): Promise<Ruling | undefined> {
+  if (id === undefined) return undefined
+  return (await loadRulings(ports, rulingsFile(lane))).find(ruling => ruling.id === id && fits(ruling))
+}
+
+/**
+ * Refuses a complete close of a task with no done report of its implementer, with a commit that the worktree lacks, or
+ * whose newest review does not approve it while `ruling` is undefined. Answers whether the ruling stood in for that
+ * review.
+ */
+async function isCompleteByRuling(
+  ports: Ports,
+  lane: LaneRef,
+  state: State,
+  task: number,
+  ruling: Ruling | undefined,
+): Promise<boolean> {
+  const label = `task ${task} of lane ${numberText(lane.number)}`
+  if (!(await hasDoneReport(ports, lane, state, task))) {
+    throw new Refusal(
+      `The ${label} has no report of its implementer with the status done or done-with-concerns.`,
+      'Dispatch the implementer of the task, or drop the task with a ruling.',
+    )
+  }
+  const review = await newestReview(ports, lane, task)
+  const isApproved = review?.status === 'approved'
+  if (!isApproved && ruling === undefined) {
+    throw new Refusal(
+      `${review === undefined ? `The ${label} has no review` : `The newest review of ${label} is ${review.status}`}, ` +
+        'and a complete close needs an approving one.',
+      `Dispatch a rereview, or record a ruling for task ${task} with ruling_add and call again with its id as ruling.`,
+    )
+  }
+  const missing = await missingCommit(ports, lane, state.tasks[task]?.commits ?? [])
+  if (missing !== undefined) {
+    throw new Refusal(
+      `The worktree ${lane.file.worktree} does not hold the commit ${missing} of ${label} below its HEAD.`,
+      'Bring the commit onto the branch of the worktree, then call again.',
+    )
+  }
+  return !isApproved
+}
+
+// The dispatches of the task's implementer name its reports: the first run's and those of the fix rounds.
+async function hasDoneReport(ports: Ports, lane: LaneRef, state: State, task: number): Promise<boolean> {
+  for (const [ref, dispatch] of Object.entries(state.dispatches ?? {})) {
+    const { task: of, purpose, n } = parseRef(ref)
+    if (of !== task || dispatch.role !== 'implementer') continue
+    const head = await reportHeadOf(ports, `${taskFolder(lane, task)}/${reportName(purpose, n)}`)
+    if (isDone(head?.status)) return true
+  }
+  return false
+}
+
+async function missingCommit(ports: Ports, lane: LaneRef, commits: readonly string[]): Promise<string | undefined> {
+  for (const commit of commits) {
+    const ran = await ports.host.run(['git', '-C', lane.file.worktree, 'merge-base', '--is-ancestor', commit, 'HEAD'])
+    if (ran.exitCode !== 0) return commit
+  }
+  return undefined
+}
+
+/** The lowest open task whose dependencies are complete. */
+async function nextTask(ports: Ports, lane: LaneRef, tasks: State['tasks']): Promise<number | undefined> {
+  const { blocks } = await planOf(ports, lane)
+  const isComplete = (id: number): boolean => tasks[id]?.state === 'complete'
+  return Object.keys(tasks)
+    .map(Number)
+    .sort((a, b) => a - b)
+    .find(id => tasks[id]?.state === 'open' && (blocks.get(id)?.depends ?? []).every(isComplete))
+}
+
+function isFullPass(check: Check, landed: string): boolean {
+  const isPass = check.kind === 'gate' && check.name === FULL && check.result === 'pass'
+  return isPass && check.head !== undefined && isSameCommit(check.head, landed)
+}
+
+// A record can hold a commit abbreviated, so two names match when the shorter one starts the longer one.
+function isSameCommit(a: string, b: string): boolean {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a]
+  return short.length >= SHORT && long.startsWith(short)
+}

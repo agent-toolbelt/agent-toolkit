@@ -1,0 +1,320 @@
+import { isBlocking, isDone, reportName, statusesOf } from './brief'
+import { laneOfScope, parseRef } from './dispatch'
+import {
+  journal,
+  type LaneRef,
+  laneOf,
+  numberText,
+  readLaneItems,
+  readState,
+  taskFolder,
+  writeLaneItems,
+  writeState,
+} from './lanes'
+import { withLock } from './lock'
+import type { Call, Input, Ports } from './ports'
+import { changePrep, prepFolder, prepOf } from './preps'
+import type { Project } from './project'
+import { joinHead, nextId, stamp, writeText } from './records'
+import { Refusal } from './refusal'
+import { putItem } from './registry'
+import { textOf } from './schema'
+import { runOf } from './spawn'
+import type { Dispatch, Finding, LaneItem, ReportHead, Role, State } from './types'
+import { print } from './yaml'
+
+export const ITEM_STATES: ReadonlyArray<LaneItem['state']> = ['declined', 'filed', 'fixed', 'open']
+export const SEVERITIES: ReadonlyArray<Finding['severity']> = ['critical', 'important', 'minor']
+
+const CONTROLLER = 'controller'
+/** The folder of the report of a run of the lane outside a task, by purpose, and `reviews` for each other purpose. */
+const REVIEW_FOLDERS: Readonly<Record<string, string>> = {
+  'final-review': 'reviews/final',
+  'simplify-angle': 'reviews/simplify',
+  'test-gate-scan': 'reviews/test-gate',
+}
+const REVIEWS = 'reviews'
+const NOTES = 'notes'
+
+type TaskState = State['tasks'][number]['state']
+/** A lane item before it has its id. */
+type Point = Omit<LaneItem, 'id'>
+/** The fields of a lane item that a call of `item_set` gives. */
+type Fields = { task?: number; title?: string; site?: string; state?: LaneItem['state']; note?: string }
+/** A report whose input passed its checks, before the module knows its dispatch. */
+type Report = { ref: string; status: ReportHead['status']; commits: string[]; findings: Finding[]; body: string }
+
+export async function submitReport(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  const ref = await refOfCall(ports, project, call, input)
+  const { scope, purpose } = parseRef(ref)
+  const status = input['status'] as ReportHead['status']
+  const statuses = statusesOf(purpose)
+  if (!statuses.includes(status)) {
+    throw new Refusal(
+      `A report of the purpose ${purpose} takes no status ${String(status)}.`,
+      `Call again with one of ${statuses.join(', ')}.`,
+    )
+  }
+  const text = textOf(input, 'text')
+  if (text === undefined) throw new Refusal('A report needs its text.', 'Call again with text.')
+  const findings = findingsOf(input['findings'])
+  if (status === 'needs-fixes' && !findings.some(isBlocking)) {
+    throw new Refusal(
+      'A report of needs-fixes needs a critical or important finding, because a minor finding starts no fix round.',
+      'Call again with approved, or mark the finding that needs a fix as critical or important.',
+    )
+  }
+  const report: Report = {
+    ref,
+    status,
+    commits: textsOf(input['commits'], 'commits'),
+    findings,
+    body: bodyOf(text, textsOf(input['questions'], 'questions')),
+  }
+
+  const number = laneOfScope(scope)
+  if (number === undefined) return prepReport(ports, project, call, scope, report)
+  return laneReport(ports, project, call, await laneOf(ports, project, number), report)
+}
+
+export async function setLaneItem(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  const lane = await laneOf(ports, project, input['lane'] as number)
+  const state = input['state'] as LaneItem['state'] | undefined
+  if (state !== undefined && !ITEM_STATES.includes(state)) {
+    throw new Refusal(`A lane item has no state ${String(state)}.`, `Call again with one of ${ITEM_STATES.join(', ')}.`)
+  }
+  const id = textOf(input, 'id')
+  const fields: Fields = {
+    task: input['task'] as number | undefined,
+    title: textOf(input, 'title'),
+    site: textOf(input, 'site'),
+    state,
+    note: textOf(input, 'note'),
+  }
+  const item =
+    id === undefined ? await newItem(ports, project, lane, fields) : await changedItem(ports, lane, id, fields)
+  await journal(ports, lane, { event: 'item', id: item.id, state: item.state })
+  return print(item)
+}
+
+/**
+ * Files each open lane item as a register item of the kind residual and marks it filed, with no lock and no commit, so
+ * that the close of the lane runs it inside its own lock. Answers the filed items and the changed register paths,
+ * relative to the product repository.
+ */
+export async function fileOpenItems(
+  ports: Ports,
+  project: Project,
+  call: Call,
+  lane: LaneRef,
+): Promise<{ filed: LaneItem[]; paths: string[] }> {
+  const items = await readLaneItems(ports, lane)
+  const kept: LaneItem[] = []
+  const filed: LaneItem[] = []
+  const paths: string[] = []
+  for (const item of items) {
+    if (item.state !== 'open') {
+      kept.push(item)
+      continue
+    }
+    const change = await putItem(ports, project, call, residualOf(lane, item), lane.number)
+    paths.push(...change.paths)
+    const done: LaneItem = { ...item, state: 'filed', register: change.id }
+    kept.push(done)
+    filed.push(done)
+  }
+  if (filed.length > 0) await writeLaneItems(ports, lane, kept)
+  return { filed, paths }
+}
+
+async function laneReport(ports: Ports, project: Project, call: Call, lane: LaneRef, report: Report): Promise<string> {
+  const { ref, status, commits, findings } = report
+  const { task, purpose, n } = parseRef(ref)
+  const state = await readState(ports, lane)
+  const dispatch = knownDispatch(state.dispatches?.[ref], ref)
+  const folder = task === undefined ? `${lane.folder}/${REVIEW_FOLDERS[purpose] ?? REVIEWS}` : taskFolder(lane, task)
+  const path = `${folder}/${reportName(purpose, n)}`
+  await writeText(ports, path, joinHead(await headOf(ports, call, dispatch, report), report.body))
+
+  const minor = findings.filter(finding => finding.severity === 'minor')
+  const points = minor.map(
+    ({ title, site, fix }): Point => ({ task, source: purpose, title, site, fix, state: 'open' }),
+  )
+  const items = points.length === 0 ? [] : await addItems(ports, project, lane, points)
+
+  const row = task === undefined ? undefined : state.tasks[task]
+  const tasks =
+    task === undefined || row === undefined
+      ? state.tasks
+      : {
+          ...state.tasks,
+          [task]: {
+            ...row,
+            state: taskStateAfter(dispatch.role, status) ?? row.state,
+            commits: [...new Set([...row.commits, ...commits])],
+          },
+        }
+  const dispatches = { ...state.dispatches, [ref]: { ...dispatch, state: 'ended' as const } }
+  await writeState(ports, lane, { ...state, tasks, dispatches })
+  const file = path.slice(lane.folder.length + 1)
+  const ids = items.length === 0 ? undefined : items.map(item => item.id)
+  await journal(ports, lane, { event: 'report', ref, status, file, items: ids })
+  return print({ path })
+}
+
+// A prep keeps no lane items, so the minor findings of its run stay in the head of the report.
+async function prepReport(ports: Ports, project: Project, call: Call, name: string, report: Report): Promise<string> {
+  const { ref } = report
+  const { purpose, n } = parseRef(ref)
+  const dispatch = knownDispatch((await prepOf(ports, project, name)).dispatches?.[ref], ref)
+  const path = `${project.product}/${prepFolder(name)}/${NOTES}/${reportName(purpose, n)}`
+  await writeText(ports, path, joinHead(await headOf(ports, call, dispatch, report), report.body))
+  await changePrep(ports, project, name, file => ({
+    ...file,
+    dispatches: { ...file.dispatches, [ref]: { ...(file.dispatches?.[ref] ?? dispatch), state: 'ended' } },
+  }))
+  return print({ path })
+}
+
+/** The reference of the dispatch that the report is for: the newest one of a role agent, or `ref` of the main loop. */
+async function refOfCall(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  if (call.agentId === undefined) {
+    const ref = textOf(input, 'ref')
+    if (ref === undefined) {
+      throw new Refusal(
+        'A report of the main loop needs the reference of its dispatch.',
+        'Call again with ref, as the answer of dispatch gave it.',
+      )
+    }
+    return ref
+  }
+  const run = await runOf(ports, call.agentId)
+  if (run === undefined || run.product !== project.product) {
+    throw new Refusal(
+      `No dispatch of the project names the agent ${call.agentId}.`,
+      'Hand your report to the controller in your answer.',
+    )
+  }
+  return run.ref
+}
+
+function knownDispatch(dispatch: Dispatch | undefined, ref: string): Dispatch {
+  if (dispatch === undefined) {
+    throw new Refusal(`No dispatch has the reference ${ref}.`, 'Take the reference from the answer of dispatch.')
+  }
+  return dispatch
+}
+
+async function headOf(ports: Ports, call: Call, dispatch: Dispatch, report: Report): Promise<ReportHead> {
+  const { ref, status, commits, findings } = report
+  const agent = call.agentId ?? dispatch.agent ?? null
+  return { ref, agent, status, at: stamp(await ports.clock.now()), commits, findings }
+}
+
+function taskStateAfter(role: Role, status: ReportHead['status']): TaskState | undefined {
+  if (status === 'approved') return 'approved'
+  if (status === 'needs-fixes') return 'fixes'
+  if (status === 'blocked' || status === 'needs-ruling') return 'waiting'
+  return role === 'implementer' && isDone(status) ? 'review' : undefined
+}
+
+async function newItem(ports: Ports, project: Project, lane: LaneRef, fields: Fields): Promise<LaneItem> {
+  const { task, title, site, state, note } = fields
+  if (title === undefined || site === undefined) {
+    throw new Refusal('A new lane item needs title and site.', 'Call again with both, or with the id of an item.')
+  }
+  const point: Point = { task, source: CONTROLLER, title, site, state: state ?? 'open', note }
+  const [item] = await addItems(ports, project, lane, [point])
+  if (item === undefined) throw new Error(`The lane item ${title} was not added.`)
+  return item
+}
+
+async function changedItem(ports: Ports, lane: LaneRef, id: string, fields: Fields): Promise<LaneItem> {
+  const items = await readLaneItems(ports, lane)
+  const earlier = items.find(entry => entry.id === id)
+  if (earlier === undefined) {
+    throw new Refusal(
+      `The lane ${numberText(lane.number)} has no item ${id}.`,
+      'Find the id in ledger/open-items.yaml of the lane and call again.',
+    )
+  }
+  // A field that the call leaves out keeps the value of the item.
+  const item: LaneItem = {
+    ...earlier,
+    task: fields.task ?? earlier.task,
+    title: fields.title ?? earlier.title,
+    site: fields.site ?? earlier.site,
+    state: fields.state ?? earlier.state,
+    note: fields.note ?? earlier.note,
+  }
+  await writeLaneItems(ports, lane, items.map(entry => (entry.id === id ? item : entry)))
+  return item
+}
+
+/** Adds the points as lane items, each with the next id, and answers them. */
+async function addItems(ports: Ports, project: Project, lane: LaneRef, points: readonly Point[]): Promise<LaneItem[]> {
+  // Under the lock, as each allocation of a number, so that two calls cannot hand out the same id.
+  return withLock(ports, project.gitDir, async () => {
+    const items = await readLaneItems(ports, lane)
+    const added: LaneItem[] = []
+    for (const point of points) {
+      added.push({ id: nextId([...items, ...added].map(item => item.id), 'M-', 2, 1), ...point })
+    }
+    await writeLaneItems(ports, lane, [...items, ...added])
+    return added
+  })
+}
+
+function residualOf(lane: LaneRef, item: LaneItem): Input {
+  const task = item.task === undefined ? '' : ` of task ${item.task}`
+  const source = item.source === CONTROLLER ? 'the controller added it' : `it came from a report of ${item.source}`
+  const lines = [
+    `The lane item ${item.id}${task} of lane ${numberText(lane.number)} was still open when the lane closed, and ` +
+      `${source}.`,
+    `Site: ${item.site}`,
+  ]
+  if (item.fix !== undefined) lines.push(`Fix: ${item.fix}`)
+  if (item.note !== undefined) lines.push(`Note: ${item.note}`)
+  return {
+    kind: 'residual',
+    title: item.title,
+    body: lines.join('\n\n'),
+    origin: item.source === CONTROLLER ? 'controller' : 'agent',
+  }
+}
+
+function bodyOf(text: string, questions: readonly string[]): string {
+  if (questions.length === 0) return `\n${text.trim()}\n`
+  const list = questions.map(question => `- ${question}`).join('\n')
+  return `\n${text.trim()}\n\n## Questions\n\n${list}\n`
+}
+
+// The schema check of the adapter stops at the top level of an input, so the entries of a list are checked here.
+function textsOf(value: unknown, name: string): string[] {
+  if (value === undefined) return []
+  const texts = value as unknown[]
+  if (!texts.every(text => typeof text === 'string' && text.trim() !== '')) {
+    throw new Refusal(
+      `The field ${name} holds an entry that is no text.`,
+      `Call again with ${name} as a list of texts.`,
+    )
+  }
+  return texts as string[]
+}
+
+function findingsOf(value: unknown): Finding[] {
+  if (value === undefined) return []
+  const isText = (field: unknown): field is string => typeof field === 'string' && field.trim() !== ''
+  return (value as unknown[]).map(entry => {
+    const fields = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>
+    const { severity, title, site, fix, ...rest } = fields
+    const isSeverity = SEVERITIES.some(known => known === severity)
+    if (!isSeverity || !isText(title) || !isText(site) || !isText(fix) || Object.keys(rest).length > 0) {
+      throw new Refusal(
+        `The finding ${JSON.stringify(entry)} does not fit, and a finding takes a severity, a title, a site and a fix.`,
+        'Call again with findings of severity (critical, important or minor), title, site and fix.',
+      )
+    }
+    return { severity: severity as Finding['severity'], title, site, fix }
+  })
+}
