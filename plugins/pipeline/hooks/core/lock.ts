@@ -17,7 +17,7 @@ export async function withLock<T>(ports: Ports, gitDir: string, work: () => Prom
 
   // Without -p, mkdir fails on a folder that exists, so of two calls that race for the lock only one makes it.
   while ((await ports.host.run(['mkdir', lock])).exitCode !== 0) {
-    // A folder that is gone by now was released after the mkdir, so the next mkdir runs without a sleep.
+    // A folder that is gone by now was released after the mkdir, so a failed read of its age is no fault.
     const modified = await ports.files.modified(lock).catch(() => undefined)
     const now = await ports.clock.now()
     const isStale = modified !== undefined && now - modified > STALE_MS
@@ -25,7 +25,9 @@ export async function withLock<T>(ports: Ports, gitDir: string, work: () => Prom
     if (now >= deadline) {
       throw new Refusal(`The lock ${lock} stayed taken for ${WAIT_MS / 1000} seconds.`, 'Call the tool again.')
     }
-    if (modified !== undefined) await ports.clock.sleep(POLL_MS)
+    // A mkdir that fails with no folder present, as in a missing git directory, would otherwise retry with no pause
+    // until the deadline.
+    await ports.clock.sleep(POLL_MS)
   }
 
   try {

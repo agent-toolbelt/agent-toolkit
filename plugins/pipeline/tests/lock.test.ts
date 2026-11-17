@@ -50,3 +50,11 @@ test('withLock refuses after 6 seconds while a lock folder of 10 seconds stays, 
   expect(world.now).toBe(1_006_000)
   expect(isRun).toBe(false)
 })
+
+test('withLock refuses after 6 seconds when mkdir fails with no lock folder present', async () => {
+  const world = new World(1_000_000)
+
+  await expect(withLock(world.ports(), GIT_DIR, async () => 'ran')).rejects.toBeInstanceOf(Refusal)
+
+  expect(world.now).toBe(1_006_000)
+})
