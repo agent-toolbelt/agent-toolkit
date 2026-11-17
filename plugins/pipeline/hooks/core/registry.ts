@@ -123,7 +123,7 @@ export async function loadHeads(ports: Ports, project: Project): Promise<ItemHea
   return Promise.all(ids.map(async id => (await itemOf(ports, project, id)).head))
 }
 
-/** Writes the index from the heads of the items and answers its path, relative to the product repository. */
+/** The path that it answers is relative to the product repository. */
 export async function writeIndex(ports: Ports, project: Project): Promise<string> {
   await writeText(ports, `${project.product}/${INDEX}`, indexOf(await loadHeads(ports, project)))
   return INDEX
@@ -157,8 +157,7 @@ async function itemOf(ports: Ports, project: Project, id: string): Promise<{ hea
   return { head: head as ItemHead, body }
 }
 
-// The schema check of the adapter stops at the top level of an input, so the keys inside a target are checked here. A
-// key that the input gives replaces the value of `base`, and null clears it.
+// The schema check of the adapter stops at the top level of an input, so the keys inside a target are checked here.
 function targetOf(value: unknown, base: Target): Target {
   if (value === undefined) return base
   const target = { ...base }
