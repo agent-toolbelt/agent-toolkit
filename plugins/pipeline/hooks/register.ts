@@ -40,11 +40,19 @@ const waiting = new Set<string>()
 // A call that the engine gave up on while it waited runs nothing, so no record changes after the model got a deny, and
 // a repeated call is not applied twice. A start or a turn happened already, so its record takes the queue with no check.
 function inQueue<T>(id: string, signal: AbortSignal, work: () => Promise<T>): Promise<T> {
+  const abandoned = 'The call was abandoned while it waited in the queue.'
   waiting.add(id)
-  return queued(() => {
-    if (!waiting.delete(id) || signal.aborted) throw new Error('The call was abandoned while it waited in the queue.')
+  const run = queued(() => {
+    if (!waiting.delete(id) || signal.aborted) throw new Error(abandoned)
     return work()
   })
+  // The engine reports a hook that it gave up on as lingering until the hook settles, so a waiting call settles at the
+  // abort and leaves its place in the queue to the skip.
+  const aborted = new Promise<never>((_, reject) => {
+    signal.addEventListener('abort', () => waiting.has(id) && reject(new Error(abandoned)), { once: true })
+  })
+  run.catch(() => undefined)
+  return Promise.race([run, aborted])
 }
 
 function portsOf($: EngineInterface): Ports {
