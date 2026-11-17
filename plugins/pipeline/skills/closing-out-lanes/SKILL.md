@@ -12,8 +12,10 @@ lane's records at the landed commit and give the owner the close-out message. Th
 ## Landing
 
 Call `mcp__pipeline__status` with `lane` first. It names the HEAD of the worktree and the next step. `lane.yaml` of the
-lane names its worktree, its code repository and its branch, and the `path` of that repository's entry under `code` of
-`project.yaml` is the `<code path>` below. `landing` of `project.yaml` names how the lane lands.
+lane names its worktree and its code repository, and the `path` of that repository's entry under `code` of
+`project.yaml` is the `<code path>` below. The `<lane branch>` below is the branch that the worktree has checked out,
+as `git -C <worktree> branch --show-current` prints it, because `lane.yaml` holds a branch only when
+`mcp__pipeline__lane_open` got one. `landing` of `project.yaml` names how the lane lands.
 
 **A fast-forward merge.** The lane lands by a fast-forward merge alone, as the owner ordered on 2026-11-02, so the
 default branch takes the commits that the gate and the reviews read and gets no merge commit. Before the merge, check
