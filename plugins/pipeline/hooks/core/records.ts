@@ -61,3 +61,7 @@ export function nextId(used: readonly string[], prefix: string, width: number, f
   }
   return `${prefix}${String(highest === undefined ? first : highest + 1).padStart(width, '0')}`
 }
+
+export function numberText(number: number): string {
+  return String(number).padStart(3, '0')
+}

@@ -3,7 +3,6 @@ import {
   journal,
   type LaneRef,
   laneOf,
-  numberText,
   readLaneItems,
   readState,
   taskFolder,
@@ -14,7 +13,7 @@ import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { changePrep, prepFolder, prepOf } from './preps'
 import type { Project } from './project'
-import { nextId, stamp, writeText } from './records'
+import { nextId, numberText, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { putItem } from './registry'
 import { isBlocking, isDone, reportName, reportText, statusesOf } from './reportform'

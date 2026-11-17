@@ -1,20 +1,10 @@
 import { writeAndCommit } from './commit'
 import { parseRef } from './dispatch'
-import {
-  journal,
-  type LaneRef,
-  laneOf,
-  numberText,
-  pathOf,
-  readState,
-  takeNew,
-  taskFolder,
-  writeState,
-} from './lanes'
+import { journal, type LaneRef, laneOf, pathOf, readState, takeNew, taskFolder, writeState } from './lanes'
 import { planOf } from './plan'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
-import { stamp } from './records'
+import { numberText, stamp } from './records'
 import { Refusal } from './refusal'
 import { changeItem, loadHeads } from './registry'
 import { isDone, newestReview, reportHeadOf, reportName } from './reportform'

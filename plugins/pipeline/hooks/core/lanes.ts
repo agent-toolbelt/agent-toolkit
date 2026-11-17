@@ -2,7 +2,7 @@ import { gitDirOf, writeAndCommit } from './commit'
 import type { Call, Input, Ports } from './ports'
 import { linkLane } from './preps'
 import { bind, type Project } from './project'
-import { appendLine, nextId, readYaml, stamp, writeText, writeYaml } from './records'
+import { appendLine, nextId, numberText, readYaml, stamp, writeText, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { checkName, textOf } from './schema'
 import { loadStages, needsReason, stageList, stagesOf } from './stages'
@@ -257,10 +257,6 @@ async function mergeBase(ports: Ports, worktree: string, branch: string): Promis
 /** The folder of a lane, relative to the product repository as `writeAndCommit` takes it. */
 export function pathOf(lane: LaneRef): string {
   return `${LANES}/${lane.folder.slice(lane.folder.lastIndexOf('/') + 1)}`
-}
-
-export function numberText(number: number): string {
-  return String(number).padStart(3, '0')
 }
 
 /** A task id as the two digits of its folder and of a reference, as `07`. */

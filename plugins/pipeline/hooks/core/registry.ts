@@ -1,7 +1,7 @@
 import { writeAndCommit } from './commit'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
-import { joinHead, nextId, readText, splitHead, stamp, writeText } from './records'
+import { joinHead, nextId, numberText, readText, splitHead, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { textOf } from './schema'
 import type { ItemHead } from './types'
@@ -192,6 +192,6 @@ function cellOf(text: string): string {
 function targetText({ prep, lane }: Target): string {
   const parts: string[] = []
   if (prep !== null) parts.push(`prep ${prep}`)
-  if (lane !== null) parts.push(`lane ${String(lane).padStart(3, '0')}`)
+  if (lane !== null) parts.push(`lane ${numberText(lane)}`)
   return parts.length === 0 ? 'none' : parts.join(', ')
 }
