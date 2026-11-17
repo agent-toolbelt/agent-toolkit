@@ -91,24 +91,24 @@ a route is available. The new run takes the place of the failed one and is no th
 
 **One simplify round.** A lane of the kind `plan` gets one round, at `simplify`, after the review of its last task and
 the minor pass and before `test-gate-scan`, `final-gate` and `branch-review`. So each later read sees the simplified
-code, and no fix of the round lands with no review left to read it. Four read-only angle reviews (altitude,
-efficiency, reuse, simplification) read the production files that the lane changed, one reviewer per chunk of
-`project.yaml` and angle, all started in one message. They judge quality alone and hunt no bugs, security issues or
-style nits. Their brief carries the diff alone, with nothing of the plan's intent, so the diff defines the review. A
-finding of small or medium effort with no `behavior-change` flag lands in the fix wave, chunk by chunk with the
-relevant tests after each, the gate of `conventions:writing-tests` on each test and one commit per chunk. A finding
-with that flag or of large effort goes to the owner's walk and stays out of the round. A finding that a standing reason
-in a comment rules out is declined with that reason. The fix wave of the fold, a finding of a seat and a merge of the
-default branch start no round. The round's reports and findings stay in `reviews/simplify/` of the lane. The reason:
-the lane's own code gets its quality read while it is fresh, the correctness reads then judge its final shape, and a
-later simplify review of the whole default branch starts from a clean base.
+code, and no fix of the round lands with no review left to read it. Four read-only angle reviews (altitude, efficiency,
+reuse, simplification) read the production files that the lane changed from its base to the head of its last task, one
+reviewer per chunk of `project.yaml` and angle, all started in one message. They judge quality alone and hunt no bugs,
+security issues or style nits. Their brief carries the diff alone, with nothing of the plan's intent, so the diff
+defines the review. A finding of small or medium effort with no `behavior-change` flag lands in the fix wave, chunk by
+chunk with the relevant tests after each, the gate of `conventions:writing-tests` on each test and one commit per chunk.
+A finding with that flag or of large effort goes to the owner's walk and stays out of the round. A finding that a
+standing reason in a comment rules out is declined with that reason. The fix wave of the fold, a finding of a seat and a
+merge of the default branch start no round. The round's reports, findings and dispositions stay in `reviews/simplify/`
+of the lane. The reason: the lane's own code gets its quality read while it is fresh, the correctness reads then judge
+its final shape, and a later simplify review of the whole default branch starts from a clean base.
 
 **The gate rule.** A task runs the checks of its block in `plan.md`, which cover the code that it changed, and its
 review judges that evidence. Your own run for a task, where one is needed, is the same subset.
 `mcp__pipeline__plan_check` refuses a check that is the full gate, so an author writes the subset. The full gate,
-`gates.full` of `project.yaml`, runs once at `final-gate` and again only after a fix wave that follows. The reason: a
-run of the full gate per task costs more time than the task, and a review needs the evidence for the code that
-changed.
+`gates.full` of `project.yaml`, runs once at `final-gate` and again only after a change to the tree that follows it: a
+fix wave, the fix of a failed gate, or a rebase at `landing`. The reason: a run of the full gate per task costs more
+time than the task, and a review needs the evidence for the code that changed.
 
 **The model floor.** Each subagent of a lane, as author, implementer, reader or reviewer, runs on opus or a stronger
 model. The module refuses a staffing option below the floor of the profile, and you pass no model to the Agent tool. A
@@ -119,23 +119,25 @@ than their price saves, and a miss in a review costs a fix round.
 
 **`test-gate-scan`.** One reviewer judges each test that the lane added under the kit's rubric `rubric-test-gate.md`,
 through a `mcp__pipeline__dispatch` of the purpose `test-gate-scan`. It hands in each merge and each removal as an
-`important` finding, and its report lands in `reviews/test-gate/`. You rule on each finding as a row of
+`important` finding, because a minor finding becomes a lane item and the minor pass has run, and its report lands in
+`reviews/test-gate/`. You rule on each finding under `pipeline:folding-review-findings` as a row of
 `reviews/test-gate/fold.md`: `fix`, `hold` or `decline` with the reason. When a row reads `fix`, one dispatch of the
 purpose `wave` applies the `fix` rows as the one removal commit, and its prompt carries a second line that names that
 `fold.md`. One implementer makes the commit because it is the one writer of the worktree. Record the scan with
 `mcp__pipeline__check_record`, `kind: scan` and `name: test-gate`. The result is `pass` once the removal commit is in,
 with `head` at that commit, or when no row reads `fix`, and the answer names the next stage. A run of the reviewer that
 ended with no report is `failed-run`, and the scan starts again. The scan takes no `fail`, because its findings go
-through the fold and the one wave. The record lets `status` show that the scan ran. The scan runs after the minor pass,
-because a minor finding becomes a lane item, and before the final gate, so the gate and the branch review read the tree
-without the removed tests. It exists because change detectors and duplicate tests landed in earlier lanes.
+through the fold and the one wave. The record lets `status` show that the scan ran. The scan runs before the final gate,
+so the gate and the branch review read the tree without the removed tests. It exists because change detectors and
+duplicate tests landed in earlier lanes.
 
-**`final-gate`.** Run `gates.full` of `project.yaml` in the worktree as a background command, because a command that
-the module starts ends after ten minutes, and your turn goes on beside it. Then call `mcp__pipeline__check_record`
-with `kind: gate`, `name: full`, the `result` and `head` at the commit that the gate ran on. `mcp__pipeline__lane_close`
-reads that pass at the landed commit. After a pass the answer names the next stage. After a fail it asks for the fix
-and a new run of the gate, and `status` repeats that step until a pass is on record. A fix goes to an implementer
-through a dispatch of the purpose `other` with `role: implementer` and a brief file that names the failure.
+**`final-gate`.** Run `gates.full` of `project.yaml` in the worktree yourself, because a command that the module starts
+ends after ten minutes, and run it as a background command so your turn goes on beside it. Then call
+`mcp__pipeline__check_record` with `kind: gate`, `name: full`, the `result` and `head` at the commit that the gate ran
+on. `mcp__pipeline__lane_close` reads that pass at the landed commit. After a pass the answer names the next stage.
+After a fail it asks for the fix and a new run of the gate, and `status` repeats that step until a pass is on record. A
+fix goes to an implementer through a dispatch of the purpose `other` with `role: implementer` and a brief file that
+names the failure.
 
 ## Your rules
 
