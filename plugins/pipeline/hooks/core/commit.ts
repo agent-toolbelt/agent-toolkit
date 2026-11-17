@@ -42,8 +42,8 @@ async function commitSteps(ports: Ports, repo: string, paths: readonly string[],
 
 /**
  * Runs `work` under the lock and commits the paths that it answers. When the work or the commit fails, each file that
- * the work wrote gets its earlier text back, a file that it made is removed and the paths leave the index, so that a
- * retry finds the records as they were. Only the writes through the ports that `work` gets are put back.
+ * the work wrote gets its earlier text back, a file or a folder that it made is removed and the paths leave the index,
+ * so that a retry finds the records as they were. Only the writes through the ports that `work` gets are put back.
  */
 export async function writeAndCommit<T>(
   ports: Ports,
@@ -53,16 +53,17 @@ export async function writeAndCommit<T>(
 ): Promise<T> {
   return withLock(ports, gitDir, async () => {
     const earlier = new Map<string, string | undefined>()
+    const made: string[] = []
     let staged: readonly string[] = []
     try {
-      const written = await work(recording(ports, earlier))
+      const written = await work(recording(ports, earlier, made))
       staged = written.paths
       // No step follows the commit in this block, since a step that failed after it would take back records that the
       // commit holds.
       await commitSteps(ports, repo, written.paths, written.subject)
       return written.answer
     } catch (failure) {
-      const faults = await putBack(ports, repo, staged, earlier)
+      const faults = await putBack(ports, repo, staged, earlier, made)
       if (faults.length > 0) throw new Error([messageOf(failure), ...faults].join(' '))
       throw failure
     }
@@ -70,11 +71,19 @@ export async function writeAndCommit<T>(
 }
 
 // A record reaches its path through a temporary file that mv moves (records.ts), so the files that a work changes are
-// the ones that it writes and the targets of its mv calls.
-function recording(ports: Ports, earlier: Map<string, string | undefined>): Ports {
+// the ones that it writes and the targets of its mv calls. A write makes the folders that its path lacks, and an empty
+// folder left behind would count as a lane in the numbers of the next one.
+function recording(ports: Ports, earlier: Map<string, string | undefined>, made: string[]): Ports {
   const remember = async (path: string): Promise<void> => {
     if (earlier.has(path)) return
     earlier.set(path, (await ports.files.exists(path)) ? await ports.files.read(path) : undefined)
+  }
+  const rememberFolders = async (path: string): Promise<void> => {
+    const missing: string[] = []
+    for (let folder = parentOf(path); folder !== '' && !(await ports.files.exists(folder)); folder = parentOf(folder)) {
+      missing.unshift(folder)
+    }
+    made.push(...missing)
   }
   return {
     ...ports,
@@ -85,6 +94,7 @@ function recording(ports: Ports, earlier: Map<string, string | undefined>): Port
       read: path => ports.files.read(path),
       write: async (path, text) => {
         await remember(path)
+        await rememberFolders(path)
         await ports.files.write(path, text)
       },
     },
@@ -106,6 +116,7 @@ async function putBack(
   repo: string,
   staged: readonly string[],
   earlier: ReadonlyMap<string, string | undefined>,
+  made: readonly string[],
 ): Promise<string[]> {
   const faults: string[] = []
   for (const [path, text] of earlier) {
@@ -116,6 +127,10 @@ async function putBack(
       faults.push(`The file ${path} was not put back (${messageOf(error)}).`)
     }
   }
+  for (const folder of [...made].reverse()) {
+    const removed = await ports.host.run(['rmdir', folder])
+    if (removed.exitCode !== 0) faults.push(`The folder ${folder} was not removed (${removed.stderr.trim()}).`)
+  }
   if (staged.length > 0) {
     await git(ports, repo, ['reset', '-q', '--', ...staged]).catch((error: unknown) => {
       const paths = staged.join(', ')
@@ -123,6 +138,10 @@ async function putBack(
     })
   }
   return faults
+}
+
+function parentOf(path: string): string {
+  return path.slice(0, path.lastIndexOf('/'))
 }
 
 async function remove(ports: Ports, path: string): Promise<void> {

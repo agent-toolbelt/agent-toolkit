@@ -64,6 +64,36 @@ const PROJECT: Project = {
   profile: {} as Profile,
 }
 
+test('openLane whose commit fails leaves no folder of the lane, so the retry takes the same number', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  world.folder('/product/pipeline/lanes')
+  world.put('/plugin/kit/stages.yaml', STAGES)
+  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  world.script(['git', '-C', '/work/shop-api', 'rev-parse'], API_GIT_DIR)
+  world.script(['git', '-C', '/work/shop-api/.claude/worktrees/batch-15-api', 'rev-parse'], API_GIT_DIR)
+  const GIT = ['git', '-C', '/product', '--literal-pathspecs']
+  const changed = 'A  pipeline/lanes/012-batch-15-api/lane.yaml\n'
+  world.script([...GIT, 'status'], { exitCode: 0, stdout: changed, stderr: '' })
+  let isSigning = false
+  world.script([...GIT, 'commit'], () =>
+    isSigning ? { exitCode: 0, stdout: '', stderr: '' } : { exitCode: 1, stdout: '', stderr: 'error: no key\n' },
+  )
+  const ports = world.ports()
+  await ports.store.set('projects', { '/product/.git': '/product' })
+  const code = [{ name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: [] }]
+  const project = { ...PROJECT, profile: { code, lanes: { first: 12 } } as unknown as Profile }
+  const worktree = '/work/shop-api/.claude/worktrees/batch-15-api'
+  const input = { name: 'batch-15-api', kind: 'plan', code: 'api', worktree, base: '7652c3e0a1f0' }
+
+  await expect(openLane(ports, project, CALL, input)).rejects.toThrow('error: no key')
+  expect(await ports.files.list('/product/pipeline/lanes')).toEqual([])
+  isSigning = true
+  await openLane(ports, project, CALL, input)
+
+  expect(await ports.files.list('/product/pipeline/lanes')).toEqual(['012-batch-15-api'])
+})
+
 test('moveStage lets a plan lane skip b only with its reason on record and moves a hotfix lane past b', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')
