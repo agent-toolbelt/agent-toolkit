@@ -20,7 +20,7 @@ const STATE = 'ledger/state.yaml'
 const JOURNAL = 'ledger/journal.yaml'
 /** The folder of the notes that other lanes and preps send, relative to the folder of a lane. */
 export const INBOX = 'ledger/inbox'
-const NOTE = '.yaml'
+export const NOTE = '.yaml'
 const ITEMS = 'ledger/open-items.yaml'
 /** The folder of a lane's worktree that holds the untracked copies of its spec and plan for review point 1. */
 export const REVIEW_COPIES = 'pipeline-review'
