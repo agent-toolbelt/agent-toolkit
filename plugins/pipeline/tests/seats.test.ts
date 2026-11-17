@@ -35,7 +35,7 @@ async function laneAtPointOne(status: string): Promise<World> {
 // An ignore rule that hides pipeline-review/ in the worktree gives a seat a working tree diff without the spec and the
 // plan.
 test('seat_commands at point 1 refuses copies that git status leaves out and prints both runs for two untracked', async () => {
-  const hidden = await laneAtPointOne('')
+  const hidden = await laneAtPointOne('?? pipeline-review/spec.md\n')
   const shown = await laneAtPointOne('?? pipeline-review/plan.md\n?? pipeline-review/spec.md\n')
 
   await expect(seatCommands(hidden.ports(), CALL, { lane: 12, point: 1 })).rejects.toBeInstanceOf(Refusal)
