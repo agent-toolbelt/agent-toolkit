@@ -57,6 +57,38 @@ while IFS= read -r hit; do
 done < <(grep -HnoE "$token" "${markdown[@]}" "${yaml[@]}" "${modules[@]}" "${readme[@]}")
 read_status "$!" 1 'the search for <plugin>:<name>'
 
+# Succeeds when a code span of the text $2 holds the name $1 alone. A span closes at the next run of backticks of the
+# length that opened it, so a word between two spans stays outside both, and an opening run with no such close is
+# plain text.
+span_holds() {
+  local name=$1 rest=$2 open='' content='' resume='' before run
+  local span_re="^([^\`]*)(\`+)(.*)\$"
+  while :; do
+    if [[ $rest =~ $span_re ]]; then
+      before=${BASH_REMATCH[1]}
+      run=${BASH_REMATCH[2]}
+      rest=${BASH_REMATCH[3]}
+      if [[ -z $open ]]; then
+        open=$run
+        content=''
+        resume=$rest
+      elif [[ $run == "$open" ]]; then
+        content+=$before
+        # A code span strips one space from each side.
+        [[ $content != "$name" && $content != " $name " ]] || return 0
+        open=''
+      else
+        content+=$before$run
+      fi
+    elif [[ -n $open ]]; then
+      rest=$resume
+      open=''
+    else
+      return 1
+    fi
+  done
+}
+
 # Prints the line number of the closing --- of the file's frontmatter, or nothing when the file has none.
 frontmatter_end() {
   sed -n '1{/^---$/!q};2,${/^---$/{=;q}}' "$1"
@@ -86,6 +118,8 @@ for dir in plugins/*/skills/*/; do
         text=${text/"${BASH_REMATCH[0]}"/"${BASH_REMATCH[1]}"}
       done
       [[ $text =~ $bare ]] || continue
+    else
+      span_holds "$name" "$text" || continue
     fi
     if [[ $text =~ ^name: ]]; then
       end=$(frontmatter_end "$file")
