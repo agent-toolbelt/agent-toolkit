@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { checkProfile } from '../hooks/core/models'
 import { initProject } from '../hooks/core/project'
+import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import { World } from './support/fakes'
 
@@ -86,6 +87,16 @@ test('initProject refuses a relative product path and a relative code path', asy
 
   await expect(initProject(ports, CALL, { ...INIT, product: 'product' })).rejects.toBeInstanceOf(Refusal)
   await expect(initProject(ports, CALL, { ...INIT, code })).rejects.toBeInstanceOf(Refusal)
+})
+
+test('initProject writes a project.yaml that does not parse again with the first lane 1', async () => {
+  const world = productWorld()
+  world.put('/product/pipeline/project.yaml', 'lanes: {first: 12\n')
+  const ports = world.ports()
+
+  await initProject(ports, CALL, INIT)
+
+  expect(((await readYaml(ports, '/product/pipeline/project.yaml')) as { lanes: unknown }).lanes).toEqual({ first: 1 })
 })
 
 test("initProject leaves the owner's ignore file as it is and writes the constraints stub that is absent", async () => {

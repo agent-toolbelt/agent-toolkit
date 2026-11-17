@@ -78,8 +78,9 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
   }
 
   const { gitDirs, index } = await writeAndCommit(ports, gitDir, product, async ports => {
-    const earlier = (await readYaml(ports, `${product}/${PROFILE}`)) as { lanes?: { first?: unknown } } | null
-    const kept = earlier?.lanes?.first
+    // A file that does not parse is one that this call repairs, and the folders give the next lane once a lane exists.
+    const earlier = await readYaml(ports, `${product}/${PROFILE}`).catch(() => undefined)
+    const kept = (earlier as { lanes?: { first?: unknown } } | null | undefined)?.lanes?.first
     const profile = checkProfile({
       // The input names no project, so the project takes the folder name of its product repository.
       project: product.slice(product.lastIndexOf('/') + 1),
