@@ -97,14 +97,19 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
     }
 
     await writeYaml(ports, `${product}/${PROFILE}`, profile)
-    if (!(await ports.files.exists(`${product}/${CONSTRAINTS}`))) {
-      await writeText(ports, `${product}/${CONSTRAINTS}`, CONSTRAINTS_STUB)
+    const written = [PROFILE]
+    // The owner edits these two files, so a later call leaves them as they are.
+    for (const [path, text] of [
+      [CONSTRAINTS, CONSTRAINTS_STUB],
+      [IGNORE, 'scratch/\n'],
+    ] as const) {
+      if (await ports.files.exists(`${product}/${path}`)) continue
+      await writeText(ports, `${product}/${path}`, text)
+      written.push(path)
     }
-    await writeText(ports, `${product}/${IGNORE}`, 'scratch/\n')
     // From the items on disk, so a later call keeps the open items of a register that holds some.
     const index = await writeIndex(ports, { product, root: `${product}/pipeline`, gitDir, profile })
-    const paths = [PROFILE, CONSTRAINTS, IGNORE, index]
-    return { paths, subject: 'Set up the pipeline records', answer: { gitDirs, index } }
+    return { paths: [...written, index], subject: 'Set up the pipeline records', answer: { gitDirs, index } }
   })
 
   const projects = await projectsOf(ports)

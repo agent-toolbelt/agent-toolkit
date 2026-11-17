@@ -64,3 +64,19 @@ test('initProject leaves none of its files behind when its commit fails', async 
     false,
   ])
 })
+
+test("initProject leaves the owner's ignore file as it is and writes the constraints stub that is absent", async () => {
+  const world = productWorld()
+  world.put('/product/pipeline/.gitignore', 'scratch/\nnotes/\n')
+  const committed: string[][] = []
+  world.script([...GIT, 'commit'], argv => {
+    committed.push(argv.slice(argv.indexOf('--') + 1))
+    return { exitCode: 0, stdout: '', stderr: '' }
+  })
+  const ports = world.ports()
+
+  await initProject(ports, CALL, INIT)
+
+  expect(await ports.files.read('/product/pipeline/.gitignore')).toBe('scratch/\nnotes/\n')
+  expect(committed).toEqual([['pipeline/project.yaml', 'pipeline/constraints.md', 'pipeline/register/INDEX.md']])
+})
