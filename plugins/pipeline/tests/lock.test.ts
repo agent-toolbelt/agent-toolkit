@@ -49,6 +49,7 @@ test('withLock refuses after 6 seconds while a lock folder of 10 seconds stays, 
 
   expect(world.now).toBe(1_006_000)
   expect(isRun).toBe(false)
+  expect(world.stat(LOCK)?.kind).toBe('folder')
 })
 
 test('withLock refuses after 6 seconds when mkdir fails with no lock folder present', async () => {
