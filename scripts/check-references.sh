@@ -102,13 +102,50 @@ if ! root_text=$(<"$root_skill"); then
   echo "check-references: the read of $root_skill failed" >&2
   exit 2
 fi
-ids=0
-while read -r line id; do
-  ids=$((ids + 1))
-  [[ $root_text == *"\`$id\`"* ]] || fault "$stages" "$line" "the stage id $id stands in no code span of $root_skill"
-done < <(grep -n '{id: ' "$stages" | sed -n 's/^\([0-9]*\):.*{id: \([A-Za-z0-9_-]*\).*/\1 \2/p')
-read_status "$!" 1 "the read of $stages"
-# A change of the file's form would otherwise let each stage id through unchecked.
-[[ $ids -gt 0 ]] || fault "$stages" 1 "no stage id found in the form {id: <id>, ...}"
+if ! mapfile -t stage_lines <"$stages"; then
+  echo "check-references: the read of $stages failed" >&2
+  exit 2
+fi
+
+# A stage that yields no id is a fault of its own, so no form of an entry lets it through unchecked.
+check_stage() {
+  if [[ -z $id ]]; then
+    fault "$stages" "$entry" "a stage with no id"
+  elif [[ $root_text != *"\`$id\`"* ]]; then
+    fault "$stages" "$entry" "the stage id $id stands in no code span of $root_skill"
+  fi
+}
+
+# Each item of the list under stages: is one stage, in flow form ({id: open, ...}) or in block form (- id: open), with
+# its id bare or quoted. The indent of the first item tells an item from one of a deeper list such as skip.
+id_re="(^|[-{,[:space:]])id:[[:space:]]*[\"']?([A-Za-z0-9_-]+)"
+in_list=0
+indent=none
+entry=0
+id=''
+for i in "${!stage_lines[@]}"; do
+  text=${stage_lines[i]}
+  [[ ! $text =~ ^[[:space:]]*(#|$) ]] || continue
+  if [[ $text =~ ^stages: ]]; then
+    in_list=1
+    continue
+  fi
+  [[ ! $text =~ ^[^[:space:]#-] ]] || in_list=0
+  [[ $in_list -eq 1 ]] || continue
+  if [[ $text =~ ^([[:space:]]*)-([[:space:]]|$) && ( $indent == none || ${BASH_REMATCH[1]} == "$indent" ) ]]; then
+    indent=${BASH_REMATCH[1]}
+    [[ $entry -eq 0 ]] || check_stage
+    entry=$((i + 1))
+    id=''
+  fi
+  if [[ $entry -gt 0 && -z $id && $text =~ $id_re ]]; then
+    id=${BASH_REMATCH[2]}
+  fi
+done
+if [[ $entry -gt 0 ]]; then
+  check_stage
+else
+  fault "$stages" 1 "no stage found in the list under stages:"
+fi
 
 exit "$failed"
