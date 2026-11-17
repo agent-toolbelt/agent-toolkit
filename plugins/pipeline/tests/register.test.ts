@@ -44,6 +44,25 @@ test('setItem refuses closed without both a lane and a commit, and with both lea
   ])
 })
 
+test("putItem refuses the owner as the origin from a role agent and records the owner's words from the main loop", async () => {
+  const world = new World(Date.parse('2026-11-17T02:00Z'))
+  const ports = world.ports()
+  const item = {
+    kind: 'request',
+    title: 'Export the order list as CSV',
+    body: 'Asked for during the walk.',
+    origin: 'owner',
+    words: 'give me a CSV export of the orders',
+  }
+
+  await expect(putItem(ports, PROJECT, { ...CALL, agentId: 'a1' }, item, null)).rejects.toBeInstanceOf(Refusal)
+  await putItem(ports, PROJECT, CALL, item, null)
+
+  expect((await loadHeads(ports, PROJECT)).map(head => head.origin)).toEqual([
+    { by: 'owner', at: '2026-11-17T02:00Z', lane: null, words: 'give me a CSV export of the orders' },
+  ])
+})
+
 test('register_add of the main loop records the lane that its session is bound to as the origin', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
   world.folder('/product/.git')

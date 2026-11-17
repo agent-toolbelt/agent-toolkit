@@ -107,7 +107,11 @@ export const TOOLS: ToolDef[] = [
         kind: { type: 'string', enum: [...KINDS] },
         title: { type: 'string', description: 'One line, which the index shows.' },
         body: { type: 'string', description: 'What was seen, where, and the evidence.' },
-        origin: { type: 'string', enum: [...ORIGINS], description: 'Who raised the point.' },
+        origin: {
+          type: 'string',
+          enum: [...ORIGINS],
+          description: 'Who raised the point. A role agent cannot name the owner.',
+        },
         target: TARGET,
         words: { type: 'string', description: "The owner's words as typed. Needed when origin is owner." },
       },

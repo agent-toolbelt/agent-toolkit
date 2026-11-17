@@ -40,6 +40,13 @@ export async function putItem(
   lane: number | null,
 ): Promise<Change> {
   const by = input['origin'] as ItemHead['origin']['by']
+  // The owner's words reach the main loop alone, so words that a role agent hands in as the owner's are its own.
+  if (by === 'owner' && call.agentId !== undefined) {
+    throw new Refusal(
+      'A role agent cannot name the owner as the origin of an item.',
+      "Report the point to the controller, which records it with the owner's words.",
+    )
+  }
   const words = textOf(input, 'words')
   if (by === 'owner' && words === undefined) {
     throw new Refusal("An item that the owner raised needs the owner's words as typed.", 'Call again with words.')
