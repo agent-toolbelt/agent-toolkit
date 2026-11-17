@@ -40,6 +40,9 @@ async function commitSteps(
 ): Promise<boolean> {
   // With no path, `git commit --` would commit the whole index.
   if (paths.length === 0) return false
+  // An absolute path or a `.` or `..` segment can name the whole repository and so what another party staged.
+  const wide = paths.find(path => path.startsWith('/') || path.split('/').some(part => part === '.' || part === '..'))
+  if (wide !== undefined) throw new Error(`The commit path ${wide} is absolute or holds a segment . or ..`)
   await git(ports, repo, ['add', '--', ...paths])
   onStaged()
   if ((await git(ports, repo, ['status', '--porcelain', '--', ...paths])).trim() === '') return false
