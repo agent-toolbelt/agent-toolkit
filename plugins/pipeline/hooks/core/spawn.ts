@@ -1,6 +1,5 @@
-import { writeAndCommit } from './commit'
 import { laneOfScope, parseRef } from './dispatch'
-import { laneOf, pathOf, readState, writeState } from './lanes'
+import { laneOf, readState, writeState } from './lanes'
 import type { Call, Ports } from './ports'
 import { prepFolder, prepOf } from './preps'
 import { findProject, type Project } from './project'
@@ -111,29 +110,28 @@ export async function recordSpawn(
   const project = await findProject(ports, call.cwd)
   const { scope } = parseRef(ref)
   const number = laneOfScope(scope)
-  const lane = number === undefined ? undefined : await laneOf(ports, project, number)
+  const started = (record: Dispatch | undefined): Dispatch => {
+    if (record === undefined) throw new Error(`No dispatch has the reference ${ref}.`)
+    return { ...record, state: 'started', model, ...(agentId === undefined ? {} : { agent: agentId }) }
+  }
 
-  const agent = await writeAndCommit(ports, project.gitDir, project.product, async ports => {
-    const started = (record: Dispatch | undefined): Dispatch => {
-      if (record === undefined) throw new Error(`No dispatch has the reference ${ref}.`)
-      return { ...record, state: 'started', model, ...(agentId === undefined ? {} : { agent: agentId }) }
-    }
-    const subject = `Start dispatch ${ref}`
-    if (lane !== undefined) {
-      const state = await readState(ports, lane)
-      const record = started(state.dispatches?.[ref])
-      await writeState(ports, lane, { ...state, dispatches: { ...state.dispatches, [ref]: record } })
-      return { paths: [pathOf(lane)], subject, answer: record.agent }
-    }
+  let agent: string | undefined
+  if (number !== undefined) {
+    const lane = await laneOf(ports, project, number)
+    const state = await readState(ports, lane)
+    const record = started(state.dispatches?.[ref])
+    await writeState(ports, lane, { ...state, dispatches: { ...state.dispatches, [ref]: record } })
+    agent = record.agent
+  } else {
     const file = await prepOf(ports, project, scope)
     const record = started(file.dispatches?.[ref])
     await writeYaml(ports, `${project.product}/${prepFolder(scope)}/prep.yaml`, {
       ...file,
       dispatches: { ...file.dispatches, [ref]: record },
     })
-    return { paths: [prepFolder(scope)], subject, answer: record.agent }
-  })
+    agent = record.agent
+  }
 
-  // After the commit, so that the key names no dispatch whose start the records lack.
+  // After the record, so that the key names no dispatch whose start the records lack.
   if (agent !== undefined) await ports.store.set(`${RUN}${agent}`, { product: project.product, ref })
 }

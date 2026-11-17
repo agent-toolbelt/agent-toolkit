@@ -1,6 +1,5 @@
 import { fill, slotsFor } from './brief'
-import { writeAndCommit } from './commit'
-import { journal, type LaneRef, laneOf, numberText, pathOf, readState, taskFolder, taskText, writeState } from './lanes'
+import { journal, type LaneRef, laneOf, numberText, readState, taskFolder, taskText, writeState } from './lanes'
 import { modelFor, type Need } from './models'
 import { type Option, optionOfStaffing } from './plan'
 import type { Call, Input, Ports } from './ports'
@@ -56,7 +55,7 @@ const TEMPLATES: Readonly<Record<string, string>> = {
 }
 /** The fix round that starts an agent on the escalation model, where the other rounds resume the implementer. */
 const ESCALATION = 3
-/** The folder of the cut briefs of a lane, which `pipeline/.gitignore` keeps out of the commits. */
+/** The folder of the cut briefs of a lane, which `pipeline/.gitignore` keeps out of the commits of the lane. */
 const BRIEFS = 'scratch/briefs'
 
 type Task = State['tasks'][number]
@@ -135,55 +134,52 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
 async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, request: Request): Promise<string> {
   const { purpose, role, task } = request
   const label = `lane ${numberText(lane.number)}`
+  const state = await readState(ports, lane)
+  if (state.staffing?.state === 'waiting') {
+    throw new Refusal(
+      `The staffing of ${label} waits for the owner's words.`,
+      "Show the owner the proposal, then call staffing_apply with the owner's words.",
+    )
+  }
+  const isTaskPurpose = TASK_PURPOSES.includes(purpose)
+  if (isTaskPurpose && state.plan_checked !== true) {
+    throw new Refusal(
+      `The plan of ${label} has not passed plan_check, or its staffing changed after the pass.`,
+      'Call plan_check, then call again.',
+    )
+  }
+  const row = task === undefined ? undefined : state.tasks[task]
+  if (task !== undefined && row === undefined) {
+    throw new Refusal(`The ${label} holds no task ${task}.`, 'Call again with a task of the lane.')
+  }
+  if (isTaskPurpose && (row?.state === 'complete' || row?.state === 'dropped')) {
+    throw new Refusal(`The task ${task} of ${label} is ${row.state}.`, 'Dispatch a run of an open task.')
+  }
 
-  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
-    const state = await readState(ports, lane)
-    if (state.staffing?.state === 'waiting') {
-      throw new Refusal(
-        `The staffing of ${label} waits for the owner's words.`,
-        "Show the owner the proposal, then call staffing_apply with the owner's words.",
-      )
-    }
-    const isTaskPurpose = TASK_PURPOSES.includes(purpose)
-    if (isTaskPurpose && state.plan_checked !== true) {
-      throw new Refusal(
-        `The plan of ${label} has not passed plan_check, or its staffing changed after the pass.`,
-        'Call plan_check, then call again.',
-      )
-    }
-    const row = task === undefined ? undefined : state.tasks[task]
-    if (task !== undefined && row === undefined) {
-      throw new Refusal(`The ${label} holds no task ${task}.`, 'Call again with a task of the lane.')
-    }
-    if (isTaskPurpose && (row?.state === 'complete' || row?.state === 'dropped')) {
-      throw new Refusal(`The task ${task} of ${label} is ${row.state}.`, 'Dispatch a run of an open task.')
-    }
+  // With no staffing applied yet, as for the spec and the outline, a run takes the profile's staffing.
+  const option = state.staffing === undefined ? { name: RECOMMENDED } : optionOfStaffing(state.staffing)
+  const need: Need = { role, purpose, task, taskClass: row?.class }
+  const dispatches = state.dispatches ?? {}
+  const run = prepare(project.profile, option, dispatches, numberText(lane.number), need, row, request.isFresh)
 
-    // With no staffing applied yet, as for the spec and the outline, a run takes the profile's staffing.
-    const option = state.staffing === undefined ? { name: RECOMMENDED } : optionOfStaffing(state.staffing)
-    const need: Need = { role, purpose, task, taskClass: row?.class }
-    const dispatches = state.dispatches ?? {}
-    const run = prepare(project.profile, option, dispatches, numberText(lane.number), need, row, request.isFresh)
+  let path = request.brief
+  if (path === undefined) {
+    path =
+      purpose === 'implement' && task !== undefined
+        ? `${taskFolder(lane, task)}/brief.md`
+        : `${lane.folder}/${BRIEFS}/${run.ref.replaceAll('/', '-')}.md`
+    const slots = await slotsFor(ports, project, lane, { ...need, round: run.round, ref: run.ref })
+    await writeText(ports, path, fill(await templateOf(ports, purpose), slots))
+  }
 
-    let path = request.brief
-    if (path === undefined) {
-      path =
-        purpose === 'implement' && task !== undefined
-          ? `${taskFolder(lane, task)}/brief.md`
-          : `${lane.folder}/${BRIEFS}/${run.ref.replaceAll('/', '-')}.md`
-      const slots = await slotsFor(ports, project, lane, { ...need, round: run.round, ref: run.ref })
-      await writeText(ports, path, fill(await templateOf(ports, purpose), slots))
-    }
-
-    const isRunning = row !== undefined && task !== undefined && (purpose === 'implement' || purpose === 'fix')
-    const tasks = isRunning
-      ? { ...state.tasks, [task]: { ...row, state: 'running' as const, round: run.round ?? row.round } }
-      : state.tasks
-    await writeState(ports, lane, { ...state, tasks, dispatches: added(dispatches, run, role, path) })
-    const line = { event: 'dispatch', ref: run.ref, action: actionOf(run), model: run.model, ...agentOf(run) }
-    await journal(ports, lane, line)
-    return { paths: [pathOf(lane)], subject: `Dispatch ${run.ref}`, answer: answerOf(run, role, path) }
-  })
+  const isRunning = row !== undefined && task !== undefined && (purpose === 'implement' || purpose === 'fix')
+  const tasks = isRunning
+    ? { ...state.tasks, [task]: { ...row, state: 'running' as const, round: run.round ?? row.round } }
+    : state.tasks
+  await writeState(ports, lane, { ...state, tasks, dispatches: added(dispatches, run, role, path) })
+  const line = { event: 'dispatch', ref: run.ref, action: actionOf(run), model: run.model, ...agentOf(run) }
+  await journal(ports, lane, line)
+  return answerOf(run, role, path)
 }
 
 async function prepDispatch(ports: Ports, project: Project, name: string, request: Request): Promise<string> {
@@ -204,15 +200,13 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
     )
   }
 
-  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
-    const file = await prepOf(ports, project, name)
-    const dispatches = file.dispatches ?? {}
-    const need: Need = { role: request.role, purpose: request.purpose }
-    const run = prepare(project.profile, { name: RECOMMENDED }, dispatches, name, need, undefined, request.isFresh)
-    const prep = { ...file, dispatches: added(dispatches, run, request.role, path) }
-    await writeYaml(ports, `${project.product}/${prepFolder(name)}/prep.yaml`, prep)
-    return { paths: [prepFolder(name)], subject: `Dispatch ${run.ref}`, answer: answerOf(run, request.role, path) }
-  })
+  const file = await prepOf(ports, project, name)
+  const dispatches = file.dispatches ?? {}
+  const need: Need = { role: request.role, purpose: request.purpose }
+  const run = prepare(project.profile, { name: RECOMMENDED }, dispatches, name, need, undefined, request.isFresh)
+  const prep = { ...file, dispatches: added(dispatches, run, request.role, path) }
+  await writeYaml(ports, `${project.product}/${prepFolder(name)}/prep.yaml`, prep)
+  return answerOf(run, request.role, path)
 }
 
 /** The reference, the model and the agent to resume of a run, by the rules on fix rounds and on the one author. */

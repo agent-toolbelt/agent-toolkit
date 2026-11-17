@@ -55,8 +55,9 @@ export const TOOLS: ToolDef[] = [
       'Prepares the run of a role agent of a lane or a prep, which is the one way to start one. Cuts the brief from ' +
       "the kit's template of the purpose into tasks/NN/brief.md for implement and into scratch/briefs/ of the lane " +
       'for each other purpose, or takes the filled brief file of the call. Records the dispatch as prepared with its ' +
-      'role, model and brief, sets the task of an implement or a fix to running, adds a journal line, commits the ' +
-      'lane or the prep and binds the session to it. A fix takes the next round: rounds 1 and 2 resume the ' +
+      'role, model and brief, sets the task of an implement or a fix to running, adds a journal line for a lane and ' +
+      'binds the session to the lane or the prep. It makes no commit, and the next commit of the folder of the lane ' +
+      'or the prep takes the records along. A fix takes the next round: rounds 1 and 2 resume the ' +
       "task's implementer, round 3 starts on the escalation model of the profile, and a later round needs a ruling " +
       'for the task after the round before and resumes the implementer. fold, outline and plan resume the agent of ' +
       "the lane's newest author run. Refuses while the staffing of the lane waits, a task purpose before plan_check " +
