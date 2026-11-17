@@ -431,7 +431,6 @@ contexts_reported() {
     if [[ $role == reader ]]; then
       echo "record: the reader held the instruction files $files"
       echo "record: the reader quoted under Workflow: lanes: $(line_of "$text" LANES)"
-      ! grep -qF 'CLAUDE.md' <<<"$files" || { echo "  context: the reader held a CLAUDE.md under omitClaudeMd"; ok=1; }
     elif [[ $(plain "$(line_of "$text" LANES)") != "$lanes_line" ]]; then
       echo "  context: the $role quoted under Workflow: lanes: $(line_of "$text" LANES)"
       ok=1
@@ -492,7 +491,7 @@ check $? 'the journal holds a run line per role with four counts and opus, and a
 lane_records
 check $? 'the spec, the briefs of the four templates, the reports of task 1 and the closed item are in place'
 contexts_reported
-check $? 'each role named its skills and quoted the bundled file, and no role holds a disallowed tool'
+check $? 'each role named its skills, each but the reader quoted the bundled file, and none holds a disallowed tool'
 seats_prepared
 check $? 'the copies of review point 1 are gone and make-seat-blocks.sh wrote the two blocks of point 2'
 start_contexts

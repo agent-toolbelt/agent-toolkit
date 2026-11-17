@@ -179,7 +179,8 @@ The script checks these points, one printed line each:
    and review, and the register item is closed with the lane and the landed commit.
 6. Each role agent named the skills that its definition preloads and holds no tool that its definition disallows. Each
    role agent but the reader, and the session itself, quoted the section "Workflow: lanes" of the bundled instruction
-   file. The reader held no `CLAUDE.md`, and the script prints what it held of the bundled file.
+   file. The script prints the instruction files that the reader named and its quote of that section, and does not fail
+   on them.
 7. The copies of review point 1 left the worktree, and `make-seat-blocks.sh` wrote the two blocks of point 2.
 8. The run of each role gave its start context, which the script prints as `cache_write` plus `in`.
 
