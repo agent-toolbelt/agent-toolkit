@@ -82,6 +82,25 @@ test('a spawn records the agent and the model that the engine answered', async (
   })
 })
 
+// Two Agent calls of one message can carry the prompt of one dispatch, and the engine can run their hooks at once.
+test('two starts of one dispatch at once start one agent and deny the other', async ($, on) => {
+  const world = await laneWith('applied')
+  let starts = 0
+  on('agent.spawn', () => {
+    starts += 1
+    return { model: 'claude-opus-5-5', agentId: `a${starts}` }
+  })
+  beneath(on, world)
+
+  const answers = await Promise.all([
+    $.agent.spawn(IMPLEMENT),
+    $.agent.spawn({ ...IMPLEMENT, tool_use_id: 'toolu_implement_again' }),
+  ])
+
+  expect(starts).toBe(1)
+  expect(answers.filter(answer => answer.deny !== undefined)).toHaveLength(1)
+})
+
 test('a spawn under a staffing that waits for the owner is denied and starts no agent', async ($, on) => {
   const world = await laneWith('waiting')
   let isStarted = false

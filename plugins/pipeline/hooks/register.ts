@@ -54,6 +54,10 @@ function inQueue<T>(id: string, signal: AbortSignal, work: () => Promise<T>): Pr
   return Promise.race([run, aborted])
 }
 
+// The references whose start lies between the check of the spawn hook and its record. The engine can run the hooks of
+// two Agent calls of one message at once, and the state of a dispatch reads prepared until its start is recorded.
+const starting = new Set<string>()
+
 function portsOf($: EngineInterface): Ports {
   return {
     clock: {
@@ -252,22 +256,31 @@ export const register: Register = on => {
 
     // A resume keeps the model of its agent, and the engine ignores a model that a hook sets on one.
     const { ref, model: staffed } = decision
-    const started = await next(staffed === undefined ? e : { ...e, model: staffed })
-    if (started.deny !== undefined) return started
+    // No await between the check and the claim, so that a second start of the dispatch cannot pass in between.
+    if (starting.has(ref)) {
+      return denial(`The dispatch ${ref} is starting in another call.`, 'Wait for that start, and spawn it once.')
+    }
+    starting.add(ref)
     try {
-      await queued(() => recordSpawn(ports, call, ref, started.agentId, started.model))
-    } catch (error) {
-      await tellUnrecorded($, ref, started, e.resume !== undefined, error)
-      return started
-    }
-    if (staffed !== undefined) {
+      const started = await next(staffed === undefined ? e : { ...e, model: staffed })
+      if (started.deny !== undefined) return started
       try {
-        await queued(() => markModel(ports, call, ref, staffed, started))
+        await queued(() => recordSpawn(ports, call, ref, started.agentId, started.model))
       } catch (error) {
-        await tellUnmarked($, ref, staffed, started, error)
+        await tellUnrecorded($, ref, started, e.resume !== undefined, error)
+        return started
       }
+      if (staffed !== undefined) {
+        try {
+          await queued(() => markModel(ports, call, ref, staffed, started))
+        } catch (error) {
+          await tellUnmarked($, ref, staffed, started, error)
+        }
+      }
+      return started
+    } finally {
+      starting.delete(ref)
     }
-    return started
   }).catch(($, e, next) =>
     next.called || !isPipelineAgent(e.subagentType)
       ? next(e)
