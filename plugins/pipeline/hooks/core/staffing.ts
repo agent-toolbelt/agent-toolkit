@@ -1,5 +1,4 @@
-import { writeAndCommit } from './commit'
-import { journal, type LaneRef, laneOf, lanesOf, numberText, pathOf, readState, writeState } from './lanes'
+import { journal, type LaneRef, laneOf, lanesOf, numberText, readState, writeState } from './lanes'
 import { floorFault, isFable, modelFor, type Need } from './models'
 import { type Option, type Outline, planOf } from './plan'
 import type { Call, Input, Ports } from './ports'
@@ -58,41 +57,34 @@ export function fableEstimate(
 export async function propose(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
   const label = `lane ${numberText(lane.number)}`
+  const outline = await outlineOf(ports, lane)
+  const recommended = outline.options.find(option => option.name === RECOMMENDED)
+  if (recommended === undefined) {
+    throw new Refusal(
+      `The outline of ${label} has no option ${RECOMMENDED}, which holds the staffing of the profile.`,
+      `Have the author add {name: ${RECOMMENDED}} to the options of the outline, then call again.`,
+    )
+  }
+  // The proposal offers each option to the owner, so each one meets the floor.
+  for (const option of outline.options) checkFloor(project.profile, option)
+  const estimateOf = await estimator(ports, project, lane, outline)
+  const limit = project.profile.staffing.fable_limit
+  const ours = estimateOf(recommended)
+  const verdict = ours <= limit ? 'applied' : 'waiting'
 
-  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
-    const outline = await outlineOf(ports, lane)
-    const recommended = outline.options.find(option => option.name === RECOMMENDED)
-    if (recommended === undefined) {
-      throw new Refusal(
-        `The outline of ${label} has no option ${RECOMMENDED}, which holds the staffing of the profile.`,
-        `Have the author add {name: ${RECOMMENDED}} to the options of the outline, then call again.`,
-      )
-    }
-    // The proposal offers each option to the owner, so each one meets the floor.
-    for (const option of outline.options) checkFloor(project.profile, option)
-    const estimateOf = await estimator(ports, project, lane, outline)
-    const limit = project.profile.staffing.fable_limit
-    const ours = estimateOf(recommended)
-    const verdict = ours <= limit ? 'applied' : 'waiting'
-
-    const line: Record<string, unknown> = { event: 'staffing', state: verdict, option: RECOMMENDED, estimate: ours }
-    if (verdict === 'applied') line['eye'] = true
-    const recheck = await restaff(ports, lane, recordOf(recommended, verdict, ours), line)
-    return {
-      paths: [pathOf(lane)],
-      subject: `Propose the staffing of ${label}`,
-      answer: print({
-        options: outline.options.map(option => ({
-          option: option.name,
-          classes: option.classes,
-          tasks: option.tasks,
-          estimate: estimateOf(option),
-        })),
-        limit,
-        state: verdict,
-        ...(recheck ? { plan_check: RECHECK } : {}),
-      }),
-    }
+  const line: Record<string, unknown> = { event: 'staffing', state: verdict, option: RECOMMENDED, estimate: ours }
+  if (verdict === 'applied') line['eye'] = true
+  const recheck = await restaff(ports, lane, recordOf(recommended, verdict, ours), line)
+  return print({
+    options: outline.options.map(option => ({
+      option: option.name,
+      classes: option.classes,
+      tasks: option.tasks,
+      estimate: estimateOf(option),
+    })),
+    limit,
+    state: verdict,
+    ...(recheck ? { plan_check: RECHECK } : {}),
   })
 }
 
@@ -102,43 +94,36 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
   const name = input['option'] as string
   const words = textOf(input, 'words')
   const { profile } = project
+  const outline = await outlineOf(ports, lane)
+  const option = outline.options.find(entry => entry.name === name)
+  if (option === undefined) {
+    throw new Refusal(
+      `The outline of ${label} has no option ${name}.`,
+      `Call again with an option of the outline: ${outline.options.map(entry => entry.name).join(', ')}.`,
+    )
+  }
+  checkFloor(profile, option)
+  const estimate = (await estimator(ports, project, lane, outline))(option)
+  const limit = profile.staffing.fable_limit
+  if (estimate > limit && words === undefined) {
+    throw new Refusal(
+      `The option ${name} takes an estimated ${estimate} tokens on Fable-type models, above the limit ${limit} ` +
+        'of a lane.',
+      "Show the owner the proposal, then call again with the owner's words as typed.",
+    )
+  }
 
-  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
-    const outline = await outlineOf(ports, lane)
-    const option = outline.options.find(entry => entry.name === name)
-    if (option === undefined) {
-      throw new Refusal(
-        `The outline of ${label} has no option ${name}.`,
-        `Call again with an option of the outline: ${outline.options.map(entry => entry.name).join(', ')}.`,
-      )
-    }
-    checkFloor(profile, option)
-    const estimate = (await estimator(ports, project, lane, outline))(option)
-    const limit = profile.staffing.fable_limit
-    if (estimate > limit && words === undefined) {
-      throw new Refusal(
-        `The option ${name} takes an estimated ${estimate} tokens on Fable-type models, above the limit ${limit} ` +
-          'of a lane.',
-        "Show the owner the proposal, then call again with the owner's words as typed.",
-      )
-    }
-
-    const line: Record<string, unknown> = { event: 'staffing', state: 'applied', option: name, estimate }
-    // With the owner's words on record the owner chose the option, and without them the owner has yet to see it.
-    if (words === undefined) line['eye'] = true
-    const recheck = await restaff(ports, lane, { ...recordOf(option, 'applied', estimate), words }, line)
-    const tasks = outline.tasks.map(({ id: task, class: taskClass }) => ({
-      task,
-      class: taskClass,
-      implementer: modelFor(profile, option, { role: 'implementer', purpose: 'implement', taskClass, task }),
-      reviewer: modelFor(profile, option, { role: 'reviewer', purpose: 'review', taskClass, task }),
-    }))
-    return {
-      paths: [pathOf(lane)],
-      subject: `Apply the staffing ${name} to ${label}`,
-      answer: print({ option: name, estimate, limit, tasks, ...(recheck ? { plan_check: RECHECK } : {}) }),
-    }
-  })
+  const line: Record<string, unknown> = { event: 'staffing', state: 'applied', option: name, estimate }
+  // With the owner's words on record the owner chose the option, and without them the owner has yet to see it.
+  if (words === undefined) line['eye'] = true
+  const recheck = await restaff(ports, lane, { ...recordOf(option, 'applied', estimate), words }, line)
+  const tasks = outline.tasks.map(({ id: task, class: taskClass }) => ({
+    task,
+    class: taskClass,
+    implementer: modelFor(profile, option, { role: 'implementer', purpose: 'implement', taskClass, task }),
+    reviewer: modelFor(profile, option, { role: 'reviewer', purpose: 'review', taskClass, task }),
+  }))
+  return print({ option: name, estimate, limit, tasks, ...(recheck ? { plan_check: RECHECK } : {}) })
 }
 
 /** Refuses an option whose deviation names a model below the floor of the profile or a model of no known family. */
