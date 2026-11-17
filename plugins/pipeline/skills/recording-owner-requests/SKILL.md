@@ -22,7 +22,7 @@ second item for one point splits its history. A closed or dropped item covers no
 - `body`: what was seen, where and the evidence.
 - `kind`: `defect`, `idea`, `question`, `request` or `residual`.
 - `origin`: `owner` for a point that the owner raised, and `controller` for one that you found.
-- `target`: a prep, only when the owner named it.
+- `target`: an object such as `{prep: <name>}`, only when the owner named the prep. The tool refuses a bare string.
 - `title`: one line, which the index shows.
 - `words`: the owner's words as typed, with `origin: owner`.
 
