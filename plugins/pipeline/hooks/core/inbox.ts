@@ -2,7 +2,7 @@ import { writeAndCommit } from './commit'
 import { INBOX, laneOf, NOTE, pathOf } from './lanes'
 import type { Call, Input, Ports } from './ports'
 import { boundOf, type Project } from './project'
-import { numberText, stamp, writeText } from './records'
+import { nameStamp, numberText, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { textOf } from './schema'
 import type { InboxEntry } from './types'
@@ -27,8 +27,8 @@ export async function sendInbox(ports: Ports, project: Project, call: Call, inpu
     const at = stamp(await ports.clock.now())
     const folder = `${to.folder}/${INBOX}`
     const names = await ports.files.list(folder)
-    // A file name holds no colon, and the notes of one sender in one minute need a name each.
-    const base = `${at.replace(':', '')}-${sender}`
+    // The notes of one sender in one minute need a name each.
+    const base = `${nameStamp(at)}-${sender}`
     let name = `${base}${NOTE}`
     for (let n = 2; names.includes(name); n += 1) name = `${base}-${n}${NOTE}`
 

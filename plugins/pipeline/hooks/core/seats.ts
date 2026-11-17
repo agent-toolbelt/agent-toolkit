@@ -1,7 +1,7 @@
 import { laneOf, type LaneRef, REVIEW_COPIES, REVIEWED, readState, trackedReviewPath } from './lanes'
 import type { Call, Input, Ports } from './ports'
 import { findProject, type Project, projectIn } from './project'
-import { numberText, readText, stamp, writeText } from './records'
+import { nameStamp, numberText, readText, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { textOf } from './schema'
 import { print } from './yaml'
@@ -182,9 +182,8 @@ async function reviewFolder(ports: Ports, project: Project | undefined): Promise
     if (made.exitCode !== 0) throw new Error(`mktemp -d failed: ${made.stderr.trim()}`)
     return made.stdout.trim()
   }
-  // A folder name holds no colon. Two reviews of one minute get a folder each, since the seats of each write
-  // regular.md and adversarial.md.
-  const at = `${project.root}/scratch/reviews/${stamp(await ports.clock.now()).replace(':', '')}`
+  // Two reviews of one minute get a folder each, since the seats of each write regular.md and adversarial.md.
+  const at = `${project.root}/scratch/reviews/${nameStamp(stamp(await ports.clock.now()))}`
   let folder = at
   for (let n = 2; await ports.files.exists(folder); n += 1) folder = `${at}-${n}`
   const made = await ports.host.run(['mkdir', '-p', folder])

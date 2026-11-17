@@ -8,6 +8,11 @@ export function stamp(ms: number): string {
   return `${new Date(ms).toISOString().slice(0, 16)}Z`
 }
 
+// A file name holds no colon.
+export function nameStamp(at: string): string {
+  return at.replace(':', '')
+}
+
 export async function readText(ports: Ports, path: string): Promise<string | undefined> {
   return (await ports.files.exists(path)) ? ports.files.read(path) : undefined
 }
