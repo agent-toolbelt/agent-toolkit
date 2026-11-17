@@ -72,3 +72,30 @@ test('status answers the next step that check_record gave for the failed run of 
 
   expect(status.next).toBe(recorded.next)
 })
+
+test('status of lane 12 answers the marked journal line of a start on another model, not the stage line', async () => {
+  const world = await laneAtTasks()
+  world.put(
+    `${LANE}/ledger/journal.yaml`,
+    [
+      '- {at: 2026-11-17T08:40Z, event: stage, stage: tasks}',
+      '- {at: 2026-11-17T08:50Z, event: spawn, ref: 012/07/review/1, agent: a2, staffed: opus, ' +
+        'model: claude-fable-5-2, eye: true}',
+      '',
+    ].join('\n'),
+  )
+
+  const status = parse(await statusText(world.ports(), PROJECT, CALL, { lane: 12 })) as { eye_journal?: unknown }
+
+  expect(status.eye_journal).toEqual([
+    {
+      at: '2026-11-17T08:50Z',
+      event: 'spawn',
+      ref: '012/07/review/1',
+      agent: 'a2',
+      staffed: 'opus',
+      model: 'claude-fable-5-2',
+      eye: true,
+    },
+  ])
+})
