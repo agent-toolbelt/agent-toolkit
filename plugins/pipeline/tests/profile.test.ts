@@ -48,6 +48,14 @@ test('checkProfile refuses a class that names the role reviewr and passes one th
   expect(checkProfile(withClass({ reviewer: 'opus' })).staffing.classes).toEqual({ design: { reviewer: 'opus' } })
 })
 
+test('checkProfile refuses the purpose final-reveiw and passes final-review', () => {
+  const withPurposes = (purposes: Record<string, string>) => ({ ...PROFILE, staffing: { ...PROFILE.staffing, purposes } })
+
+  expect(() => checkProfile(withPurposes({ 'final-reveiw': 'opus' }))).toThrow(Refusal)
+  const purposes = { 'final-review': 'opus' }
+  expect(checkProfile(withPurposes(purposes)).staffing.purposes).toEqual(purposes)
+})
+
 test('checkProfile refuses the first lane 0 and passes the first lane 1', () => {
   expect(() => checkProfile({ ...PROFILE, lanes: { first: 0 } })).toThrow(Refusal)
   expect(checkProfile({ ...PROFILE, lanes: { first: 1 } }).lanes).toEqual({ first: 1 })

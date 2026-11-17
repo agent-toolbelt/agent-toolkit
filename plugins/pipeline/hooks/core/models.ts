@@ -1,4 +1,5 @@
 import type { Option } from './plan'
+import { PURPOSES } from './purposes'
 import { Refusal } from './refusal'
 import type { Profile, Role } from './types'
 
@@ -109,6 +110,11 @@ export function checkProfile(raw: unknown): Profile {
     if (unknown !== undefined) {
       throw new Refusal(`The class ${name} names the role ${unknown}, and a role is one of ${roles.join(', ')}.`, FIX)
     }
+  }
+  // A misspelt purpose would staff its runs at the default with no message.
+  const purpose = Object.keys(profile.staffing.purposes).find(key => !PURPOSES.includes(key))
+  if (purpose !== undefined) {
+    throw new Refusal(`The profile names the purpose ${purpose}, and a purpose is one of ${PURPOSES.join(', ')}.`, FIX)
   }
   // A floor of no known family admits no model, so the first model of the profile names it.
   for (const [key, model] of modelsOf(profile)) {
