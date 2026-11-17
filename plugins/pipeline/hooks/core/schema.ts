@@ -36,3 +36,9 @@ export function faultOf(schema: Record<string, unknown>, input: Input): string |
 
   return undefined
 }
+
+/** A text of the input, or undefined for one that is absent or blank, so each tool treats a blank text as absent. */
+export function textOf(input: Input, name: string): string | undefined {
+  const value = input[name]
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined
+}

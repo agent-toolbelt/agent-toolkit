@@ -3,6 +3,7 @@ import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { joinHead, nextId, readText, splitHead, stamp, writeText } from './records'
 import { Refusal } from './refusal'
+import { textOf } from './schema'
 import type { ItemHead } from './types'
 import { print } from './yaml'
 
@@ -153,12 +154,6 @@ async function itemOf(ports: Ports, project: Project, id: string): Promise<{ hea
   }
   const { head, body } = splitHead(text)
   return { head: head as ItemHead, body }
-}
-
-/** A text of the input, or undefined for one that is absent or blank. */
-function textOf(input: Input, name: string): string | undefined {
-  const value = input[name]
-  return typeof value === 'string' && value.trim() !== '' ? value : undefined
 }
 
 // The schema check of the adapter stops at the top level of an input, so the keys inside a target are checked here. A

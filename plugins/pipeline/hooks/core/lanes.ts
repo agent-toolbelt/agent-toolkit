@@ -3,6 +3,7 @@ import type { Call, Input, Ports } from './ports'
 import { bind, type Project } from './project'
 import { appendLine, nextId, readYaml, stamp, writeYaml } from './records'
 import { Refusal } from './refusal'
+import { textOf } from './schema'
 import { loadStages, needsReason, type Stage, stagesOf } from './stages'
 import type { LaneFile, State } from './types'
 import { print } from './yaml'
@@ -168,10 +169,4 @@ function numberText(number: number): string {
 
 function listOf(stages: readonly Stage[]): Array<{ id: string; skill: string }> {
   return stages.map(({ id, skill }) => ({ id, skill }))
-}
-
-/** A text of the input, or undefined for one that is absent or blank. */
-function textOf(input: Input, name: string): string | undefined {
-  const value = input[name]
-  return typeof value === 'string' && value.trim() !== '' ? value : undefined
 }
