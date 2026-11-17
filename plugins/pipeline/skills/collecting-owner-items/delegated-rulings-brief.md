@@ -1,27 +1,30 @@
 # Template: the delegated rulings brief
 
-One brief serves every group, and the dispatch names the agent's group. Write the text below into the prep set as
-`delegated-rulings-brief.md` with every `<placeholder>` filled.
+One brief serves every group: each dispatch passes it as `brief`, and the controller names the agent's group on a line
+under the first line of the prompt. Write the text below into the folder of the prep as `delegated-rulings-brief.md`
+with every `<placeholder>` filled.
 
 ## Before you fill it
 
-1. Dispatch every group on a Fable-type model, never on a smaller one. A delegated ruling stands in for the owner's own
-   decision.
+1. Every group runs on a Fable-type model, never on a smaller one, since a delegated ruling stands in for the owner's
+   own decision. The profile staffs the purpose `delegated-rulings` that way, and the answer of
+   `mcp__pipeline__dispatch` names the model of each group.
 2. Read the head of the code checkout again right before the dispatch. Where it moved since the parts measured, the
    brief names both heads and the command that lists the files between them.
 3. Build the groups from the index's themes, ten to twenty questions to a group. Keep questions that hang together with
    one agent: the pairs the index's section 4 names, questions on one site, a question whose answer decides another.
 4. Leave out the questions with the routing mark, which the owner walks, and the questions of a theme the owner cut into
    a session of its own. Name the second kind in the brief, so no agent goes looking for them.
-5. Start every group in one message, and record each file's counts in the status file when it lands.
+5. Call `mcp__pipeline__dispatch` once per group, start every group in one message, and record each file's counts in
+   `notes/status.md` of the prep when it lands.
 
 ## The brief
 
 ```
 # Brief: the delegated rulings of <the batch>, <N> read-only reads
 
-You read the code and prepare rulings, and change nothing outside your one output file. The controller names your group
-in the dispatch.
+You read the code and prepare rulings, and change nothing outside your one output file. The line under the first line
+of your prompt names your group.
 
 ## The ground
 
@@ -31,7 +34,8 @@ in the dispatch.
   with one read-only command per call. Never `cd`: a changed directory moves where every later command runs. Start no
   worktree tool, no build, no test, no process and no network call. <Read nothing under the paths another session works
   in.> `<the code intelligence command>` prints a symbol's source with its callers.
-- The record repository `<path>`: read-only outside your output file. Every relative path below is a path in it.
+- The product repository `<path>`, which holds the records: read-only outside your output file. Every relative path
+  below is a path in it.
 
 Start no subagent.
 
@@ -49,12 +53,12 @@ rulings of one group of the others, and the controller records them.
 
 1. `<prep>/collector-common.md`: the batch, the lanes, the ids, the marks of a question and the rulings that stand.
    Those rulings bind you.
-2. `<prep>/requirements.md`, the index: section 5 holds every question in one row, section 3 the candidate tasks,
+2. `<prep>/notes/requirements.md`, the index: section 5 holds every question in one row, section 3 the candidate tasks,
    section 4 the items two parts both reach, section 6 the items a ruling already settles.
-3. For each question of your group, its own text and its item in the part file its id names (`requirements-<letter>.md`
-   for Q<letter> and M<letter>). A question's section gives the readings, and the item's section gives the source record
-   and the "Today:" lines. Read the source record where the item names one.
-4. `<the last batch's rulings file>` and `<prep>/owner-rulings.md`: search them for the site or the symbol of each
+3. For each question of your group, its own text and its item in the part file its id names
+   (`notes/requirements-<letter>.md` for Q<letter> and M<letter>). A question's section gives the readings, and the
+   item's section gives the source record and the "Today:" lines. Read the source record where the item names one.
+4. `<rulings.yaml of the prep before>` and `<prep>/rulings.yaml`: search them for the site or the symbol of each
    question. A ruling there binds you, and a question it settles is reported as settled.
 
 ## For each question
@@ -72,8 +76,8 @@ write one entry:
   the surrounding surface or module.
 - What lands: the lane, the candidate task of the index's section 3 it joins or leaves ("no change, closes as a record"
   where the ruling keeps the landed code), the files, and what the ruling does to that task's size. Invoke the
-  `writing-tests` skill before you name a test. A test is named only with the concrete break it catches, and where no
-  test passes that gate, say what covers the change.
+  `conventions:writing-tests` skill before you name a test. A test is named only with the concrete break it catches, and
+  where no test passes that gate, say what covers the change.
 - For the owner's eye: "no", or "yes" with one sentence, where the ruling changes something an operator sees or an API
   route answers and the owner may want to reverse it.
 - Escalate: "no", or "YES" with one sentence, where your read of the code shows that the ruling changes what the product
@@ -111,14 +115,17 @@ visible surface, the component, its style rules, the mock or fixture that draws 
 
 ## The output
 
-One file, `<prep>/delegated-rulings-<group>.md`: a title line, a line that names the head you read, one entry per
-question in your group's order, then a section "For the owner's eye" that lists the yes entries in one line each, then a
-section "Escalated" that lists the YES entries or reads "none". Create the file within your first three turns and append
-each entry with its own call the moment it is complete. End it with a last line that reads exactly REPORT COMPLETE.
+One file, `<prep>/notes/delegated-rulings-group-<group>.md`: a title line, a line that names the head you read, one
+entry per question in your group's order, then a section "For the owner's eye" that lists the yes entries in one line
+each, then a section "Escalated" that lists the YES entries or reads "none". Create the file within your first three
+turns and append each entry with its own call the moment it is complete. End it with a last line that reads exactly
+REPORT COMPLETE.
 
 Hard-wrap every line at 120 columns (paths exempt). Write no em-dash or en-dash and no semicolon between sentences, and
 say nothing about who or what wrote the text.
 
-Your final message stays under 8 lines: the path, the count of entries, how many keep the landed code, how many change
-it, the count for the owner's eye and the escalated count with their ids.
+At the end, hand in your report with `mcp__pipeline__report_submit` and its status. Its `text` stays under 8 lines: the
+path, the count of entries, how many keep the landed code, how many change it, the count for the owner's eye and the
+escalated count with their ids. The report lands in `<prep>/notes/` as `delegated-rulings-<n>.md`, a file of its own
+beside your output file.
 ```

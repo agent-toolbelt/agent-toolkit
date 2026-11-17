@@ -7,41 +7,53 @@ description: Use when the owner asks for the next batch of open work to be prepa
 
 A collection turns the open work scattered over a project's records into a ruled set of requirements that a spec author
 can write from. It starts when the owner asks for the next batch of open work and ends with the hand-over to the spec
-authors. This skill collects the open work and rules what the controller can rule, and the `presenting-owner-items`
-skill walks the rest with the owner. The controller is the agent that runs the session and dispatches the others. A lane
-is one stream of work that lands part of the batch from one spec.
+authors. This skill collects the open work and rules what the controller can rule, and the
+`pipeline:presenting-owner-items` skill walks the rest with the owner. The controller is the agent that runs the session
+and dispatches the others. A lane is one stream of work that lands part of the batch from one spec.
 
 ## The stages
 
-1. **Record.** Write the owner's request into the project's request record, the words quoted as typed, with the
-   controller's proposals beside them: the batch's name, its lanes, its sources and what it leaves out. Each proposal
-   stands until the owner cuts it.
+1. **Record.** Record the owner's request in the register with `mcp__pipeline__register_add`: `kind: request`,
+   `origin: owner`, the owner's words as typed in `words`, a one-line `title`, and the controller's proposals in `body`:
+   the batch's name, its lanes, its sources and what it leaves out. Each proposal stands until the owner cuts it. Then
+   start the prep with `mcp__pipeline__prep_set`, the batch's name as `name` and the request's id as `scope`.
 2. **Collect.** Read-only collectors run at the same time, one per part, and list what is still open (the section "The
    parts").
 3. **Index.** One agent merges the parts into an index and rules nothing (the section "The index").
 4. **Scope.** The owner cuts the scope from the index, before anything is ruled. Present the counts, the themes, what
    the controller proposes to leave out, and the plan for the questions: how many the owner walks one per message, how
-   many in glance groups, and how many the controller rules. Record the owner's answer as typed and each cut it makes.
+   many in glance groups, and how many the controller rules. Record the owner's answer as typed and each cut it makes
+   with `mcp__pipeline__ruling_add`, `prep`, `by: owner` and the owner's `words`, and give `mcp__pipeline__prep_set` the
+   register ids that stay in as `scope`.
 5. **Rule.** The controller rules the code-only and the delegated questions from prepared reads (the section "The
    delegated reads").
-6. **Walk.** **REQUIRED SUB-SKILL:** Use `presenting-owner-items` for the questions that stay with the owner. The walk
-   needs those questions alone, so it can open while the reads of stage 5 run.
+6. **Walk.** **REQUIRED SUB-SKILL:** Use `pipeline:presenting-owner-items` for the questions that stay with the owner.
+   The walk needs those questions alone, so it can open while the reads of stage 5 run.
 7. **Hand over.** One spec author per lane writes from the ruled set (the section "The hand-over").
+
+The prep starts at the state `collect`. Each stage from the index on starts with a call of `mcp__pipeline__prep_set`
+with its state (`index`, `scope`, `rule`, `walk` and `handed-over`) and the next step as `next`, so
+`mcp__pipeline__status` with `prep` names where the batch stands. While the walk runs beside the reads of stage 5, the
+state is `walk`.
 
 ## The briefs
 
-Four templates sit beside this file. Write each into the batch's prep set with every `<placeholder>` filled, and
-dispatch from the filled file. A brief with a placeholder left in it is not dispatched.
+Four templates sit beside this file. Write each into the folder of the prep with every `<placeholder>` filled, and
+dispatch from the filled file: call `mcp__pipeline__dispatch` with `prep`, the purpose of the table and the filled
+file's absolute path as `brief`, then pass the prompt of the answer to the Agent tool with the agent type of the answer
+and no model. A brief with a placeholder left in it is not dispatched. Each agent hands in its report with
+`mcp__pipeline__report_submit`, and the report lands in `notes/` of the prep as `<purpose>-<n>.md`, with the number of
+its reference.
 
-| Template | Who reads it | Model |
-|---|---|---|
-| `collector-common.md` | Every collector, first | The workflow's floor model |
-| `collector-part.md` | One collector per part, second | The workflow's floor model |
-| `index-brief.md` | The index agent | The workflow's floor model |
-| `delegated-rulings-brief.md` | One agent per group of questions | A Fable-type model, always |
+| Template | Who reads it | Purpose | Model |
+|---|---|---|---|
+| `collector-common.md` | Every collector, first | `collect`, read from the part brief | The profile's model for `collect` |
+| `collector-part.md` | One collector per part, second | `collect`, as `brief` | The profile's model for `collect` |
+| `index-brief.md` | The index agent | `index` | The profile's model for `index` |
+| `delegated-rulings-brief.md` | One agent per group of questions | `delegated-rulings` | A Fable-type model, which the profile staffs for `delegated-rulings` |
 
-Every other mechanical read of a run (an inventory, a count, a list of places) runs on the floor model. The spec authors
-run on the model that the owner's rule for documents names.
+Every other mechanical read of a run (an inventory, a count, a list of places) is a dispatch of the purpose `read` on
+the profile's model for it. The spec authors of the lanes run on the profile's model of the author.
 
 ## The parts
 
@@ -49,35 +61,36 @@ Split the sources into parts by kind, so that each collector reads its records w
 the tree in one context. One collector for every source does not fit a context: an earlier run needed three top-ups to
 finish. These sources proved necessary:
 
-- The changes the last batch ruled that did not land. A walk from the last batch's candidate tasks through its specs to
-  its ledgers finds them, and one run found five that no record listed as open.
-- The live findings that no entry of the request record holds.
+- The changes the last batch ruled that did not land. A walk from the last batch's candidate tasks through the specs of
+  its lanes to the `ledger/` folder of each lane finds them, and one run found five that no record listed as open.
+- The live findings that no item of the register holds.
 - The older open owner items.
-- The open entries of the request record.
-- The residual files of the work that landed since the last collection.
+- The open items of `pipeline/register/INDEX.md` outside the kind `residual`.
+- The register items of the kind `residual` from the work that landed since the last collection.
 
 Every id carries its part's letter: `M<letter><n>` for an item, `Q<letter><n>` for a question, a lane's prefix and the
 letter for a candidate task. No two parts collide that way, and the index keeps each id as its part wrote it.
 
 A part reads its records and then checks every row against the tree at a head it names. It lists an item only where the
 tree still shows it and no ruling closed it. Every other row takes one line under "Closed, assigned or out", with the
-commit, the ruling's place or the part that owns it. Start every collector in one message, and wait for the last line
-REPORT COMPLETE in every part file before the index starts.
+commit, the ruling's place or the part that owns it. Call `mcp__pipeline__dispatch` once per part, start every collector
+in one message, and wait for the last line REPORT COMPLETE in every part file before the index starts.
 
 ## The shapes
 
 `collector-common.md` holds each shape in full. An item is one thing a task can change or one question the owner can
 answer, with four lines: source, lane, ruling, today. A question is one sentence and its readings, the record's default
 first, with its marks: code-only or product, a product question's group (entry, visible or as built), and the routing
-mark that keeps a question with the owner. The `presenting-owner-items` skill defines the marks. A candidate task is one
-row in its lane's table, with the tests it needs named under the `writing-tests` gate. The inventory lists what each
-item touches. The common brief also lists the rulings that stand, so that no question asks a ruled one again.
+mark that keeps a question with the owner. The `pipeline:presenting-owner-items` skill defines the marks. A candidate
+task is one row in its lane's table, with the tests it needs named under the `conventions:writing-tests` gate. The
+inventory lists what each item touches. The common brief also lists the rulings that stand, so that no question asks a
+ruled one again.
 
 ## The index
 
 One agent merges the parts and rules nothing: it changes no mark, folds no rows and reads no code. Its brief names what
 changed after the parts were written, since the owner's own requests move the scope mid-run (an item leaves for a
-hotfix, a new entry joins). The index gives:
+hotfix, a new item joins). The index gives:
 
 1. The counts per part, with every difference from a part's own totals.
 2. The work by theme, in ten to twenty themes that a reader of the product would name.
@@ -93,48 +106,58 @@ Every question without the routing mark goes to a read: the delegated ones, and 
 Group them by theme, ten to twenty to a group, and keep questions that hang together (one site, one mechanism, one
 answer that decides another) with one agent. A theme that the owner cut into a session of its own is in no group.
 
-Each agent is read-only, runs on a Fable-type model and writes one file with one entry per question: today, the recorded
-readings, the most correct ruling, what lands, for the owner's eye, escalate. For a question that hangs on one of the
-owner's, the entry gives a ruling for each answer the owner can give. These agents never run on a smaller model,
-whatever floor the workflow sets, since a delegated ruling stands in for the owner's own decision.
+Each agent is read-only, runs on the Fable-type model that the profile staffs for `delegated-rulings` and writes one
+file with one entry per question: today, the recorded readings, the most correct ruling, what lands, for the owner's
+eye, escalate. For a question that hangs on one of the owner's, the entry gives a ruling for each answer the owner can
+give. These agents never run on a smaller model, whatever floor the profile sets, since a delegated ruling stands in for
+the owner's own decision.
 
-When a file lands, the controller reads every entry and records each ruling in the rulings file. It moves each escalated
-question into the walk, and it keeps the entries flagged for the owner's eye for the list the walk shows after its last
-item.
+When a file lands, the controller reads every entry and records each ruling with `mcp__pipeline__ruling_add`, `prep` and
+`by: controller`, with the entry's reason as `reason` and with `eye` for an entry flagged for the owner's eye. It moves
+each escalated question into the walk, and it keeps the entries flagged for the owner's eye for the list the walk shows
+after its last item.
 
 ## The records
 
-The prep set is one directory where the project keeps its planning records. It holds, in the order a run writes them:
+The prep is the folder `pipeline/preps/<name>/` of the product repository. It holds, in the order a run writes them:
 
-1. A status file of dated paragraphs: what was dispatched, what landed with its counts, what went wrong and what comes
-   next.
-2. A rulings file with every decision: the owner's words quoted as typed, and the controller's rulings with their
-   reasons.
-3. One file per part.
-4. The index.
-5. One file per group of delegated rulings.
+1. `prep.yaml`, which `mcp__pipeline__prep_set` writes: the state, the scope, the next step and at the end the lanes.
+   Beside it, `notes/status.md` holds dated paragraphs: what was dispatched, what landed with its counts, what went
+   wrong and what comes next.
+2. `rulings.yaml` with every decision, which `mcp__pipeline__ruling_add` writes: the owner's rulings with the owner's
+   words as typed, and the controller's rulings with their reasons.
+3. One file per part, `notes/requirements-<letter>.md`.
+4. The index, `notes/requirements.md`.
+5. One file per group of delegated rulings, `notes/delegated-rulings-group-<n>.md`.
 
-Nothing of the prep set is committed without the owner's word, and neither is the request record's new entry. A finished
-stage is no such word. When the word comes, the commit names the prep set's own paths, since the same repository can
-hold other sessions' uncommitted work.
+The briefs lie in the folder of the prep, and the reports of the runs lie in `notes/` beside the files of the agents.
+
+The tools commit their own paths, since the same repository can hold other sessions' uncommitted work. Each call of
+`mcp__pipeline__prep_set` commits the folder of the prep with the changed register files, and
+`mcp__pipeline__register_add` and `mcp__pipeline__register_set` commit the item and `pipeline/register/INDEX.md`. A
+ruling, a dispatch, a report, a brief, a note and a file of an agent wait in the working tree for the next call of
+`mcp__pipeline__prep_set`, which each stage makes.
 
 ## The hand-over
 
-A spec author gets its lane's rows of the index, the part files behind them, the rulings file and the delegated rulings
-files, whose "What lands" lines name the tasks. The rulings flagged for the owner's eye go into the spec under a heading
-of their own. From there the plan-and-execute skills of superpowers take over: `superpowers:writing-plans` from each
-spec, then the execution skill the owner chose.
+A spec author gets its lane's rows of the index, the part files behind them, `rulings.yaml` of the prep and the
+delegated rulings files, whose "What lands" lines name the tasks. Write one hand-over note per lane into the folder of
+the prep, `handover-<lane name>.md`, that names these rows and the paths of these files. The rulings flagged for the
+owner's eye go into the spec under a heading of their own. Then call `mcp__pipeline__prep_set` with
+`state: handed-over`, `next` and one row of `lanes` per lane, with its `name` and its note as `handover`. The author's
+brief takes the hand-over of a lane from its row alone, and `mcp__pipeline__lane_open` with `prep` refuses a lane that
+the rows do not list. From there `pipeline:running-lanes` opens each lane under the name of its row, and
+`pipeline:authoring-specs-and-plans` has its author write the spec and then the plan.
 
 ## What goes wrong
 
 | What goes wrong | The rule that prevents it |
 |---|---|
-| A collector runs a command after a `cd`, against its brief | The common brief gives the one command form with its reason, and the status file names a breach when a part's report shows one. |
-| A delegated read runs on the floor model | The dispatch names a Fable-type model for every group. |
+| A collector runs a command after a `cd`, against its brief | The common brief gives the one command form with its reason, and `notes/status.md` names a breach when a part's report shows one. |
+| A delegated read runs on the floor model | The profile staffs the purpose `delegated-rulings` on a Fable-type model, which the answer of each dispatch names. |
 | Findings are filed after the briefs were written | A part reads the tail of each source that grows again before it finishes. |
 | Line numbers move while a collector reads a record | An entry is cited by its heading and date, with a line as a hint. The controller adds nothing to a record that a collector reads, or tells the part what moved. |
 | One collector takes every source and runs out of context | The sources are split into parts by kind before the first dispatch. |
 | The index folds two parts' rows or changes a mark | The index proposes and notes. The controller and the owner rule. |
 | The main branch moves while the parts measure | Every part names its head, and each later reader reads every site again at its own head and names what moved. |
 | The owner's request changes the scope mid-run | The index brief names what changed after the parts were written. |
-| The prep set is committed with the work | Nothing is committed until the owner says so. |

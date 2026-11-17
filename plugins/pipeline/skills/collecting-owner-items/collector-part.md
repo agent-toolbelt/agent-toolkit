@@ -1,8 +1,8 @@
 # Template: a part brief
 
-One part brief per collector, written into the prep set as `collector-<letter>.md`. A part holds one kind of source. Its
-collector reads `collector-common.md` first, so the part brief names only what is the part's own: its sources, by file
-and by section, and what each kind of row becomes.
+One part brief per collector, written into the folder of the prep as `collector-<letter>.md` and passed as `brief` to
+the dispatch of its collector. A part holds one kind of source. Its collector reads `collector-common.md` first, so the
+part brief names only what is the part's own: its sources, by file and by section, and what each kind of row becomes.
 
 ## Before you fill it
 
@@ -19,8 +19,9 @@ and by section, and what each kind of row becomes.
 ```
 # Collector brief, part <letter>: <the part's sources in a phrase>
 
-Read `collector-common.md` beside this file first. Your output file is `<prep>/requirements-<letter>.md`, and your ids
-are M<letter>, Q<letter> and <each lane's prefix with the letter>. <A section this part adds, with its number and name.>
+Read `collector-common.md` beside this file first. Your output file is `<prep>/notes/requirements-<letter>.md`, and your
+ids are M<letter>, Q<letter> and <each lane's prefix with the letter>. <A section this part adds, with its number and
+name.>
 
 <Where most of the part's rows are records: the check against the later records comes before the check against the tree,
 and why.>
@@ -45,16 +46,16 @@ items.>
 ## What each kind of source needs
 
 **The changes the last batch ruled that did not land.** The brief orders a walk: one table row per candidate task of the
-last batch, with its items, the spec task that carries it and how it closed (the ledger's closing line and its commit,
-"as a record", "half" or "in no spec"). Every ruled change that the table shows open becomes an item: a task in no spec,
-a task closed as a record whose ruling still orders a change, a half that waits for its other half, a step that a spec
-routed to the owner or to a later vehicle and nobody took, and a ruling that names a later vehicle. A ruled change takes
-no question, and its item quotes the ruling. A change whose ruling waited on evidence that now exists takes a question
-with the new evidence.
+last batch, with its items, the spec task that carries it and how it closed (the closing line in the `ledger/` folder of
+its lane and its commit, "as a record", "half" or "in no spec"). Every ruled change that the table shows open becomes an
+item: a task in no spec, a task closed as a record whose ruling still orders a change, a half that waits for its other
+half, a step that a spec routed to the owner or to a later vehicle and nobody took, and a ruling that names a later
+vehicle. A ruled change takes no question, and its item quotes the ruling. A change whose ruling waited on evidence that
+now exists takes a question with the new evidence.
 
-**The live findings that no entry holds.** The brief names the notes and their dates. Each finding that was never filed
+**The live findings that no item holds.** The brief names the notes and their dates. Each finding that was never filed
 is checked at the head and listed as an item with a question for the owner. A finding filed since belongs to the part
-that reads the request record.
+that reads the register.
 
 **The older open owner items.** Most of these rows are records, and a later walk, batch or piece of work settled most of
 what they held open, so the brief orders the search of the later records first. Each open item ends in one of four
@@ -63,12 +64,13 @@ question), it is a brainstorm or a feature (one row in a table at the end of sec
 waits for the owner's own hand (a register in a section of its own, with the step, its source, its state and a due date
 where one exists).
 
-**The open entries of the request record.** Every entry of the range gets one row: an item, or a line in section 2 that
-says where it went. An entry the last batch took belongs to the part that walks that batch. A feature entry (a
-brainstorm, a piece of work of its own, a later step of the owner's) goes into a table in section 2 with its heading,
-its date and where it is meant to land, so the owner can pull it into the batch. The batch's own entry takes no row.
+**The open items of the register.** Every open item of `pipeline/register/INDEX.md` outside the kind `residual` gets one
+row: an item, or a line in section 2 that says where it went. An item the last batch took belongs to the part that walks
+that batch. A feature item (a brainstorm, a piece of work of its own, a later step of the owner's) goes into a table in
+section 2 with its id, its date and where it is meant to land, so the owner can pull it into the batch. The batch's own
+item takes no row.
 
-**The residual files of landed work.** The brief names each archive, says whether a walk ever read its residuals, and
-sorts the file's sections as the template above does. It names the review reports beside the file whose minor findings
-no fix took. Where a lane's work changed the other lane's tree too, it says which part keeps such a row and under which
-lane.
+**The residual items of landed work.** The brief names the register items of the kind `residual` from each lane that
+landed since the last collection, says whether a walk ever read them, and sorts them as the template above does. It
+names the review reports in `reviews/` of the lane whose minor findings no fix took. Where a lane's work changed the
+other lane's tree too, it says which part keeps such a row and under which lane.

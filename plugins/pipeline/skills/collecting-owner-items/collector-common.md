@@ -1,7 +1,7 @@
 # Template: the common collector brief
 
-Every collector reads this brief first and its own part brief second. Write the text below into the prep set as
-`collector-common.md`, with every `<placeholder>` filled, before the first part is dispatched.
+Every collector reads this brief first and its own part brief second. Write the text below into the folder of the prep
+as `collector-common.md`, with every `<placeholder>` filled, before the first part is dispatched.
 
 ## Before you fill it
 
@@ -10,7 +10,8 @@ Every collector reads this brief first and its own part brief second. Write the 
    first runs every later command somewhere else.
 3. List the parts with one line each, so a collector knows which rows belong to another part.
 4. Gather the rulings that stand: the owner's standing rules and the rulings of earlier batches that close a class of
-   question. Name the last batch's rulings file, which every collector searches before it writes a question.
+   question. Name `rulings.yaml` of the prep before, which holds the last batch's rulings and which every collector
+   searches before it writes a question.
 5. Name the records that other sessions add to while the collectors read. Add nothing to them yourself during the
    collection, or tell the part what moved.
 6. Name each branch in flight that lands before or beside the batch, with the command that lists its files. Where no
@@ -27,8 +28,8 @@ its own part, `collector-<letter>.md` beside it, which names its sources and its
 
 ## The ground
 
-- The record repository `<path>`: read-only outside your one output file. Every relative path in these briefs is a path
-  in it.
+- The product repository `<path>`, which holds the records: read-only outside your one output file. Every relative path
+  in these briefs is a path in it.
 - The code checkout `<path>`, branch `<branch>` at `<head>`: read-only. Name the head you measure. Run git as `<the git
   command with the checkout's path as an argument>`, with one read-only command per call. Never `cd`: a changed
   directory moves where every later command runs. Start no worktree tool, no build, no test, no process and no network
@@ -59,7 +60,7 @@ No question asks one of these again, and an item that one of them settles is a t
   question.
 - <Each other standing ruling in one line, with its date.>
 
-`<the last batch's rulings file>` holds every ruling of the last batch. Before you write a question, search that file
+`<rulings.yaml of the prep before>` holds every ruling of the last batch. Before you write a question, search that file
 for the question's site or symbol. Where a ruling answers it, the row goes to section 2 with the ruling's place.
 
 ## Citing a record
@@ -92,7 +93,7 @@ the record does not name, add it last and say so. Each question takes these mark
 
 - "code-only" where a reader of the code can settle it without a product decision, or "product" where the answer changes
   what a client, an operator or a user sees, or how the product behaves: what it prices, records, refuses or routes.
-- For a product question, its group for the walk's order: "entry" for an open point of a request record entry or a live
+- For a product question, its group for the walk's order: "entry" for an open point of a register item or a live
   finding, "visible" for a held item whose readings differ on a visible surface or in an API answer, and "as built" for
   a held item whose default is the landed code and whose other reading is a revert or a one-line change. A held item
   that fits both visible and as built is as built.
@@ -107,10 +108,10 @@ items, the module or area, the tests and docs it needs, the seam where an item h
 overlap lists the task's files that <the branch in flight> also changes, since that branch lands before or beside the
 batch. `<the command that lists its files>` prints them.
 
-Invoke the `writing-tests` skill before you write a tests column. Each test named carries one clause with the break it
-catches: a realistic mutation such as a flipped comparison or a missing check, or a contract that a docstring, a spec or
-a caller states. A constant's value, a message's wording, a table's row and the code's own formula recomputed catch no
-break. Where no test passes the gate, the column says what covers the change.
+Invoke the `conventions:writing-tests` skill before you write a tests column. Each test named carries one clause with
+the break it catches: a realistic mutation such as a flipped comparison or a missing check, or a contract that a
+docstring, a spec or a caller states. A constant's value, a message's wording, a table's row and the code's own formula
+recomputed catch no break. Where no test passes the gate, the column says what covers the change.
 
 ## The inventory
 
@@ -121,16 +122,18 @@ a data pass, a measurement, mocks or a research step).
 
 ## The output file
 
-One file, `<prep>/requirements-<letter>.md`. The line under its title names the head you measured. Its sections: 1 The
-items, 2 Closed, assigned or out, 3 Candidate tasks, 4 Questions, 5 The inventory. Your part may add a section. Create
-the file within your first three turns with the title and the section headings. Append each subsection with its own call
-the moment it is complete, before you read for the next one, under 300 lines per call. The file is watched while you
-work. End it with a last line that reads exactly REPORT COMPLETE, since a file without that line counts as truncated.
+One file, `<prep>/notes/requirements-<letter>.md`. The line under its title names the head you measured. Its sections: 1
+The items, 2 Closed, assigned or out, 3 Candidate tasks, 4 Questions, 5 The inventory. Your part may add a section.
+Create the file within your first three turns with the title and the section headings. Append each subsection with its
+own call the moment it is complete, before you read for the next one, under 300 lines per call. The file is watched
+while you work. End it with a last line that reads exactly REPORT COMPLETE, since a file without that line counts as
+truncated.
 
 Hard-wrap every line at 120 columns (table rows and paths exempt). Write no em-dash or en-dash and no semicolon between
 sentences, and say nothing about who or what wrote the text.
 
-Your final message stays under 8 lines: the status, the path, the head, the item count per lane, the count of rows in
-section 2, the candidate tasks per lane, and the questions split into code-only and product, the product ones by group
-and by the routing mark.
+At the end, hand in your report with `mcp__pipeline__report_submit`: the status as `status`, and as `text`, under 8
+lines, the path, the head, the item count per lane, the count of rows in section 2, the candidate tasks per lane, and
+the questions split into code-only and product, the product ones by group and by the routing mark. The report lands in
+`<prep>/notes/` as `collect-<n>.md`, a file of its own beside your output file.
 ```
