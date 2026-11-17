@@ -6,9 +6,7 @@ import { Refusal } from './refusal'
 import { textOf } from './schema'
 import { print } from './yaml'
 
-export const EFFORTS = ['max', 'xhigh'] as const
 export const POINTS = [1, 2] as const
-export const ROUTES = ['fallback', 'primary'] as const
 export const SEAT_CHOICES = ['adversarial', 'both', 'regular'] as const
 
 type Seat = 'adversarial' | 'regular'

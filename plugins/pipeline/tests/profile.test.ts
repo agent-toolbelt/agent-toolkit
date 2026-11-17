@@ -48,6 +48,14 @@ test('checkProfile refuses the first lane 0 and passes the first lane 1', () => 
   expect(checkProfile({ ...PROFILE, lanes: { first: 1 } }).lanes).toEqual({ first: 1 })
 })
 
+test('checkProfile refuses the seat route secondary and the seat effort high and passes fallback with xhigh', () => {
+  const withSeats = (route: string, effort: string) => ({ ...PROFILE, seats: { route, effort } })
+
+  expect(() => checkProfile(withSeats('secondary', 'max'))).toThrow(Refusal)
+  expect(() => checkProfile(withSeats('primary', 'high'))).toThrow(Refusal)
+  expect(checkProfile(withSeats('fallback', 'xhigh')).seats).toEqual({ route: 'fallback', effort: 'xhigh' })
+})
+
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const INIT = { ...PROFILE, product: '/product', code: [] }
 const GIT = ['git', '-C', '/product', '--literal-pathspecs']

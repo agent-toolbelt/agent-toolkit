@@ -3,6 +3,9 @@ import { PURPOSES } from './purposes'
 import { Refusal } from './refusal'
 import type { Profile, Role } from './types'
 
+export const EFFORTS = ['max', 'xhigh'] as const
+export const ROUTES = ['fallback', 'primary'] as const
+
 /** A run that needs a model. `round` is the round of a fix. */
 export type Need = { role: Role; purpose: string; taskClass?: string; task?: number; round?: number }
 
@@ -128,6 +131,14 @@ export function checkProfile(raw: unknown): Profile {
   for (const [key, model] of modelsOf(profile)) {
     const below = floorFault(model, profile)
     if (below !== undefined) throw new Refusal(`The model ${model} of ${key} ${below}.`, FIX)
+  }
+  // The route and the effort go into the command of each seat, and run-seat.sh fails on any other, hours later.
+  const { route, effort } = profile.seats
+  if (!ROUTES.some(known => known === route)) {
+    throw new Refusal(`The seat route ${route} is none of ${ROUTES.join(', ')}.`, FIX)
+  }
+  if (!EFFORTS.some(known => known === effort)) {
+    throw new Refusal(`The seat effort ${effort} is none of ${EFFORTS.join(', ')}.`, FIX)
   }
   if (fable_limit < 0) throw new Refusal(`The fable_limit ${fable_limit} is below zero.`, FIX)
   if (profile.lanes.first < 1) throw new Refusal(`The first lane ${profile.lanes.first} is below 1.`, FIX)
