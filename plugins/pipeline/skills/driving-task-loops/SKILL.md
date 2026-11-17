@@ -54,7 +54,9 @@ close the task or start the next round, as after the review.
 1. Rounds 1 and 2 answer `action: resume` and the implementer's agent. Send the prompt to that agent with the
    SendMessage tool, because it holds the task in its context.
 2. Round 3 answers `action: start` on `staffing.escalation` of the profile. Pass the prompt to the Agent tool, so a new
-   agent on that model reads the task after two rounds of one agent left it open.
+   agent on that model reads the task after two rounds of one agent left it open. The applied estimate counts each fix
+   round on the model of the task's implementer, so when the escalation model is of the Fable type and the implementer's
+   is not, the rule of `pipeline:running-lanes` on Fable use outside the estimate holds before you pass the prompt.
 3. A fourth round is refused until a ruling for the task is on record after round 3. Record it with
    `mcp__pipeline__ruling_add` and `task`. After the ruling the task closes with it through `mcp__pipeline__task_close`
    with the id of the ruling as `ruling`, or it gets one more round, and each later round needs a ruling after the one
