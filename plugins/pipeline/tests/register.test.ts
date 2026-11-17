@@ -14,7 +14,7 @@ const PROJECT: Project = {
 }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 
-test('setItem refuses closed without both a lane and a commit, and with both leaves a closed head with that trace', async () => {
+test('setItem refuses closed without both a lane and a commit, and with both writes that trace', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
   world.folder('/product/.git')
   const ports = world.ports()
@@ -61,7 +61,7 @@ test('setItem refuses to take the lane from a closed item and takes a note that 
   expect(head).toMatchObject({ state: 'closed', target: { lane: 12 } })
 })
 
-test("putItem refuses the owner as the origin from a role agent and records the owner's words from the main loop", async () => {
+test("putItem refuses an owner item from a role agent and records the owner's words from the main loop", async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
   const ports = world.ports()
   const item = {
