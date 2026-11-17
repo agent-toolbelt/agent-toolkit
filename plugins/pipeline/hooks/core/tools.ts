@@ -185,7 +185,8 @@ export const TOOLS: ToolDef[] = [
       'lane and the commit, and leaves an id in another state as it is. Files each open lane item as a register ' +
       'item of the kind residual, records the close in the state with a journal line, and commits the lane with the ' +
       'register files. Answers the landed commit, the filed points with their register ids, each id of delivers ' +
-      'that it left with its state, the rulings marked for the eye and the token use.',
+      'that it left with its state, the rulings marked for the eye under eye, the journal lines marked for it under ' +
+      'eye_journal and the token use.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -618,9 +619,10 @@ export const TOOLS: ToolDef[] = [
     description:
       'Answers where a lane, a prep or the project stands. For a lane: its stage, the HEAD of its worktree, its ' +
       "tasks by state with the fix round of each open task, what waits for a ruling or for the owner's words, the " +
-      "inbox notes that the lane had not seen, its open lane items, its use, the rulings marked for the owner's eye, " +
-      'the next step and the stages of its kind. The use counts cache writes, input and output: of the role agents ' +
-      'on Fable-type models against the Fable limit, of the role agents on all models, and of the main loop. For a ' +
+      "inbox notes that the lane had not seen, its open lane items, its use, the rulings marked for the owner's eye " +
+      'under eye and the journal lines marked for it under eye_journal, the next step and the stages of its kind. ' +
+      'The use counts cache writes, input and output: of the role agents on Fable-type models against the Fable ' +
+      'limit, of the role agents on all models, and of the main loop. For a ' +
       'prep: its state, its scope, its runs that have not ended and its next step. Without lane and prep: the open ' +
       'lanes with their stages, the preps that are not handed over with their states and next steps, and the ' +
       'register items that are neither closed nor dropped, by kind. A call of the main loop that names a lane or a ' +

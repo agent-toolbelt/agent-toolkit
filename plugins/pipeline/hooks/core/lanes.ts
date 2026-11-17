@@ -74,6 +74,10 @@ export async function journal(ports: Ports, lane: LaneRef, entry: Record<string,
   await appendLine(ports, `${lane.folder}/${JOURNAL}`, { at: stamp(await ports.clock.now()), ...entry })
 }
 
+export async function readJournal(ports: Ports, lane: LaneRef): Promise<Array<Record<string, unknown>>> {
+  return readList<Record<string, unknown>>(ports, `${lane.folder}/${JOURNAL}`, 'journal lines')
+}
+
 export async function readLaneItems(ports: Ports, lane: LaneRef): Promise<LaneItem[]> {
   return readList<LaneItem>(ports, `${lane.folder}/${ITEMS}`, 'lane items')
 }

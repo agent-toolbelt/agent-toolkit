@@ -22,7 +22,7 @@ import { Refusal } from './refusal'
 import { changeItem, isTakeable, itemStates, writeIndex } from './registry'
 import { isDone, newestReview, reportHeadOf, reportName } from './reportform'
 import { fileOpenItems } from './reports'
-import { eyeLines, loadRulings, type Ruling, rulingsFile } from './rulings'
+import { forTheEye, loadRulings, type Ruling, rulingsFile } from './rulings'
 import { textOf } from './schema'
 import { forgetLane } from './spawn'
 import { loadStages, stagesOf } from './stages'
@@ -164,7 +164,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     landed,
     open_points: closed.filed.map(item => `${item.id} as ${item.register}: ${item.title}`),
     not_closed: closed.notClosed,
-    eye: await eyeLines(ports, lane),
+    ...(await forTheEye(ports, lane)),
     usage: closed.usage,
   })
 }

@@ -1,4 +1,4 @@
-import { journal, type LaneRef, laneOf, readState, taskRow, writeState } from './lanes'
+import { journal, type LaneRef, laneOf, readJournal, readState, taskRow, writeState } from './lanes'
 import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { prepFolder, prepOf } from './preps'
@@ -37,8 +37,19 @@ export function rulingLine(ruling: Ruling): string {
   return `${ruling.id}: ${ruling.text}`
 }
 
-export async function eyeLines(ports: Ports, lane: LaneRef): Promise<string[]> {
-  return (await loadRulings(ports, rulingsFile(lane))).filter(ruling => ruling.eye === true).map(rulingLine)
+/**
+ * The rulings and the journal lines of the lane that carry the mark for the owner's eye. It writes nothing, because a
+ * lane that closed takes no more writes and still answers them.
+ */
+export async function forTheEye(
+  ports: Ports,
+  lane: LaneRef,
+): Promise<{ eye: string[]; eye_journal: Array<Record<string, unknown>> }> {
+  const rulings = await loadRulings(ports, rulingsFile(lane))
+  return {
+    eye: rulings.filter(ruling => ruling.eye === true).map(rulingLine),
+    eye_journal: (await readJournal(ports, lane)).filter(line => line['eye'] === true),
+  }
 }
 
 export async function addRuling(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {

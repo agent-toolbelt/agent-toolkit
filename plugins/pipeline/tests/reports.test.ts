@@ -132,6 +132,36 @@ test('closeTask refuses task 7 with no approving review, and passes with a rulin
   expect(await lastJournalLine(world)).toMatchObject({ event: 'task-close', ruling: 'K-001', eye: true })
 })
 
+// Task 7 has a done report and no review, and K-001 carries no mark of its own. The full gate passed at the landed head.
+test('the close-out lines of lane_close name the close of task 7 by a ruling', async () => {
+  const world = laneAt(
+    [
+      'stage: tasks',
+      'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
+      'dispatches:',
+      `  012/07/implement/1: {state: started, role: implementer, model: opus, brief: ${LANE}/b.md, agent: a7}`,
+      'checks:',
+      '  - {at: 2026-11-17T08:30Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a}',
+      '',
+    ].join('\n'),
+  )
+  world.put(
+    `${LANE}/ledger/rulings.yaml`,
+    '- {id: K-001, at: 2026-11-17T08:00Z, by: controller, task: 7, text: Close task 7 as it is, reason: a}\n',
+  )
+  const ports = world.ports()
+  await submitReport(ports, PROJECT, CALL, { ref: '012/07/implement/1', status: 'done', text: 'Done.' })
+  await closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'complete', ruling: 'K-001' })
+
+  const answer = parse(await closeLane(ports, PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' }))
+
+  expect(answer).toMatchObject({
+    eye_journal: [
+      { at: '2026-11-17T09:00Z', event: 'task-close', task: 7, outcome: 'complete', ruling: 'K-001', eye: true },
+    ],
+  })
+})
+
 // One full gate passed at an earlier head, and the one at the landed head failed. K-001 is the controller's ruling.
 test("closeLane refuses landed with no full gate passed there, and passes with the owner's ruling", async () => {
   const world = laneAt(

@@ -17,7 +17,7 @@ import { bind, boundOf, type Project, projectIn } from './project'
 import { numberText } from './records'
 import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
-import { eyeLines } from './rulings'
+import { forTheEye } from './rulings'
 import { textOf } from './schema'
 import { loadStages, type Stage, stageList, stagesOf } from './stages'
 import type { Check, Profile, State } from './types'
@@ -81,7 +81,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
   const inbox = isMainLoop && state.closed === undefined ? await takeNew(ports, lane) : undefined
   const stages = stagesOf(await loadStages(ports), lane.file.kind)
   const items = (await readLaneItems(ports, lane)).filter(item => item.state === 'open')
-  const eye = await eyeLines(ports, lane)
+  const eye = await forTheEye(ports, lane)
   return print({
     lane: lane.number,
     name: lane.file.name,
@@ -94,7 +94,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     inbox,
     items,
     use: useOf(state, project.profile),
-    eye,
+    ...eye,
     next: await nextStep(ports, lane, state, stages.find(stage => stage.id === state.stage)),
     stages: stageList(stages),
   })
