@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { laneOf, readState } from '../hooks/core/lanes'
 import type { Project } from '../hooks/core/project'
+import { Refusal } from '../hooks/core/refusal'
 import { apply, propose } from '../hooks/core/staffing'
 import type { Profile, State } from '../hooks/core/types'
 import { World } from './support/fakes'
@@ -30,6 +31,7 @@ const LANES = '/product/pipeline/lanes'
 const FENCE = '```'
 const RECOMMENDED = '{name: recommended}'
 const FABLE_ON_7 = '{name: fable-on-7, tasks: {7: {implementer: fable}}}'
+const HAIKU_ON_7 = '{name: haiku-on-7, tasks: {7: {implementer: claude-haiku-4-5}}}'
 
 /** The project under the Fable limit `limit`, with `reviewer` as the start value of the reviewer's mean. */
 function projectWith(limit: number, reviewer: number): Project {
@@ -116,4 +118,23 @@ test('staffing_apply drops plan_checked for another option or deviation and keep
   expect(await checkedAfter('{state: applied, option: recommended}', 'fable-on-7')).toBeUndefined()
   const other = '{state: applied, option: fable-on-7, tasks: {7: {reviewer: fable}}}'
   expect(await checkedAfter(other, 'fable-on-7')).toBeUndefined()
+})
+
+test('staffing_propose refuses an option on a model below the floor or of no known family', async () => {
+  const unknown = '{name: other-on-7, tasks: {7: {implementer: gpt-6}}}'
+  const project = projectWith(2_000_000, 100_000)
+  const proposal = (options: string[]): Promise<string> =>
+    propose(worldWithPlan(options).ports(), project, CALL, { lane: 14 })
+
+  await expect(proposal([RECOMMENDED, HAIKU_ON_7])).rejects.toBeInstanceOf(Refusal)
+  await expect(proposal([RECOMMENDED, unknown])).rejects.toBeInstanceOf(Refusal)
+  await proposal([RECOMMENDED, FABLE_ON_7])
+})
+
+test('staffing_apply refuses an option on a model below the floor', async () => {
+  const world = worldWithPlan([RECOMMENDED, HAIKU_ON_7])
+
+  await expect(
+    apply(world.ports(), projectWith(2_000_000, 100_000), CALL, { lane: 14, option: 'haiku-on-7' }),
+  ).rejects.toBeInstanceOf(Refusal)
 })

@@ -324,10 +324,11 @@ export const TOOLS: ToolDef[] = [
     description:
       "Applies an option of the outline in the lane's plan.md as the staffing of the lane: records the option with " +
       "its deviations, its estimated Fable use and the owner's words, adds a journal line and commits the lane. " +
-      'Refuses an option that the outline lacks, and an option above the Fable limit of the profile without the ' +
-      "owner's words. An option at or below the limit passes without words, and its journal line is marked for the " +
-      "owner's eye. A staffing other than the one that a passed plan_check saw takes the pass back, and the journal " +
-      'line and the answer say to run plan_check again. Answers the models of each task by role.',
+      'Refuses an option that the outline lacks, an option whose deviation names a model below the floor of the ' +
+      "profile or of no known family, and an option above the Fable limit of the profile without the owner's " +
+      "words. An option at or below the limit passes without words, and its journal line is marked for the owner's " +
+      'eye. A staffing other than the one that a passed plan_check saw takes the pass back, and the journal line ' +
+      'and the answer say to run plan_check again. Answers the models of each task by role.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -347,8 +348,9 @@ export const TOOLS: ToolDef[] = [
     name: 'staffing_propose',
     description:
       "Estimates the Fable use of each option of the outline in the lane's plan.md, from the mean use of a run " +
-      "per role in the project's closed lanes or the profile's start values. Writes the option recommended as the " +
-      "staffing of the lane: applied, with a journal line marked for the owner's eye, at or below " +
+      "per role in the project's closed lanes or the profile's start values. Refuses an outline with an option " +
+      'whose deviation names a model below the floor of the profile or of no known family. Writes the option ' +
+      "recommended as the staffing of the lane: applied, with a journal line marked for the owner's eye, at or below " +
       "the Fable limit of the profile, and waiting above it, which holds the lane until staffing_apply gets the " +
       "owner's words. A staffing other than the one that a passed plan_check saw takes the pass back, and the " +
       'journal line and the answer say to run plan_check again. Commits the lane and answers one row per option ' +
