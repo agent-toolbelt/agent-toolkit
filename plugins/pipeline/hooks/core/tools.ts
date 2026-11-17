@@ -404,8 +404,9 @@ export const TOOLS: ToolDef[] = [
       required: ['kind', 'title', 'body', 'origin'],
     },
     isForRoleAgents: true,
-    run: async (ports, call, input) =>
-      addItem(ports, await findProject(ports, call.cwd), call, input, await laneOfCall(ports, call)),
+    run: inProject(async (ports, project, call, input) =>
+      addItem(ports, project, call, input, await laneOfCall(ports, call)),
+    ),
   },
   {
     name: 'register_set',
