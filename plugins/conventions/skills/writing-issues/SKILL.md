@@ -5,11 +5,11 @@ description: Use when you are about to open an issue for a bug report or a featu
 
 # Writing issues
 
-**REQUIRED SUB-SKILLS:** Use `writing-prose` and `humanizer:humanizer` before you write the title and body, and run the
-humanizer draft check on the result. Keep every claim the draft made: the skill edits wording and never adds or drops a
-fact.
+**REQUIRED SUB-SKILLS:** Use `conventions:writing-prose` and `humanizer:humanizer` before you write the title and body,
+and run the humanizer draft check on the result. Keep every claim the draft made: the skill edits wording and never adds
+or drops a fact.
 
-**REQUIRED SUB-SKILL:** Use `writing-markdown` for the body, which is Markdown that is no file.
+**REQUIRED SUB-SKILL:** Use `conventions:writing-markdown` for the body, which is Markdown that is no file.
 
 **Before you open one.** Search the open and closed issues for the same problem
 (`gh issue list --state all --search "<keywords>"`). When an issue already covers it, tell the user and link it instead
@@ -24,8 +24,8 @@ only when the repo already uses them on issues. Otherwise rely on the repo's lab
 exist.
 
 **Body.** Scale it to the issue. A reproducible one-liner needs no structure. Write natural paragraphs without hard
-wraps (see the `writing-markdown` skill). Give each section a `##` heading, and leave the headings out when the body is
-a single short paragraph. Default structure:
+wraps (see the `conventions:writing-markdown` skill). Give each section a `##` heading, and leave the headings out when
+the body is a single short paragraph. Default structure:
 
 - **Summary.** The problem or request in a few sentences. Lead with this. It is the only mandatory part.
 - **Reproduction (bugs).** Minimal steps, expected versus actual behavior, and the environment: affected version or
@@ -39,7 +39,8 @@ a single short paragraph. Default structure:
   no prose beyond a 3 to 4 word description in parentheses after each link.
 
 **Planning and attribution.** Check the title and body against the section "Keep internal planning out of published
-writing" of `writing-prose` and the CLAUDE.md section "Attribution: never mention AI".
+writing" of `conventions:writing-prose` and the instruction file `conventions.md` section "Attribution: never mention
+AI".
 
 One problem or request per issue. If the body needs an "and also", file a second issue and link the two. Report what you
 observed, and mark guesses about the cause as guesses. An explicit instruction overrides this: if told to structure the

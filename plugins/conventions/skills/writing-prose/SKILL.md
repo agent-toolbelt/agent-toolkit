@@ -5,8 +5,9 @@ description: Use when you are about to write or edit text that another person wi
 
 # Writing prose
 
-These rules hold for each text that another person will read. The skill for one kind of text (`writing-comments`,
-`writing-commit-messages`, `writing-issues`, `writing-markdown`, `writing-pull-requests`) adds its own rules on top.
+These rules hold for each text that another person will read. The skill for one kind of text
+(`conventions:writing-comments`, `conventions:writing-commit-messages`, `conventions:writing-issues`,
+`conventions:writing-markdown`, `conventions:writing-pull-requests`) adds its own rules on top.
 
 ## Wording
 
@@ -74,11 +75,11 @@ removal, replacement, or "what we used to do" belong in the commit message and t
 
 History has documents of its own. A changelog, release notes, a migration guide and an ADR exist to say what changed and
 why, so history is their content. In a README, in reference documentation and in a guide it misleads a reader who never
-saw the earlier state. A code comment never holds it (see `writing-comments`).
+saw the earlier state. A code comment never holds it (see `conventions:writing-comments`).
 
 Stating a present-tense trade-off with "rather than" or "instead of" is fine, because it explains the current design.
 
 ## Attribution and list order
 
-The CLAUDE.md sections "Attribution: never mention AI" and "Lists: alphabetical unless semantically ordered" apply to
-each text this skill covers.
+The instruction file `conventions.md` sections "Attribution: never mention AI" and "Lists: alphabetical unless
+semantically ordered" apply to each text this skill covers.

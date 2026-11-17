@@ -5,22 +5,23 @@ description: Use when you are about to open a pull request, write or update its 
 
 # Writing pull requests
 
-**REQUIRED SUB-SKILLS:** Use `writing-prose` and `humanizer:humanizer` before you write the title and description, and
-run the humanizer draft check on the result. Keep every claim the draft made: the skill edits wording and never adds or
-drops a fact.
+**REQUIRED SUB-SKILLS:** Use `conventions:writing-prose` and `humanizer:humanizer` before you write the title and
+description, and run the humanizer draft check on the result. Keep every claim the draft made: the skill edits wording
+and never adds or drops a fact.
 
-**REQUIRED SUB-SKILL:** Use `writing-markdown` for the description, which is Markdown that is no file.
+**REQUIRED SUB-SKILL:** Use `conventions:writing-markdown` for the description, which is Markdown that is no file.
 
 **Title.** One line, imperative mood, capitalized, no trailing period, ideally under ~70 chars. State the change, not
 the activity ("Fix transport retry on 429", not "Fixes for retry"). Use a conventional-commit prefix (`feat:`, `fix:`,
 `docs:`, `refactor:`, `test:`, `chore:`) only when the repo already uses them. When the repo squash-merges, the title
-becomes the commit subject and must also follow the subject rules of `writing-commit-messages`. The repo squash-merges
-when squash is the only method that `gh repo view --json mergeCommitAllowed,rebaseMergeAllowed,squashMergeAllowed`
-allows, or when its merged PRs landed as single commits.
+becomes the commit subject and must also follow the subject rules of `conventions:writing-commit-messages`. The repo
+squash-merges when squash is the only method that
+`gh repo view --json mergeCommitAllowed,rebaseMergeAllowed,squashMergeAllowed` allows, or when its merged PRs landed as
+single commits.
 
 **Description.** Scale it to the change. Do not pad a small PR. Write natural paragraphs without hard wraps (see the
-`writing-markdown` skill). Give each section a `##` heading, and leave the heading out when the description is a Summary
-alone. Default structure:
+`conventions:writing-markdown` skill). Give each section a `##` heading, and leave the heading out when the description
+is a Summary alone. Default structure:
 
 - **Summary.** What the PR does. Lead with this. It is mandatory. Maximum 5 sentences.
 - **Intention.** Why the change is needed: the problem it solves, the motivation, or the goal it serves. Answers "why is
@@ -33,7 +34,8 @@ alone. Default structure:
 only the diff against it, and name the lower PR in Related ("Depends on #123").
 
 **Planning and attribution.** Check the title and description against the section "Keep internal planning out of
-published writing" of `writing-prose` and the CLAUDE.md section "Attribution: never mention AI".
+published writing" of `conventions:writing-prose` and the instruction file `conventions.md` section "Attribution: never
+mention AI".
 
 Keep PRs focused: one logical change per PR, and if the description needs an "and also", consider splitting. Open as a
 draft by default. An explicit instruction overrides this: if told to combine changes, structure the PR a certain way, or
