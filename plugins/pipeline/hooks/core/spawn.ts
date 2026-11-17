@@ -1,4 +1,4 @@
-import { laneOfScope, parseRef } from './dispatch'
+import { laneOfScope, parseRef, staffingWaits } from './dispatch'
 import { type LaneRef, laneOf, readState, writeState } from './lanes'
 import type { Call, Ports } from './ports'
 import { changePrep, prepOf } from './preps'
@@ -79,12 +79,7 @@ async function decide(
       `Spawn the agent type ${PREFIX}${record.role}.`,
     )
   }
-  if (isWaiting) {
-    throw new Refusal(
-      `The staffing of the lane of ${ref} waits for the owner's words.`,
-      "Show the owner the proposal, then call staffing_apply with the owner's words.",
-    )
-  }
+  if (isWaiting) throw staffingWaits(`the lane of ${ref}`)
   if (resumeAgentId !== record.agent) {
     const prepared = record.agent === undefined ? 'a start' : `a resume of the agent ${record.agent}`
     const called = resumeAgentId === undefined ? 'starts a new agent' : `resumes the agent ${resumeAgentId}`

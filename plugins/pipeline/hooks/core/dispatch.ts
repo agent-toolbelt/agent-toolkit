@@ -59,6 +59,13 @@ export function parseRef(ref: string): { scope: string; task?: number; purpose: 
   return task === '-' ? { scope, purpose, n: Number(n) } : { scope, task: Number(task), purpose, n: Number(n) }
 }
 
+export function staffingWaits(label: string): Refusal {
+  return new Refusal(
+    `The staffing of ${label} waits for the owner's words.`,
+    "Show the owner the proposal, then call staffing_apply with the owner's words.",
+  )
+}
+
 /** The lane that the scope of a reference names, or undefined for the name of a prep. */
 export function laneOfScope(scope: string): number | undefined {
   return /^\d+$/.test(scope) ? Number(scope) : undefined
@@ -112,12 +119,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   const { purpose, role, task } = request
   const label = `lane ${numberText(lane.number)}`
   const state = await readState(ports, lane)
-  if (state.staffing?.state === 'waiting') {
-    throw new Refusal(
-      `The staffing of ${label} waits for the owner's words.`,
-      "Show the owner the proposal, then call staffing_apply with the owner's words.",
-    )
-  }
+  if (state.staffing?.state === 'waiting') throw staffingWaits(label)
   const isTaskPurpose = TASK_PURPOSES.includes(purpose)
   if (isTaskPurpose && state.plan_checked !== true) {
     throw new Refusal(
