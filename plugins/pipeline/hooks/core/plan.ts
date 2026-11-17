@@ -162,11 +162,12 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
     const added: number[] = []
     const rows = blocks.map(block => {
       const existing = tasks[block.task]
-      const task = existing ?? { state: 'open' as const, class: block.class, round: 0, commits: [] }
-      if (existing === undefined) {
-        tasks[block.task] = task
-        added.push(block.task)
-      }
+      if (existing === undefined) added.push(block.task)
+      let task: State['tasks'][number] = existing ?? { state: 'open', class: block.class, round: 0, commits: [] }
+      // A dispatch staffs a task by the class in the state, so a task that has not started follows the plan in its
+      // class as in its detail.
+      if (task.state === 'open') task = { ...task, class: block.class }
+      tasks[block.task] = task
       return {
         task: block.task,
         title: titles.get(block.task) ?? '',

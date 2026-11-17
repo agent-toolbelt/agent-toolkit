@@ -29,14 +29,14 @@ const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const FENCE = '```'
 
-/** The task block of task 7 and the tasks of the lane's state, as YAML text. */
-type Fixture = { detail: string; delivers: string; blockClass?: string; tasks?: string }
+/** The outline row and the task block of task 7 and the tasks of the lane's state, as YAML text. */
+type Fixture = { detail: string; delivers: string; rowClass?: string; blockClass?: string; tasks?: string }
 
-/**
- * Lane 012 under the applied option recommended, with R-0001 closed, R-0002 open and a plan of task 7, whose outline
- * row has the class design.
- */
-function worldWith({ detail, delivers, blockClass = 'design', tasks = '{}' }: Fixture): World {
+/** Task 7 of the class design in the state of the lane, at the state `state`. */
+const taskAt = (state: string): string => `{7: {state: ${state}, class: design, round: 0, commits: []}}`
+
+/** Lane 012 under the applied option recommended, with R-0001 closed, R-0002 open and a plan of task 7. */
+function worldWith({ detail, delivers, rowClass = 'design', blockClass = 'design', tasks = '{}' }: Fixture): World {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')
   world.put(`${LANE}/lane.yaml`, 'lane: 12\nkind: plan\n')
@@ -54,7 +54,7 @@ function worldWith({ detail, delivers, blockClass = 'design', tasks = '{}' }: Fi
       `${FENCE}yaml`,
       'outline:',
       '  tasks:',
-      '    - {id: 7, title: Stable sort key for the order list, class: design}',
+      `    - {id: 7, title: Stable sort key for the order list, class: ${rowClass}}`,
       '  options:',
       '    - {name: recommended}',
       FENCE,
@@ -110,10 +110,22 @@ test('checkPlan refuses a task block whose class differs from the class of its o
 })
 
 test('checkPlan holds an open task to the detail of its implementer and a running task to none', async () => {
-  const task = (state: string): string => `{7: {state: ${state}, class: design, round: 0, commits: []}}`
-  const open = worldWith({ detail: 'contract', delivers: '[R-0002]', tasks: task('open') })
-  const running = worldWith({ detail: 'contract', delivers: '[R-0002]', tasks: task('running') })
+  const open = worldWith({ detail: 'contract', delivers: '[R-0002]', tasks: taskAt('open') })
+  const running = worldWith({ detail: 'contract', delivers: '[R-0002]', tasks: taskAt('running') })
 
   await expect(checkPlan(open.ports(), PROJECT, CALL, { lane: 12 })).rejects.toBeInstanceOf(Refusal)
   await checkPlan(running.ports(), PROJECT, CALL, { lane: 12 })
+})
+
+// The state holds task 7 as design from an earlier pass, and the row and the block of the plan now say docs.
+test('checkPlan writes the class of the block into an open task and leaves a running task its class', async () => {
+  const plan = { detail: 'full', delivers: '[R-0002]', rowClass: 'docs', blockClass: 'docs' }
+  const open = worldWith({ ...plan, tasks: taskAt('open') })
+  const running = worldWith({ ...plan, tasks: taskAt('running') })
+
+  await checkPlan(open.ports(), PROJECT, CALL, { lane: 12 })
+  await checkPlan(running.ports(), PROJECT, CALL, { lane: 12 })
+
+  expect((await readState(open.ports(), await laneOf(open.ports(), PROJECT, 12))).tasks[7]?.class).toBe('docs')
+  expect((await readState(running.ports(), await laneOf(running.ports(), PROJECT, 12))).tasks[7]?.class).toBe('design')
 })
