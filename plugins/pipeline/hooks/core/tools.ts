@@ -502,10 +502,10 @@ export const TOOLS: ToolDef[] = [
       'Answers the commands of the review seats, one per line, each a bare Bash command with the absolute path of ' +
       'make-seat-blocks.sh or run-seat.sh in seats/ of the plugin, and starts no seat. With lane and point 2: the ' +
       "blocks of the branch diff of the lane's worktree against its base into reviews/point-2/ of the lane, and one " +
-      'run per seat with its report there. With lane and point 1, at any stage: copies spec.md and plan.md of the ' +
-      'lane into pipeline-review/ of its worktree, refuses when git status does not show both copies as untracked, ' +
-      'since a seat would then review a diff without them, writes the blocks of the working tree diff into ' +
-      'reviews/point-1/ and answers the runs alone. The next ' +
+      'run per seat with its report there. With lane and point 1, at any stage: refuses a worktree that tracks a ' +
+      'path in pipeline-review/, copies spec.md and plan.md of the lane into that folder of its worktree, refuses ' +
+      'when git status does not show both copies as untracked, since a seat would then review a diff without them, ' +
+      'writes the blocks of the working tree diff into reviews/point-1/ and answers the runs alone. The next ' +
       'lane_stage of the lane deletes the copies. With repo, base and head: the commands of point 2 for that ' +
       'range, in pipeline/scratch/reviews/<time>/ of the project or in a folder of mktemp -d with no project, and ' +
       'with head working-tree it writes the blocks of the working tree diff itself. The route and the effort come ' +

@@ -57,3 +57,13 @@ test('seat_commands at point 1 refuses copies that git status leaves out and pri
     ],
   })
 })
+
+// The worktree is the owner's code checkout, where a copy would overwrite a tracked file and its uncommitted edits.
+test('seat_commands at point 1 refuses a worktree that tracks pipeline-review/spec.md and leaves the file as it was', async () => {
+  const world = await laneAtPointOne(' M pipeline-review/spec.md\n?? pipeline-review/plan.md\n')
+  world.script(['git', '-C', WORKTREE, 'ls-files'], { exitCode: 0, stdout: 'pipeline-review/spec.md\n', stderr: '' })
+  world.put(`${WORKTREE}/pipeline-review/spec.md`, '# Owner edit\n')
+
+  await expect(seatCommands(world.ports(), CALL, { lane: 12, point: 1 })).rejects.toBeInstanceOf(Refusal)
+  expect(await world.files.read(`${WORKTREE}/pipeline-review/spec.md`)).toBe('# Owner edit\n')
+})

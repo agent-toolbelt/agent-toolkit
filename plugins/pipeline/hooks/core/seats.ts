@@ -72,6 +72,18 @@ function setupOf(input: Input, project: Project | undefined): Setup {
 /** The copies of the spec and the plan go into the lane's worktree, where a working tree diff shows them as new. */
 async function pointOne(ports: Ports, lane: LaneRef, setup: Setup): Promise<string[]> {
   const { worktree } = lane.file
+  // Before the first write, since the worktree is the owner's code checkout and a copy would overwrite a tracked file.
+  const tracked = await ports.host.run(['git', '-C', worktree, 'ls-files', '--', REVIEW_COPIES])
+  if (tracked.exitCode !== 0) throw new Error(`git ls-files in ${worktree} failed: ${tracked.stderr.trim()}`)
+  const first = tracked.stdout.trim().split('\n')[0] ?? ''
+  if (first !== '') {
+    throw new Refusal(
+      `The worktree ${worktree} tracks ${first} in ${REVIEW_COPIES}/, the folder of the copies of the spec and the ` +
+        'plan for review point 1.',
+      'Ask the owner how to review the spec and the plan, since the copies cannot go into a tracked folder.',
+    )
+  }
+
   for (const name of REVIEWED) {
     const text = await readText(ports, `${lane.folder}/${name}`)
     if (text === undefined) {
@@ -83,8 +95,7 @@ async function pointOne(ports: Ports, lane: LaneRef, setup: Setup): Promise<stri
     await writeText(ports, `${worktree}/${REVIEW_COPIES}/${name}`, text)
   }
 
-  // An ignore rule or a tracked copy keeps a file out of the working tree diff, and the seat would review the plan
-  // without reading it.
+  // An ignore rule keeps a copy out of the working tree diff, and the seat would review the plan without reading it.
   const argv = ['git', '-C', worktree, 'status', '--porcelain', '--untracked-files=all', '--', REVIEW_COPIES]
   const status = await ports.host.run(argv)
   if (status.exitCode !== 0) throw new Error(`git status in ${worktree} failed: ${status.stderr.trim()}`)
