@@ -1,0 +1,173 @@
+import { commitPaths } from './commit'
+import { withLock } from './lock'
+import type { Call, Input, Ports } from './ports'
+import type { Project } from './project'
+import { joinHead, nextId, readText, splitHead, stamp, writeText } from './records'
+import { Refusal } from './refusal'
+import type { ItemHead } from './types'
+import { print } from './yaml'
+
+/** An item's id and the paths that its change wrote, relative to the product repository as `commitPaths` takes them. */
+export type Change = { id: string; paths: string[] }
+
+type Target = ItemHead['target']
+type Line = ItemHead['history'][number]
+
+/** In the order of the sections of the index. */
+export const KINDS: ReadonlyArray<ItemHead['kind']> = ['defect', 'idea', 'question', 'request', 'residual']
+export const ORIGINS: ReadonlyArray<ItemHead['origin']['by']> = ['agent', 'controller', 'owner']
+export const STATES: ReadonlyArray<ItemHead['state']> = ['assigned', 'closed', 'dropped', 'open', 'parked']
+
+const ITEMS = 'pipeline/register/items'
+const INDEX = 'pipeline/register/INDEX.md'
+// An id becomes part of a path, so an id such as `../x` must not reach the files.
+const ID = /^R-\d+$/
+
+// The break keeps the line inside the 120 columns of a Markdown file.
+const INTRO =
+  'The pipeline module writes this file from the heads in `items/` at each change of an item, so an edit by hand is\n' +
+  'lost at the next change.'
+
+/** The new item, with no lock and no commit, so that a caller can run it inside its own lock. */
+export async function putItem(ports: Ports, project: Project, call: Call, input: Input): Promise<Change> {
+  const by = input['origin'] as ItemHead['origin']['by']
+  const words = textOf(input, 'words')
+  if (by === 'owner' && words === undefined) {
+    throw new Refusal("An item that the owner raised needs the owner's words as typed.", 'Call again with words.')
+  }
+  const target = targetOf(input['target'], { prep: null, lane: null })
+
+  const id = nextId(await ports.files.list(`${project.product}/${ITEMS}`), 'R-', 4, 1)
+  const head: ItemHead = {
+    id,
+    kind: input['kind'] as ItemHead['kind'],
+    state: target.prep === null && target.lane === null ? 'open' : 'assigned',
+    title: input['title'] as string,
+    origin: { by, at: stamp(await ports.clock.now()), lane: null, words: words ?? null },
+    target,
+    history: [],
+  }
+  const body = (input['body'] as string).trimEnd()
+  await writeText(ports, `${project.product}/${ITEMS}/${id}.md`, joinHead(head, `\n${body}\n`))
+  return { id, paths: [`${ITEMS}/${id}.md`, await writeIndex(ports, project)] }
+}
+
+/** The change of an item, with no lock and no commit, so that a caller can run it inside its own lock. */
+export async function changeItem(ports: Ports, project: Project, call: Call, input: Input): Promise<Change> {
+  const id = input['id'] as string
+  const { head, body } = await itemOf(ports, project, id)
+  const state = (input['state'] as ItemHead['state'] | undefined) ?? head.state
+  const target = targetOf(input['target'], head.target)
+  const commit = textOf(input, 'commit')
+  const words = textOf(input, 'words')
+  if (input['state'] === 'closed' && (target.lane === null || commit === undefined)) {
+    throw new Refusal(
+      `A close of ${id} needs a lane in its target and the commit that delivered it.`,
+      'Call again with target.lane and commit.',
+    )
+  }
+  if (input['state'] === 'dropped' && words === undefined) {
+    throw new Refusal(`A drop of ${id} needs the owner's words as typed.`, 'Ask the owner, then call again with words.')
+  }
+
+  const line: Line = { at: stamp(await ports.clock.now()), state, note: input['note'] as string }
+  if (commit !== undefined) line.commit = commit
+  if (words !== undefined) line.words = words
+  const changed: ItemHead = { ...head, state, target, history: [...head.history, line] }
+  await writeText(ports, `${project.product}/${ITEMS}/${id}.md`, joinHead(changed, body))
+  return { id, paths: [`${ITEMS}/${id}.md`, await writeIndex(ports, project)] }
+}
+
+export async function addItem(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  return withLock(ports, project.gitDir, async () => {
+    const { id, paths } = await putItem(ports, project, call, input)
+    await commitPaths(ports, project.product, paths, `Add register item ${id}`)
+    return print({ id })
+  })
+}
+
+export async function setItem(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  return withLock(ports, project.gitDir, async () => {
+    const { id, paths } = await changeItem(ports, project, call, input)
+    await commitPaths(ports, project.product, paths, `Change register item ${id}`)
+    return print((await itemOf(ports, project, id)).head)
+  })
+}
+
+export async function loadHeads(ports: Ports, project: Project): Promise<ItemHead[]> {
+  // A write that failed before its mv leaves `<id>.md.tmp` beside the items.
+  const ids = (await ports.files.list(`${project.product}/${ITEMS}`)).flatMap(
+    name => /^(R-\d+)\.md$/.exec(name)?.[1] ?? [],
+  )
+  return Promise.all(ids.map(async id => (await itemOf(ports, project, id)).head))
+}
+
+/** Writes the index from the heads of the items and answers its path, relative to the product repository. */
+export async function writeIndex(ports: Ports, project: Project): Promise<string> {
+  await writeText(ports, `${project.product}/${INDEX}`, indexOf(await loadHeads(ports, project)))
+  return INDEX
+}
+
+export function indexOf(heads: readonly ItemHead[]): string {
+  const sections = KINDS.map(kind => {
+    const items = heads.filter(head => head.kind === kind)
+    const open = items.filter(head => head.state !== 'closed' && head.state !== 'dropped')
+    const count = (state: ItemHead['state']): number => items.filter(head => head.state === state).length
+    const rows = open.map(
+      head =>
+        `| ${head.id} | ${head.state} | ${cellOf(head.title)} | ${targetText(head.target)} | ` +
+        `${head.origin.at.slice(0, 10)} |`,
+    )
+    const table =
+      rows.length === 0
+        ? 'No open item.'
+        : ['| Id | State | Title | Target | Date |', '|---|---|---|---|---|', ...rows].join('\n')
+    return `## ${kind}\n\n${table}\n\nClosed: ${count('closed')}, dropped: ${count('dropped')}.\n`
+  })
+  return `# Register\n\n${INTRO}\n\n${sections.join('\n')}`
+}
+
+async function itemOf(ports: Ports, project: Project, id: string): Promise<{ head: ItemHead; body: string }> {
+  const text = ID.test(id) ? await readText(ports, `${project.product}/${ITEMS}/${id}.md`) : undefined
+  if (text === undefined) {
+    throw new Refusal(`The register holds no item ${id}.`, 'Find the id in pipeline/register/INDEX.md and call again.')
+  }
+  const { head, body } = splitHead(text)
+  return { head: head as ItemHead, body }
+}
+
+/** A text of the input, or undefined for one that is absent or blank. */
+function textOf(input: Input, name: string): string | undefined {
+  const value = input[name]
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined
+}
+
+// The schema check of the adapter stops at the top level of an input, so the keys inside a target are checked here. A
+// key that the input gives replaces the value of `base`, and null clears it.
+function targetOf(value: unknown, base: Target): Target {
+  if (value === undefined) return base
+  const target = { ...base }
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (key === 'prep' && (entry === null || typeof entry === 'string')) target.prep = entry
+    else if (key === 'lane' && (entry === null || Number.isInteger(entry))) target.lane = entry as number | null
+    else {
+      throw new Refusal(
+        `The target holds ${key}: ${JSON.stringify(entry)}, and a target takes a prep name and a lane number.`,
+        'Call again with a target of prep, lane or both.',
+      )
+    }
+  }
+  return target
+}
+
+// A pipe or a line break in a title would end the cell or the row.
+function cellOf(text: string): string {
+  return text.replace(/\s+/g, ' ').replace(/\|/g, '\\|')
+}
+
+function targetText({ prep, lane }: Target): string {
+  const parts: string[] = []
+  if (prep !== null) parts.push(`prep ${prep}`)
+  if (lane !== null) parts.push(`lane ${String(lane).padStart(3, '0')}`)
+  return parts.length === 0 ? 'none' : parts.join(', ')
+}

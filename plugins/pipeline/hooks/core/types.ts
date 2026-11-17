@@ -1,5 +1,17 @@
 export type Role = 'author' | 'implementer' | 'reader' | 'reviewer'
 
+/** The YAML head of `pipeline/register/items/<id>.md`. */
+export type ItemHead = {
+  id: string
+  kind: 'defect' | 'idea' | 'question' | 'request' | 'residual'
+  state: 'assigned' | 'closed' | 'dropped' | 'open' | 'parked'
+  title: string
+  origin: { by: 'agent' | 'controller' | 'owner'; at: string; lane: number | null; words: string | null }
+  target: { prep: string | null; lane: number | null }
+  /** A close carries its commit and a drop the owner's words, so the record shows what allowed each. */
+  history: Array<{ at: string; state: ItemHead['state']; note: string; commit?: string; words?: string }>
+}
+
 /** The keys of `pipeline/project.yaml`. */
 export type Profile = {
   project: string

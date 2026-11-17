@@ -1,5 +1,6 @@
 import type { Call, Input, Ports } from './ports'
-import { initProject } from './project'
+import { findProject, initProject, type Project } from './project'
+import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
 
 export type ToolDef = {
   name: string
@@ -9,7 +10,22 @@ export type ToolDef = {
   run(ports: Ports, call: Call, input: Input): Promise<string>
 }
 
+type Operation = (ports: Ports, project: Project, call: Call, input: Input) => Promise<string>
+
+function inProject(operation: Operation): ToolDef['run'] {
+  return async (ports, call, input) => operation(ports, await findProject(ports, call.cwd), call, input)
+}
+
 const STRINGS = { type: 'array', items: { type: 'string' } }
+
+const TARGET = {
+  type: 'object',
+  description: 'The prep, the lane or both that take the item up.',
+  properties: {
+    prep: { type: ['string', 'null'], description: 'The name of a prep.' },
+    lane: { type: ['integer', 'null'], description: 'The number of a lane.' },
+  },
+}
 
 export const TOOLS: ToolDef[] = [
   {
@@ -67,5 +83,48 @@ export const TOOLS: ToolDef[] = [
     },
     isForRoleAgents: false,
     run: initProject,
+  },
+  {
+    name: 'register_add',
+    description:
+      'Adds an item to the register of the project, for a point that the current work does not take up. Writes ' +
+      'pipeline/register/items/<id>.md with the head and the body, writes the index pipeline/register/INDEX.md ' +
+      'again, commits both and answers the id. The item is open, or assigned when target names a prep or a lane.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: [...KINDS] },
+        title: { type: 'string', description: 'One line, which the index shows.' },
+        body: { type: 'string', description: 'What was seen, where, and the evidence.' },
+        origin: { type: 'string', enum: [...ORIGINS], description: 'Who raised the point.' },
+        target: TARGET,
+        words: { type: 'string', description: "The owner's words as typed. Needed when origin is owner." },
+      },
+      required: ['kind', 'title', 'body', 'origin'],
+    },
+    isForRoleAgents: true,
+    run: inProject(addItem),
+  },
+  {
+    name: 'register_set',
+    description:
+      'Changes a register item. Adds a history line with the time, the state and the note, and sets the state and ' +
+      "the target that the call gives. A key of target replaces the item's value, and null clears it. Refuses " +
+      "closed without a lane in the target and a commit, and dropped without the owner's words. Writes the index " +
+      'again, commits the item and the index and answers the head.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'The id of the item, as R-0412.' },
+        note: { type: 'string', description: 'Why the item changes. The history line holds it.' },
+        state: { type: 'string', enum: [...STATES] },
+        target: TARGET,
+        commit: { type: 'string', description: 'The commit that delivered the item. Needed with state closed.' },
+        words: { type: 'string', description: "The owner's words as typed. Needed with state dropped." },
+      },
+      required: ['id', 'note'],
+    },
+    isForRoleAgents: false,
+    run: inProject(setItem),
   },
 ]
