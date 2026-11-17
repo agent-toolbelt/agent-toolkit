@@ -13,11 +13,11 @@ project, and it ends at the ruled design, before a spec and before a lane. The c
 
 **Start or take up the prep.** For a new brainstorm, call `mcp__pipeline__prep_set` with `name`, the request's register
 ids as `scope` and the first step as `next`. The name takes lowercase letters, digits and hyphens with at least one
-letter, because `mcp__pipeline__dispatch` refuses a prep whose name reads as a lane number. The call starts the prep at
-the state `collect` and assigns each id of the scope to it. A request that the register lacks goes in first through
-`pipeline:recording-owner-requests`, because the scope takes register ids alone. To go on with a parked brainstorm, call
-`mcp__pipeline__status` with `prep`, which binds the session to the prep and names its next step, then call
-`mcp__pipeline__prep_set` with the state that the next step names.
+letter, because `mcp__pipeline__prep_set` refuses a name of digits alone, which reads as a lane number in a reference.
+The call starts the prep at the state `collect` and assigns each id of the scope to it. A request that the register
+lacks goes in first through `pipeline:recording-owner-requests`, because the scope takes register ids alone. To go on
+with a parked brainstorm, call `mcp__pipeline__status` with `prep`, which binds the session to the prep and names its
+next step, then call `mcp__pipeline__prep_set` with the state that the next step names.
 
 **The states.** A brainstorm uses the states of a prep in their meaning: `collect` from the start, `walk` from the first
 decision that goes to the owner, `handed-over` at the ruled design, and `parked` while the owner has parked it. So
