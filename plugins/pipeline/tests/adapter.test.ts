@@ -130,6 +130,36 @@ test('a start whose read of its dispatch comes back after another start of it en
   expect(answers.filter(answer => answer.deny !== undefined)).toHaveLength(1)
 })
 
+// The first start cannot read the state file, the second spawns the wrong role, and the engine denies the third.
+test('a start that is refused, fails or is denied leaves its dispatch open to the next start', async ($, on) => {
+  const world = await laneWith('applied')
+  let isEngineDenying = true
+  on('agent.spawn', () => {
+    if (!isEngineDenying) return { model: 'claude-opus-5-5', agentId: 'a1' }
+    isEngineDenying = false
+    return { deny: 'The session has no room for another agent.' }
+  })
+  let isStateLocked = true
+  on('fs.read', { path: STATE }, async (_, e) => {
+    if (!isStateLocked) return { value: await world.files.read(e.path) }
+    isStateLocked = false
+    return { deny: 'EACCES: permission denied' }
+  })
+  beneath(on, world)
+
+  const failed = await $.agent.spawn(IMPLEMENT)
+  const refused = await $.agent.spawn({ ...IMPLEMENT, subagentType: 'pipeline:reviewer' })
+  const denied = await $.agent.spawn(IMPLEMENT)
+  const answer = await $.agent.spawn(IMPLEMENT)
+
+  expect([failed.deny, refused.deny, denied.deny]).toEqual([
+    expect.stringContaining('EACCES'),
+    expect.stringContaining('is a run of the role implementer'),
+    'The session has no room for another agent.',
+  ])
+  expect(answer).toEqual({ model: 'claude-opus-5-5', agentId: 'a1' })
+})
+
 test('a spawn under a staffing that waits for the owner is denied and starts no agent', async ($, on) => {
   const world = await laneWith('waiting')
   let isStarted = false
