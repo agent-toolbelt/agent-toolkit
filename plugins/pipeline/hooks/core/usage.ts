@@ -1,6 +1,6 @@
 import { laneOfScope, parseRef } from './dispatch'
 import { journal, laneOf, readState, writeState } from './lanes'
-import { isFable } from './models'
+import { isFable, limitTokens } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep } from './preps'
 import { boundOf, type Project, projectIn } from './project'
@@ -107,11 +107,11 @@ function added<T extends Totals | undefined>(totals: T, counter: Counter, usage:
   }
 }
 
-// The same sum as the means of the staffing estimate, so that the use of a lane compares with its estimate.
 function fableUse(turn: Turn, profile: Profile): number {
   const { usage } = turn
   if (usage === undefined || !isFable(usage.model, profile)) return 0
-  return usage.cache_creation_input_tokens + usage.input_tokens + usage.output_tokens
+  const { cache_creation_input_tokens: cache_write, input_tokens: input, output_tokens: out } = usage
+  return limitTokens({ cache_write, in: input, out })
 }
 
 // The printer leaves out a key whose value is undefined, so a turn with no usage gets a line with no counts.

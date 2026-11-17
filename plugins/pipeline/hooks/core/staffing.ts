@@ -1,5 +1,5 @@
 import { journal, type LaneRef, laneOf, lanesOf, readState, writeState } from './lanes'
-import { floorFault, isFable, modelFor, type Need } from './models'
+import { floorFault, isFable, limitTokens, modelFor, type Need } from './models'
 import { type Option, type Outline, planOf } from './plan'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
@@ -233,7 +233,7 @@ async function meansOf(ports: Ports, project: Project): Promise<Record<Role, num
       const usage = state.usage?.[role]
       if (usage === undefined) continue
       runs += usage.runs
-      use += usage.cache_write + usage.in + usage.out
+      use += limitTokens(usage)
     }
     if (runs > 0) means[role] = use / runs
   }

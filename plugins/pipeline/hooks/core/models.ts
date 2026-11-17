@@ -50,6 +50,14 @@ const IS: Record<Leaf, (value: unknown) => boolean> = {
 
 const FIX = 'Correct the profile through the skill pipeline:init.'
 
+/**
+ * The tokens of a use in the unit of the Fable limit of the profile, so that the use of a lane, its Fable use and the
+ * staffing estimate compare with one another.
+ */
+export function limitTokens(use: { cache_write: number; in: number; out: number }): number {
+  return use.cache_write + use.in + use.out
+}
+
 export function isFable(model: string, profile: Profile): boolean {
   return model === 'fable' || profile.staffing.fable_models.some(pattern => matches(pattern, model))
 }

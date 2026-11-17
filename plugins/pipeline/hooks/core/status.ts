@@ -10,6 +10,7 @@ import {
   taskIds,
   unseenNotes,
 } from './lanes'
+import { limitTokens } from './models'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
 import { bind, boundOf, type Project, projectIn } from './project'
@@ -161,12 +162,11 @@ function waitingOf(state: State, profile: Profile): string[] {
   return waiting
 }
 
-/** The use of the runs of the lane as `cache_write` plus `in` plus `out`, as `fable_use` of the state counts it. */
 function useOf(state: State, profile: Profile): Record<string, number> {
   let all = 0
   let controller = 0
   for (const [counter, totals] of Object.entries(state.usage ?? {})) {
-    const use = totals === undefined ? 0 : totals.cache_write + totals.in + totals.out
+    const use = totals === undefined ? 0 : limitTokens(totals)
     if (counter === 'controller') controller += use
     else all += use
   }
