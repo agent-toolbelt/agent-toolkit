@@ -1,5 +1,5 @@
 import { writeAndCommit } from './commit'
-import { INBOX, journal, laneOf, numberText, pathOf } from './lanes'
+import { INBOX, laneOf, numberText, pathOf } from './lanes'
 import type { Call, Input, Ports } from './ports'
 import { boundOf, type Project } from './project'
 import { stamp, writeText } from './records'
@@ -34,10 +34,10 @@ export async function sendInbox(ports: Ports, project: Project, call: Call, inpu
 
     const entry: InboxEntry = { at, from, ...(ruling === undefined ? {} : { ruling }), text: input['text'] as string }
     await writeText(ports, `${folder}/${name}`, `${printLine(entry)}\n`)
-    const journaled = await journal(ports, to, { event: 'inbox', file: name })
     return {
-      // By path, since the folder of the lane can hold its own uncommitted work.
-      paths: [`${pathOf(to)}/${INBOX}/${name}`, journaled],
+      // The note alone, as a file that no other writer touches. The other files of the lane belong to the lane's own
+      // session, which adds the journal line when it takes the note up, so that two sessions do not write one file.
+      paths: [`${pathOf(to)}/${INBOX}/${name}`],
       subject: `Send lane ${numberText(to.number)} a note from ${label}`,
       answer: print({ path: `${folder}/${name}` }),
     }

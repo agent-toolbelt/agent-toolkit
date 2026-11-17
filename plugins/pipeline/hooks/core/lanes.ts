@@ -47,15 +47,13 @@ export async function writeState(ports: Ports, lane: LaneRef, state: State): Pro
   await writeYaml(ports, `${lane.folder}/${STATE}`, state)
 }
 
-/** Adds the line to the lane's journal and answers the journal's path relative to the product repository. */
-export async function journal(ports: Ports, lane: LaneRef, entry: Record<string, unknown>): Promise<string> {
+export async function journal(ports: Ports, lane: LaneRef, entry: Record<string, unknown>): Promise<void> {
   await appendLine(ports, `${lane.folder}/${JOURNAL}`, { at: stamp(await ports.clock.now()), ...entry })
-  return `${pathOf(lane)}/${JOURNAL}`
 }
 
 /**
- * Answers the notes of the lane's inbox that the lane has not seen and records them as seen, with no lock and no
- * commit, so that a caller runs it inside its own lock and commits the folder of the lane.
+ * Answers the notes of the lane's inbox that the lane has not seen, records them as seen and adds a journal line for
+ * each, with no lock and no commit, so that a caller runs it inside its own lock and commits the folder of the lane.
  */
 export async function takeNew(ports: Ports, lane: LaneRef): Promise<InboxEntry[]> {
   const state = await readState(ports, lane)
@@ -72,7 +70,10 @@ export async function takeNew(ports: Ports, lane: LaneRef): Promise<InboxEntry[]
   if (names.length === 0) return []
 
   const entries: InboxEntry[] = []
-  for (const name of names) entries.push((await readYaml(ports, `${lane.folder}/${INBOX}/${name}`)) as InboxEntry)
+  for (const name of names) {
+    entries.push((await readYaml(ports, `${lane.folder}/${INBOX}/${name}`)) as InboxEntry)
+    await journal(ports, lane, { event: 'inbox', file: name })
+  }
   await writeState(ports, lane, { ...state, inbox_seen: [...seen, ...names] })
   return entries
 }

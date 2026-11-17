@@ -45,9 +45,9 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'inbox_send',
     description:
-      'Leaves a note in the inbox of a lane of the project, as ledger/inbox/<time>-<sender>.yaml, adds a journal ' +
-      'line to that lane and commits both files. The sender is the lane or the prep that the session is bound to. ' +
-      'The lane gets the note in the answer of its next lane_stage. Answers the path of the note.',
+      'Leaves a note in the inbox of a lane of the project as ledger/inbox/<time>-<sender>.yaml and commits the ' +
+      'file. The sender is the lane or the prep that the session is bound to. The lane gets the note in the answer ' +
+      'of its next lane_stage, which adds the journal line of the note. Answers the path of the note.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -108,7 +108,8 @@ export const TOOLS: ToolDef[] = [
     description:
       'Moves a lane to a stage of its kind, adds a journal line and commits the lane. A move to another stage than ' +
       "the next one needs a reason, and a move with a reason gets a journal line marked for the owner's eye. " +
-      'Answers the stage, its skill, the stages of the kind and the inbox entries that the lane had not seen.',
+      'Answers the stage, its skill, the stages of the kind and the inbox entries that the lane had not seen, each ' +
+      'with a journal line.',
     inputSchema: {
       type: 'object',
       properties: {
