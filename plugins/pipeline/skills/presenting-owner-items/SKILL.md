@@ -8,18 +8,21 @@ description: Use when presenting held findings, open questions or residuals to t
 A walk is how open questions reach the owner, the person who rules on the project. Each question is one item, every
 item has the same shape, and the owner's answer is recorded before the next item goes out. The owner reads many items
 in one sitting and relies on the shape to compare them. An item names the record it came from in its source line (a
-deferred-finding row, a review finding, a spec default, an earlier ruling). The `collecting-owner-items` skill holds
-how those records are collected and marked before a walk, and the brief for the reads that prepare the controller's
-rulings.
+register item, a review finding, a spec default, an earlier ruling). A held finding is a register item, which
+`mcp__pipeline__register_add` files and `mcp__pipeline__register_set` changes. The `pipeline:collecting-owner-items`
+skill holds how those records are collected and marked before a walk, and the brief for the reads that prepare the
+controller's rulings.
 
 ## Sort before the walk: three destinations
 
 Before a walk, each open question carries marks that send it to one of three places. A collection sets the marks (the
-`collecting-owner-items` skill). Where no collection ran, the controller sets them before the first item goes out.
+`pipeline:collecting-owner-items` skill). Where no collection ran, the controller sets them before the first item goes
+out.
 
 **Code-only: the controller rules it.** A reader of the code can settle the question without a product decision: a
 comment's wording, a duplicated helper, a test's name, the layout of an internal structure. The controller (the agent
-that runs the walk) rules it, records the ruling with its reason in the walk's record, and does not walk it.
+that runs the walk) rules it, records the ruling with its reason through `mcp__pipeline__ruling_add` (the section "The
+record of each answer"), and does not walk it.
 
 **Product.** The answer changes what a client, an operator or a user sees, or how the product behaves: what it prices,
 records, refuses or routes. A product question goes to one of the next two places, and the routing mark decides which.
@@ -60,8 +63,8 @@ parts, in this order.
 when there was a previous item.
 
 **The title.** One bold line: `**Item N of M. <the question as a noun phrase> (<source: the record and its
-number>).**` The source names the record the item came from, for example a deferred-finding row, a review finding or
-a spec default.
+number>).**` The source names the record the item came from, for example a register item by its id, a review finding
+or a spec default.
 
 **Context.** The label `Context:` and one plain paragraph of five to eight sentences. It says what exists today, what
 the default does, and which alternative was weighed. It cites the owner's earlier rulings inline by item number and
@@ -112,11 +115,11 @@ reference decides one way and the option still decides the other way, or a seman
 disqualifies that option from the Recommendation line. Then another option is the most correct, or the most correct
 option is missing from the list and goes in as the last option.
 
-**Why the list is often short of the right fix.** The readings usually come from records (deferred-finding rows,
-earlier rulings, reviews) rather than from a fresh read of the code, so the right fix is often missing from the list,
-and a pick among the listed readings hides it. The rule grew from an item that recommended a fallback derived from
-two timestamps to cover a gap. The owner's follow-up question exposed the clean fix, a stored column that no reading
-had named.
+**Why the list is often short of the right fix.** The readings usually come from records (register items, earlier
+rulings, reviews) rather than from a fresh read of the code, so the right fix is often missing from the list, and a
+pick among the listed readings hides it. The rule grew from an item that recommended a fallback derived from two
+timestamps to cover a gap. The owner's follow-up question exposed the clean fix, a stored column that no reading had
+named.
 
 ## A worked example
 
@@ -174,14 +177,19 @@ The controller rules a delegated question from a prepared read of the code, unde
 most correct reading wins, and the right fix is added where the recorded readings miss it.
 
 **The reads.** Read-only agents read the code paths and prepare one entry per question, in groups by theme. The
-`collecting-owner-items` skill holds their brief and the entry's shape. A code-only question can ride in the group of
-its theme. These agents always run on a Fable-type model, never on a smaller one, whatever floor the workflow sets for
-its other agents. A delegated ruling stands in for the owner's own decision, so the strongest model prepares it.
+`pipeline:collecting-owner-items` skill holds their brief and the entry's shape. A code-only question can ride in the
+group of its theme. Each agent starts through `mcp__pipeline__dispatch` with `lane` or `prep`,
+`purpose: delegated-rulings` and the filled brief's absolute path as `brief`, and the prompt of the answer goes to the
+Agent tool with the agent type of the answer and no model. The profile staffs `delegated-rulings` on a Fable-type model,
+never on a smaller one, whatever floor it sets for the other runs. A delegated ruling stands in for the owner's own
+decision, so the strongest model prepares it.
 
 **For the owner's eye.** A ruling that changes something an operator sees or an API route answers carries the flag "for
 the owner's eye" and one sentence that names the change. After the walk's last item, the flagged rulings go to the owner
-in one list, one line each, so the owner can reverse any of them. A reversal is recorded like an answer of the walk. A
-ruling without the flag is recorded and not shown.
+in one list, one line each, so the owner can reverse any of them. The flagged rulings of a lane come from
+`mcp__pipeline__status` with `lane`, under `eye`. Those of a prep are the entries with `eye` in its `rulings.yaml`,
+because the status of a prep lists none. A reversal is recorded like an answer of the walk, with the id of the reversed
+ruling as `revises`. A ruling without the flag is recorded and not shown.
 
 **Escalation.** Where the read shows that a delegated question's ruling changes what the product selects, prices or
 refuses, what a client acts on in an API answer, or what the product sends upstream, the controller does not rule it.
@@ -192,21 +200,25 @@ controller records the matching one once the owner has answered.
 
 ## The record of each answer
 
-Under a "Decisions" heading of the walk's record file, each answer takes one entry:
+Each answer takes one call of `mcp__pipeline__ruling_add` with the `lane` or the `prep` of the walk, which writes a line
+of its `rulings.yaml` with the time: `by: owner`, the owner's words as typed in `words`, and this `text`:
 
-`- <date>, item N (<title>): option K, <meaning>. <Where it lands>. The owner's words: "<verbatim>".`
+`item N (<title>): option K, <meaning>. <Where it lands>.`
 
 An answer outside the options is recorded as "RULED beyond the options". A ruling that changes a running work
 stream's default says "This REVISES <the work stream>'s default <number>".
 
-An answer to a glance group takes one entry per question of the group.
+An answer to a glance group takes one call per question of the group. Where the item came from a held finding, its
+register item takes the ruling too: `mcp__pipeline__register_set` with its `id`, the ruling as `note`, and the `state`
+or the `target` that the ruling gives.
 
-A ruling of the controller, code-only or delegated, takes one entry under a heading of its own in the same file:
+A ruling of the controller, code-only or delegated, takes one call of `mcp__pipeline__ruling_add` with `by: controller`,
+the reason in one or two sentences as `reason`, and this `text`:
 
-`- <date>, <the question> (<title>): <the ruling>, <the reason in one or two sentences>. <Where it lands>.`
+`<the question> (<title>): <the ruling>. <Where it lands>.`
 
-A flagged ruling ends with "FOR THE OWNER'S EYE: <the change in one sentence>". An escalated question takes no entry
-there. Its answer is recorded with the walk's decisions.
+A flagged ruling takes `eye: true`, and its `text` ends with "FOR THE OWNER'S EYE: <the change in one sentence>". An
+escalated question takes no ruling of the controller. Its answer is recorded with the walk's answers.
 
 ## Telling a running work stream
 
@@ -222,7 +234,7 @@ follow-up task rather than a rework, and the spec is amended where that is worth
 | A confirmation of landed behavior walked one per message unasked | Put it in its theme's glance group, with "keep as built" as the default. |
 | A confirmation sent to the running work stream | Record it and send nothing. |
 | A delegated question walked | Rule it from the prepared read and record it. Flag it where an operator would see the change. |
-| A delegated read run on the workflow's floor model | Run it on a Fable-type model. |
+| A delegated read run on the profile's floor model | Dispatch it with `delegated-rulings`, which the profile staffs on a Fable-type model. |
 | A flagged ruling recorded and never shown | Show the flagged rulings as one list after the walk's last item. |
 | A recommendation picked for its size, its cost or the callers it spares | The Recommendation line names the most correct option. The smallest change gets its own line. |
 | A recommendation picked from the readings alone | Read the code first and add the missing most correct option. |
