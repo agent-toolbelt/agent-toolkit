@@ -4,7 +4,7 @@ import type { Project } from './project'
 import { readYaml, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { changeItem, loadHeads } from './registry'
-import { NAME, textOf } from './schema'
+import { checkName, NAME, textOf } from './schema'
 import type { PrepFile } from './types'
 import { print } from './yaml'
 
@@ -35,14 +35,17 @@ export async function loadPrep(ports: Ports, project: Project, name: string): Pr
   return (await readYaml(ports, `${project.product}/${prepFolder(name)}/prep.yaml`)) as PrepFile | undefined
 }
 
+export async function prepOf(ports: Ports, project: Project, name: string): Promise<PrepFile> {
+  const file = await loadPrep(ports, project, name)
+  if (file === undefined) {
+    throw new Refusal(`The project holds no prep ${name}.`, `Find the name in ${PREPS}/ and call again.`)
+  }
+  return file
+}
+
 export async function setPrep(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const name = input['name'] as string
-  if (!NAME.test(name)) {
-    throw new Refusal(
-      `The name ${name} holds a character other than a lowercase letter, a digit or a hyphen.`,
-      'Call again with a name of lowercase letters, digits and hyphens.',
-    )
-  }
+  checkName(name)
   const state = input['state'] as PrepFile['state'] | undefined
   if (state !== undefined && !PREP_STATES.includes(state)) {
     throw new Refusal(`A prep has no state ${String(state)}.`, `Call again with one of ${PREP_STATES.join(', ')}.`)
@@ -87,10 +90,7 @@ export async function linkLane(
   name: string,
   lane: number,
 ): Promise<string[]> {
-  const file = await loadPrep(ports, project, prep)
-  if (file === undefined) {
-    throw new Refusal(`The project holds no prep ${prep}.`, `Find the name in ${PREPS}/ and call again.`)
-  }
+  const file = await prepOf(ports, project, prep)
   if (!file.lanes.some(row => row.name === name)) {
     throw new Refusal(
       `The prep ${prep} hands over no lane named ${name}.`,

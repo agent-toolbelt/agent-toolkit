@@ -5,7 +5,7 @@ import { linkLane } from './preps'
 import { bind, type Project } from './project'
 import { appendLine, nextId, readYaml, stamp, writeYaml } from './records'
 import { Refusal } from './refusal'
-import { NAME, textOf } from './schema'
+import { checkName, textOf } from './schema'
 import { loadStages, needsReason, type Stage, stagesOf } from './stages'
 import type { LaneFile, State } from './types'
 import { print } from './yaml'
@@ -70,12 +70,7 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
   if (!LANE_KINDS.includes(kind)) {
     throw new Refusal(`A lane has the kind hotfix or plan, and ${String(kind)} is neither.`, 'Call again with either.')
   }
-  if (!NAME.test(name)) {
-    throw new Refusal(
-      `The name ${name} holds a character other than a lowercase letter, a digit or a hyphen.`,
-      'Call again with a name of lowercase letters, digits and hyphens.',
-    )
-  }
+  checkName(name)
   const code = project.profile.code.find(entry => entry.name === input['code'])
   if (code === undefined) {
     throw new Refusal(

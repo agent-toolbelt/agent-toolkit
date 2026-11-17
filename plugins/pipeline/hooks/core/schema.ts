@@ -1,7 +1,17 @@
 import type { Input } from './ports'
+import { Refusal } from './refusal'
 
 // A name becomes part of a folder name, so it can hold no slash and no `..`.
 export const NAME = /^[a-z0-9-]+$/
+
+export function checkName(name: string): void {
+  if (!NAME.test(name)) {
+    throw new Refusal(
+      `The name ${name} holds a character other than a lowercase letter, a digit or a hyphen.`,
+      'Call again with a name of lowercase letters, digits and hyphens.',
+    )
+  }
+}
 
 const TYPES: Record<string, (value: unknown) => boolean> = {
   array: value => Array.isArray(value),

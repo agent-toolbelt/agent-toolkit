@@ -1,7 +1,7 @@
 import { writeAndCommit } from './commit'
 import { journal, type LaneRef, laneOf, numberText, pathOf, readState, writeState } from './lanes'
 import type { Call, Input, Ports } from './ports'
-import { loadPrep, prepFolder } from './preps'
+import { prepFolder, prepOf } from './preps'
 import type { Project } from './project'
 import { appendLine, nextId, readYaml, stamp } from './records'
 import { Refusal } from './refusal'
@@ -98,9 +98,7 @@ async function homeOf(ports: Ports, project: Project, input: Input): Promise<Hom
     return { file: `${lane.folder}/ledger/rulings.yaml`, folder: pathOf(lane), label, lane }
   }
   if (prep !== undefined && number === undefined) {
-    if ((await loadPrep(ports, project, prep)) === undefined) {
-      throw new Refusal(`The project holds no prep ${prep}.`, 'Find the name in pipeline/preps/ and call again.')
-    }
+    await prepOf(ports, project, prep)
     const folder = prepFolder(prep)
     return { file: `${project.product}/${folder}/rulings.yaml`, folder, label: `prep ${prep}` }
   }
