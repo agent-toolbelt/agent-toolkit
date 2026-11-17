@@ -5,7 +5,7 @@ import { writeText } from './records'
 /** What the work of `writeAndCommit` answers: the paths to commit, relative to the repository, and the subject. */
 export type Written<T> = { paths: readonly string[]; subject: string; answer: T }
 
-/** The git directory that a worktree shares with its repository, or undefined for a path in no repository. */
+/** The git directory that a worktree shares with its repository. */
 export async function gitDirOf(ports: Ports, path: string): Promise<string | undefined> {
   const ran = await ports.host.run(['git', '-C', path, 'rev-parse', '--path-format=absolute', '--git-common-dir'])
   return ran.exitCode === 0 ? ran.stdout.trim() : undefined
@@ -19,10 +19,7 @@ async function git(ports: Ports, repo: string, args: readonly string[]): Promise
   return ran.stdout
 }
 
-/**
- * Commits the changes under `paths` and answers the new head, or undefined when they hold no change. A commit by path
- * leaves what the owner or another lane staged elsewhere in the index.
- */
+/** A commit by path leaves what the owner or another lane staged elsewhere in the index. */
 export async function commitPaths(
   ports: Ports,
   repo: string,
