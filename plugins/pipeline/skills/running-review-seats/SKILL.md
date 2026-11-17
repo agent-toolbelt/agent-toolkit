@@ -26,6 +26,12 @@ the range centres on and the ways a change of that kind fails, in one line, deri
 `focus`. Nothing from the plan, the task list, or the fix history goes into it. The codex review skill keeps that
 narrative out of the dispatch, and the focus line is not an exception.
 
+**Each run of a seat goes on record.** When a seat delivers its complete report, call `mcp__pipeline__check_record`
+with `lane`, `kind: seat`, its `name` (`adversarial` or `regular`), `result: pass` and `head` at the head of the range
+that the seat read. The module tells a first failed run from a second one by the newest check of that seat, so a seat
+that ran well must be on record. After the pass of one seat the lane still waits for the other seat and for the fold,
+whatever next step the answer names.
+
 **A failed seat does not stop the line by itself.** A seat that reports exceeded usage limits, a malfunction, a crash,
 no verdict, or a truncated report goes to `mcp__pipeline__check_record` with `lane`, `kind: seat`, its `name`
 (`adversarial` or `regular`) and `result: failed-run`, and into the first line of your next message to the owner.
