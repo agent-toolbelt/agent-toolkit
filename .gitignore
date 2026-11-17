@@ -1,0 +1,2 @@
+# An interactive session that loads a plugin lays the engine's types here.
+plugins/*/.claude-plugin/types/
