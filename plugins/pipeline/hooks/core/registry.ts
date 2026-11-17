@@ -28,8 +28,17 @@ const INTRO =
   'The pipeline module writes this file from the heads in `items/` at each change of an item, so an edit by hand is\n' +
   'lost at the next change.'
 
-/** The new item, with no lock and no commit, so that a caller can run it inside its own lock. */
-export async function putItem(ports: Ports, project: Project, call: Call, input: Input): Promise<Change> {
+/**
+ * The new item, with no lock and no commit, so that a caller can run it inside its own lock. `lane` is the lane that
+ * the point came up in, which the caller finds.
+ */
+export async function putItem(
+  ports: Ports,
+  project: Project,
+  call: Call,
+  input: Input,
+  lane: number | null,
+): Promise<Change> {
   const by = input['origin'] as ItemHead['origin']['by']
   const words = textOf(input, 'words')
   if (by === 'owner' && words === undefined) {
@@ -43,7 +52,7 @@ export async function putItem(ports: Ports, project: Project, call: Call, input:
     kind: input['kind'] as ItemHead['kind'],
     state: target.prep === null && target.lane === null ? 'open' : 'assigned',
     title: input['title'] as string,
-    origin: { by, at: stamp(await ports.clock.now()), lane: null, words: words ?? null },
+    origin: { by, at: stamp(await ports.clock.now()), lane, words: words ?? null },
     target,
     history: [],
   }
@@ -78,9 +87,15 @@ export async function changeItem(ports: Ports, project: Project, call: Call, inp
   return { id, paths: [`${ITEMS}/${id}.md`, await writeIndex(ports, project)] }
 }
 
-export async function addItem(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+export async function addItem(
+  ports: Ports,
+  project: Project,
+  call: Call,
+  input: Input,
+  lane: number | null,
+): Promise<string> {
   return withLock(ports, project.gitDir, async () => {
-    const { id, paths } = await putItem(ports, project, call, input)
+    const { id, paths } = await putItem(ports, project, call, input, lane)
     await commitPaths(ports, project.product, paths, `Add register item ${id}`)
     return print({ id })
   })

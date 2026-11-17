@@ -1,5 +1,5 @@
 import type { Call, Input, Ports } from './ports'
-import { findProject, initProject, type Project } from './project'
+import { boundOf, findProject, initProject, type Project } from './project'
 import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
 
 export type ToolDef = {
@@ -14,6 +14,16 @@ type Operation = (ports: Ports, project: Project, call: Call, input: Input) => P
 
 function inProject(operation: Operation): ToolDef['run'] {
   return async (ports, call, input) => operation(ports, await findProject(ports, call.cwd), call, input)
+}
+
+/**
+ * The lane that a call comes from: the lane that the session is bound to for the main loop. The binding is the main
+ * loop's, which can look at another lane than the one that a role agent works in, so a call of a role agent answers
+ * null.
+ */
+async function laneOfCall(ports: Ports, call: Call): Promise<number | null> {
+  if (call.agentId !== undefined) return null
+  return (await boundOf(ports, call)).lane ?? null
 }
 
 const STRINGS = { type: 'array', items: { type: 'string' } }
@@ -104,7 +114,8 @@ export const TOOLS: ToolDef[] = [
       required: ['kind', 'title', 'body', 'origin'],
     },
     isForRoleAgents: true,
-    run: inProject(addItem),
+    run: async (ports, call, input) =>
+      addItem(ports, await findProject(ports, call.cwd), call, input, await laneOfCall(ports, call)),
   },
   {
     name: 'register_set',
