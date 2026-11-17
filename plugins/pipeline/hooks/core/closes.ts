@@ -88,7 +88,7 @@ export async function closeTask(ports: Ports, project: Project, call: Call, inpu
     )
   }
   // A close that the records do not support passes with a ruling, and the journal marks it for the owner's eye.
-  const isByRuling = outcome === 'dropped' || (await isCompleteByRuling(ports, lane, state, task, ruling))
+  const isByRuling = outcome === 'dropped' || (await checkCompleteClose(ports, lane, state, task, ruling))
 
   return writeAndCommit(ports, project.gitDir, project.product, async ports => {
     const current = await readState(ports, lane)
@@ -238,7 +238,7 @@ async function rulingOf(
  * whose newest review does not approve it while `ruling` is undefined. Answers whether the ruling stood in for that
  * review.
  */
-async function isCompleteByRuling(
+async function checkCompleteClose(
   ports: Ports,
   lane: LaneRef,
   state: State,
