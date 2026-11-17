@@ -16,12 +16,20 @@ export async function withLock<T>(ports: Ports, gitDir: string, work: () => Prom
   const deadline = (await ports.clock.now()) + WAIT_MS
 
   // Without -p, mkdir fails on a folder that exists, so of two calls that race for the lock only one makes it.
-  while ((await ports.host.run(['mkdir', lock])).exitCode !== 0) {
+  for (;;) {
+    const made = await ports.host.run(['mkdir', lock])
+    if (made.exitCode === 0) break
     // A folder that is gone by now was released after the mkdir, so a failed read of its age is no fault.
     const modified = await ports.files.modified(lock).catch(() => undefined)
     const now = await ports.clock.now()
     const isStale = modified !== undefined && now - modified > STALE_MS
     if (isStale && (await ports.host.run(['rmdir', lock])).exitCode === 0) continue
+    if (now >= deadline && modified === undefined) {
+      throw new Refusal(
+        `The lock ${lock} could not be made for ${WAIT_MS / 1000} seconds (${made.stderr.trim()}).`,
+        `Check that the git directory ${gitDir} exists and can be written, then call the tool again.`,
+      )
+    }
     if (now >= deadline) {
       throw new Refusal(`The lock ${lock} stayed taken for ${WAIT_MS / 1000} seconds.`, 'Call the tool again.')
     }
