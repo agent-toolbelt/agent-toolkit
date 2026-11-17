@@ -37,10 +37,12 @@ next brief of the author, so a ruling on record reaches it at its next run. A de
 
 The spec binds the plan and each task of the lane, and it stays short. The kit's `spec.md` gives the author the
 sections and the target of 40 KB, because the survey found a median spec of 148 KB and no yield in that size. When the
-report is in, count the spec with `wc -c`. A spec above the target goes to the owner as an item of
-`pipeline:presenting-owner-items` before the stage moves, because a dispatch of `spec` starts a new author and only
-the owner can weigh that cost against a shorter spec. Then call `mcp__pipeline__lane_stage` with `to: outline`, which
-commits the folder of the lane with the spec.
+report is in, count the spec with `wc -c`. For a spec above the target, record a ruling with
+`mcp__pipeline__ruling_add`: the author shortens the spec to the target, or the spec stays above it with the reason and
+`eye: true`. The author applies a ruling to shorten at its next run, the dispatch of `outline`, which resumes it with a
+brief that carries each ruling in force. The reason: you can rule on a target, the one author goes on, and a stop at
+the owner makes the lane wait. Then call `mcp__pipeline__lane_stage` with `to: outline`, which commits the folder of the
+lane with the spec.
 
 ## The outline
 
