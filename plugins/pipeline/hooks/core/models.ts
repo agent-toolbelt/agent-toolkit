@@ -11,7 +11,18 @@ type Shape = Leaf | [Shape] | { [key: string]: Shape }
 /** A key of a shape that stands for each key of a mapping whose keys the project chooses, as the names of classes. */
 const EACH = '*'
 
-const PROFILE: Shape = {
+/** The shape of a value of the type `T`, so that the type checker refuses a key that the shape or the type lacks. */
+type ShapeOf<T> = T extends string
+  ? 'string'
+  : T extends number
+    ? 'integer' | 'number'
+    : T extends ReadonlyArray<infer Item>
+      ? [ShapeOf<Item>]
+      : {} extends T
+        ? { [EACH]: ShapeOf<NonNullable<T[keyof T]>> }
+        : { [Key in keyof T]-?: ShapeOf<T[Key]> }
+
+const PROFILE: ShapeOf<Profile> = {
   project: 'string',
   lanes: { first: 'integer' },
   code: [{ name: 'string', path: 'string', branch: 'string', sources: ['string'], chunks: ['string'] }],
