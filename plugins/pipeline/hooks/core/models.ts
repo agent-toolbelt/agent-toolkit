@@ -102,6 +102,14 @@ export function checkProfile(raw: unknown): Profile {
 
   const profile = raw as Profile
   const { fable_limit } = profile.staffing
+  // The shape takes any key in a class, so a misspelt role would pass and its deviation would never apply.
+  const roles = Object.keys(PROFILE.staffing.roles)
+  for (const [name, deviations] of Object.entries(profile.staffing.classes)) {
+    const unknown = Object.keys(deviations).find(role => !roles.includes(role))
+    if (unknown !== undefined) {
+      throw new Refusal(`The class ${name} names the role ${unknown}, and a role is one of ${roles.join(', ')}.`, FIX)
+    }
+  }
   // A floor of no known family admits no model, so the first model of the profile names it.
   for (const [key, model] of modelsOf(profile)) {
     const below = floorFault(model, profile)

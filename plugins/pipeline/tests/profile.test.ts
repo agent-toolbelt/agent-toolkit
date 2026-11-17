@@ -37,6 +37,16 @@ test('checkProfile refuses a floor of no known family', () => {
   expect(() => checkProfile({ ...PROFILE, staffing: { ...PROFILE.staffing, floor: 'gpt-6' } })).toThrow(Refusal)
 })
 
+test('checkProfile refuses a class that names the role reviewr and passes one that names reviewer', () => {
+  const withClass = (deviations: Record<string, string>) => ({
+    ...PROFILE,
+    staffing: { ...PROFILE.staffing, classes: { design: deviations } },
+  })
+
+  expect(() => checkProfile(withClass({ reviewr: 'opus' }))).toThrow(Refusal)
+  expect(checkProfile(withClass({ reviewer: 'opus' })).staffing.classes).toEqual({ design: { reviewer: 'opus' } })
+})
+
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const INIT = { ...PROFILE, product: '/product', code: [] }
 const GIT = ['git', '-C', '/product', '--literal-pathspecs']
