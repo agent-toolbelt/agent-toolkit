@@ -24,7 +24,6 @@ async function laneAtTasks(): Promise<World> {
   return world
 }
 
-// Lane 11 left a note in the inbox of lane 012, which the lane has not seen.
 test('status of a1 takes no inbox note and binds no session, and status of the main loop takes it', async () => {
   const world = await laneAtTasks()
   world.put(
