@@ -1,5 +1,16 @@
 export type Role = 'author' | 'implementer' | 'reader' | 'reviewer'
 
+/** A run of a role agent, by its reference in `dispatches` of a lane's state or of a prep's file. */
+export type Dispatch = {
+  state: 'ended' | 'prepared' | 'started'
+  role: Role
+  model: string
+  /** The absolute path of the brief that the prompt of the run names. */
+  brief: string
+  /** The agent of a run that started, or the agent that a prepared resume continues. */
+  agent?: string
+}
+
 /** A file of `ledger/inbox/` of a lane, which another lane or a prep sent. */
 export type InboxEntry = {
   at: string
@@ -43,6 +54,8 @@ export type PrepFile = {
   /** The lanes that the prep hands over, each with the number of its lane once `lane_open` opened it. */
   lanes: Array<{ name: string; handover: string; lane: number | null }>
   next: string | null
+  /** By reference, as `batch-15/-/collect/1`. */
+  dispatches?: Record<string, Dispatch>
 }
 
 /** The keys of `pipeline/project.yaml`. */
@@ -97,7 +110,7 @@ export type State = {
     }
   >
   /** By reference, as `012/07/implement/1`. */
-  dispatches: Record<string, { state: 'ended' | 'prepared' | 'started'; agent?: string; model: string }>
+  dispatches: Record<string, Dispatch>
   /** By role, with `controller` for the main loop and `other` for an agent that no dispatch names. */
   usage: Partial<Record<Role | 'controller' | 'other', Usage>>
   checks: unknown[]

@@ -18,7 +18,7 @@ const INIT = 'Set the project up with the skill pipeline:init.'
 
 // Relative to the product repository, as commitPaths takes them.
 const PROFILE = 'pipeline/project.yaml'
-const CONSTRAINTS = 'pipeline/constraints.md'
+export const CONSTRAINTS = 'pipeline/constraints.md'
 const IGNORE = 'pipeline/.gitignore'
 
 const CONSTRAINTS_STUB = `# Constraints

@@ -9,7 +9,7 @@ import { textOf } from './schema'
 import type { Profile, Role, State } from './types'
 import { print } from './yaml'
 
-const RECOMMENDED = 'recommended'
+export const RECOMMENDED = 'recommended'
 const RECHECK = 'run it again, since the staffing changed after it passed'
 
 type Staffing = NonNullable<State['staffing']>

@@ -209,6 +209,16 @@ export function numberText(number: number): string {
   return String(number).padStart(3, '0')
 }
 
+/** A task id as the two digits of its folder and of a reference, as `07`. */
+export function taskText(task: number): string {
+  return String(task).padStart(2, '0')
+}
+
+/** The folder of a task, which holds its brief and its reports. */
+export function taskFolder(lane: LaneRef, task: number): string {
+  return `${lane.folder}/tasks/${taskText(task)}`
+}
+
 function listOf(stages: readonly Stage[]): Array<{ id: string; skill: string }> {
   return stages.map(({ id, skill }) => ({ id, skill }))
 }

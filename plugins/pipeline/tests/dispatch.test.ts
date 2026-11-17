@@ -1,0 +1,120 @@
+import { expect, test } from 'claude-code/testing'
+import { fill } from '../hooks/core/brief'
+import { dispatch } from '../hooks/core/dispatch'
+import type { Project } from '../hooks/core/project'
+import { Refusal } from '../hooks/core/refusal'
+import { addRuling } from '../hooks/core/rulings'
+import type { Profile } from '../hooks/core/types'
+import { parse } from '../hooks/core/yaml'
+import { World } from './support/fakes'
+
+// Each role runs on opus, and the third fix round on a Fable-type model.
+const PROFILE: Profile = {
+  project: 'shop',
+  lanes: { first: 12 },
+  code: [],
+  gates: { full: 'make gate' },
+  landing: { merge: 'ff-only', push: 'ask' },
+  seats: { route: 'primary', effort: 'max' },
+  staffing: {
+    floor: 'opus',
+    roles: { author: 'opus', implementer: 'opus', reader: 'opus', reviewer: 'opus' },
+    classes: {},
+    purposes: {},
+    escalation: 'claude-fable-5-2',
+    fable_models: ['claude-fable-*'],
+    fable_limit: 0,
+    estimates: { author: 1, implementer: 1, reviewer: 1, fix_rate: 0 },
+  },
+}
+const PROJECT: Project = { product: '/product', root: '/product/pipeline', gitDir: '/product/.git', profile: PROFILE }
+const CALL = { sessionId: 'session-1', cwd: '/product' }
+const LANE = '/product/pipeline/lanes/012-batch-15-api'
+
+/** Lane 012 at `state`, with an entry for task 7 and a template for the author, the fix and the implementer. */
+async function laneAt(state: string): Promise<World> {
+  const world = new World(Date.parse('2026-11-17T09:00Z'))
+  world.folder('/product/.git')
+  // A dispatch binds the session, which finds its project through the git directory of its working directory.
+  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  await world.store.set('projects', { '/product/.git': '/product' })
+  world.put(
+    `${LANE}/lane.yaml`,
+    'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
+  )
+  world.put(`${LANE}/ledger/state.yaml`, state)
+  world.put(`${LANE}/plan.md`, '### Task 7: Stable sort key for the order list\n\nSort the orders by a stable key.\n')
+  world.put('/plugin/kit/brief-author.md', 'Dispatch {{ref}}.\n')
+  world.put('/plugin/kit/brief-fix.md', 'Dispatch {{ref}}.\n')
+  world.put('/plugin/kit/brief-implementer.md', '{{rulings}}\n')
+  return world
+}
+
+async function dispatchIn(world: World, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  return parse(await dispatch(world.ports(), PROJECT, CALL, { lane: 12, ...input })) as Record<string, unknown>
+}
+
+// K-003 revises K-001, and K-002 is a ruling of task 8.
+test('the brief of task 7 carries its ruling in force and neither a revised ruling nor one of task 8', async () => {
+  const world = await laneAt(
+    'stage: tasks\nplan_checked: true\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n',
+  )
+  world.put(
+    `${LANE}/ledger/rulings.yaml`,
+    [
+      '- {id: K-001, at: 2026-11-17T08:00Z, by: controller, task: 7, text: Sort by the order id, reason: a}',
+      '- {id: K-002, at: 2026-11-17T08:10Z, by: controller, task: 8, text: Keep the CSV export, reason: b}',
+      '- {id: K-003, at: 2026-11-17T08:20Z, by: controller, task: 7, text: Sort by the order date, reason: c, ' +
+        'revises: K-001}',
+      '',
+    ].join('\n'),
+  )
+
+  await dispatchIn(world, { purpose: 'implement', task: 7 })
+
+  const brief = await world.files.read(`${LANE}/tasks/07/brief.md`)
+  expect(brief).toContain('Sort by the order date')
+  expect(brief).not.toContain('Sort by the order id')
+  expect(brief).not.toContain('Keep the CSV export')
+})
+
+test('fill refuses a template slot with no value by its name and fills a template whose slots all have one', () => {
+  expect(() => fill('{{entry}} {{round}}', { entry: 'x' })).toThrow(Refusal)
+  expect(() => fill('{{entry}} {{round}}', { entry: 'x' })).toThrow('{{round}}')
+  expect(fill('{{entry}} {{round}}', { entry: 'x', round: '2' })).toBe('x 2')
+})
+
+// Task 7 after its first fix round, whose implementer ran as the agent a1.
+const AFTER_ROUND_1 = [
+  'stage: tasks',
+  'plan_checked: true',
+  'tasks: {7: {state: fixes, class: design, round: 1, commits: []}}',
+  'dispatches:',
+  `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1}`,
+  '',
+].join('\n')
+
+test('a fix resumes the implementer at round 2, starts on the escalation model at 3, needs a ruling at 4', async () => {
+  const world = await laneAt(AFTER_ROUND_1)
+  const fix = { purpose: 'fix', task: 7 }
+
+  expect(await dispatchIn(world, fix)).toMatchObject({ ref: '012/07/fix/2', action: 'resume', agent: 'a1' })
+  const escalation = { ref: '012/07/fix/3', action: 'start', model: 'claude-fable-5-2' }
+  expect(await dispatchIn(world, fix)).toMatchObject(escalation)
+  await expect(dispatchIn(world, fix)).rejects.toThrow('needs a ruling')
+
+  const ruling = { lane: 12, by: 'controller', task: 7, text: 'One more round', reason: 'One case is left.' }
+  await addRuling(world.ports(), PROJECT, CALL, ruling)
+  expect(await dispatchIn(world, fix)).toMatchObject({ ref: '012/07/fix/4', action: 'resume' })
+})
+
+test("an outline resumes the agent of the lane's spec run and starts an author where no author ran", async () => {
+  const afterSpec = await laneAt(
+    'stage: outline\ntasks: {}\ndispatches:\n' +
+      `  012/-/spec/1: {state: ended, role: author, model: opus, brief: ${LANE}/spec-brief.md, agent: w1}\n`,
+  )
+  const unwritten = await laneAt('stage: outline\ntasks: {}\ndispatches: {}\n')
+
+  expect(await dispatchIn(afterSpec, { purpose: 'outline' })).toMatchObject({ action: 'resume', agent: 'w1' })
+  expect(await dispatchIn(unwritten, { purpose: 'outline' })).toMatchObject({ action: 'start' })
+})

@@ -103,6 +103,11 @@ export async function planOf(ports: Ports, lane: LaneRef): Promise<Plan> {
   return readPlan(text)
 }
 
+/** The option of the outline that a staffing record of a lane names, with the deviations that the record holds. */
+export function optionOfStaffing(staffing: NonNullable<State['staffing']>): Option {
+  return { name: staffing.option, classes: staffing.classes, tasks: staffing.tasks }
+}
+
 export async function checkPlan(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
   const label = `lane ${numberText(lane.number)}`
@@ -118,7 +123,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
         "Call staffing_propose, and staffing_apply with the owner's words when the proposal waits, then call again.",
       )
     }
-    const option: Option = { name: staffing.option, classes: staffing.classes, tasks: staffing.tasks }
+    const option = optionOfStaffing(staffing)
     const plan = await planOf(ports, lane)
     const known = new Set([...plan.entries.keys(), ...(plan.outline?.tasks.map(row => row.id) ?? [])])
     const items = new Map((await loadHeads(ports, project)).map(head => [head.id, head.state]))

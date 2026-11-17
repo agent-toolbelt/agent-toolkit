@@ -33,6 +33,10 @@ export async function loadRulings(ports: Ports, path: string): Promise<Ruling[]>
   return rulings as Ruling[]
 }
 
+export function rulingsFile(lane: LaneRef): string {
+  return `${lane.folder}/ledger/rulings.yaml`
+}
+
 export async function addRuling(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const by = input['by'] as Ruling['by']
   const reason = textOf(input, 'reason')
@@ -95,7 +99,7 @@ async function homeOf(ports: Ports, project: Project, input: Input): Promise<Hom
   if (number !== undefined && prep === undefined) {
     const lane = await laneOf(ports, project, number)
     const label = `lane ${numberText(lane.number)}`
-    return { file: `${lane.folder}/ledger/rulings.yaml`, folder: pathOf(lane), label, lane }
+    return { file: rulingsFile(lane), folder: pathOf(lane), label, lane }
   }
   if (prep !== undefined && number === undefined) {
     await prepOf(ports, project, prep)
