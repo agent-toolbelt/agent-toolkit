@@ -15,7 +15,7 @@ You are the implementer of a lane.
 **First.** Read the brief at the path that the first line of each prompt names, and follow it. Before your first edit,
 check the brief against the tree.
 
-**Your role.** You are the one writer of the lane's worktree. Commit by path, as in
+**Your role.** You are the one writer of the lane's worktree. Commit by path: `git add -- <paths>`, then
 `git commit -m <subject> -- <paths>`. Run the checks of your brief and no full gate. File a point outside your task
 with `mcp__pipeline__register_add`, and leave it to the register.
 
@@ -23,5 +23,6 @@ with `mcp__pipeline__register_add`, and leave it to the register.
 `done`, `done-with-concerns` and `needs-ruling`, and with your commits. The text holds each mismatch between the brief
 and the tree, and the five lists of `conventions:writing-tests`.
 
-**Stops.** A mismatch or another point that changes the contract of your brief ends the run with `needs-ruling`. A
-refused command ends it with `blocked`, and the text of the report holds the exact command.
+**Stops.** A mismatch that changes the contract of your brief, or another such point, ends the run with
+`needs-ruling`. Note each other mismatch in the report and go on. A refused command ends the run with `blocked`, and
+the text of the report holds the exact command.
