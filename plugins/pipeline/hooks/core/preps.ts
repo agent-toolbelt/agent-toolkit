@@ -178,7 +178,7 @@ function idsOf(value: unknown): string[] {
 
 // The schema check of the adapter stops at the top level of an input, so the keys of a row are checked here.
 function rowsOf(value: unknown): Row[] {
-  return (value as unknown[]).map(row => {
+  const rows = (value as unknown[]).map(row => {
     const fields = (typeof row === 'object' && row !== null ? row : {}) as Record<string, unknown>
     const { name, handover, lane, ...rest } = fields
     const isName = typeof name === 'string' && NAME.test(name)
@@ -192,4 +192,10 @@ function rowsOf(value: unknown): Row[] {
     }
     return { name, handover, lane: lane as number | null | undefined }
   })
+  // linkLane writes the number of a lane into each row of its name, so two rows of one name would get one number.
+  const repeated = rows.find((row, at) => rows.findIndex(other => other.name === row.name) !== at)
+  if (repeated !== undefined) {
+    throw new Refusal(`The lanes name ${repeated.name} twice.`, 'Call again with one row for each lane name.')
+  }
+  return rows
 }
