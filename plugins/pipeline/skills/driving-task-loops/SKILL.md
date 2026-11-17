@@ -72,8 +72,9 @@ the owner can answer is the whole final message of your turn.
 or hand it to the owner in the first line of your next message, and go on with the next task that does not depend on the
 waiting one. Once the command ran, rule on the task and dispatch its next run, as `mcp__pipeline__status` names it. A
 review or a rereview of a task has no such status, so it names the command in `questions`, and the task is `approved` or
-`fixes` after it. Run the command or hand it to the owner in the same way, and once it ran, go on from the verdict of
-the review with the result of the command.
+`fixes` after it. Run the command or hand it to the owner in the same way, and go on with the next task that does not
+depend on the reviewed one while the command waits. Once the command ran, go on from the verdict of the review with the
+result of the command.
 
 ## The minor pass
 
