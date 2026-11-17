@@ -1,0 +1,73 @@
+---
+name: brainstorming-designs
+description: Use when the owner asks for a change whose shape is open, or when the owner goes on with a parked design brainstorm of the plugin `pipeline`.
+---
+
+# Brainstorming designs
+
+A brainstorm turns a request whose shape is open into a design that the owner has ruled. Its work lives in a prep of
+the project, and it ends at the ruled design, before a spec and before a lane. The cadence and your rules are in
+`pipeline:running-lanes`.
+
+## The prep
+
+**Start or take up the prep.** For a new brainstorm, call `mcp__pipeline__prep_set` with `name`, the request's register
+ids as `scope` and the first step as `next`. The name takes lowercase letters, digits and hyphens with at least one
+letter, because `mcp__pipeline__dispatch` refuses a prep whose name reads as a lane number. The call starts the prep at
+the state `collect` and assigns each id of the scope to it. A request that the register lacks goes in first through
+`pipeline:recording-owner-requests`, because the scope takes register ids alone. To go on with a parked brainstorm,
+call `mcp__pipeline__status` with `prep`, which binds the session to the prep and names its next step, then
+call `mcp__pipeline__prep_set` with the state that the next step names.
+
+**Where the work lives.** Under `pipeline/preps/<name>/` of the product repository, `notes/design.md` holds the design
+as it stands, `mocks/` holds what the owner looks at, and `rulings.yaml` holds each decision. Keep these files current
+as the work goes, because a later session goes on from the record and from nothing else. Each call of
+`mcp__pipeline__prep_set` commits the whole folder of the prep, so call it with a new `next` after each step that
+changed the design or the mocks.
+
+## Read before the first question
+
+Read the request's register items under `pipeline/register/`, the rulings of the prep, and the code that the design
+touches, before you ask the owner anything. A question that the tree already answers costs the owner a turn and gives
+nothing that you could not have read.
+
+## A research step that costs agents
+
+A research step that costs agents is a run of a role agent of the prep, such as a reader through
+`mcp__pipeline__dispatch` with `prep` and the purpose `read`. Before such a step, show the owner the names of what the
+run will look at (the files, the modules, the outside sources or the records) and wait for the owner's answer. The
+owner ordered this on 2026-09-29, so the owner can cut a source or add one before agents are spent on it.
+
+The kit's brief templates take the records of a lane, so the dispatch of a prep needs `brief`: write the brief into the
+folder of the prep, name its output file under `notes/` in it, and pass its absolute path. Pass the prompt of the answer
+to the Agent tool with the agent type of the answer and no model. The reader's report lands in `notes/` of the prep.
+
+## Decisions
+
+**Product decisions go to the owner.** A decision that changes what the product does or shows goes to the owner as one
+item of `pipeline:presenting-owner-items`, with the most correct option named as the recommendation as that skill
+defines it. The shape of that skill lets the owner compare the items of one sitting, and its rule on the recommendation
+keeps the cheap option from passing as the correct one. A question that a read of the code settles is yours to rule.
+
+**Each decision is a ruling.** Record each decision with `mcp__pipeline__ruling_add` and `prep`. An answer of the owner
+takes `by: owner` and the owner's `words` as typed, because the tool refuses an owner's ruling without them and a later
+session rules on what the owner said. A ruling of yours takes `by: controller` and its `reason`. A decision that
+changes an earlier one names it in `revises`, so the record shows which ruling stands. Then bring `notes/design.md` in
+line with the ruling.
+
+## The smallest design
+
+Propose the smallest design that meets the request. A wider design goes beside it as an option and not as the
+default, because each part beyond the request adds work and review to the lane that later builds it, and that cost is
+the owner's to choose.
+
+## Stops
+
+**At the ruled design.** The brainstorm ends when each product decision of the design has a ruling and `notes/design.md`
+holds the design as ruled. Call `mcp__pipeline__prep_set` with `next` set to the step that follows, such as the
+hand-over to a lane, which also commits the folder. Write no spec and open no lane: `pipeline:running-lanes` opens the
+lane, and the author of that lane writes the spec under `pipeline:authoring-specs-and-plans` from the ruled design.
+
+**When the owner parks it.** Call `mcp__pipeline__prep_set` with `state: parked` and `next` set to the step where the
+work goes on, with the state to return to. The call commits the folder, so the next session finds the design, the mocks
+and the rulings as they stood.
