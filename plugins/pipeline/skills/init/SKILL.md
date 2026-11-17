@@ -1,0 +1,77 @@
+---
+name: init
+description: Use when the owner sets a project up for the plugin `pipeline`, when the owner wants to change the profile of a project, or when a tool of the plugin answers that the session has no project.
+---
+
+# Setting a project up
+
+A project keeps its records under `pipeline/` of its product repository, and its code lives in one or more code
+repositories. This skill writes the profile `pipeline/project.yaml` through `mcp__pipeline__project_init`, which also
+maps each repository to the project, so a tool called in any of them finds the records. The cadence and your rules are
+in `pipeline:running-lanes`.
+
+## What you read first
+
+**The code repository.** Take the repository of the working directory, or the one that the owner names. Read its
+default branch (the branch that `origin/HEAD` names, or the checked-out branch when it has no remote) and the command
+of its full gate from its documents: the README, the contributing guide, the instruction files and the build files. Note
+its source folders and the folders that a simplify round can review as one chunk each.
+
+**The profile template.** `kit/project.yaml` in the folder of this plugin, two levels above the folder of this skill,
+holds the start values and says what the keys of a repository take. When the product repository already holds
+`pipeline/project.yaml`, its values are the start values instead, because the owner set them before.
+
+## The two questions
+
+Ask the owner two questions, one per message, in this order, because each answer is the owner's alone and one question
+per message gets one clear answer.
+
+**The product repository.** Ask for the absolute path of the product repository, a git repository that holds plans,
+ledgers and the register. The project takes its name from the folder name of that path.
+
+**The product repository is the code repository.** Stop when the path that the owner gave is a code repository of the
+profile and the owner did not confirm that it holds the records. Plans and ledgers stay out of a code repository, as the
+owner ruled on 2026-10-23, so ask once whether the owner means it, and call nothing until the owner confirms it.
+
+**The Fable limit of a lane.** Ask for `fable_limit`, the tokens that one lane can spend on Fable-type models. Beside
+the question, show what a typical lane uses in the same unit by `staffing.estimates` of the profile. Under the staffing
+of the template, a lane of the kind `plan` makes five runs on a Fable-type model beside its tasks: the author's four
+(`spec`, `outline`, `plan` and `fold`) at `author` each and the whole-branch review at `reviewer`, so 4 times `author`
+plus `reviewer`. Each task of a class that staffs its implementer on a Fable-type model adds `implementer` times one
+plus `fix_rate`, and each task of a class that staffs its reviewer on one adds `reviewer` times one plus `fix_rate`. The
+unit is the fresh input plus the output of a run, without cache reads. Say that a limit of 0 makes each option with
+Fable use wait for the owner's words, because the owner then rules on the staffing of each lane.
+
+## The confirmation
+
+Show the rest of the profile once, as the YAML that the call will hold, and ask for one confirmation: the code
+repositories with their names, paths, default branches, sources and chunks, `gates.full`, `landing`, `seats`, the
+`staffing` block and the first lane number. A change that the owner names goes into the YAML, and the owner confirms the
+result.
+
+## The call
+
+Call `mcp__pipeline__project_init` with `product`, `code`, `gates`, `landing`, `seats` and `staffing`, and with
+`first_lane` when the owner named one. Without it a first call takes 1 and a later call keeps the number of
+`project.yaml`.
+
+**What it writes.** It writes `pipeline/project.yaml`, a stub of `pipeline/constraints.md` when that file is absent, the
+ignore rule for `scratch/` and the register index, commits them in the product repository and answers their paths. Tell
+the owner that `constraints.md` holds the project's permanent rules for its implementers and reviewers, because each
+brief names it.
+
+**What it refuses.** It refuses a product path or a code path that is in no git repository, and a profile with a
+missing key, a value of the wrong type, a model below the floor or of no known family, or a `fable_limit` below zero.
+The refusal names the path, the key or the model. Correct a value that you read from the repository yourself, and take
+a value that the owner gave back to the owner. Then call again.
+
+**No remote and no push.** The skill creates no remote and pushes nothing, because a push leaves the machine and waits
+for the owner's word for that act.
+
+After the call, call the tool again that answered that the session has no project.
+
+## Stops
+
+- After the answer of `mcp__pipeline__project_init`, once the call that sent you here ran again.
+- At each of the two questions and at the confirmation, each the whole final message of a turn.
+- When the product repository is the code repository and the owner did not confirm that.
