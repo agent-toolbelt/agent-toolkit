@@ -254,7 +254,6 @@ async function changedItem(ports: Ports, lane: LaneRef, id: string, fields: Fiel
       'Find the id in ledger/open-items.yaml of the lane and call again.',
     )
   }
-  // A field that the call leaves out keeps the value of the item.
   const item: LaneItem = {
     ...earlier,
     task: fields.task ?? earlier.task,

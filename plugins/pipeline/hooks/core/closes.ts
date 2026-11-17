@@ -290,7 +290,6 @@ async function missingCommit(ports: Ports, lane: LaneRef, commits: readonly stri
   return undefined
 }
 
-/** The lowest open task whose dependencies are complete. */
 async function nextTask(ports: Ports, lane: LaneRef, tasks: State['tasks']): Promise<number | undefined> {
   const { blocks } = await planOf(ports, lane)
   const isComplete = (id: number): boolean => tasks[id]?.state === 'complete'
