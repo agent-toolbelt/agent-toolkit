@@ -304,8 +304,8 @@ line_of() {
 }
 
 conventions_loaded() {
-  jq -se 'first(.[] | select(.type == "system" and .subtype == "init"))
-    | any(.plugins[]?; .name == "conventions") and any(.plugins[]?; .name == "pipeline")
+  jq -se --arg plugins "$root/plugins" 'first(.[] | select(.type == "system" and .subtype == "init"))
+    | any(.plugins[]?; .path == "\($plugins)/conventions") and any(.plugins[]?; .path == "\($plugins)/pipeline")
       and any(.tools[]?; . == "mcp__pipeline__dispatch")' "$scratch/lane.jsonl" >/dev/null
 }
 
