@@ -23,23 +23,28 @@ const RESERVED = new Set(['agentId', 'consent', 'requestMeta', 'tool', 'tool_use
 /** The answer of a spawn that started an agent. */
 type Started = Exclude<AgentSpawnResult, { deny: string }>
 
-// Two calls of a session that write the same record must not interleave, so each tool run waits for the one before.
+// Two writes of a session to the same record must not interleave, so each tool run and each record of a start or a turn
+// waits for the one before.
 let queue: Promise<unknown> = Promise.resolve()
+
+function queued<T>(work: () => Promise<T>): Promise<T> {
+  const done = queue.then(work)
+  queue = done.catch(() => undefined)
+  return done
+}
 
 // The calls that wait in the queue, by tool_use_id. The catch handler of a timeout takes its call out, so the run is
 // skipped even before the signal aborts, and the deny can say that nothing changed.
 const waiting = new Set<string>()
 
 // A call that the engine gave up on while it waited runs nothing, so no record changes after the model got a deny, and
-// a repeated call is not applied twice.
+// a repeated call is not applied twice. A start or a turn happened already, so its record takes the queue with no check.
 function inQueue<T>(id: string, signal: AbortSignal, work: () => Promise<T>): Promise<T> {
   waiting.add(id)
-  const done = queue.then(() => {
+  return queued(() => {
     if (!waiting.delete(id) || signal.aborted) throw new Error('The call was abandoned while it waited in the queue.')
     return work()
   })
-  queue = done.catch(() => undefined)
-  return done
 }
 
 function portsOf($: EngineInterface): Ports {
@@ -216,13 +221,13 @@ export const register: Register = on => {
     const started = await next(staffed === undefined ? e : { ...e, model: staffed })
     if (started.deny !== undefined) return started
     try {
-      await inQueue(e.tool_use_id, next.signal, () => recordSpawn(ports, call, ref, started.agentId, started.model))
+      await queued(() => recordSpawn(ports, call, ref, started.agentId, started.model))
     } catch (error) {
       await tellUnrecorded($, ref, started.agentId, error)
       return started
     }
     if (staffed !== undefined) {
-      await inQueue(e.tool_use_id, next.signal, () => markModel(ports, call, ref, staffed, started))
+      await queued(() => markModel(ports, call, ref, staffed, started))
     }
     return started
   }).catch(($, e, next) =>
@@ -243,7 +248,7 @@ export const register: Register = on => {
     // recordTurn reads the agent of a turn from the turn alone, so a run of a role agent counts under its role.
     if (e.agentId !== undefined) turn.agentId = e.agentId
     if (e.usage !== undefined) turn.usage = e.usage
-    await inQueue(e.turnId, next.signal, async () => {
+    await queued(async () => {
       await recordTurn(ports, call, turn)
       await showStatus($, ports, call)
     })

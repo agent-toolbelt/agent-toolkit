@@ -1,4 +1,4 @@
-import type { AgentSpawnInput } from 'claude-code'
+import type { AgentSpawnInput, On, TurnCompleteInput } from 'claude-code'
 import { expect, mock, type Plugin, test } from 'claude-code/testing'
 import type { Profile, State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
@@ -201,6 +201,22 @@ test('a start whose record fails on a held lock keeps the started agent and tell
   ])
 })
 
+const TURN_OF_A1: TurnCompleteInput = {
+  answer: 'Done.',
+  durationMs: 1000,
+  isAborted: false,
+  turnId: 'turn-1',
+  agentId: 'a1',
+  reason: 'answer',
+  usage: {
+    input_tokens: 4,
+    output_tokens: 563,
+    cache_read_input_tokens: 37_679,
+    cache_creation_input_tokens: 23_865,
+    model: 'claude-opus-5-5',
+  },
+}
+
 // The session is bound to lane 012, where a turn with no agent counts under the controller.
 test('a turn of the agent a1 counts under the role of its dispatch and not under the controller', async ($, on) => {
   const world = await laneWith('applied')
@@ -209,21 +225,7 @@ test('a turn of the agent a1 counts under the role of its dispatch and not under
   on('turn.complete', (_, e) => ({ text: e.answer }))
   beneath(on, world)
 
-  await $.turn.complete({
-    answer: 'Done.',
-    durationMs: 1000,
-    isAborted: false,
-    turnId: 'turn-1',
-    agentId: 'a1',
-    reason: 'answer',
-    usage: {
-      input_tokens: 4,
-      output_tokens: 563,
-      cache_read_input_tokens: 37_679,
-      cache_creation_input_tokens: 23_865,
-      model: 'claude-opus-5-5',
-    },
-  })
+  await $.turn.complete(TURN_OF_A1)
 
   const state = parse(await world.files.read(STATE)) as State
   expect(state.usage).toEqual({ implementer: { runs: 1, in: 4, cache_write: 23_865, cache_read: 37_679, out: 563 } })
@@ -254,9 +256,9 @@ test('two calls of a session at once run in turn, so the second keeps the check 
   expect(state.checks?.map(check => check.name)).toEqual(['full', 'unit'])
 })
 
-// A plugin above the pipeline answers a check named abandoned with a deny once the pipeline's hook of that call has
-// asked for the working directory, which it does right before the call enters the queue. That is how the engine gives
-// up on a call: a hook above settles first, and the signal of each hook beneath aborts.
+// A plugin above the pipeline answers a check named abandoned and each turn once the pipeline's hook has asked for the
+// working directory, which it does right before its work enters the queue. That is how the engine gives up on a hook: a
+// hook above settles first, and the signal of each hook beneath aborts.
 const GIVE_UP: Plugin = {
   name: 'give-up',
   tier: 'prepend',
@@ -278,14 +280,20 @@ const GIVE_UP: Plugin = {
       await $.clock.now()
       return { deny: 'The engine gave up on the call.' }
     })
+    on('turn.complete', async ($, e, next) => {
+      const asked = new Promise<void>(resolve => {
+        isAsked = resolve
+      })
+      next(e).catch(() => undefined)
+      await asked
+      await $.clock.now()
+      return { text: e.answer }
+    })
   },
 }
 
-test('a call that the engine gave up on while it waited in the queue changes nothing', { plugins: [GIVE_UP] }, async (
-  $,
-  on,
-) => {
-  const world = await laneWith('applied')
+/** Holds each read of the state until the test releases it, so the first call that reads it holds the queue. */
+function holdState(on: On, world: World): { isReached: Promise<void>; release: () => void } {
   let reachState: () => void = () => undefined
   const isReached = new Promise<void>(resolve => {
     reachState = resolve
@@ -294,12 +302,20 @@ test('a call that the engine gave up on while it waited in the queue changes not
   const isReleased = new Promise<void>(resolve => {
     release = resolve
   })
-  // Holds the first call inside the queue at its read of the state.
   on('fs.read', { path: STATE }, async (_, e) => {
     reachState()
     await isReleased
     return { value: await world.files.read(e.path) }
   })
+  return { isReached, release }
+}
+
+test('a call that the engine gave up on while it waited in the queue changes nothing', { plugins: [GIVE_UP] }, async (
+  $,
+  on,
+) => {
+  const world = await laneWith('applied')
+  const { isReached, release } = holdState(on, world)
   beneath(on, world)
   await $.session.start(START)
 
@@ -313,4 +329,29 @@ test('a call that the engine gave up on while it waited in the queue changes not
 
   const state = parse(await world.files.read(STATE)) as State
   expect(state.checks?.map(check => check.name)).toEqual(['full', 'unit'])
+})
+
+// A turn that happened is counted whatever became of its hook, since the staffing limit reads the counts.
+test('a turn whose hook the engine gave up on while its record waited is counted', { plugins: [GIVE_UP] }, async (
+  $,
+  on,
+) => {
+  const world = await laneWith('applied')
+  await world.store.set('session/session-1', { product: '/product', lane: 12, at: '2026-11-17T09:00Z' })
+  await world.store.set('run/a1', { product: '/product', ref: '012/07/implement/1' })
+  const { isReached, release } = holdState(on, world)
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  beneath(on, world)
+  await $.session.start(START)
+
+  const first = $.tool.call({ ...CHECK, name: 'full' })
+  await isReached
+  await $.turn.complete(TURN_OF_A1)
+  release()
+  await first
+  // Queued behind the record of the turn, so its answer comes after the record had its turn.
+  await $.tool.call({ ...CHECK, name: 'unit' })
+
+  const state = parse(await world.files.read(STATE)) as State
+  expect(state.usage).toEqual({ implementer: { runs: 1, in: 4, cache_write: 23_865, cache_read: 37_679, out: 563 } })
 })
