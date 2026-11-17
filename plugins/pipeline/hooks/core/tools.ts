@@ -138,7 +138,8 @@ export const TOOLS: ToolDef[] = [
     description:
       'Leaves a note in the inbox of a lane of the project as ledger/inbox/<time>-<sender>.yaml and commits the ' +
       'file. The sender is the lane or the prep that the session is bound to. The lane gets the note in the answer ' +
-      'of its next lane_stage, which adds the journal line of the note. Answers the path of the note.',
+      'of the next of three calls of its main loop: lane_stage, status with the lane, or task_close. That call adds ' +
+      'the journal line of the note. Answers the path of the note.',
     inputSchema: {
       type: 'object',
       properties: {

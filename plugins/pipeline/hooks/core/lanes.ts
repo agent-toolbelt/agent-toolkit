@@ -90,7 +90,8 @@ export async function writeLaneItems(ports: Ports, lane: LaneRef, items: readonl
 
 /**
  * Answers the notes of the lane's inbox that the lane has not seen, records them as seen and adds a journal line for
- * each, with no lock and no commit, so that a caller runs it inside its own lock and commits the folder of the lane.
+ * each, with no lock and no commit. A caller at a commit point runs it inside its own lock and commits the folder of
+ * the lane, and `status` runs it with no commit, so the next commit of the lane takes the records along.
  */
 export async function takeNew(ports: Ports, lane: LaneRef): Promise<InboxEntry[]> {
   const state = await readState(ports, lane)
