@@ -1,0 +1,105 @@
+import { Refusal } from './refusal'
+import type { Profile } from './types'
+
+type Leaf = 'integer' | 'number' | 'string'
+type Shape = Leaf | [Shape] | { [key: string]: Shape }
+
+/** A key of a shape that stands for each key of a mapping whose keys the project chooses, as the names of classes. */
+const EACH = '*'
+
+const PROFILE: Shape = {
+  project: 'string',
+  lanes: { first: 'integer' },
+  code: [{ name: 'string', path: 'string', branch: 'string', sources: ['string'], chunks: ['string'] }],
+  gates: { full: 'string' },
+  landing: { merge: 'string', push: 'string' },
+  seats: { route: 'string', effort: 'string' },
+  staffing: {
+    floor: 'string',
+    roles: { author: 'string', implementer: 'string', reader: 'string', reviewer: 'string' },
+    classes: { [EACH]: { [EACH]: 'string' } },
+    purposes: { [EACH]: 'string' },
+    escalation: 'string',
+    fable_models: ['string'],
+    fable_limit: 'number',
+    estimates: { author: 'number', implementer: 'number', reviewer: 'number', fix_rate: 'number' },
+  },
+}
+
+const IS: Record<Leaf, (value: unknown) => boolean> = {
+  integer: value => Number.isInteger(value),
+  number: value => typeof value === 'number',
+  string: value => typeof value === 'string',
+}
+
+const FIX = 'Correct the profile through the skill pipeline:init.'
+
+export function isFable(model: string, profile: Profile): boolean {
+  return model === 'fable' || profile.staffing.fable_models.some(pattern => matches(pattern, model))
+}
+
+function matches(pattern: string, model: string): boolean {
+  const parts = pattern.split('*').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  return new RegExp(`^${parts.join('.*')}$`).test(model)
+}
+
+export function rank(model: string, profile: Profile): number | undefined {
+  // The profile's patterns decide what is a Fable-type model, so a model that they match ranks as one whatever its name
+  // holds.
+  if (isFable(model, profile)) return 3
+  if (model.includes('opus')) return 2
+  if (model.includes('sonnet')) return 1
+  if (model.includes('haiku')) return 0
+  return undefined
+}
+
+export function checkProfile(raw: unknown): Profile {
+  const fault = faultIn(raw, PROFILE, '')
+  if (fault !== undefined) throw new Refusal(fault, FIX)
+
+  const profile = raw as Profile
+  const { floor, fable_limit } = profile.staffing
+  const least = rank(floor, profile)
+  if (least === undefined) throw new Refusal(`The floor ${floor} is a model of no known family.`, FIX)
+  for (const [key, model] of modelsOf(profile)) {
+    const ranked = rank(model, profile)
+    if (ranked === undefined) throw new Refusal(`The model ${model} of ${key} is of no known family.`, FIX)
+    if (ranked < least) throw new Refusal(`The model ${model} of ${key} ranks below the floor ${floor}.`, FIX)
+  }
+  if (fable_limit < 0) throw new Refusal(`The fable_limit ${fable_limit} is below zero.`, FIX)
+  return profile
+}
+
+function modelsOf({ staffing }: Profile): Array<[string, string]> {
+  const models: Array<[string, string]> = [['staffing.escalation', staffing.escalation]]
+  for (const [role, model] of Object.entries(staffing.roles)) models.push([`staffing.roles.${role}`, model])
+  for (const [name, roles] of Object.entries(staffing.classes)) {
+    for (const [role, model] of Object.entries(roles)) models.push([`staffing.classes.${name}.${role}`, model])
+  }
+  for (const [purpose, model] of Object.entries(staffing.purposes)) models.push([`staffing.purposes.${purpose}`, model])
+  return models
+}
+
+function faultIn(value: unknown, shape: Shape, path: string): string | undefined {
+  const where = path === '' ? 'The profile' : `The key ${path} of the profile`
+  if (typeof shape === 'string') return IS[shape](value) ? undefined : `${where} is no ${shape}.`
+
+  if (Array.isArray(shape)) {
+    if (!Array.isArray(value)) return `${where} is no list.`
+    for (const [index, item] of value.entries()) {
+      const fault = faultIn(item, shape[0], `${path}.${index}`)
+      if (fault !== undefined) return fault
+    }
+    return undefined
+  }
+
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return `${where} is no mapping.`
+  const each = shape[EACH]
+  for (const key of each === undefined ? Object.keys(shape) : Object.keys(value)) {
+    const at = path === '' ? key : `${path}.${key}`
+    if (!Object.hasOwn(value, key)) return `The profile lacks the key ${at}.`
+    const fault = faultIn((value as Record<string, unknown>)[key], each ?? (shape[key] as Shape), at)
+    if (fault !== undefined) return fault
+  }
+  return undefined
+}
