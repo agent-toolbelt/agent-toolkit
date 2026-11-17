@@ -30,3 +30,7 @@ test('checkProfile refuses a reviewer on claude-sonnet-5 under the floor opus an
   expect(() => checkProfile(sonnet)).toThrow(Refusal)
   expect(checkProfile(PROFILE)).toEqual(PROFILE)
 })
+
+test('checkProfile refuses a floor of no known family', () => {
+  expect(() => checkProfile({ ...PROFILE, staffing: { ...PROFILE.staffing, floor: 'gpt-6' } })).toThrow(Refusal)
+})

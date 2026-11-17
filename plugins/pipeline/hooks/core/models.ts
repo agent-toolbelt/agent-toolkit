@@ -90,8 +90,8 @@ export function checkProfile(raw: unknown): Profile {
   if (fault !== undefined) throw new Refusal(fault, FIX)
 
   const profile = raw as Profile
-  const { floor, fable_limit } = profile.staffing
-  if (rank(floor, profile) === undefined) throw new Refusal(`The floor ${floor} is a model of no known family.`, FIX)
+  const { fable_limit } = profile.staffing
+  // A floor of no known family admits no model, so the first model of the profile names it.
   for (const [key, model] of modelsOf(profile)) {
     const below = floorFault(model, profile)
     if (below !== undefined) throw new Refusal(`The model ${model} of ${key} ${below}.`, FIX)
