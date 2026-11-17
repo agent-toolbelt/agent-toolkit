@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { closeLane, closeTask } from '../hooks/core/closes'
 import type { Project } from '../hooks/core/project'
+import { splitHead } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import { submitReport } from '../hooks/core/reports'
 import type { Profile } from '../hooks/core/types'
@@ -149,4 +150,75 @@ test("closeLane refuses landed with no full gate passed there, and passes with t
   await closeLane(ports, PROJECT, CALL, { ...close, ruling: 'K-002' })
 
   expect(await lastJournalLine(world)).toMatchObject({ event: 'lane-close', ruling: 'K-002', eye: true })
+})
+
+const ITEMS = '/product/pipeline/register/items'
+const FENCE = '```'
+const ASSIGNED = [
+  '---',
+  'id: R-0001',
+  'kind: defect',
+  'state: assigned',
+  'title: The order list jumps when it reloads',
+  'origin: {by: owner, at: 2026-11-16T10:12Z, lane: null, words: the sort jumps}',
+  'target: {prep: null, lane: 12}',
+  'history: []',
+  '---',
+  '',
+  'The list jumps.',
+  '',
+].join('\n')
+const DROPPED = [
+  '---',
+  'id: R-0002',
+  'kind: idea',
+  'state: dropped',
+  'title: Sort the list by price',
+  'origin: {by: owner, at: 2026-11-16T10:20Z, lane: null, words: sort by price}',
+  'target: {prep: null, lane: 12}',
+  'history:',
+  '  - {at: 2026-11-17T08:00Z, state: dropped, note: the owner dropped it, words: leave the price sort}',
+  '---',
+  '',
+  'Sort by price.',
+  '',
+].join('\n')
+
+// The owner dropped R-0002 after the plan check, and the full gate passed at the landed commit.
+test('closeLane closes the assigned item that task 7 delivers, and leaves the dropped one as it is', async () => {
+  const world = laneAt(
+    [
+      'stage: landing',
+      'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
+      'dispatches: {}',
+      'checks:',
+      '  - {at: 2026-11-17T08:30Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a}',
+      '',
+    ].join('\n'),
+  )
+  world.put(
+    `${LANE}/plan.md`,
+    [
+      '### Task 7: Stable sort key for the order list',
+      '',
+      `${FENCE}yaml`,
+      'task: 7',
+      'class: design',
+      'detail: full',
+      'depends: []',
+      'delivers: [R-0001, R-0002]',
+      'touches: []',
+      'checks: []',
+      FENCE,
+      '',
+    ].join('\n'),
+  )
+  world.put(`${ITEMS}/R-0001.md`, ASSIGNED)
+  world.put(`${ITEMS}/R-0002.md`, DROPPED)
+
+  const answer = parse(await closeLane(world.ports(), PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' }))
+
+  expect(await world.files.read(`${ITEMS}/R-0002.md`)).toBe(DROPPED)
+  expect(splitHead(await world.files.read(`${ITEMS}/R-0001.md`)).head).toMatchObject({ state: 'closed' })
+  expect(answer).toMatchObject({ not_closed: { 'R-0002': 'dropped' } })
 })

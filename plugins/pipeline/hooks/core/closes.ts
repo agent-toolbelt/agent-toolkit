@@ -135,11 +135,19 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     }
   }
   const blocks = complete.length === 0 ? undefined : (await planOf(ports, lane)).blocks
-  const delivers = complete.flatMap(task => blocks?.get(task)?.delivers ?? [])
+  const delivers = [...new Set(complete.flatMap(task => blocks?.get(task)?.delivers ?? []))]
 
   const closed = await writeAndCommit(ports, project.gitDir, project.product, async ports => {
     const paths = new Set([pathOf(lane)])
+    // A drop carries the owner's words and a close by another lane its commit, so the close writes over neither.
+    const held = new Map((await loadHeads(ports, project)).map(head => [head.id, head.state]))
+    const notClosed: Record<string, string> = {}
     for (const id of delivers) {
+      const itemState = held.get(id)
+      if (itemState !== 'open' && itemState !== 'assigned') {
+        notClosed[id] = itemState ?? 'not in the register'
+        continue
+      }
       const target = { lane: lane.number }
       const change = { id, note: `delivered by ${label}`, state: 'closed', target, commit: landed }
       for (const path of (await changeItem(ports, project, call, change)).paths) paths.add(path)
@@ -152,7 +160,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     return {
       paths: [...paths],
       subject: `Close lane ${numberText(lane.number)} ${lane.file.name}`,
-      answer: { filed, usage: current.usage ?? {} },
+      answer: { filed, notClosed, usage: current.usage ?? {} },
     }
   })
 
@@ -162,6 +170,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   return print({
     landed,
     open_points: closed.filed.map(item => `${item.id} as ${item.register}: ${item.title}`),
+    not_closed: closed.notClosed,
     eye: eye.map(entry => `${entry.id}: ${entry.text}`),
     usage: closed.usage,
   })
