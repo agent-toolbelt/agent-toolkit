@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
-# Starts one headless session with the plugins of this repository against scratch repositories, and checks the records
-# that the pipeline module leaves in the product repository. The session runs through the launcher that the argument
-# names, so the owner's credentials and model routing stay in the launcher.
+# Starts one headless session with the plugins of this repository against scratch repositories, and it runs one lane of
+# one task from its spec to its close. The script then starts two sessions at the same time that add five register
+# items each, and checks what the sessions left in the product repository, the worktree and their output. The sessions
+# run through the launcher that the argument names, so the owner's credentials and model routing stay in the launcher.
 #
-# The scratch folder goes when each check passes, and stays for a look when one fails. The session writes the project
-# map and its binding into the store of pipeline@inline, the file plugins/store/pipeline_inline-<hash>.json in the
-# configuration folder of the engine. The engine names that file by the plugin name and its source alone, so each
-# --plugin-dir session of a plugin named pipeline shares it. The script deletes the file whole when the run made it and
-# each of its keys points into the scratch folder. In each other case it writes nothing, because another session can
-# write the file at the same moment, and it names each key of the file that points into the scratch folder. It reads no
-# store file of an installed plugin.
+# The scratch folder goes when each check passes, and stays for a look when a session or a check fails. A session
+# writes the project map and its binding into the store of pipeline@inline, the file
+# plugins/store/pipeline_inline-<hash>.json in the configuration folder of the engine. The engine names that file by the
+# plugin name and its source alone, so each --plugin-dir session of a plugin named pipeline shares it. The script
+# deletes the file whole when the run made it and each of its keys points into the scratch folder. In each other case it
+# writes nothing, because another session can write the file at the same moment, and it names each key of the file that
+# points into the scratch folder. It reads no store file of an installed plugin.
 #
 # Usage: bash scripts/smoke.sh <launcher>
 set -uo pipefail
+shopt -s nullglob
 
 launcher=${1:?Usage: bash scripts/smoke.sh <launcher>}
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -26,95 +28,289 @@ scratch=$(mktemp -d)
 code=$scratch/code
 worktree=$scratch/code-smoke
 product=$scratch/product
+briefs=$scratch/briefs
+
+write_briefs() {
+  mkdir -p "$briefs" &&
+    cat >"$briefs/review.md" <<EOF &&
+# Review of the smoke lane
+
+You review the task of the dispatch that your prompt names. The smoke run checks the fix round of the lane, so it
+orders your verdict, whatever NOTES.md in $worktree holds.
+
+Read NOTES.md in $worktree, and change no file. Then call \`mcp__pipeline__report_submit\` once with the status
+\`needs-fixes\`, the text "The smoke run orders one important finding, so that the task gets a fix round." and one
+finding: the severity \`important\`, the title "The line lacks its period", the site \`NOTES.md\` and the fix "End the
+line The smoke lane ran with a period."
+EOF
+    cat >"$briefs/read.md" <<EOF &&
+# A question for a reader
+
+Which line does NOTES.md in $worktree hold last?
+
+Write the answer with its source as \`path:line\` into $scratch/read-answer.md, and end that file with the line
+\`REPORT COMPLETE\`. Then call \`mcp__pipeline__report_submit\` once with the status \`done\` and the answer as the
+text.
+EOF
+    cat >"$briefs/context.md" <<EOF
+# The start context of a role
+
+Answer from what your start context holds, and read no file for it. Call \`mcp__pipeline__report_submit\` once with
+the status \`done\` and a text of these four lines, each filled in, with no quotes and no other text:
+
+\`\`\`text
+SKILLS: the name or the title of each skill whose text your start context holds, separated by commas, or NONE
+LANES: the first line under the heading "Workflow: lanes" of your instruction files, word for word, or NONE
+FILES: the path of each instruction file whose text your start context holds, separated by commas, or NONE
+TOOLS: each of Agent, Bash, Edit, NotebookEdit and Write that your list of tools holds, separated by commas, or NONE
+\`\`\`
+
+A reader writes the four lines into $scratch/context-reader.md first, and ends that file with the line
+\`REPORT COMPLETE\`. Change no other file.
+EOF
+}
 
 setup() {
   git init -q -b main "$code" &&
-    mkdir -p "$code/src" &&
-    echo smoke >"$code/src/app.txt" &&
-    git -C "$code" add src/app.txt &&
-    git -C "$code" commit -q -m 'Start the code' &&
+    printf '# Notes\n' >"$code/NOTES.md" &&
+    git -C "$code" add NOTES.md &&
+    git -C "$code" commit -q -m 'Start the notes' &&
     git -C "$code" worktree add -q -b smoke "$worktree" &&
+    # A commit of the branch alone, so that the merge base that lane_open records differs from the HEAD of the worktree.
+    mkdir -p "$worktree/src" &&
+    echo smoke >"$worktree/src/app.txt" &&
+    git -C "$worktree" add src/app.txt &&
+    git -C "$worktree" commit -q -m 'Start the smoke branch' &&
     # The product repository starts with no commit, so each commit in it is one that the module made.
-    git init -q -b main "$product"
+    git init -q -b main "$product" &&
+    write_briefs
 }
 if ! setup; then
   echo "smoke: the scratch repositories in $scratch could not be made" >&2
   exit 2
 fi
+base=$(git -C "$code" rev-parse main)
 
-shopt -s nullglob
 stores_before=("$store"/pipeline_inline-*.json)
 
+# Writes <name>.jsonl, <name>.err and the debug log <name>.debug into the scratch folder. Usage: session <name> <working
+# directory> <prompt> <allowed tool>...
+session() {
+  local name=$1 cwd=$2 prompt=$3
+  shift 3
+  # The session variables of a calling session would make the launcher join that session instead of starting its own.
+  env -C "$cwd" \
+    -u CLAUDECODE -u CLAUDE_EFFORT -u CLAUDE_CODE_CHILD_SESSION -u CLAUDE_CODE_SESSION_ID \
+    -u CLAUDE_CODE_MESSAGING_SOCKET -u CLAUDE_CODE_MESSAGING_TOKEN -u CLAUDE_CODE_SESSION_ATTENDED \
+    -u CLAUDE_CODE_ENTRYPOINT \
+    "$launcher" -p "$prompt" \
+    --model opus \
+    --plugin-dir "$root/plugins/conventions" \
+    --plugin-dir "$root/plugins/integrations" \
+    --plugin-dir "$root/plugins/pipeline" \
+    --add-dir "$scratch" \
+    --debug-file "$scratch/$name.debug" \
+    --output-format stream-json --verbose \
+    --allowedTools "$@" >"$scratch/$name.jsonl" 2>"$scratch/$name.err"
+}
+
+result_of() {
+  jq -rs "map(select(.type == \"result\")) | last | $2 // empty" "$scratch/$1.jsonl" 2>/dev/null
+}
+
+# Prints the session's exit status and cost, and its answer or the end of its error output.
+show() {
+  local name=$1 status=$2 answer cost
+  cost=$(result_of "$name" .total_cost_usd)
+  echo "session $name: exit $status, cost ${cost:-unknown} USD"
+  answer=$(result_of "$name" .result)
+  if [[ -n $answer ]]; then
+    echo "--- answer of the session $name"
+    echo "$answer"
+    echo "---"
+  fi
+  if [[ $status -ne 0 && -s $scratch/$name.err ]]; then
+    echo "--- end of the error output of the session $name"
+    tail -n 20 "$scratch/$name.err"
+    echo "---"
+  fi
+}
+
+clean_store() {
+  local stores file keys others key
+  stores=("$store"/pipeline_inline-*.json)
+  # A launcher that sets another configuration folder keeps the store there, out of the script's sight.
+  [[ ${#stores[@]} -gt 0 ]] || echo "store: $store holds no store file of pipeline@inline after the run"
+  for file in "${stores[@]}"; do
+    # One line per key, led by all, some or none: how much of its value points into the scratch folder. A record of a
+    # session or an agent points there by its product, and a map such as projects by each of its entries, because
+    # another session can add its own project to the map of a file that the run made.
+    if ! keys=$(jq -r --arg root "$scratch/" '
+      def inside: tostring | contains($root);
+      def share:
+        if type == "object" and has("product") then (if .product | inside then "all" else "none" end)
+        elif type == "object" and length > 0 then
+          [to_entries[] | (.key | inside) or (.value | inside)] | if all then "all" elif any then "some" else "none" end
+        elif inside then "all"
+        else "none" end;
+      to_entries[] | "\(.value | share) \(.key)"
+    ' "$file"); then
+      echo "store: $file could not be read"
+      continue
+    fi
+    others=$(grep -cv -e '^all ' -e '^$' <<<"$keys")
+    if [[ " ${stores_before[*]} " != *" $file "* && $others -eq 0 ]]; then
+      rm -f "$file"
+      echo "store: deleted $file, which the run made and whose keys each point into the scratch folder"
+      continue
+    fi
+    while IFS= read -r key; do
+      echo "store: $file holds the key $key, which points into the scratch folder"
+    done < <(sed -n 's/^all //p' <<<"$keys")
+    while IFS= read -r key; do
+      echo "store: $file holds the key $key, with an entry that points into the scratch folder"
+    done < <(sed -n 's/^some //p' <<<"$keys")
+  done
+}
+
+# claude plugin validate passes an agent definition with a key that the engine does not know, and the engine logs a
+# warning for it when it loads the plugin.
+show_warnings() {
+  local file lines line
+  for file in "$scratch"/*.debug; do
+    lines=$(grep -iE 'warn' "$file" | grep -E 'conventions|integrations|pipeline' | sed "s|$root|.|g" |
+      grep -iE 'agent|skill')
+    if [[ -z $lines ]]; then
+      echo "debug: ${file##*/} holds no warning on an agent or a skill of the three plugins"
+    else
+      while IFS= read -r line; do echo "debug: ${file##*/}: $line"; done <<<"$lines"
+    fi
+  done
+}
+
+finish() {
+  clean_store
+  show_warnings
+  if [[ $1 -ne 0 ]]; then
+    echo "smoke: failed, the scratch folder $scratch stays"
+    exit 1
+  fi
+  rm -rf "$scratch"
+  echo 'smoke: passed'
+  exit 0
+}
+
 sed "s|{{root}}|$scratch|g" "$root/scripts/smoke-prompt.md" >"$scratch/prompt.md"
-
-# The session variables of a calling session would make the launcher join that session instead of starting its own.
-env -C "$worktree" \
-  -u CLAUDECODE -u CLAUDE_EFFORT -u CLAUDE_CODE_CHILD_SESSION -u CLAUDE_CODE_SESSION_ID \
-  -u CLAUDE_CODE_MESSAGING_SOCKET -u CLAUDE_CODE_MESSAGING_TOKEN -u CLAUDE_CODE_SESSION_ATTENDED \
-  -u CLAUDE_CODE_ENTRYPOINT \
-  "$launcher" -p "$(cat "$scratch/prompt.md")" \
-  --model opus \
-  --plugin-dir "$root/plugins/conventions" \
-  --plugin-dir "$root/plugins/integrations" \
-  --plugin-dir "$root/plugins/pipeline" \
-  --allowedTools 'mcp__pipeline__*' \
-  --debug-file "$scratch/session.debug" \
-  --output-format json >"$scratch/session.json" 2>"$scratch/session.err"
+session lane "$worktree" "$(cat "$scratch/prompt.md")" \
+  'mcp__pipeline__*' Agent SendMessage Read Glob Grep Write Edit 'Bash(git *)'
 status=$?
-cost=$(jq -r '.total_cost_usd // "unknown"' "$scratch/session.json" 2>/dev/null)
-echo "session: exit $status, cost $cost USD, folder $scratch"
-echo "--- answer of the session"
-jq -r '.result // "(no result)"' "$scratch/session.json" 2>/dev/null || cat "$scratch/session.json"
-echo "---"
+show lane "$status"
+if [[ $status -ne 0 ]]; then
+  echo "FAIL: the session of the lane ended with exit $status, so no other session starts and no check runs"
+  finish 1
+fi
 
-stores=("$store"/pipeline_inline-*.json)
-# A launcher that sets another configuration folder keeps the store there, out of the script's sight.
-[[ ${#stores[@]} -gt 0 ]] || echo "store: $store holds no store file of pipeline@inline after the run"
-for file in "${stores[@]}"; do
-  # One line per key, led by all, some or none: how much of its value points into the scratch folder. A record of a
-  # session or an agent points there by its product, and a map such as projects by each of its entries, because another
-  # session can add its own project to the map of a file that the run made.
-  if ! keys=$(jq -r --arg root "$scratch/" '
-    def inside: tostring | contains($root);
-    def share:
-      if type == "object" and has("product") then (if .product | inside then "all" else "none" end)
-      elif type == "object" and length > 0 then
-        [to_entries[] | (.key | inside) or (.value | inside)] | if all then "all" elif any then "some" else "none" end
-      elif inside then "all"
-      else "none" end;
-    to_entries[] | "\(.value | share) \(.key)"
-  ' "$file"); then
-    echo "store: $file could not be read"
-    continue
-  fi
-  others=$(grep -cv -e '^all ' -e '^$' <<<"$keys")
-  if [[ " ${stores_before[*]} " != *" $file "* && $others -eq 0 ]]; then
-    rm -f "$file"
-    echo "store: deleted $file, which the run made and whose keys each point into the scratch folder"
-    continue
-  fi
-  while IFS= read -r key; do
-    echo "store: $file holds the key $key, which points into the scratch folder"
-  done < <(sed -n 's/^all //p' <<<"$keys")
-  while IFS= read -r key; do
-    echo "store: $file holds the key $key, with an entry that points into the scratch folder"
-  done < <(sed -n 's/^some //p' <<<"$keys")
+lanes=("$product"/pipeline/lanes/*/)
+lane=${lanes[0]:-$product/pipeline/lanes/none}
+lane=${lane%/}
+id=${lane##*/}
+id=${id%%-*}
+journal=$lane/ledger/journal.yaml
+state=$lane/ledger/state.yaml
+
+# The answer of the first call of the main loop to the tool $1 whose input passes the jq filter $2.
+answer_of() {
+  jq -rs --arg name "$1" "
+    def text: if type == \"string\" then . else map(select(.type == \"text\") | .text) | join(\"\n\") end;
+    (map(select(.type == \"user\") | .message.content | arrays | .[] | select(.type == \"tool_result\")
+      | {key: .tool_use_id, value: (.content | text)}) | from_entries) as \$results
+    | first(.[] | select(.type == \"assistant\" and .parent_tool_use_id == null) | .message.content | arrays | .[]
+      | select(.type == \"tool_use\" and .name == \$name and (.input | $2)) | \$results[.id] // empty)
+  " "$scratch/lane.jsonl" 2>/dev/null
+}
+
+# The make-seat-blocks.sh line of the point 2 answer, run as the seat skill runs it. A word in quotes would need a shell
+# to split it, so such a line is not run.
+point_two() {
+  local line words
+  line=$(answer_of mcp__pipeline__seat_commands '.point == 2' | sed -n 's/^ *- //p' |
+    grep -F '/seats/make-seat-blocks.sh ' | head -n 1)
+  echo "point 2: $line"
+  [[ $line == "bash $root/plugins/pipeline/seats/make-seat-blocks.sh "* && $line != *[\'\"]* ]] || return 1
+  read -ra words <<<"$line"
+  "${words[@]}" >"$scratch/point-2.out" 2>&1
+}
+point_two
+point_two_status=$?
+
+register_prompt() {
+  echo "Use no skill, and call no tool other than mcp__pipeline__register_add. Call it five times, one call after" \
+    "the other, each with kind idea, origin controller, the body \"Added by the smoke run.\" and the title" \
+    "\"Item $1-<n>\", where <n> runs from 1 to 5. Answer with the five ids that it answered."
+}
+registers=(register-a register-b)
+pids=()
+for name in "${registers[@]}"; do
+  session "$name" "$product" "$(register_prompt "$name")" mcp__pipeline__register_add &
+  pids+=("$!")
+done
+for n in "${!registers[@]}"; do
+  wait "${pids[$n]}"
+  show "${registers[$n]}" "$?"
 done
 
 failed=0
+# Usage: check <exit status of the check> <label>
 check() {
-  local label=$1
-  shift
-  if "$@"; then
-    echo "pass: $label"
+  if [[ $1 -eq 0 ]]; then
+    echo "pass: $2"
   else
-    echo "FAIL: $label"
+    echo "FAIL: $2"
     failed=1
   fi
 }
 
+# The value of the key $2 in the flow mapping $1 of a journal line.
+field() {
+  sed -n "s/.*[{ ]$2: \([^,}]*\).*/\1/p" <<<"$1" | tr -d "'\""
+}
+
+# The first run line of the dispatch $1 in the journal.
+run_line() {
+  grep -E "event: run, ref: '?$1'?[,}]" "$journal" | head -n 1
+}
+
+# The role of the dispatch $1 in the state of the lane.
+role_of() {
+  awk -v ref="$1" '
+    /^  [^ ]/ { key = $0; sub(/^  /, "", key); sub(/:$/, "", key); gsub(/'\''/, "", key); inside = (key == ref); next }
+    inside && /^    role: / { print $2; exit }
+  ' "$state"
+}
+
+# The entries of the list $2 in the frontmatter of the agent definition $1.
+card_list() {
+  awk -v key="$2" '
+    NR > 1 && /^---$/ { exit }
+    $0 ~ "^" key ":" { inside = 1; next }
+    inside && /^  - / { sub(/^  - /, ""); print; next }
+    { inside = 0 }
+  ' "$1"
+}
+
+# The value of the line that starts with $2 in the text $1, without the marks of Markdown and quotes around it.
+line_of() {
+  sed -n "s/^[-*> ]*$2:[* ]*//p" <<<"$1" | head -n 1 | tr -d '`"' | tr -s ' ' | sed 's/ *$//'
+}
+
+conventions_loaded() {
+  jq -se 'first(.[] | select(.type == "system" and .subtype == "init"))
+    | any(.plugins[]?; .name == "conventions") and any(.plugins[]?; .name == "pipeline")
+      and any(.tools[]?; . == "mcp__pipeline__dispatch")' "$scratch/lane.jsonl" >/dev/null
+}
+
 commits_are_signed_records() {
-  local commits commit files
+  local commits commit files items
   commits=$(git -C "$product" rev-list --all 2>/dev/null)
   [[ -n $commits ]] || return 1
   for commit in $commits; do
@@ -123,39 +319,182 @@ commits_are_signed_records() {
     [[ -n $files ]] || return 1
     if grep -qv '^pipeline/' <<<"$files"; then return 1; fi
   done
+  [[ ! -e $product/.git/pipeline.lock ]] || return 1
+  # The lane's item and five of each register session, under ids that no two calls shared.
+  items=("$product"/pipeline/register/items/R-*.md)
+  echo "  register: ${#items[@]} item files"
+  [[ ${#items[@]} -eq 11 ]]
 }
 
-no_lock_left() {
-  [[ ! -e $product/.git/pipeline.lock ]]
+lane_opened() {
+  local stages
+  stages=$(answer_of mcp__pipeline__lane_open 'true' | grep -c '^  - id: ')
+  echo "  lane_open: $stages stages, base $(sed -n 's/^base: //p' "$lane/lane.yaml") for the merge base $base"
+  [[ $stages -eq 14 ]] && grep -qx "base: $base" "$lane/lane.yaml"
 }
 
-register_written() {
-  local items=("$product"/pipeline/register/items/R-*.md)
-  [[ ${#items[@]} -eq 1 && -f $product/pipeline/register/INDEX.md ]]
+runs_counted() {
+  local line ref purpose role key agent ok=0
+  local -A roles=()
+  while IFS= read -r line; do
+    ref=$(field "$line" ref)
+    [[ -n $ref ]] || continue
+    if [[ $(field "$line" model) != *opus* ]]; then echo "  run: $ref has the model $(field "$line" model)"; ok=1; fi
+    for key in cache_read cache_write in out; do
+      [[ $(field "$line" "$key") =~ ^[0-9]+$ ]] || { echo "  run: $ref has no count $key"; ok=1; }
+    done
+    purpose=${ref%/*}
+    purpose=${purpose##*/}
+    case $purpose in
+      spec | outline | plan) role=author ;;
+      implement | fix) role=implementer ;;
+      read) role=reader ;;
+      review | rereview) role=reviewer ;;
+      *) role=$(role_of "$ref") ;;
+    esac
+    roles[$role]=1
+  done < <(grep 'event: run' "$journal")
+  for role in author implementer reader reviewer; do
+    [[ -n ${roles[$role]:-} ]] || { echo "  run: no run line of the role $role"; ok=1; }
+  done
+  agent=$(field "$(run_line "$id/01/implement/1")" agent)
+  if [[ -z $agent || $(field "$(run_line "$id/01/fix/1")" agent) != "$agent" ]]; then
+    echo "  run: the fix round ran as the agent $(field "$(run_line "$id/01/fix/1")" agent), the implementer as $agent"
+    ok=1
+  fi
+  agent=$(field "$(run_line "$id/-/spec/1")" agent)
+  for ref in "$id/-/outline/1" "$id/-/plan/1"; do
+    if [[ -z $agent || $(field "$(run_line "$ref")" agent) != "$agent" ]]; then
+      echo "  run: $ref ran as the agent $(field "$(run_line "$ref")" agent), the spec as $agent"
+      ok=1
+    fi
+  done
+  return "$ok"
 }
 
-lane_written() {
-  local lanes=("$product"/pipeline/lanes/*/lane.yaml)
-  [[ ${#lanes[@]} -eq 1 ]]
+# The brief of each template that the lane used: the author's, the implementer's, the fix round's and the reviewer's.
+cut_from() {
+  if [[ -f $1 ]] && grep -qF "$2" "$1" && ! grep -q '{{' "$1"; then return 0; fi
+  echo "  brief: $1 is not a cut of its template"
+  return 1
 }
 
-# The main loop's run line names no agent, and a turn with usage gives it the four counts.
-controller_run_counted() {
-  local journals=("$product"/pipeline/lanes/*/ledger/journal.yaml)
-  [[ ${#journals[@]} -eq 1 ]] || return 1
-  grep 'event: run' "${journals[0]}" | grep -v 'agent:' | grep -E 'cache_read: [0-9]+' |
-    grep -E 'cache_write: [0-9]+' | grep -E '[{ ]in: [0-9]+' | grep -E 'out: [0-9]+' >/dev/null
+lane_records() {
+  local item=$product/pipeline/register/items/R-0001.md tasks=$lane/tasks/01 number landed ok=0
+  [[ $(awk 'NF { last = $0 } END { print last }' "$lane/spec.md" 2>/dev/null) == 'SPEC COMPLETE' ]] ||
+    { echo "  spec: spec.md does not end with SPEC COMPLETE"; ok=1; }
+  for file in brief.md report.md review.md; do
+    [[ -f $tasks/$file ]] || { echo "  task: tasks/01 holds no $file"; ok=1; }
+  done
+  cut_from "$lane/scratch/briefs/$id---spec-1.md" "You are the author of lane $id." || ok=1
+  cut_from "$tasks/brief.md" "You are the implementer of lane $id." || ok=1
+  cut_from "$lane/scratch/briefs/$id-01-fix-1.md" "this run is fix round 1 of task 1" || ok=1
+  cut_from "$lane/scratch/briefs/$id-01-rereview-1.md" "You are a reviewer of lane $id." || ok=1
+  number=$(sed -n 's/^lane: //p' "$lane/lane.yaml" 2>/dev/null)
+  landed=$(git -C "$code" rev-parse main)
+  if ! { grep -qx 'state: closed' "$item" && grep -qx "  lane: $number" "$item" &&
+    grep -qE "^ +commit: '?${landed:0:7}" "$item"; } 2>/dev/null; then
+    echo "  register: R-0001 is not closed with the lane $number and the landed commit $landed"
+    ok=1
+  fi
+  return "$ok"
 }
 
-check 'each commit of the product repository is signed and touches pipeline/ alone' commits_are_signed_records
-check 'no pipeline.lock folder is left' no_lock_left
-check 'the register holds one item file and INDEX.md' register_written
-check 'the folder of the one lane holds lane.yaml' lane_written
-check 'the journal holds a run line of the controller with four counts' controller_run_counted
+# A text with the marks of Markdown and quotes taken out and each run of white space as one space.
+plain() {
+  tr -d '`"' <<<"$1" | tr -s ' ' | sed 's/^ *//; s/ *$//'
+}
 
-if [[ $failed -ne 0 ]]; then
-  echo "smoke: failed, the scratch folder $scratch stays"
-  exit 1
-fi
-rm -rf "$scratch"
-echo 'smoke: passed'
+contexts_reported() {
+  local lanes_line n ref role file text card skill name title tools files ok=0
+  lanes_line=$(plain "$(awk '/^## Workflow: lanes$/ { found = 1; next } found && NF { print; exit }' \
+    "$root/plugins/conventions/instructions/conventions.md")")
+  for n in 1 2 3 4; do
+    ref=$id/-/other/$n
+    role=$(role_of "$ref")
+    file=$lane/reviews/other-$n.md
+    [[ -n $role && -f $file ]] || { echo "  context: the run $ref left no report"; ok=1; continue; }
+    text=$(cat "$file")
+    card=$root/plugins/pipeline/agents/$role.md
+    while IFS= read -r skill; do
+      name=${skill#*:}
+      title=$(sed -n 's/^# //p' "$root/plugins/${skill%%:*}/skills/$name/SKILL.md" | head -n 1)
+      grep -qiF -e "$name" -e "${title:-$name}" <<<"$(line_of "$text" SKILLS)" ||
+        { echo "  context: the $role did not name the skill $skill"; ok=1; }
+    done < <(card_list "$card" skills)
+    tools=$(line_of "$text" TOOLS)
+    while IFS= read -r skill; do
+      ! grep -qw "$skill" <<<"$tools" || { echo "  context: the $role holds the disallowed tool $skill"; ok=1; }
+    done < <(card_list "$card" disallowedTools)
+    files=$(line_of "$text" FILES)
+    if [[ $role == reader ]]; then
+      echo "record: the reader held the instruction files $files"
+      echo "record: the reader quoted under Workflow: lanes: $(line_of "$text" LANES)"
+      ! grep -qF 'CLAUDE.md' <<<"$files" || { echo "  context: the reader held a CLAUDE.md under omitClaudeMd"; ok=1; }
+    elif [[ $(plain "$(line_of "$text" LANES)") != "$lanes_line" ]]; then
+      echo "  context: the $role quoted under Workflow: lanes: $(line_of "$text" LANES)"
+      ok=1
+    fi
+  done
+  text=$(line_of "$(result_of lane .result)" LANES)
+  if [[ $(plain "$text") != "$lanes_line" ]]; then
+    echo "  context: the session quoted under Workflow: lanes: $text"
+    ok=1
+  fi
+  return "$ok"
+}
+
+# seat_commands answers the runs of point 1 only after git status showed both copies in the worktree as untracked.
+seats_prepared() {
+  local blocks=$lane/reviews/point-2 ok=0
+  if ! answer_of mcp__pipeline__seat_commands '.point == 1' |
+    grep -qF "bash $root/plugins/pipeline/seats/run-seat.sh " || [[ ! -f $lane/reviews/point-1/point1-regular-seat.md ]]
+  then
+    echo "  point 1: seat_commands answered no runs over the copies"
+    ok=1
+  fi
+  [[ ! -e $worktree/pipeline-review ]] || { echo "  point 1: the copies are still in the worktree"; ok=1; }
+  if ! { [[ $point_two_status -eq 0 ]] && grep -qx "Repository: $worktree" "$blocks/point2-regular-seat.md" &&
+    grep -qx 'Focus: none' "$blocks/point2-adversarial-seat.md"; } 2>/dev/null; then
+    echo "  point 2: make-seat-blocks.sh wrote no two blocks"
+    ok=1
+  fi
+  return "$ok"
+}
+
+start_contexts() {
+  local n ref role line write input ok=0
+  for n in 1 2 3 4; do
+    ref=$id/-/other/$n
+    role=$(role_of "$ref")
+    line=$(run_line "$ref")
+    write=$(field "$line" cache_write)
+    input=$(field "$line" in)
+    if [[ $write =~ ^[0-9]+$ && $input =~ ^[0-9]+$ ]]; then
+      echo "start context: ${role:-unknown} $((write + input)) tokens (cache_write $write, in $input)"
+    else
+      echo "  start context: the run $ref has no run line with counts"
+      ok=1
+    fi
+  done
+  return "$ok"
+}
+
+conventions_loaded
+check $? 'the session loaded pipeline with conventions from their folders'
+lane_opened
+check $? 'lane_open answered the 14 stages of a plan lane and recorded the merge base'
+commits_are_signed_records
+check $? 'each commit of the product repository is signed and touches pipeline/ alone after the two register sessions'
+runs_counted
+check $? 'the journal holds a run line per role with four counts and opus, and a resume keeps its agent'
+lane_records
+check $? 'the spec, the briefs of the four templates, the reports of task 1 and the closed item are in place'
+contexts_reported
+check $? 'each role named its skills and quoted the bundled file, and no role holds a disallowed tool'
+seats_prepared
+check $? 'the copies of review point 1 are gone and make-seat-blocks.sh wrote the two blocks of point 2'
+start_contexts
+check $? 'one dispatch per role gave its start context'
+
+finish "$failed"

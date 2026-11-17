@@ -158,17 +158,39 @@ bash scripts/smoke.sh <launcher>
 ```
 
 `<launcher>` is a script that starts the CLI with the owner's credentials and model routing. The script makes a scratch
-code repository with one worktree and an empty product repository in a folder of `mktemp -d`. It starts one headless
-session on opus in the worktree, with the three plugin folders and the prompt `scripts/smoke-prompt.md`, and the
-session calls `mcp__pipeline__project_init`, `mcp__pipeline__register_add`, `mcp__pipeline__lane_open` and
-`mcp__pipeline__status` in turn. The script then checks that each commit of the product repository is signed and
-touches `pipeline/` alone, that no lock folder is left, that the register holds one item and its index, that the lane
-has its `lane.yaml` and that the journal holds a run line of the controller with its four token counts.
+code repository with one worktree on a branch of its own and an empty product repository in a folder of `mktemp -d`.
+It starts one headless session on opus in the worktree, with the three plugin folders and the prompt
+`scripts/smoke-prompt.md`. The session sets up a project that staffs each role on opus under a Fable limit of zero,
+adds a register item and runs one lane of the kind `plan` from its spec to its close. The lane has one task, which adds
+a line to `NOTES.md`. One author writes the spec, the outline and the plan, and the task gets an implementer, a review
+whose brief orders a fix, a fix round that resumes the implementer and a rereview. A reader answers one question, one
+run per role reports what its start context holds, and the lane lands by a fast-forward merge and closes. The session
+starts no seat. The script then runs the `make-seat-blocks.sh` command of review point 2 that the session got, and it
+starts two sessions at the same time that add five register items each.
+
+The script checks these points, one printed line each:
+
+1. The session loaded `pipeline` with `conventions` from their folders.
+2. `mcp__pipeline__lane_open` answered the 14 stages of the kind `plan` and recorded the merge base of the worktree.
+3. Each commit of the product repository is signed and touches `pipeline/` alone, no lock folder is left, and the
+   register holds the 11 items of the three sessions.
+4. The journal holds a run line per role with four counts and an opus model, and a resumed agent keeps its id.
+5. The spec ends with `SPEC COMPLETE`, each of the four brief templates gave a brief, task 1 holds its brief, report
+   and review, and the register item is closed with the lane and the landed commit.
+6. Each role agent named the skills that its definition preloads and holds no tool that its definition disallows. Each
+   role agent but the reader, and the session itself, quoted the section "Workflow: lanes" of the bundled instruction
+   file. The reader held no `CLAUDE.md`, and the script prints what it held of the bundled file.
+7. The copies of review point 1 left the worktree, and `make-seat-blocks.sh` wrote the two blocks of point 2.
+8. The run of each role gave its start context, which the script prints as `cache_write` plus `in`.
+
+`claude plugin validate` passes an agent definition with a key that the engine does not know, and the engine logs a
+warning when it loads the plugin. So each session writes a debug log (`--debug-file`), and the script prints each line
+of the logs that warns about an agent or a skill of the three plugins.
 
 The run needs `git` with a configuration that signs commits, and `jq`. It removes the scratch folder when each check
-passes and keeps it when one fails. It deletes the store file of `pipeline@inline` when the run made that file and each
-of its keys points into the scratch folder, and otherwise names each key that points there. One run costs about 0.37
-USD.
+passes and keeps it when the session of the lane or a check fails. It deletes the store file of `pipeline@inline` when
+the run made that file and each of its keys points into the scratch folder, and otherwise names each key that points
+there. One run is estimated at 10 to 15 USD and 30 to 45 minutes, and no run of the whole lane is measured yet.
 
 ## Start context per role
 
