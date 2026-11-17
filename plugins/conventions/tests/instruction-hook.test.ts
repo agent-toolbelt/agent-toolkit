@@ -1,17 +1,17 @@
 import type { InstructionFile } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
-const READ = '# Rules\n\n<!-- kept for the editor -->\nSay why in a comment.\n'
+const READ = '# Rules\n\n<!-- kept for the editor -->\nSay why in a comment.\n<!-- end of the rules -->\n'
 const BUNDLED = {
   path: expect.stringMatching(/^\/.+\/instructions\/conventions\.md$/),
   kind: 'user',
-  content: '# Rules\n\n\nSay why in a comment.\n',
+  content: '# Rules\n\n\nSay why in a comment.\n\n',
 }
 
 const MANAGED: InstructionFile = { path: '/etc/claude-code/CLAUDE.md', kind: 'managed', content: 'Managed policy.' }
 const USER: InstructionFile = { path: '/home/dev/.claude/CLAUDE.md', kind: 'user', content: 'Global rules.' }
 const PROJECT: InstructionFile = { path: '/work/app/CLAUDE.md', kind: 'project', content: 'Project rules.' }
-// The comment's line is gone here and a blank line in the hook's copy, so the two differ in white space alone.
+// The comments' lines are gone here and blank lines in the hook's copy, so the two differ in white space alone.
 const PROJECT_COPY: InstructionFile = {
   path: '/work/app/CLAUDE.md',
   kind: 'project',
