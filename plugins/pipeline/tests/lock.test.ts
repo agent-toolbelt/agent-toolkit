@@ -10,12 +10,12 @@ const LOCK = '/product/.git/pipeline.lock'
 test('withLock releases the lock when the commit of its work fails', async () => {
   const world = new World(1_000_000)
   world.folder(GIT_DIR)
-  world.script(['git', '-C', '/product', 'status'], {
+  world.script(['git', '-C', '/product', '--literal-pathspecs', 'status'], {
     exitCode: 0,
     stdout: 'A  pipeline/lanes/012-api/lane.yaml\n',
     stderr: '',
   })
-  world.script(['git', '-C', '/product', 'commit'], {
+  world.script(['git', '-C', '/product', '--literal-pathspecs', 'commit'], {
     exitCode: 1,
     stdout: '',
     stderr: 'error: cannot run ssh-keygen\n',
