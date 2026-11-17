@@ -62,6 +62,13 @@ export async function projectIn(ports: Ports, cwd: string): Promise<Project | un
 
 export async function initProject(ports: Ports, call: Call, input: Input): Promise<string> {
   const product = (input['product'] as string).replace(/\/+$/, '')
+  // The map keeps the path for sessions in other directories, and git -C '' takes the directory of the call.
+  if (!product.startsWith('/')) {
+    throw new Refusal(
+      `The product path ${String(input['product'])} is no absolute path below the root.`,
+      'Call project_init again with the absolute path of the product repository.',
+    )
+  }
   const gitDir = await gitDirOf(ports, product)
   if (gitDir === undefined) {
     throw new Refusal(
@@ -86,11 +93,11 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
 
     const gitDirs = [gitDir]
     for (const { name, path } of profile.code) {
-      const codeGitDir = await gitDirOf(ports, path)
+      const codeGitDir = path.startsWith('/') ? await gitDirOf(ports, path) : undefined
       if (codeGitDir === undefined) {
         throw new Refusal(
-          `The path ${path} of the code repository ${name} is in no git repository.`,
-          'Call project_init again with the path of a git repository for each code repository.',
+          `The path ${path} of the code repository ${name} is no absolute path in a git repository.`,
+          'Call project_init again with the absolute path of a git repository for each code repository.',
         )
       }
       gitDirs.push(codeGitDir)

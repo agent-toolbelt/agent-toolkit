@@ -370,6 +370,7 @@ export const TOOLS: ToolDef[] = [
         staffing: { type: 'object', description: 'The staffing block, in the form of kit/project.yaml of the plugin.' },
         first_lane: {
           type: 'integer',
+          minimum: 1,
           description:
             'The number of the first lane. Without it a later call keeps the number in project.yaml, and a first ' +
             'call takes 1.',

@@ -47,6 +47,11 @@ test('checkProfile refuses a class that names the role reviewr and passes one th
   expect(checkProfile(withClass({ reviewer: 'opus' })).staffing.classes).toEqual({ design: { reviewer: 'opus' } })
 })
 
+test('checkProfile refuses the first lane 0 and passes the first lane 1', () => {
+  expect(() => checkProfile({ ...PROFILE, lanes: { first: 0 } })).toThrow(Refusal)
+  expect(checkProfile({ ...PROFILE, lanes: { first: 1 } }).lanes).toEqual({ first: 1 })
+})
+
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const INIT = { ...PROFILE, product: '/product', code: [] }
 const GIT = ['git', '-C', '/product', '--literal-pathspecs']
@@ -73,6 +78,14 @@ test('initProject leaves none of its files behind when its commit fails', async 
     false,
     false,
   ])
+})
+
+test('initProject refuses a relative product path and a relative code path', async () => {
+  const ports = productWorld().ports()
+  const code = [{ name: 'api', path: 'shop-api', branch: 'main', sources: ['src'], chunks: [] }]
+
+  await expect(initProject(ports, CALL, { ...INIT, product: 'product' })).rejects.toBeInstanceOf(Refusal)
+  await expect(initProject(ports, CALL, { ...INIT, code })).rejects.toBeInstanceOf(Refusal)
 })
 
 test("initProject leaves the owner's ignore file as it is and writes the constraints stub that is absent", async () => {

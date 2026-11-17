@@ -116,6 +116,7 @@ export function checkProfile(raw: unknown): Profile {
     if (below !== undefined) throw new Refusal(`The model ${model} of ${key} ${below}.`, FIX)
   }
   if (fable_limit < 0) throw new Refusal(`The fable_limit ${fable_limit} is below zero.`, FIX)
+  if (profile.lanes.first < 1) throw new Refusal(`The first lane ${profile.lanes.first} is below 1.`, FIX)
   return profile
 }
 
