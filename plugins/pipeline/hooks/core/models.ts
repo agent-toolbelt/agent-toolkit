@@ -71,18 +71,30 @@ export function modelFor(profile: Profile, option: Option, need: Need): string {
   )
 }
 
+/**
+ * What keeps the floor of the profile from admitting `model`, as the end of a sentence about the model, or undefined
+ * when the floor admits it.
+ */
+export function floorFault(model: string, profile: Profile): string | undefined {
+  const { floor } = profile.staffing
+  const least = rank(floor, profile)
+  const ranked = rank(model, profile)
+  if (ranked === undefined) return `is of no known family, so the floor ${floor} cannot rank it`
+  if (least === undefined) return `cannot be held to the floor ${floor}, which is of no known family`
+  if (ranked < least) return `ranks below the floor ${floor}`
+  return undefined
+}
+
 export function checkProfile(raw: unknown): Profile {
   const fault = faultIn(raw, PROFILE, '')
   if (fault !== undefined) throw new Refusal(fault, FIX)
 
   const profile = raw as Profile
   const { floor, fable_limit } = profile.staffing
-  const least = rank(floor, profile)
-  if (least === undefined) throw new Refusal(`The floor ${floor} is a model of no known family.`, FIX)
+  if (rank(floor, profile) === undefined) throw new Refusal(`The floor ${floor} is a model of no known family.`, FIX)
   for (const [key, model] of modelsOf(profile)) {
-    const ranked = rank(model, profile)
-    if (ranked === undefined) throw new Refusal(`The model ${model} of ${key} is of no known family.`, FIX)
-    if (ranked < least) throw new Refusal(`The model ${model} of ${key} ranks below the floor ${floor}.`, FIX)
+    const below = floorFault(model, profile)
+    if (below !== undefined) throw new Refusal(`The model ${model} of ${key} ${below}.`, FIX)
   }
   if (fable_limit < 0) throw new Refusal(`The fable_limit ${fable_limit} is below zero.`, FIX)
   return profile

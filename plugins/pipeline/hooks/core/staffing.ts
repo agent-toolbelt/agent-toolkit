@@ -1,6 +1,6 @@
 import { writeAndCommit } from './commit'
 import { journal, type LaneRef, laneOf, lanesOf, numberText, pathOf, readState, writeState } from './lanes'
-import { isFable, modelFor, type Need, rank } from './models'
+import { floorFault, isFable, modelFor, type Need } from './models'
 import { type Option, type Outline, planOf } from './plan'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
@@ -143,20 +143,14 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
 
 /** Refuses an option whose deviation names a model below the floor of the profile or a model of no known family. */
 function checkFloor(profile: Profile, option: Option): void {
-  const { floor } = profile.staffing
-  const least = rank(floor, profile)
   const deviations = [
     ...Object.entries(option.classes ?? {}).map(([name, roles]) => [`classes.${name}`, roles] as const),
     ...Object.entries(option.tasks ?? {}).map(([task, roles]) => [`tasks.${task}`, roles] as const),
   ]
   for (const [at, roles] of deviations) {
     for (const [role, model] of Object.entries(roles)) {
-      if (model === undefined) continue
-      const ranked = rank(model, profile)
-      let fault: string
-      if (ranked === undefined) fault = `is of no known family, so it cannot be held to the floor ${floor}`
-      else if (least !== undefined && ranked < least) fault = `ranks below the floor ${floor}`
-      else continue
+      const fault = model === undefined ? undefined : floorFault(model, profile)
+      if (fault === undefined) continue
       throw new Refusal(
         `The option ${option.name} staffs ${at}.${role} on the model ${model}, which ${fault}.`,
         `Have the author change the model of ${at}.${role} in the option ${option.name} of the outline, then call ` +
