@@ -76,7 +76,8 @@ export async function changeItem(ports: Ports, project: Project, call: Call, inp
   const target = targetOf(input['target'], head.target)
   const commit = textOf(input, 'commit')
   const words = textOf(input, 'words')
-  if (input['state'] === 'closed' && (target.lane === null || commit === undefined)) {
+  // A later call on a closed item may not take its lane away, and only the move into closed names a commit.
+  if ((state === 'closed' && target.lane === null) || (input['state'] === 'closed' && commit === undefined)) {
     throw new Refusal(
       `A close of ${id} needs a lane in its target and the commit that delivered it.`,
       'Call again with target.lane and commit.',

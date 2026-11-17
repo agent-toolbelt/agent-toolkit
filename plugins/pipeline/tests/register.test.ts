@@ -44,6 +44,23 @@ test('setItem refuses closed without both a lane and a commit, and with both lea
   ])
 })
 
+test('setItem refuses to take the lane from a closed item and takes a note that keeps it', async () => {
+  const world = new World(Date.parse('2026-11-17T02:00Z'))
+  world.folder('/product/.git')
+  const ports = world.ports()
+  const item = { kind: 'defect', title: 'Totals round twice', body: 'The invoice differs.', origin: 'controller' }
+  const { id } = await putItem(ports, PROJECT, CALL, item, null)
+  await setItem(ports, PROJECT, CALL, { id, note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' })
+
+  await expect(setItem(ports, PROJECT, CALL, { id, note: 'Moved', target: { lane: null } })).rejects.toBeInstanceOf(
+    Refusal,
+  )
+  await setItem(ports, PROJECT, CALL, { id, note: 'Checked again' })
+
+  const [head] = await loadHeads(ports, PROJECT)
+  expect(head).toMatchObject({ state: 'closed', target: { lane: 12 } })
+})
+
 test("putItem refuses the owner as the origin from a role agent and records the owner's words from the main loop", async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
   const ports = world.ports()
