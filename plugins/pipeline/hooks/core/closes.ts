@@ -56,7 +56,7 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   const earlier = state.checks ?? []
   await writeState(ports, lane, { ...state, checks: [...earlier, check] })
   await journal(ports, lane, { event: 'check', kind, name, result, head })
-  return print({ check, next: await nextStep(ports, lane, state.stage, earlier, check) })
+  return print({ check, next: await stepAfterCheck(ports, lane, state.stage, earlier, check) })
 }
 
 export async function closeTask(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
@@ -182,7 +182,8 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   })
 }
 
-async function nextStep(
+/** The next step after `check`, a run of the lane at `stage` whose earlier checks are `earlier`. */
+export async function stepAfterCheck(
   ports: Ports,
   lane: LaneRef,
   stage: string,

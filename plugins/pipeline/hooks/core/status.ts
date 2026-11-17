@@ -1,3 +1,4 @@
+import { stepAfterCheck } from './closes'
 import { type LaneRef, laneOf, lanesOf, numberText, readLaneItems, readState, takeNew, unseenNotes } from './lanes'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
@@ -51,7 +52,6 @@ export async function statusLine(ports: Ports, call: Call): Promise<string | und
 }
 
 async function laneStatus(ports: Ports, project: Project, call: Call, lane: LaneRef): Promise<string> {
-  const label = `lane ${numberText(lane.number)}`
   const state = await readState(ports, lane)
   const isMainLoop = call.agentId === undefined
   if (isMainLoop) await bind(ports, call, { lane: lane.number })
@@ -74,7 +74,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     items,
     use: useOf(state, project.profile),
     eye: eye.map(ruling => `${ruling.id}: ${ruling.text}`),
-    next: nextStep(state, stages.find(stage => stage.id === state.stage), label),
+    next: await nextStep(ports, lane, state, stages.find(stage => stage.id === state.stage)),
     stages: stageList(stages),
   })
 }
@@ -172,7 +172,8 @@ function useOf(state: State, profile: Profile): Record<string, number> {
   return { fable: state.fable_use ?? 0, limit: profile.staffing.fable_limit, all, controller }
 }
 
-function nextStep(state: State, stage: Stage | undefined, label: string): string {
+async function nextStep(ports: Ports, lane: LaneRef, state: State, stage: Stage | undefined): Promise<string> {
+  const label = `lane ${numberText(lane.number)}`
   if (state.closed !== undefined) return `None, since ${label} closed at ${state.closed.at}.`
   if (state.staffing?.state === 'waiting') {
     return "Show the owner the proposal of staffing_propose, then call staffing_apply with the owner's words."
@@ -184,12 +185,11 @@ function nextStep(state: State, stage: Stage | undefined, label: string): string
       'then dispatch its next run.'
     )
   }
-  const failed = failedCheck(state.checks ?? [])
+  const checks = state.checks ?? []
+  const failed = failedCheck(checks)
+  // A session that takes the lane up again never saw the answer of check_record, so the status gives the same step.
   if (failed !== undefined) {
-    return (
-      `The newest run of the ${failed.kind} ${failed.name} ended as ${failed.result}. Follow the next step that ` +
-      'check_record answered for it, and record the next run with check_record.'
-    )
+    return stepAfterCheck(ports, lane, state.stage, checks.slice(0, checks.indexOf(failed)), failed)
   }
   if (stage === undefined) return `Move ${label} to a stage of its kind with lane_stage.`
   return `Follow the skill ${stage.skill} at the stage ${stage.id}.`
