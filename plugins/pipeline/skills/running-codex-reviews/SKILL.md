@@ -5,10 +5,10 @@ description: Use when the user asks for a codex code review, a codex adversarial
 
 # Running codex reviews
 
-A codex review is one run of the seat runner per seat, `bash /home/administrator/.claude/review-seats/run-seat.sh`.
-The runner starts a headless `claude` CLI through `~/claude.sh` with the seat's template from
-`~/.claude/review-seats/templates/` as the system prompt, and the template pins the model and the effort. A seat never
-runs as an in-session subagent, so the run takes no Agent tool dispatch, no model override, no effort text in the
+A codex review is one run of the seat runner `run-seat.sh` per seat, and `mcp__pipeline__seat_commands` prints the
+call of each run. The runner starts a headless `claude` CLI through `~/claude.sh` with the seat's template from the
+folder `seats/templates/` of the plugin as the system prompt, and the template pins the model and the effort. A seat
+never runs as an in-session subagent, so the run takes no Agent tool dispatch, no model override, no effort text in the
 prompt, no hand-written review prompt, and no `/codex:review` or `/codex:adversarial-review` slash command. Those
 commands run the Codex CLI, a different mechanism, and are not a substitute or a cheaper alternative. Nothing in the
 codex plugin or in `~/.codex/config.toml` affects a seat, so there is nothing there to read before a run.
@@ -86,15 +86,21 @@ Head: uncommitted; the staged, unstaged and untracked changes against HEAD
 Commit log: none
 ```
 
-Write each block to a file. For a branch diff, `make-seat-blocks.sh` writes both blocks, and the README beside the
-runner documents its arguments. For a working tree diff, write the block by hand. Then start each seat:
+Call `mcp__pipeline__seat_commands` with `repo`, the repository, `base`, the base ref, and `head`, the head of the
+range. Add `effort` with the effort of the request, `max` when it names none, `seats` with `regular` or `adversarial`
+when the request runs one seat, and `focus` with the focus text when the request carries one. A request that names an
+effort for each seat takes one call per seat. For a working tree diff, `base` is `HEAD` and `head` is `working-tree`,
+and the tool writes both blocks of a working tree diff itself. For a branch diff, the first command of its answer
+calls `make-seat-blocks.sh`, which writes both blocks, and the README in the folder `seats/` of the plugin documents
+its arguments. Each other command starts one seat:
 
 ```
-bash /home/administrator/.claude/review-seats/run-seat.sh primary <regular|adversarial> <max|xhigh> <block-file> <report-file>
+bash <plugin root>/seats/run-seat.sh primary <regular|adversarial> <max|xhigh> <block-file> <report-file>
 ```
 
-Call it by its absolute path as the bare command, one call per seat, with no leading `cd`, no `; echo` suffix and no
-`&&` chain, so its allow rule matches and the call never reaches the classifier. Run it with `run_in_background`.
+Run each command as printed, by its absolute path as the bare command, one call per command, with no leading `cd`, no
+`; echo` suffix and no `&&` chain, so its allow rule matches and the call never reaches the classifier. Where the
+answer calls `make-seat-blocks.sh`, run that call first and wait for it, then each seat with `run_in_background`.
 
 **Intent stays with you.** The plan, the task list, what the change was meant to do, why an earlier attempt failed,
 and "I tested it by hand" are narrative. None of it goes into either dispatch, the focus line included. The diff
@@ -114,11 +120,13 @@ Fixing a finding is a separate request.
 ## Fallback on a usage limit
 
 A primary run that fails with the gpt-6-astra usage limit ("All credentials for model gpt-6-astra are cooling down",
-`usage_limit_reached`) re-runs at once through the OpenRouter fallback, without asking. The call keeps the block, the
-seat and the effort, with `fallback` in place of `primary`:
+`usage_limit_reached`) re-runs at once through the OpenRouter fallback, without asking. Call
+`mcp__pipeline__seat_commands` again with the same inputs, `seats` set to the failed seat and `route: fallback`, and
+run the commands of its answer as above. The run keeps the block, the seat and the effort, with `fallback` in place of
+`primary`:
 
 ```
-bash /home/administrator/.claude/review-seats/run-seat.sh fallback <regular|adversarial> <max|xhigh> <block-file> <report-file>
+bash <plugin root>/seats/run-seat.sh fallback <regular|adversarial> <max|xhigh> <block-file> <report-file>
 ```
 
 The call rules above apply to it, and its report file must also end with `REVIEW COMPLETE`. This is the same seat on
