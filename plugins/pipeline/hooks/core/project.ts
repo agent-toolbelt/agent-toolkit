@@ -1,0 +1,125 @@
+import { commitPaths, gitDirOf } from './commit'
+import { withLock } from './lock'
+import { checkProfile } from './models'
+import type { Call, Input, Ports } from './ports'
+import { readYaml, stamp, writeText, writeYaml } from './records'
+import { Refusal } from './refusal'
+import type { Profile } from './types'
+import { print } from './yaml'
+
+export type Project = { product: string; root: string; gitDir: string; profile: Profile }
+
+/** The store key of the map from the git common directory of a repository to the root of its product repository. */
+const PROJECTS = 'projects'
+const SESSION = 'session/'
+const SESSION_KEEP_MS = 30 * 86_400_000
+const INIT = 'Set the project up with the skill pipeline:init.'
+
+// Relative to the product repository, as commitPaths takes them.
+const PROFILE = 'pipeline/project.yaml'
+const CONSTRAINTS = 'pipeline/constraints.md'
+const IGNORE = 'pipeline/.gitignore'
+
+const CONSTRAINTS_STUB = `# Constraints
+
+The permanent rules of this project for its implementers and reviewers. A brief that the pipeline cuts names this file.
+`
+
+async function projectsOf(ports: Ports): Promise<Record<string, unknown>> {
+  const projects = await ports.store.get(PROJECTS)
+  const isMap = typeof projects === 'object' && projects !== null && !Array.isArray(projects)
+  return isMap ? (projects as Record<string, unknown>) : {}
+}
+
+async function productOf(ports: Ports, cwd: string): Promise<string> {
+  const gitDir = await gitDirOf(ports, cwd)
+  if (gitDir === undefined) throw new Refusal(`The working directory ${cwd} is in no git repository.`, INIT)
+  const product = (await projectsOf(ports))[gitDir]
+  if (typeof product !== 'string') throw new Refusal(`No project is set up for the repository at ${gitDir}.`, INIT)
+  return product
+}
+
+export async function findProject(ports: Ports, cwd: string): Promise<Project> {
+  const product = await productOf(ports, cwd)
+  const gitDir = await gitDirOf(ports, product)
+  if (gitDir === undefined) {
+    throw new Refusal(`The product path ${product} of the project is in no git repository.`, INIT)
+  }
+  const raw = await readYaml(ports, `${product}/${PROFILE}`)
+  if (raw === undefined) throw new Refusal(`The product repository ${product} has no ${PROFILE}.`, INIT)
+  return { product, root: `${product}/pipeline`, gitDir, profile: checkProfile(raw) }
+}
+
+export async function initProject(ports: Ports, call: Call, input: Input): Promise<string> {
+  const product = (input['product'] as string).replace(/\/+$/, '')
+  const gitDir = await gitDirOf(ports, product)
+  if (gitDir === undefined) {
+    throw new Refusal(
+      `The product path ${product} is in no git repository.`,
+      'Call project_init again with the path of a git repository as product.',
+    )
+  }
+
+  return withLock(ports, gitDir, async () => {
+    const earlier = (await readYaml(ports, `${product}/${PROFILE}`)) as { lanes?: { first?: unknown } } | null
+    const kept = earlier?.lanes?.first
+    const profile = checkProfile({
+      // The input names no project, so the project takes the folder name of its product repository.
+      project: product.slice(product.lastIndexOf('/') + 1),
+      lanes: { first: input['first_lane'] ?? (Number.isInteger(kept) ? kept : 1) },
+      code: input['code'],
+      gates: input['gates'],
+      landing: input['landing'],
+      seats: input['seats'],
+      staffing: input['staffing'],
+    })
+
+    const gitDirs = [gitDir]
+    for (const { name, path } of profile.code) {
+      const codeGitDir = await gitDirOf(ports, path)
+      if (codeGitDir === undefined) {
+        throw new Refusal(
+          `The path ${path} of the code repository ${name} is in no git repository.`,
+          'Call project_init again with the path of a git repository for each code repository.',
+        )
+      }
+      gitDirs.push(codeGitDir)
+    }
+
+    await writeYaml(ports, `${product}/${PROFILE}`, profile)
+    if (!(await ports.files.exists(`${product}/${CONSTRAINTS}`))) {
+      await writeText(ports, `${product}/${CONSTRAINTS}`, CONSTRAINTS_STUB)
+    }
+    await writeText(ports, `${product}/${IGNORE}`, 'scratch/\n')
+    // The constraints file is committed also when this call kept it, since a stub whose commit failed in an earlier
+    // call is still uncommitted.
+    const paths = [PROFILE, CONSTRAINTS, IGNORE]
+    await commitPaths(ports, product, paths, 'Set up the pipeline records')
+
+    const projects = await projectsOf(ports)
+    for (const dir of gitDirs) projects[dir] = product
+    await ports.store.set(PROJECTS, projects)
+    return print({ paths: paths.map(path => `${product}/${path}`) })
+  })
+}
+
+export async function bind(ports: Ports, call: Call, scope: { lane: number } | { prep: string }): Promise<void> {
+  const now = await ports.clock.now()
+  const product = await productOf(ports, call.cwd)
+  await ports.store.set(`${SESSION}${call.sessionId}`, { product, ...scope, at: stamp(now) })
+
+  for (const key of await ports.store.keys()) {
+    if (!key.startsWith(SESSION)) continue
+    const at = Date.parse(String(((await ports.store.get(key)) as { at?: unknown } | null | undefined)?.at))
+    // An entry with no time to read goes too, since the next bind of its session writes it again.
+    if (Number.isNaN(at) || now - at > SESSION_KEEP_MS) await ports.store.delete(key)
+  }
+}
+
+export async function boundOf(ports: Ports, call: Call): Promise<{ lane?: number; prep?: string }> {
+  const entry = (await ports.store.get(`${SESSION}${call.sessionId}`)) as { lane?: unknown; prep?: unknown } | null
+  const bound: { lane?: number; prep?: string } = {}
+  if (typeof entry?.lane === 'number') bound.lane = entry.lane
+  if (typeof entry?.prep === 'string') bound.prep = entry.prep
+  return bound
+}
