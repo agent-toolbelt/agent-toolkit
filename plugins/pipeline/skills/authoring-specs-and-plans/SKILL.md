@@ -30,19 +30,21 @@ The author ends each run with `mcp__pipeline__report_submit`, and its report in 
 decisions and its questions with the assumption of each. Rule what you can with `mcp__pipeline__ruling_add`,
 `by: controller` and the `reason`. Take the rest to the owner with `pipeline:presenting-owner-items`, and record each
 answer with `by: owner` and the owner's `words` as typed. The reason: the module cuts each ruling in force into the
-next brief of the author, so a ruling on record reaches it at its next run. A decision of the spec that ends with
-`FOR THE OWNER'S EYE` goes to the owner before the outline, because the plan builds on it.
+next brief of the author, so a ruling on record reaches it at its next run. A decision that the author marks
+`FOR THE OWNER'S EYE` gets a ruling with `eye: true` and does not stop the lane, because the journal shows the owner
+that ruling and the lane need not wait for it.
 
 ## The spec
 
 The spec binds the plan and each task of the lane, and it stays short. The kit's `spec.md` gives the author the
-sections and the target of 40 KB, because the survey found a median spec of 148 KB and no yield in that size. When the
-report is in, count the spec with `wc -c`. For a spec above the target, record a ruling with
-`mcp__pipeline__ruling_add`: the author shortens the spec to the target, or the spec stays above it with the reason and
-`eye: true`. The author applies a ruling to shorten at its next run, the dispatch of `outline`, which resumes it with a
-brief that carries each ruling in force. The reason: you can rule on a target, the one author goes on, and a stop at
-the owner makes the lane wait. Then call `mcp__pipeline__lane_stage` with `to: outline`, which commits the folder of the
-lane with the spec.
+sections and the target of 40 KB, because earlier specs had a median of 148 KB and gained nothing from that size. When
+the report is in, check that the spec ends with `SPEC COMPLETE` and count it with `wc -c`. For a spec above the
+target, record a ruling with `mcp__pipeline__ruling_add`: the author shortens the spec to the target, or the spec stays
+above it with the reason and `eye: true`. The reason: you can rule on a target, the one author goes on, and a stop at
+the owner makes the lane wait. An unfinished spec and a ruling to shorten reach the author as a line under the first
+line of the prompt of the `outline` dispatch, because the outline job of its brief names the outline block alone.
+Check and count the spec again when that report is in. Only a spec that ends with `SPEC COMPLETE` moves on, because
+the plan builds on it: call `mcp__pipeline__lane_stage` with `to: outline`, which commits the folder of the lane.
 
 ## The outline
 
@@ -59,28 +61,29 @@ the author writes an entry.
 the owner's eye. When the owner chooses another option, record it with `mcp__pipeline__staffing_apply`, the `option`
 and the owner's `words` as typed.
 
-**`waiting`.** The option `recommended` is above the limit. The lane stops until the owner's words reach
-`mcp__pipeline__staffing_apply` with the `option` and the `words` as typed, and `mcp__pipeline__dispatch` refuses each
-run of the lane until then, because the Fable limit is the owner's to spend.
+**`waiting`.** The option `recommended` is above the limit. `mcp__pipeline__dispatch` refuses each run of the lane
+until the owner's `words` as typed reach `mcp__pipeline__staffing_apply` with the `option`, because the Fable limit is
+the owner's to spend.
 
-The module refuses an option that names a model below the floor of the profile or of no known family. Send that refusal
-back to the author with a new dispatch of `outline`, as a line under the first line of the prompt. Once the staffing is
-applied, call `mcp__pipeline__lane_stage` with `to: plan`.
+Send each refusal of the proposal back to the author as a line under the first line of the prompt of a new dispatch
+of `outline`: an option with a model below the floor or of no known family, an outline with no option `recommended`,
+or an outline that does not parse. Once the staffing is applied, call `mcp__pipeline__lane_stage` with `to: plan`.
 
 ## The entries
 
 Dispatch `plan`. Under the first line of the prompt, add one line per task with the model of its implementer under
 the applied staffing, because the author learns it from your message alone and no slot of a brief holds it. The answer
 of `mcp__pipeline__staffing_apply` lists the models of each task. When `mcp__pipeline__staffing_propose` applied
-`recommended`, take them from `staffing` of `project.yaml`: the class of the task under `classes`, or else `roles`.
+`recommended`, take them from `staffing` of `project.yaml`: `purposes.implement`, else the class of the task under
+`classes`, else `roles`.
 
 Each entry follows the applied staffing: `full` for an opus implementer and `contract` for a Fable-type one, which is
-a model that a pattern of `fable_models` matches, because `mcp__pipeline__plan_check` refuses a detail that does not
-fit. Each test in an entry passes the gate of `conventions:writing-tests` with its break named, because the implementer
-writes each test that its entry names. An entry cites symbols and no line numbers and holds no command transcript,
-because the module cuts a brief at the dispatch and a line list is stale by then. The check reads neither the tests nor
-the citations, so you read the entries for them and send a fault back to the author with a dispatch of `plan`, the
-fault under the first line of the prompt.
+the alias `fable` or a model that a pattern of `fable_models` matches, because `mcp__pipeline__plan_check` refuses a
+detail that does not fit. Each test in an entry passes the gate of `conventions:writing-tests` with its break named,
+because the implementer writes each test that its entry names. An entry cites symbols and no line numbers and holds no
+command transcript, because the module cuts a brief at the dispatch and a line list is stale by then. The check reads
+neither the tests nor the citations, so you read the entries for them and send a fault back to the author with a
+dispatch of `plan`, the fault under the first line of the prompt.
 
 ## The plan check
 
@@ -100,7 +103,10 @@ check refuses while no staffing is applied. A waiting proposal stops a hotfix as
 
 ## Stops
 
-- After the report of each part: the spec, the outline and the plan.
-- At the outline, where the table of `mcp__pipeline__staffing_propose` is the final message of your turn, and a
-  waiting proposal stops the lane until the owner's words reach `mcp__pipeline__staffing_apply`.
+After the report of a part you go on in the same turn. The lane stops:
+
+- At the outline, where the table of `mcp__pipeline__staffing_propose` is the final message of your turn.
+- At a waiting proposal, until the owner's words reach `mcp__pipeline__staffing_apply`.
+- At a question that the owner alone can answer, which is the whole final message of a turn, as
+  `pipeline:running-lanes` orders.
 - After the pass of `mcp__pipeline__plan_check`, where the stage list hands the lane to the skill of its next stage.
