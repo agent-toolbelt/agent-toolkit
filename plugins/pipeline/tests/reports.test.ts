@@ -247,3 +247,17 @@ test('closeLane refuses lane 012, which closed already, and names the landed com
   expect(refused).toBeInstanceOf(Refusal)
   expect((refused as Refusal).reason).toContain('9f1c2d3e4b5a')
 })
+
+// A fault after the commit of the close left the run key of a7, and b1 runs in lane 013.
+test('a refused close of lane 012, which closed already, clears its run keys and keeps others', async () => {
+  const world = laneAt(
+    'stage: close-out\ntasks: {}\ndispatches: {}\nclosed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T08:00Z}\n',
+  )
+  await world.store.set('run/a7', { product: '/product', ref: '012/07/implement/1' })
+  await world.store.set('run/b1', { product: '/product', ref: '013/02/implement/1' })
+
+  const close = closeLane(world.ports(), PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' })
+
+  await expect(close).rejects.toThrow(Refusal)
+  expect(await world.store.keys()).toEqual(['run/b1'])
+})

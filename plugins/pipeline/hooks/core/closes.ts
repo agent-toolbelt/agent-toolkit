@@ -113,6 +113,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   if (landed === undefined) throw new Refusal(`A close of ${label} needs the landed commit.`, 'Call again with landed.')
   const state = await readState(ports, lane)
   if (state.closed !== undefined) {
+    await forgetLane(ports, project.product, lane.number)
     throw new Refusal(
       `The ${label} closed already at ${state.closed.at} with the landed commit ${state.closed.landed}.`,
       'Leave the lane as it is, and open a new lane for work that is left.',
@@ -170,7 +171,8 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     }
   })
 
-  // After the commit, so that a close that failed keeps the keys that the reports of its agents need.
+  // After the commit, so that a close that failed keeps the keys that the reports of its agents need. A fault here
+  // leaves keys of a closed lane, which the refusal of a new close of the lane clears.
   await forgetLane(ports, project.product, lane.number)
   const eye = (await loadRulings(ports, rulingsFile(lane))).filter(entry => entry.eye === true)
   return print({
