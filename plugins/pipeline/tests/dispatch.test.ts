@@ -1,11 +1,15 @@
 import { expect, test } from 'claude-code/testing'
 import { fill } from '../hooks/core/brief'
 import { dispatch } from '../hooks/core/dispatch'
+import { laneOf, readState } from '../hooks/core/lanes'
+import { checkPlan } from '../hooks/core/plan'
 import type { Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
 import { addRuling } from '../hooks/core/rulings'
+import { recordSpawn } from '../hooks/core/spawn'
+import { apply, propose } from '../hooks/core/staffing'
 import type { Profile } from '../hooks/core/types'
-import { parse } from '../hooks/core/yaml'
+import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 
 // Each role runs on opus, and the third fix round on a Fable-type model.
@@ -117,4 +121,53 @@ test("an outline resumes the agent of the lane's spec run and starts an author w
 
   expect(await dispatchIn(afterSpec, { purpose: 'outline' })).toMatchObject({ action: 'resume', agent: 'w1' })
   expect(await dispatchIn(unwritten, { purpose: 'outline' })).toMatchObject({ action: 'start' })
+})
+
+const FENCE = '```'
+const CHECKED_PLAN = [
+  `${FENCE}yaml`,
+  'outline:',
+  '  tasks:',
+  '    - {id: 7, title: Stable sort key for the order list, class: design}',
+  '  options:',
+  '    - {name: recommended}',
+  FENCE,
+  '',
+  '### Task 7: Stable sort key for the order list',
+  '',
+  `${FENCE}yaml`,
+  'task: 7',
+  'class: design',
+  'detail: full',
+  'depends: []',
+  'delivers: []',
+  'touches: ["orders::sort_key"]',
+  'checks: ["make test-orders"]',
+  FENCE,
+  '',
+].join('\n')
+
+// A git call on the product repository with a literal pathspec is a step of a commit. Its status answers a change, so
+// an operation that took the path of a commit would also commit.
+test('the staffing, the plan check, a ruling, a dispatch and a spawn of a lane make no commit', async () => {
+  const world = await laneAt('stage: plan\ntasks: {}\n')
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
+  world.put(`${LANE}/plan.md`, CHECKED_PLAN)
+  const steps: string[] = []
+  world.script(['git', '-C', '/product', '--literal-pathspecs'], argv => {
+    steps.push(argv[4] ?? '')
+    return { exitCode: 0, stdout: 'M  pipeline/lanes/012-batch-15-api/ledger/state.yaml\n', stderr: '' }
+  })
+  const ports = world.ports()
+
+  await propose(ports, PROJECT, CALL, { lane: 12 })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await addRuling(ports, PROJECT, CALL, { lane: 12, by: 'controller', task: 7, text: 'Sort by date', reason: 'r' })
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
+  await recordSpawn(ports, CALL, '012/07/implement/1', 'a1', 'opus')
+
+  expect(steps).toEqual([])
+  const state = await readState(ports, await laneOf(ports, PROJECT, 12))
+  expect(state.dispatches['012/07/implement/1']?.state).toBe('started')
 })
