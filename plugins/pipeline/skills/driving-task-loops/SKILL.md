@@ -1,0 +1,86 @@
+---
+name: driving-task-loops
+description: Use when a lane of the plugin `pipeline` reaches the stage `tasks` or `minor-pass`, once `mcp__pipeline__plan_check` passed for its plan.
+---
+
+# Driving task loops
+
+At `tasks` you take each task of the lane through its implementer, its review and its close. At `minor-pass` one
+implementer applies the open lane items. The kit's briefs and rubrics tell the agents what to do, so this skill holds
+what you do around them. The cadence and your rules are in `pipeline:running-lanes`.
+
+## The loop of a task
+
+Take the tasks in the order of the task table of `mcp__pipeline__plan_check`. For each task:
+
+1. Call `mcp__pipeline__dispatch` with `lane`, `purpose: implement` and `task`. Pass the prompt of the answer to the
+   Agent tool with the agent type of the answer and no model, because the module took the model from the applied
+   staffing.
+2. Read the implementer's report in the folder of the task. With `done` or `done-with-concerns` go on, and for `blocked`
+   and `needs-ruling` follow the section on stopped tasks.
+3. Call `mcp__pipeline__dispatch` with `purpose: review` and the task, and pass its prompt the same way.
+4. With `approved`, call `mcp__pipeline__task_close` with `outcome: complete`. With `needs-fixes`, start a fix round.
+
+`mcp__pipeline__task_close` answers the next task, the lowest open one whose dependencies are complete, and the inbox
+notes that the lane had not seen. It refuses a close as `complete` with no done report of the implementer, with no
+approving newest review or with a commit of the task that the worktree lacks below its HEAD. A ruling for the task
+stands in for the approving review, and a close as `dropped` needs one. The journal marks a close by a ruling for the
+owner's eye.
+
+**One writer.** One implementer works in the worktree at a time, and reviewers and readers can run beside it, because a
+commit swept another agent's change on 2026-10-21. So dispatch no second run of the purpose `fix`, `implement`,
+`minor-pass` or `wave` while one runs.
+
+**No pre-check.** The implementer checks its brief against the tree before its first edit, and no run of its own checks
+the brief before the implementer starts, because 207 of 207 pre-checks found mismatches at 11% of the cached input.
+
+## Fix rounds
+
+**Critical and important findings alone.** A fix round starts for a critical or an important finding alone, and
+`mcp__pipeline__report_submit` refuses `needs-fixes` without one. A minor finding becomes a lane item when the review
+comes in and waits for the minor pass, because 23 of 30 approved tasks of one lane still got a fix round for minor
+points.
+
+A round is a `mcp__pipeline__dispatch` with `purpose: fix` and the task, then the scoped review: a dispatch with
+`purpose: rereview` and the task, which judges each finding of the newest review and the commits of the round. After it,
+close the task or start the next round, as after the review.
+
+**The ladder.** The module orders the rounds, and you follow its answer:
+
+1. Rounds 1 and 2 answer `action: resume` and the implementer's agent. Send the prompt to that agent with the
+   SendMessage tool, because it holds the task in its context.
+2. Round 3 answers `action: start` on `staffing.escalation` of the profile. Pass the prompt to the Agent tool, so a new
+   agent on that model reads the task after two rounds of one agent left it open.
+3. A fourth round is refused until a ruling for the task is on record after round 3. Record it with
+   `mcp__pipeline__ruling_add` and `task`. After the ruling the task closes with it through `mcp__pipeline__task_close`,
+   or it gets one more round, and each later round needs a ruling after the one before.
+
+When an agent cannot be resumed, make the same call with `fresh: true`. It starts a new agent on the same model and
+takes the round again while the dispatch of that round has not started.
+
+## Stopped tasks
+
+**`needs-ruling`.** The implementer found a point that changes the contract of its brief. Rule on it with
+`mcp__pipeline__ruling_add`, `task`, `by: controller` and the `reason`, or take it to the owner and record `by: owner`
+with the owner's `words` as typed. Then dispatch the run of the task again. The new dispatch cuts the brief again with
+the ruling in it, because the module cuts each ruling in force into the brief. A question that only the owner can answer
+is the whole final message of your turn.
+
+**A refused command.** An implementer hands it in as `blocked` with the command in the text. A review or a rereview of a
+task has no such status, so it names the command in `questions`. Run the command yourself, or hand it to the owner in
+the first line of your next message, and go on with the next task that does not depend on the waiting one. Once the
+command ran, rule on the task and dispatch its next run, as `mcp__pipeline__status` names it.
+
+## The minor pass
+
+After the last task closed and the lane moved to `minor-pass`, call `mcp__pipeline__dispatch` with `lane` and
+`purpose: minor-pass`, which cuts the open lane items into the brief, and start the implementer. One run takes the minor
+points of each task, because they need no fix round of their own. Its report names each item by its id as fixed or
+declined. Record each one with `mcp__pipeline__item_set`, `lane`, `id` and `state: fixed`, or with `state: declined`
+and the reason as `note`. `mcp__pipeline__lane_close` files each item that is still open as a residual of the register.
+
+## Stops
+
+- `tasks` ends when each task is complete or dropped, and `minor-pass` ends when `mcp__pipeline__item_set` recorded each
+  item of the report. Then call `mcp__pipeline__lane_stage` with the next stage.
+- A question that only the owner can answer stops the lane as the whole final message of a turn.
