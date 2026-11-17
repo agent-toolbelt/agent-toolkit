@@ -33,6 +33,12 @@ for plugin in conventions pipeline; do
   if [[ -d $dir/.claude-plugin/types ]]; then
     against=.claude-plugin/types/
     config=$dir
+  elif [[ -n $type_file && $dir$type_file == *[\"\\]* ]]; then
+    # The paths go into the scratch config as JSON strings, which a quote ends, and tsc reads a backslash in an include
+    # as a separator.
+    echo "$plugin: failed, a quote or a backslash in $dir or $type_file"
+    failed=1
+    continue
   elif [[ -n $type_file ]]; then
     against=$type_file
     scratch=$(mktemp -d)
