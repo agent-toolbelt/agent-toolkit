@@ -50,7 +50,10 @@ test('checkProfile refuses a class that names the role reviewr and passes one th
 })
 
 test('checkProfile refuses the purpose final-reveiw and passes final-review', () => {
-  const withPurposes = (purposes: Record<string, string>) => ({ ...PROFILE, staffing: { ...PROFILE.staffing, purposes } })
+  const withPurposes = (purposes: Record<string, string>) => ({
+    ...PROFILE,
+    staffing: { ...PROFILE.staffing, purposes },
+  })
 
   expect(() => checkProfile(withPurposes({ 'final-reveiw': 'opus' }))).toThrow(Refusal)
   const purposes = { 'final-review': 'opus' }
