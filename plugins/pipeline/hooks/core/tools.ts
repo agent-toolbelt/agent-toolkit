@@ -30,9 +30,8 @@ function inProject(operation: Operation): ToolDef['run'] {
 }
 
 /**
- * The lane that a call comes from: for a role agent the lane of its newest dispatch, and for the main loop the lane
- * that the session is bound to. The binding is the main loop's, which can look at another lane than the one that a role
- * agent works in, so a role agent's lane comes from its dispatch alone, and a run of a prep has none.
+ * The binding is the main loop's, which can look at another lane than the one that a role agent works in, so a role
+ * agent's lane comes from its dispatch alone, and a run of a prep has none.
  */
 async function laneOfCall(ports: Ports, call: Call): Promise<number | null> {
   if (call.agentId !== undefined) {
