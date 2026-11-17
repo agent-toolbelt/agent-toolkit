@@ -221,7 +221,9 @@ export const TOOLS: ToolDef[] = [
         code: { type: 'string', description: 'The name of a code repository in project.yaml.' },
         worktree: {
           type: 'string',
-          description: 'The absolute path of the worktree of that code repository that the lane works in.',
+          description:
+            'The absolute path of the worktree of that code repository that the lane works in. It is the top of its ' +
+            'checkout, and the call refuses a folder below it.',
         },
         base: {
           type: 'string',
@@ -293,7 +295,9 @@ export const TOOLS: ToolDef[] = [
       properties: {
         name: {
           type: 'string',
-          description: 'Lowercase letters, digits and hyphens. The folder of the prep takes it.',
+          description:
+            'Lowercase letters, digits and hyphens, with a letter or a hyphen in it, since a reference reads digits ' +
+            'alone as a lane number and the call refuses them. The folder of the prep takes it.',
         },
         state: { type: 'string', enum: [...PREP_STATES] },
         scope: {
@@ -329,7 +333,8 @@ export const TOOLS: ToolDef[] = [
     name: 'project_init',
     description:
       'Sets up the records of a project under pipeline/ of its product repository: project.yaml from the input, a ' +
-      'stub of constraints.md when it is absent, the ignore rule for scratch/ and the register index. Commits them, ' +
+      'stub of constraints.md, a .gitignore with the rule for scratch/ and the register index. It leaves ' +
+      'constraints.md or the .gitignore that exists as it is, since the owner edits them. Commits what it wrote, ' +
       'maps the product repository and each code repository to the project, and answers the paths. The skill ' +
       'pipeline:init calls it.',
     inputSchema: {
