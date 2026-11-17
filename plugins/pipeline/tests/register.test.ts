@@ -123,3 +123,39 @@ test('addItem whose commit fails puts the register back, so the next call takes 
   isSigning = true
   expect(await addItem(ports, PROJECT, CALL, item, null)).toBe('id: R-0001\n')
 })
+
+const GIT = ['git', '-C', '/product', '--literal-pathspecs']
+const LOCKED = {
+  exitCode: 128,
+  stdout: '',
+  stderr: "fatal: Unable to create '/product/.git/index.lock': File exists.\n",
+}
+const IDEA = { kind: 'idea', title: 'Cache the price table', body: 'Each request reads it again.', origin: 'agent' }
+
+function changedRegister(): World {
+  const world = new World(Date.parse('2026-11-17T02:00Z'))
+  world.folder('/product/.git')
+  world.script([...GIT, 'status'], { exitCode: 0, stdout: 'A  pipeline/register/items/R-0001.md\n', stderr: '' })
+  return world
+}
+
+test('addItem puts the files back when a held index.lock fails git add and git reset', async () => {
+  const world = changedRegister()
+  world.script([...GIT, 'add'], LOCKED)
+  world.script([...GIT, 'reset'], LOCKED)
+  const ports = world.ports()
+
+  await expect(addItem(ports, PROJECT, CALL, IDEA, null)).rejects.toThrow('pipeline/register/INDEX.md')
+
+  expect(await loadHeads(ports, PROJECT)).toEqual([])
+})
+
+test('addItem keeps the item of a commit that landed when git rev-parse fails after it', async () => {
+  const world = changedRegister()
+  world.script([...GIT, 'rev-parse'], { exitCode: 128, stdout: '', stderr: 'fatal: bad object HEAD\n' })
+  const ports = world.ports()
+
+  await expect(addItem(ports, PROJECT, CALL, IDEA, null)).resolves.toBe('id: R-0001\n')
+
+  expect((await loadHeads(ports, PROJECT)).map(head => head.id)).toEqual(['R-0001'])
+})

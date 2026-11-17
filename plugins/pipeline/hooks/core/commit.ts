@@ -28,12 +28,18 @@ export async function commitPaths(
   paths: readonly string[],
   subject: string,
 ): Promise<string | undefined> {
-  // With no path, `git commit --` would commit the whole index.
-  if (paths.length === 0) return undefined
-  await git(ports, repo, ['add', '--', ...paths])
-  if ((await git(ports, repo, ['status', '--porcelain', '--', ...paths])).trim() === '') return undefined
-  await git(ports, repo, ['commit', '-m', subject, '--', ...paths])
+  if (!(await commitSteps(ports, repo, paths, subject))) return undefined
   return (await git(ports, repo, ['rev-parse', 'HEAD'])).trim()
+}
+
+/** Stages and commits the changes under `paths`, and answers false when they hold no change. */
+async function commitSteps(ports: Ports, repo: string, paths: readonly string[], subject: string): Promise<boolean> {
+  // With no path, `git commit --` would commit the whole index.
+  if (paths.length === 0) return false
+  await git(ports, repo, ['add', '--', ...paths])
+  if ((await git(ports, repo, ['status', '--porcelain', '--', ...paths])).trim() === '') return false
+  await git(ports, repo, ['commit', '-m', subject, '--', ...paths])
+  return true
 }
 
 /**
@@ -53,15 +59,13 @@ export async function writeAndCommit<T>(
     try {
       const written = await work(recording(ports, earlier))
       staged = written.paths
-      await commitPaths(ports, repo, written.paths, written.subject)
+      // No step follows the commit in this block, since a step that failed after it would take back records that the
+      // commit holds.
+      await commitSteps(ports, repo, written.paths, written.subject)
       return written.answer
     } catch (failure) {
-      try {
-        await putBack(ports, repo, staged, earlier)
-      } catch (error) {
-        const files = [...earlier.keys()].join(', ')
-        throw new Error(`${messageOf(failure)} The records were not put back (${messageOf(error)}): ${files}`)
-      }
+      const faults = await putBack(ports, repo, staged, earlier)
+      if (faults.length > 0) throw new Error([messageOf(failure), ...faults].join(' '))
       throw failure
     }
   })
@@ -95,21 +99,37 @@ function recording(ports: Ports, earlier: Map<string, string | undefined>): Port
   }
 }
 
+/**
+ * Answers what could not be put back, one sentence each. The files go back first and whatever the reset does, because
+ * an index.lock that someone holds fails the reset as it failed the commit.
+ */
 async function putBack(
   ports: Ports,
   repo: string,
   staged: readonly string[],
   earlier: ReadonlyMap<string, string | undefined>,
-): Promise<void> {
-  if (staged.length > 0) await git(ports, repo, ['reset', '-q', '--', ...staged])
+): Promise<string[]> {
+  const faults: string[] = []
   for (const [path, text] of earlier) {
-    if (text !== undefined) {
-      await writeText(ports, path, text)
-      continue
+    try {
+      if (text !== undefined) await writeText(ports, path, text)
+      else await remove(ports, path)
+    } catch (error) {
+      faults.push(`The file ${path} was not put back (${messageOf(error)}).`)
     }
-    const removed = await ports.host.run(['rm', '-f', path])
-    if (removed.exitCode !== 0) throw new Error(`rm ${path} failed: ${removed.stderr.trim()}`)
   }
+  if (staged.length > 0) {
+    await git(ports, repo, ['reset', '-q', '--', ...staged]).catch((error: unknown) => {
+      const paths = staged.join(', ')
+      faults.push(`The reset failed (${messageOf(error)}), so the index of ${repo} can still stage ${paths}.`)
+    })
+  }
+  return faults
+}
+
+async function remove(ports: Ports, path: string): Promise<void> {
+  const removed = await ports.host.run(['rm', '-f', path])
+  if (removed.exitCode !== 0) throw new Error(`rm ${path} failed: ${removed.stderr.trim()}`)
 }
 
 function messageOf(error: unknown): string {
