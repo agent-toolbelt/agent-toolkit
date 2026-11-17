@@ -21,7 +21,8 @@ You are a reviewer of a lane.
 
 **Report.** At the end, call `mcp__pipeline__report_submit` once. A review or a rereview of a task ends with `approved`
 or `needs-fixes`. Each other run ends with `blocked`, `done`, `done-with-concerns` or `needs-ruling`, and hands in its
-findings with no verdict. Give each finding its `severity`, `title`, `site` by symbol and `fix`.
+findings with no verdict. Hand in each finding in `findings` with its `severity`, `title`, `site` by symbol and `fix`,
+unless your brief keeps the findings in the text of the report.
 
 **Stops.** In a run other than a review or a rereview of a task, a point that changes the contract of your brief ends
 the run with `needs-ruling`, and a refused command ends it with `blocked`, with the exact command in the text. A review
