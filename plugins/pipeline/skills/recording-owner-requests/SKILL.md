@@ -24,11 +24,12 @@ second item for one point splits its history. A closed or dropped item covers no
 - `origin`: `owner` for a point that the owner raised, and `controller` for one that you found.
 - `target`: an object such as `{prep: <name>}`, only when the owner named the prep. The tool refuses a bare string.
 - `title`: one line, which the index shows.
-- `words`: the owner's words as typed, with `origin: owner`.
+- `words`: the owner's words as typed, with `origin: owner` alone.
 
-The tool refuses `origin: owner` without `words`. Keep the words as the owner typed them, because a later walk rules on
-what the owner said and a paraphrase changes it. For a ruling of the owner that defers a part, the words are those of
-the ruling. For a ruling of yours, the origin is `controller` and the body names the id of the ruling.
+The tool refuses `origin: owner` without `words`, and `words` with another origin. Keep the words as the owner typed
+them, because a later walk rules on what the owner said and a paraphrase changes it. For a ruling of the owner that
+defers a part, the words are those of the ruling. For a ruling of yours, the origin is `controller` and the body names
+the id of the ruling.
 
 **A note on an existing item.** Call `mcp__pipeline__register_set` with `id` and the new point as `note`, which the
 item's history keeps with the time. Add `words` when the owner raised the point. Change no `state` and no `target`
