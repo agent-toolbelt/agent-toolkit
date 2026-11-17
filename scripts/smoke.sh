@@ -173,8 +173,8 @@ clean_store() {
   done
 }
 
-# claude plugin validate passes an agent definition with a key that the engine does not know, so a warning of the
-# engine at load time is the one place where such a key would show.
+# claude plugin validate passes an agent definition with a key that the engine does not know, so the debug log is where
+# a warning of the engine about such a key would show.
 show_warnings() {
   local file lines line
   for file in "$scratch"/*.debug; do
