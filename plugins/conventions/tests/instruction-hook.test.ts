@@ -45,7 +45,7 @@ test('an empty list gets the bundled file as its one entry', async ($, on) => {
   expect(received).toEqual([[BUNDLED]])
 })
 
-test('a list behind a claudeMd block that a hook above rewrote stays undefined', async ($, on) => {
+test('a claudeMd block that a hook above rewrote still reaches the hooks beneath', async ($, on) => {
   const received: (readonly InstructionFile[] | undefined)[] = []
   on('fs.read', () => ({ value: READ }))
   on('prompt.context', (_, e) => {
