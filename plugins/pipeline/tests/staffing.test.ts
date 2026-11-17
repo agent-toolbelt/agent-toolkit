@@ -34,7 +34,6 @@ function projectWith(limit: number, reviewer: number): Project {
 /** Lane 014 with the state `state` and a plan of task 7 of the class design, whose outline offers `options`. */
 function worldWithPlan(options = [RECOMMENDED], state = 'stage: outline\ntasks: {}\n'): World {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
   world.put(`${LANES}/014-batch-15-api/lane.yaml`, 'lane: 14\nkind: plan\ncode: api\n')
   world.put(`${LANES}/014-batch-15-api/ledger/state.yaml`, state)
   world.put(

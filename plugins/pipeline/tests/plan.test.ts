@@ -20,7 +20,6 @@ const taskAt = (state: string): string => `{7: {state: ${state}, class: design, 
 /** Lane 012 under the applied option recommended, with R-0001 closed, R-0002 open and a plan of task 7. */
 function worldWith({ detail, delivers, rowClass = 'design', blockClass = 'design', tasks = '{}' }: Fixture): World {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
   world.put(`${LANE}/lane.yaml`, 'lane: 12\nkind: plan\n')
   world.put(
     `${LANE}/ledger/state.yaml`,
