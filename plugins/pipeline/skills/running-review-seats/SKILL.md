@@ -1,30 +1,42 @@
 ---
 name: running-review-seats
-description: Use when the superpowers plan-and-execute workflow reaches a review point, either after a plan is authored and amended but before task 1 dispatches, or after all of a plan's tasks are complete.
+description: Use when a lane of the plugin `pipeline` reaches a review point, the stage `review-point-1` over its spec and plan before the first task is dispatched or the stage `branch-review` over its whole change after its last task.
 ---
 
 # Running review seats
 
-Two review seats accompany every implementation plan, at two points: after the plan is authored and amended (over the
-plan document's commits, before task 1 dispatches), and after all of the plan's tasks are complete (over the plan's
-full change range; never per task). At both points run BOTH seats over the same range and wait for both verdicts
-before the workflow continues.
+A lane of the kind `plan` gets two review points, and `pipeline:running-lanes` holds their cadence. Review point 1, at
+`review-point-1`, reads the lane's spec and plan before the first task is dispatched. Review point 2, at
+`branch-review`, reads the lane's whole change from its base to the final head, and never runs per task. At both points
+run both seats over the same range and wait for both verdicts before the lane moves on.
 
-**REQUIRED SUB-SKILL:** Use `running-codex-reviews` to run the seats. It names the runner, the template for each seat
-and effort, the inputs a run carries, and how a report is recognised and relayed. A review point is one request
-to that skill: both seats, the range above as a branch diff against the commit the plan started at, and the effort the
-user named for the plan's reviews, max when none was named.
+**REQUIRED SUB-SKILL:** Use `pipeline:running-codex-reviews` to run the seats. It names the runner, the template for
+each seat and effort, the inputs a run carries, and how a report is recognised and relayed. A review point is one
+request to that skill: both seats, with the commands from `mcp__pipeline__seat_commands` with `lane` and `point` (`1`
+or `2`) in place of `repo`, `base` and `head`. The effort the owner named for the lane's reviews goes into `effort`,
+and without it the tool takes the effort from `seats` of the profile. The reports land as `regular.md` and
+`adversarial.md` in `reviews/point-1/` or `reviews/point-2/` of the lane.
+
+**Point 1 reads copies.** With `point: 1` the tool copies `spec.md` and `plan.md` of the lane into `pipeline-review/`
+of its worktree, and the seats read them there as untracked files. Each call of `mcp__pipeline__lane_stage` deletes the
+copies, so no stage move runs while a seat of point 1 reads them.
 
 **The adversarial focus is the range's primary target and the failure classes to attack.** Name the file or function
-the range centres on and the ways a change of that kind fails, in one line, derived from the diff. Nothing from the
-plan, the task list, or the fix history goes into it; the codex review skill keeps that narrative out of the dispatch,
-and the focus line is not an exception.
+the range centres on and the ways a change of that kind fails, in one line, derived from the diff, and pass it as
+`focus`. Nothing from the plan, the task list, or the fix history goes into it. The codex review skill keeps that
+narrative out of the dispatch, and the focus line is not an exception.
 
-**A failed seat does not stop the line by itself.** A review that reports exceeded usage limits, a malfunction, a
-crash, no verdict, or a truncated report is recorded where the work is tracked (the ledger), stated in the first line
-of the next message to the user, and the pipeline continues; re-run the seat when it is available and fold its verdict
-when it lands. Never let the failure pass silently. A project instruction can make this halt hard; where one exists,
-it wins.
+**A failed seat does not stop the line by itself.** A seat that reports exceeded usage limits, a malfunction, a crash,
+no verdict, or a truncated report goes to `mcp__pipeline__check_record` with `lane`, `kind: seat`, its `name`
+(`adversarial` or `regular`) and `result: failed-run`, and into the first line of your next message to the owner.
+Never let the failure pass silently. Follow the answer of the tool: after the first failed run the seat runs once
+through the route `fallback`, at once and without asking, and after a second failed run it runs again when a route is
+available. The new run takes the place of the failed one and is no third pass. A project instruction can make this
+halt hard, and where one exists, it wins.
 
-**A usage-limit failure re-runs at once through the OpenRouter fallback** (`running-codex-reviews`, "Fallback on a
-usage limit"), both seats, without asking; the fold waits for the fallback's reports as it would for the seats'.
+**The fallback run** (`pipeline:running-codex-reviews`, "Fallback on a usage limit") takes its commands from
+`mcp__pipeline__seat_commands` with the same `lane` and `point`, `seats` set to the failed seat and `route: fallback`.
+The fold waits for its report as it would for the first run's.
+
+**The fold.** When both reports are in, `pipeline:folding-review-findings` folds them into `fold.md` in
+`reviews/point-1/` for point 1, or in `reviews/point-2/` together with the whole-branch review for point 2.
