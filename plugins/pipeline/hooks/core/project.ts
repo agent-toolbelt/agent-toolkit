@@ -4,6 +4,7 @@ import { checkProfile } from './models'
 import type { Call, Input, Ports } from './ports'
 import { readYaml, stamp, writeText, writeYaml } from './records'
 import { Refusal } from './refusal'
+import { writeIndex } from './registry'
 import type { Profile } from './types'
 import { print } from './yaml'
 
@@ -91,9 +92,11 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
       await writeText(ports, `${product}/${CONSTRAINTS}`, CONSTRAINTS_STUB)
     }
     await writeText(ports, `${product}/${IGNORE}`, 'scratch/\n')
+    // From the items on disk, so a later call keeps the open items of a register that holds some.
+    const index = await writeIndex(ports, { product, root: `${product}/pipeline`, gitDir, profile })
     // The constraints file is committed also when this call kept it, since a stub whose commit failed in an earlier
     // call is still uncommitted.
-    const paths = [PROFILE, CONSTRAINTS, IGNORE]
+    const paths = [PROFILE, CONSTRAINTS, IGNORE, index]
     await commitPaths(ports, product, paths, 'Set up the pipeline records')
 
     const projects = await projectsOf(ports)

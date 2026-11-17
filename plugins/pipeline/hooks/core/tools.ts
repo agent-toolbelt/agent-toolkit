@@ -32,8 +32,9 @@ export const TOOLS: ToolDef[] = [
     name: 'project_init',
     description:
       'Sets up the records of a project under pipeline/ of its product repository: project.yaml from the input, a ' +
-      'stub of constraints.md when it is absent and the ignore rule for scratch/. Commits them, maps the product ' +
-      'repository and each code repository to the project, and answers the paths. The skill pipeline:init calls it.',
+      'stub of constraints.md when it is absent, the ignore rule for scratch/ and the register index. Commits them, ' +
+      'maps the product repository and each code repository to the project, and answers the paths. The skill ' +
+      'pipeline:init calls it.',
     inputSchema: {
       type: 'object',
       properties: {
