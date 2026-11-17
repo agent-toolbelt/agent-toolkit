@@ -222,3 +222,16 @@ test('closeLane closes the assigned item that task 7 delivers, and leaves the dr
   expect(splitHead(await world.files.read(`${ITEMS}/R-0001.md`)).head).toMatchObject({ state: 'closed' })
   expect(answer).toMatchObject({ not_closed: { 'R-0002': 'dropped' } })
 })
+
+test('closeLane refuses lane 012, which closed already, and names the landed commit on record', async () => {
+  const world = laneAt(
+    'stage: close-out\ntasks: {}\ndispatches: {}\nclosed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T08:00Z}\n',
+  )
+
+  const refused = await closeLane(world.ports(), PROJECT, CALL, { lane: 12, landed: '0a1b2c3d4e5f' }).catch(
+    (error: unknown) => error,
+  )
+
+  expect(refused).toBeInstanceOf(Refusal)
+  expect((refused as Refusal).reason).toContain('9f1c2d3e4b5a')
+})

@@ -110,6 +110,12 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   const landed = textOf(input, 'landed')
   if (landed === undefined) throw new Refusal(`A close of ${label} needs the landed commit.`, 'Call again with landed.')
   const state = await readState(ports, lane)
+  if (state.closed !== undefined) {
+    throw new Refusal(
+      `The ${label} closed already at ${state.closed.at} with the landed commit ${state.closed.landed}.`,
+      'Leave the lane as it is, and open a new lane for work that is left.',
+    )
+  }
   const ids = Object.keys(state.tasks)
     .map(Number)
     .sort((a, b) => a - b)

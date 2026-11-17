@@ -172,9 +172,9 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'lane_close',
     description:
-      'Closes a lane whose tasks are each complete or dropped, at the commit that landed it. A lane with a complete ' +
-      'task needs a pass of the gate full at that commit in its checks, or a ruling of the owner with words, and a ' +
-      "close by such a ruling gets a journal line marked for the owner's eye. " +
+      'Closes a lane whose tasks are each complete or dropped, at the commit that landed it, and refuses a lane that ' +
+      'closed already. A lane with a complete task needs a pass of the gate full at that commit in its checks, or a ' +
+      "ruling of the owner with words, and a close by such a ruling gets a journal line marked for the owner's eye. " +
       'Closes each register id in delivers of a complete task that the register holds as open or assigned with the ' +
       'lane and the commit, and leaves an id in another state as it is. Files each open lane item as a register ' +
       'item of the kind residual, records the close in the state with a journal line, and commits the lane with the ' +
