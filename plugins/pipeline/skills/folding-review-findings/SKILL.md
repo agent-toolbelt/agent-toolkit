@@ -1,0 +1,75 @@
+---
+name: folding-review-findings
+description: Use when review point 1, the seats of review point 2 with the whole-branch review, or the test-gate scan of a lane of the plugin `pipeline` came back with findings.
+---
+
+# Folding review findings
+
+A fold gives each finding of a review its disposition before anything in the tree or the documents changes. Three
+reviews of a lane end in a fold: review point 1 over the spec and the plan, the seats of review point 2 together with
+the whole-branch review at the stage `fold`, and the test-gate scan. The cadence and your rules are in
+`pipeline:running-lanes`.
+
+## The fold file
+
+Write `fold.md` in the folder of the review: `reviews/point-1/` for point 1, `reviews/point-2/` for the seats of point 2
+and the whole-branch review in `reviews/final/`, and `reviews/test-gate/` for the scan. It holds one row per finding
+with its number, its source, its title and one of these dispositions:
+
+- `decline`, with the reason.
+- `fix`.
+- `hold`, as a register item through `mcp__pipeline__register_add` with its id in the row, or as an item for the owner's
+  walk under `pipeline:presenting-owner-items`.
+
+**Check before you believe.** Read each finding against the tree or the document before you give it a disposition,
+because a seat does not know the intent and can read a designed behavior as a defect. A finding that the tree, the spec
+or a ruling contradicts gets `decline` with that evidence as the reason.
+
+**Relay as delivered.** When you relay a seat's report to the owner, relay it as the seat delivered it, so the owner
+reads the findings in the seat's own words. A fix is a separate step, which the rows `fix` of the fold carry.
+
+## Review point 1
+
+The author applies the rows `fix` to the spec and the plan. Call `mcp__pipeline__dispatch` with `lane` and
+`purpose: fold`, which answers `action: resume` with the lane's author, and send the prompt to that agent with the
+SendMessage tool. Under the first line of the prompt, add one line that names `reviews/point-1/fold.md`, because the
+author's brief takes the fold file from your message. When the author cannot be resumed, make the same call with
+`fresh: true` and pass its prompt to the Agent tool.
+
+The amended plan gets no second pass, because point 2 catches what the fold missed. When a row changed a task block or
+added a task, call `mcp__pipeline__plan_check` again, because a pass adds only the tasks that it read to the state of
+the lane. Then call `mcp__pipeline__lane_stage` with `to: tasks`, which also deletes the copies that the seats read.
+
+## The stage `fold`
+
+Fold the reports of both seats and of the whole-branch review into the one `fold.md`, then run the rows `fix`:
+
+1. **One fix wave.** Call `mcp__pipeline__dispatch` with `lane` and `purpose: wave`, and pass the prompt to the Agent
+   tool. Add one line under its first line that names the `fold.md`, because no slot of a brief holds that file and the
+   spawn hook reads the first line of a prompt alone.
+2. **One scoped review.** Call `mcp__pipeline__dispatch` with `purpose: other`, `role: reviewer` and `brief`, the
+   absolute path of a brief file that you write under `scratch/briefs/` of the lane. The brief names the rows `fix`, the
+   range of the wave's commits in the worktree, the spec as the contract and the statuses that a run of `other` takes.
+   The reviewer judges each row as fixed or still open and the wave's commits for a new break. A dispatch of `rereview`
+   needs a task, and `final-review` reads the whole range of the lane, so `other` carries this review. Its report lands
+   in `reviews/` of the lane.
+3. **The full gate again.** Run `gates.full` and record it with `mcp__pipeline__check_record`, as the stage `final-gate`
+   of `pipeline:running-lanes` orders, because the wave changed the tree after the last pass.
+
+A finding that the scoped review leaves open gets one more round of the three steps, and after that a ruling through
+`mcp__pipeline__ruling_add`, because 3 of 12 lanes had such a finding and each closed in one more round. When the wave,
+its review and the gate are done, call `mcp__pipeline__lane_stage` with the next stage.
+
+## The test-gate scan
+
+The reviewer hands in each merge and each removal of a test as an `important` finding. Fold each one as a row of
+`reviews/test-gate/fold.md` under the rules above. The stage `test-gate-scan` of `pipeline:running-lanes` runs the one
+wave of the rows `fix` and records the scan.
+
+## Stops
+
+- At review point 1, after the author's report on the fold and the stage move to `tasks`.
+- At the stage `fold`, after the wave, its scoped review and the full gate, or after the ruling on a finding that stayed
+  open.
+- At a question that the owner alone can answer, which is the whole final message of a turn, as `pipeline:running-lanes`
+  orders.
