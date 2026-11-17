@@ -55,15 +55,17 @@ Call `mcp__pipeline__project_init` with `product`, `code`, `gates`, `landing`, `
 `first_lane` when the owner named one. Without it a first call takes 1 and a later call keeps the number of
 `project.yaml`.
 
-**What it writes.** It writes `pipeline/project.yaml`, a stub of `pipeline/constraints.md` when that file is absent, the
-ignore rule for `scratch/` and the register index, commits them in the product repository and answers their paths. Tell
-the owner that `constraints.md` holds the project's permanent rules for its implementers and reviewers, because each
-brief names it.
+**What it writes.** It writes `pipeline/project.yaml` and the register index, and a stub of `pipeline/constraints.md`
+and the ignore rule for `scratch/` in `pipeline/.gitignore` each only when its file is absent, because the owner edits
+those two files. It commits what it wrote in the product repository and answers the paths. Tell the owner that
+`constraints.md` holds the project's permanent rules for its implementers and reviewers, because each brief names it.
 
-**What it refuses.** It refuses a product path or a code path that is in no git repository, and a profile with a
-missing key, a value of the wrong type, a model below the floor or of no known family, or a `fable_limit` below zero.
-The refusal names the path, the key or the model. Correct a value that you read from the repository yourself, and take
-a value that the owner gave back to the owner. Then call again.
+**What it refuses.** It refuses a product path or a code path that is no absolute path or is in no git repository, and a
+profile with a missing key, a value of the wrong type, a role or a purpose that the plugin does not know, a seat route
+other than `fallback` or `primary`, a seat effort other than `max` or `xhigh`, a model below the floor or of no known
+family, a `fable_limit` below zero or a first lane below 1. The refusal names the path, the key or the model. Correct a
+value that you read from the repository yourself, and take a value that the owner gave back to the owner. Then call
+again.
 
 **No remote and no push.** The skill creates no remote and pushes nothing, because a push leaves the machine and waits
 for the owner's word for that act.
