@@ -26,6 +26,7 @@ async function laneAtPointOne(status: string): Promise<World> {
   await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/product/pipeline/project.yaml', PROFILE)
   world.put(`${LANE}/lane.yaml`, `lane: 12\nname: batch-15-api\nkind: plan\nbase: 7652c3e\nworktree: ${WORKTREE}\n`)
+  world.put(`${LANE}/ledger/state.yaml`, 'stage: b\ntasks: {}\n')
   world.put(`${LANE}/spec.md`, '# Spec\n')
   world.put(`${LANE}/plan.md`, '# Plan\n')
   return world
@@ -43,6 +44,18 @@ test('seat_commands at point 1 refuses copies that git status leaves out and pri
       `bash /plugin/seats/run-seat.sh primary regular xhigh ${POINT_1}/point1-regular-seat.md ${POINT_1}/regular.md`,
       `bash /plugin/seats/run-seat.sh primary adversarial xhigh ${POINT_1}/point1-adversarial-seat.md ${POINT_1}/adversarial.md`,
     ],
+  })
+})
+
+test('seat_commands at point 1 refuses a closed lane with no copy in its worktree and prints the runs once it is open', async () => {
+  const world = await laneAtPointOne('?? pipeline-review/plan.md\n?? pipeline-review/spec.md\n')
+  world.put(`${LANE}/ledger/state.yaml`, 'stage: b\ntasks: {}\nclosed: {at: 2026-11-17T08:00Z, landed: 9f1c2d3e4b5a}\n')
+
+  await expect(seatCommands(world.ports(), CALL, { lane: 12, point: 1 })).rejects.toBeInstanceOf(Refusal)
+  expect(await world.files.exists(`${WORKTREE}/pipeline-review/spec.md`)).toBe(false)
+  world.put(`${LANE}/ledger/state.yaml`, 'stage: b\ntasks: {}\n')
+  expect(parse(await seatCommands(world.ports(), CALL, { lane: 12, point: 1 }))).toMatchObject({
+    commands: [expect.stringContaining('regular'), expect.stringContaining('adversarial')],
   })
 })
 
