@@ -182,7 +182,9 @@ The script checks these points, one printed line each:
    file. The script prints the instruction files that the reader named and its quote of that section, and does not fail
    on them.
 7. The copies of review point 1 left the worktree, and `make-seat-blocks.sh` wrote the two blocks of point 2.
-8. The run of each role gave its start context, which the script prints as `cache_write` plus `in`.
+8. The run of each role gave its start context, which the script prints as `cache_write` plus `in`. The engine sums
+   these counts over the requests of a run, so the figure holds the start context and the one or two tool calls that
+   the run makes.
 
 `claude plugin validate` passes an agent definition with a key that the engine does not know. So that a warning of the
 engine about such a key would show, each session writes a debug log (`--debug-file`), and the script prints each line

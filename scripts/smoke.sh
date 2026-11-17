@@ -55,8 +55,9 @@ EOF
     cat >"$briefs/context.md" <<EOF
 # The start context of a role
 
-Answer from what your start context holds, and read no file for it. Call \`mcp__pipeline__report_submit\` once with
-the status \`done\` and a text of these four lines, each filled in, with no quotes and no other text:
+Answer from what your start context holds, and call no tool that this brief does not name. Call
+\`mcp__pipeline__report_submit\` once with the status \`done\` and a text of these four lines, each filled in, with no
+quotes and no other text:
 
 \`\`\`text
 SKILLS: the name or the title of each skill whose text your start context holds, separated by commas, or NONE
