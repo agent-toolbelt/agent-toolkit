@@ -22,6 +22,9 @@ const JOURNAL = 'ledger/journal.yaml'
 export const INBOX = 'ledger/inbox'
 const NOTE = '.yaml'
 const ITEMS = 'ledger/open-items.yaml'
+/** The folder of a lane's worktree that holds the untracked copies of its spec and plan for review point 1. */
+export const REVIEW_COPIES = 'pipeline-review'
+const REVIEW_POINT_ONE = 'review-point-1'
 
 export async function laneOf(ports: Ports, project: Project, number: number): Promise<LaneRef> {
   const lanes = `${project.product}/${LANES}`
@@ -192,6 +195,8 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
         "Call again with reason, which the journal marks for the owner's eye.",
       )
     }
+    // Inside the work, so a removal that fails keeps the lane at review point 1, where the next move tries it again.
+    if (state.stage === REVIEW_POINT_ONE && to !== REVIEW_POINT_ONE) await removeReviewCopies(ports, lane)
     await writeState(ports, lane, { ...state, stage: to })
     const line: Record<string, unknown> = { event: 'stage', from: state.stage, to }
     if (reason !== undefined) Object.assign(line, { reason, eye: true })
@@ -203,6 +208,12 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
       answer: print({ stage: to, skill: stage.skill, stages: stageList(stages), inbox }),
     }
   })
+}
+
+export async function removeReviewCopies(ports: Ports, lane: LaneRef): Promise<void> {
+  const copies = `${lane.file.worktree}/${REVIEW_COPIES}`
+  const removed = await ports.host.run(['rm', '-rf', copies])
+  if (removed.exitCode !== 0) throw new Error(`rm -rf ${copies} failed: ${removed.stderr.trim()}`)
 }
 
 async function mergeBase(ports: Ports, worktree: string, branch: string): Promise<string> {
