@@ -12,12 +12,6 @@ type_file=${1:-}
 if [[ -n $type_file && $type_file != /* ]]; then
   type_file=$PWD/$type_file
 fi
-# The folder of the type file changes with each build of the CLI, so a stale path is likely, and tsc names only the
-# module that it cannot find.
-if [[ -n $type_file && ! -f $type_file ]]; then
-  echo "typecheck: no type file at $type_file" >&2
-  exit 1
-fi
 
 scratch=''
 trap '[[ -z $scratch ]] || rm -rf "$scratch"' EXIT
@@ -33,6 +27,12 @@ for plugin in conventions pipeline; do
   if [[ -d $dir/.claude-plugin/types ]]; then
     against=.claude-plugin/types/
     config=$dir
+  elif [[ -n $type_file && ! -f $type_file ]]; then
+    # The folder of the type file changes with each build of the CLI, so a stale path is likely, and tsc names only the
+    # module that it cannot find.
+    echo "$plugin: failed, no type file at $type_file"
+    failed=1
+    continue
   elif [[ -n $type_file && $dir$type_file == *[\"\\]* ]]; then
     # The paths go into the scratch config as JSON strings, which a quote ends, and tsc reads a backslash in an include
     # as a separator.
