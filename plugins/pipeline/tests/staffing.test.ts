@@ -1,0 +1,98 @@
+import { expect, test } from 'claude-code/testing'
+import { laneOf, readState } from '../hooks/core/lanes'
+import type { Project } from '../hooks/core/project'
+import { propose } from '../hooks/core/staffing'
+import type { Profile, State } from '../hooks/core/types'
+import { World } from './support/fakes'
+
+// The reviewer of the class design is the one Fable-type model, so the use of a task is one review and half a
+// rereview: 100,000 + 0.5 x 100,000 = 150,000.
+const PROFILE: Profile = {
+  project: 'shop',
+  lanes: { first: 12 },
+  code: [],
+  gates: { full: 'make gate' },
+  landing: { merge: 'ff-only', push: 'ask' },
+  seats: { route: 'primary', effort: 'max' },
+  staffing: {
+    floor: 'opus',
+    roles: { author: 'opus', implementer: 'opus', reader: 'opus', reviewer: 'opus' },
+    classes: { design: { reviewer: 'fable' } },
+    purposes: {},
+    escalation: 'opus',
+    fable_models: ['claude-fable-*'],
+    fable_limit: 0,
+    estimates: { author: 900_000, implementer: 300_000, reviewer: 100_000, fix_rate: 0.5 },
+  },
+}
+const CALL = { sessionId: 'session-1', cwd: '/product' }
+const LANES = '/product/pipeline/lanes'
+const FENCE = '```'
+const PLAN = [
+  `${FENCE}yaml`,
+  'outline:',
+  '  tasks:',
+  '    - {id: 7, title: Stable sort key for the order list, class: design}',
+  '  options:',
+  '    - {name: recommended}',
+  FENCE,
+  '',
+].join('\n')
+
+/** The project under the Fable limit `limit`, with `reviewer` as the start value of the reviewer's mean. */
+function projectWith(limit: number, reviewer: number): Project {
+  const estimates = { ...PROFILE.staffing.estimates, reviewer }
+  const profile = { ...PROFILE, staffing: { ...PROFILE.staffing, fable_limit: limit, estimates } }
+  return { product: '/product', root: '/product/pipeline', gitDir: '/product/.git', profile }
+}
+
+function worldWithPlan(): World {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  world.put(`${LANES}/014-batch-15-api/lane.yaml`, 'lane: 14\nkind: plan\ncode: api\n')
+  world.put(`${LANES}/014-batch-15-api/ledger/state.yaml`, 'stage: outline\ntasks: {}\n')
+  world.put(`${LANES}/014-batch-15-api/plan.md`, PLAN)
+  return world
+}
+
+async function staffingOf(world: World, project: Project): Promise<State['staffing']> {
+  await propose(world.ports(), project, CALL, { lane: 14 })
+  return (await readState(world.ports(), await laneOf(world.ports(), project, 14))).staffing
+}
+
+test('staffing_propose applies an estimate equal to the limit and holds one a token above it', async () => {
+  expect(await staffingOf(worldWithPlan(), projectWith(150_000, 100_000))).toEqual({
+    state: 'applied',
+    option: 'recommended',
+    estimate: 150_000,
+  })
+  expect(await staffingOf(worldWithPlan(), projectWith(149_999, 100_000))).toEqual({
+    state: 'waiting',
+    option: 'recommended',
+    estimate: 150_000,
+  })
+})
+
+// The closed lane's reviewer mean is (150,000 + 10 + 49,990) / 2 = 100,000 without its cache reads, and the open lane
+// and the start value of 1 count for nothing.
+test('staffing_propose takes the mean of a role from the closed lanes alone and leaves cache reads out', async () => {
+  const world = worldWithPlan()
+  world.put(
+    `${LANES}/012-batch-14-api/ledger/state.yaml`,
+    [
+      'stage: close-out',
+      'tasks: {}',
+      'closed: {landed: 4c893a3, at: 2026-11-16T21:55Z}',
+      'usage: {reviewer: {runs: 2, in: 10, cache_write: 150000, cache_read: 999999, out: 49990}}',
+      '',
+    ].join('\n'),
+  )
+  world.put(`${LANES}/012-batch-14-api/lane.yaml`, 'lane: 12\nkind: plan\ncode: api\n')
+  world.put(
+    `${LANES}/013-batch-14-web/ledger/state.yaml`,
+    'stage: tasks\ntasks: {}\nusage: {reviewer: {runs: 1, in: 0, cache_write: 5000000, cache_read: 0, out: 0}}\n',
+  )
+  world.put(`${LANES}/013-batch-14-web/lane.yaml`, 'lane: 13\nkind: plan\ncode: api\n')
+
+  expect((await staffingOf(world, projectWith(2_000_000, 1)))?.estimate).toBe(150_000)
+})

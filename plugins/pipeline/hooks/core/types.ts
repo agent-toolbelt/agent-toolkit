@@ -71,6 +71,18 @@ export type Profile = {
 /** The keys of `ledger/state.yaml` of a lane. */
 export type State = {
   stage: string
+  /** The option of the plan's outline that staffs the lane, with its deviations and its estimated Fable use. */
+  staffing?: {
+    state: 'applied' | 'waiting'
+    option: string
+    estimate: number
+    classes?: Record<string, Partial<Record<Role, string>>>
+    tasks?: Record<number, Partial<Record<Role, string>>>
+    /** The owner's words that applied the option, which an option above the Fable limit needs. */
+    words?: string
+  }
+  /** The landed commit and the time of the lane's close. */
+  closed?: { landed: string; at: string }
   tasks: Record<
     number,
     {

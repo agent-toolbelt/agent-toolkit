@@ -5,6 +5,7 @@ import { PREP_STATES, setPrep } from './preps'
 import { boundOf, findProject, initProject, type Project } from './project'
 import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
 import { addRuling, RULERS } from './rulings'
+import { apply, propose } from './staffing'
 
 export type ToolDef = {
   name: string
@@ -298,5 +299,44 @@ export const TOOLS: ToolDef[] = [
     },
     isForRoleAgents: false,
     run: inProject(addRuling),
+  },
+  {
+    name: 'staffing_apply',
+    description:
+      "Applies an option of the outline in the lane's plan.md as the staffing of the lane: records the option with " +
+      "its deviations, its estimated Fable use and the owner's words, adds a journal line and commits the lane. " +
+      'Refuses an option that the outline lacks, and an option above the Fable limit of the profile without the ' +
+      "owner's words. An option at or below the limit passes without words, and its journal line is marked for the " +
+      "owner's eye. Answers the models of each task by role.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: { type: 'integer', description: 'The number of the lane.' },
+        option: { type: 'string', description: 'The name of an option of the outline.' },
+        words: {
+          type: 'string',
+          description: "The owner's words as typed. Needed for an option above the Fable limit.",
+        },
+      },
+      required: ['lane', 'option'],
+    },
+    isForRoleAgents: false,
+    run: inProject(apply),
+  },
+  {
+    name: 'staffing_propose',
+    description:
+      "Estimates the Fable use of each option of the outline in the lane's plan.md, from the mean use of a run " +
+      "per role in the project's closed lanes or the profile's start values. Writes the option recommended as the " +
+      "staffing of the lane: applied, with a journal line marked for the owner's eye, at or below the Fable limit of " +
+      "the profile, and waiting above it, which holds the lane until staffing_apply gets the owner's words. Commits " +
+      'the lane and answers one row per option with its deviations and its estimate, the limit and the state.',
+    inputSchema: {
+      type: 'object',
+      properties: { lane: { type: 'integer', description: 'The number of the lane.' } },
+      required: ['lane'],
+    },
+    isForRoleAgents: false,
+    run: inProject(propose),
   },
 ]

@@ -1,5 +1,9 @@
+import type { Option } from './plan'
 import { Refusal } from './refusal'
-import type { Profile } from './types'
+import type { Profile, Role } from './types'
+
+/** A run that needs a model. `round` is the round of a fix. */
+export type Need = { role: Role; purpose: string; taskClass?: string; task?: number; round?: number }
 
 type Leaf = 'integer' | 'number' | 'string'
 type Shape = Leaf | [Shape] | { [key: string]: Shape }
@@ -51,6 +55,20 @@ export function rank(model: string, profile: Profile): number | undefined {
   if (model.includes('sonnet')) return 1
   if (model.includes('haiku')) return 0
   return undefined
+}
+
+/** The model of a run under an option of the plan: the most specific rule that names one. */
+export function modelFor(profile: Profile, option: Option, need: Need): string {
+  const { staffing } = profile
+  const { role, purpose, taskClass, task } = need
+  if (purpose === 'fix' && need.round === 3) return staffing.escalation
+  return (
+    (task === undefined ? undefined : option.tasks?.[task]?.[role]) ??
+    (taskClass === undefined ? undefined : option.classes?.[taskClass]?.[role]) ??
+    staffing.purposes[purpose] ??
+    (taskClass === undefined ? undefined : staffing.classes[taskClass]?.[role]) ??
+    staffing.roles[role]
+  )
 }
 
 export function checkProfile(raw: unknown): Profile {

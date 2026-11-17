@@ -1,0 +1,200 @@
+import { writeAndCommit } from './commit'
+import { journal, type LaneRef, laneOf, lanesOf, numberText, pathOf, readState, writeState } from './lanes'
+import { isFable, modelFor, type Need } from './models'
+import { type Option, type Outline, planOf } from './plan'
+import type { Call, Input, Ports } from './ports'
+import type { Project } from './project'
+import { Refusal } from './refusal'
+import { textOf } from './schema'
+import type { Profile, Role, State } from './types'
+import { print } from './yaml'
+
+const RECOMMENDED = 'recommended'
+
+/** The runs of a lane of the kind `plan` beside its tasks, by role. */
+const LANE_RUNS: ReadonlyArray<[Role, string]> = [
+  ['author', 'spec'],
+  ['author', 'outline'],
+  ['author', 'plan'],
+  ['author', 'fold'],
+  ['implementer', 'minor-pass'],
+  ['implementer', 'wave'],
+  ['reviewer', 'final-review'],
+  ['reviewer', 'test-gate-scan'],
+]
+/** The simplify round reviews each chunk of the code repository from four angles. */
+const ANGLES = 4
+
+/** The tokens that the runs of a lane are estimated to take on Fable-type models under an option of its outline. */
+export function fableEstimate(
+  profile: Profile,
+  means: Record<Role, number>,
+  outline: Outline,
+  option: Option,
+  kind: string,
+  chunks: number,
+): number {
+  const use = (need: Need): number => (isFable(modelFor(profile, option, need), profile) ? means[need.role] : 0)
+  const { fix_rate } = profile.staffing.estimates
+
+  let total = 0
+  for (const { id: task, class: taskClass } of outline.tasks) {
+    const implement = use({ role: 'implementer', purpose: 'implement', taskClass, task })
+    const review = use({ role: 'reviewer', purpose: 'review', taskClass, task })
+    const rereview = use({ role: 'reviewer', purpose: 'rereview', taskClass, task })
+    // A fix round resumes the implementer, so its run stays on the implementer's model.
+    total += implement + review + fix_rate * (implement + rereview)
+  }
+  if (kind === 'plan') {
+    for (const [role, purpose] of LANE_RUNS) total += use({ role, purpose })
+    total += ANGLES * Math.max(1, chunks) * use({ role: 'reviewer', purpose: 'simplify-angle' })
+  }
+  return Math.round(total)
+}
+
+export async function propose(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  const lane = await laneOf(ports, project, input['lane'] as number)
+  const label = `lane ${numberText(lane.number)}`
+
+  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
+    const outline = await outlineOf(ports, lane)
+    const recommended = outline.options.find(option => option.name === RECOMMENDED)
+    if (recommended === undefined) {
+      throw new Refusal(
+        `The outline of ${label} has no option ${RECOMMENDED}, which holds the staffing of the profile.`,
+        `Have the author add {name: ${RECOMMENDED}} to the options of the outline, then call again.`,
+      )
+    }
+    const estimateOf = await estimator(ports, project, lane, outline)
+    const limit = project.profile.staffing.fable_limit
+    const ours = estimateOf(recommended)
+    const verdict = ours <= limit ? 'applied' : 'waiting'
+
+    const state = await readState(ports, lane)
+    await writeState(ports, lane, { ...state, staffing: recordOf(recommended, verdict, ours) })
+    const line: Record<string, unknown> = { event: 'staffing', state: verdict, option: RECOMMENDED, estimate: ours }
+    if (verdict === 'applied') line['eye'] = true
+    await journal(ports, lane, line)
+    return {
+      paths: [pathOf(lane)],
+      subject: `Propose the staffing of ${label}`,
+      answer: print({
+        options: outline.options.map(option => ({
+          option: option.name,
+          classes: option.classes,
+          tasks: option.tasks,
+          estimate: estimateOf(option),
+        })),
+        limit,
+        state: verdict,
+      }),
+    }
+  })
+}
+
+export async function apply(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  const lane = await laneOf(ports, project, input['lane'] as number)
+  const label = `lane ${numberText(lane.number)}`
+  const name = input['option'] as string
+  const words = textOf(input, 'words')
+  const { profile } = project
+
+  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
+    const outline = await outlineOf(ports, lane)
+    const option = outline.options.find(entry => entry.name === name)
+    if (option === undefined) {
+      throw new Refusal(
+        `The outline of ${label} has no option ${name}.`,
+        `Call again with an option of the outline: ${outline.options.map(entry => entry.name).join(', ')}.`,
+      )
+    }
+    const estimate = (await estimator(ports, project, lane, outline))(option)
+    const limit = profile.staffing.fable_limit
+    if (estimate > limit && words === undefined) {
+      throw new Refusal(
+        `The option ${name} takes an estimated ${estimate} tokens on Fable-type models, above the limit ${limit} ` +
+          'of a lane.',
+        "Show the owner the proposal, then call again with the owner's words as typed.",
+      )
+    }
+
+    const state = await readState(ports, lane)
+    await writeState(ports, lane, { ...state, staffing: { ...recordOf(option, 'applied', estimate), words } })
+    const line: Record<string, unknown> = { event: 'staffing', state: 'applied', option: name, estimate }
+    // With the owner's words on record the owner chose the option, and without them the owner has yet to see it.
+    if (words === undefined) line['eye'] = true
+    await journal(ports, lane, line)
+    const tasks = outline.tasks.map(({ id: task, class: taskClass }) => ({
+      task,
+      class: taskClass,
+      implementer: modelFor(profile, option, { role: 'implementer', purpose: 'implement', taskClass, task }),
+      reviewer: modelFor(profile, option, { role: 'reviewer', purpose: 'review', taskClass, task }),
+    }))
+    return {
+      paths: [pathOf(lane)],
+      subject: `Apply the staffing ${name} to ${label}`,
+      answer: print({ option: name, estimate, limit, tasks }),
+    }
+  })
+}
+
+async function outlineOf(ports: Ports, lane: LaneRef): Promise<Outline> {
+  const { outline, faults } = await planOf(ports, lane)
+  if (outline === undefined) {
+    const list = faults.map(fault => `- ${fault}`).join('\n')
+    throw new Refusal(
+      `The plan of lane ${numberText(lane.number)} has no outline to staff:\n${list}`,
+      'Have the author write the outline block at the head of plan.md, then call again.',
+    )
+  }
+  return outline
+}
+
+/** The estimate of an option of the lane's outline, at the means of the project's closed lanes. */
+async function estimator(
+  ports: Ports,
+  project: Project,
+  lane: LaneRef,
+  outline: Outline,
+): Promise<(option: Option) => number> {
+  const means = await meansOf(ports, project)
+  const chunks = project.profile.code.find(code => code.name === lane.file.code)?.chunks.length ?? 0
+  return option => fableEstimate(project.profile, means, outline, option, lane.file.kind, chunks)
+}
+
+/**
+ * The use of a run by role, as `cache_write` plus `in` plus `out` over the runs of the project's closed lanes, and the
+ * profile's start value for a role that no closed lane ran.
+ */
+async function meansOf(ports: Ports, project: Project): Promise<Record<Role, number>> {
+  const { estimates } = project.profile.staffing
+  // The estimate counts no run of a reader, so the profile holds no start value for that role.
+  const means: Record<Role, number> = {
+    author: estimates.author,
+    implementer: estimates.implementer,
+    reader: 0,
+    reviewer: estimates.reviewer,
+  }
+  const closed: State[] = []
+  for (const lane of await lanesOf(ports, project)) {
+    const state = await readState(ports, lane)
+    if (state.closed !== undefined) closed.push(state)
+  }
+  for (const role of Object.keys(means) as Role[]) {
+    let runs = 0
+    let use = 0
+    for (const state of closed) {
+      const usage = state.usage?.[role]
+      if (usage === undefined) continue
+      runs += usage.runs
+      use += usage.cache_write + usage.in + usage.out
+    }
+    if (runs > 0) means[role] = use / runs
+  }
+  return means
+}
+
+// The printer leaves a key with an undefined value out, so an option with no deviations records none.
+function recordOf(option: Option, state: 'applied' | 'waiting', estimate: number): NonNullable<State['staffing']> {
+  return { state, option: option.name, estimate, classes: option.classes, tasks: option.tasks }
+}

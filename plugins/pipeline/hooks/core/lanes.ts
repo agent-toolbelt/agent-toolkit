@@ -35,6 +35,18 @@ export async function laneOf(ports: Ports, project: Project, number: number): Pr
   return { number, folder: `${lanes}/${name}`, file: file as LaneFile }
 }
 
+/** Each lane of the project, open or closed. */
+export async function lanesOf(ports: Ports, project: Project): Promise<LaneRef[]> {
+  const lanes = `${project.product}/${LANES}`
+  const found: LaneRef[] = []
+  for (const name of await ports.files.list(lanes)) {
+    const number = /^(\d+)-/.exec(name)?.[1]
+    const file = number === undefined ? undefined : await readYaml(ports, `${lanes}/${name}/lane.yaml`)
+    if (file !== undefined) found.push({ number: Number(number), folder: `${lanes}/${name}`, file: file as LaneFile })
+  }
+  return found
+}
+
 export async function readState(ports: Ports, lane: LaneRef): Promise<State> {
   const state = await readYaml(ports, `${lane.folder}/${STATE}`)
   if (typeof state !== 'object' || state === null) {
