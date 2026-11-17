@@ -166,7 +166,7 @@ export async function writeIndex(ports: Ports, project: Project): Promise<string
   return INDEX
 }
 
-export function indexOf(heads: readonly ItemHead[]): string {
+function indexOf(heads: readonly ItemHead[]): string {
   const sections = KINDS.map(kind => {
     const items = heads.filter(head => head.kind === kind)
     const open = items.filter(head => !isSettled(head.state))

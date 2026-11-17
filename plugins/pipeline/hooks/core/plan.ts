@@ -48,7 +48,7 @@ const BLOCK: ReadonlyArray<[keyof TaskBlock, string, (value: unknown) => boolean
 ]
 
 /** Each fault of a task starts with `Task <id>:`, so a caller can order the faults by task. */
-export function readPlan(text: string): Plan {
+function readPlan(text: string): Plan {
   const lines = text.split(/\r?\n/)
   const { headings, fences } = scan(lines)
   const faults: string[] = []

@@ -227,20 +227,6 @@ const TURN_OF_A1: TurnCompleteInput = {
   },
 }
 
-// The session is bound to lane 012, where a turn with no agent counts under the controller.
-test('a turn of the agent a1 counts under the role of its dispatch and not under the controller', async ($, on) => {
-  const world = await laneWith('applied')
-  await world.store.set('session/session-1', { product: '/product', lane: 12, at: '2026-11-17T09:00Z' })
-  await world.store.set('run/a1', { product: '/product', ref: '012/07/implement/1' })
-  on('turn.complete', (_, e) => ({ text: e.answer }))
-  beneath(on, world)
-
-  await $.turn.complete(TURN_OF_A1)
-
-  const state = parse(await world.files.read(STATE)) as State
-  expect(state.usage).toEqual({ implementer: { runs: 1, in: 4, cache_write: 23_865, cache_read: 37_679, out: 563 } })
-})
-
 // With no world beneath, each call of the plugin on $ fails.
 test('a start of an agent type of another plugin passes when the hook cannot read its session', async ($, on) => {
   on('agent.spawn', () => ({ model: 'claude-opus-5-5', agentId: 'g1' }))

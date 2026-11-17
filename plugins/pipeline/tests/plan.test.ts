@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { laneOf, readState } from '../hooks/core/lanes'
-import { checkPlan, readPlan } from '../hooks/core/plan'
+import { checkPlan } from '../hooks/core/plan'
 import type { Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
 import { World } from './support/fakes'
@@ -88,12 +88,21 @@ const entryOf = (id: number, task: number): string =>
   ].join('\n')
 
 // A dispatch of task 7 would take a block that another task wrote, and task 9 would reach no entry until its dispatch.
-test('readPlan faults on a block of task 7 that names task 8 and on a row of task 9 with no entry', () => {
-  const faults = readPlan(outlineOf([7, 9]) + entryOf(7, 8)).faults
+test('checkPlan refuses a block of task 7 that names task 8 and a row of task 9 with no entry', async () => {
+  const broken = worldWith({ detail: 'full', delivers: '[]' })
+  broken.put(`${LANE}/plan.md`, outlineOf([7, 9]) + entryOf(7, 8))
+  const sound = worldWith({ detail: 'full', delivers: '[]' })
+  sound.put(`${LANE}/plan.md`, outlineOf([7]) + entryOf(7, 7))
 
-  expect(faults.filter(fault => fault.startsWith('Task 7:'))).toHaveLength(1)
-  expect(faults.filter(fault => fault.startsWith('Task 9:'))).toHaveLength(1)
-  expect(readPlan(outlineOf([7]) + entryOf(7, 7)).faults).toEqual([])
+  const refusal = await checkPlan(broken.ports(), PROJECT, CALL, { lane: 12 }).then(
+    () => undefined,
+    (error: unknown) => error,
+  )
+
+  expect(refusal).toBeInstanceOf(Refusal)
+  expect((refusal as Refusal).reason).toContain('Task 7:')
+  expect((refusal as Refusal).reason).toContain('Task 9:')
+  await checkPlan(sound.ports(), PROJECT, CALL, { lane: 12 })
 })
 
 test('checkPlan names a closed id in delivers and not the open id beside it', async () => {

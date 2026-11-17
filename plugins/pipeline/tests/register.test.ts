@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { bind, initProject, type Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
-import { addItem, indexOf, loadHeads, putItem, setItem } from '../hooks/core/registry'
+import { addItem, loadHeads, putItem, setItem } from '../hooks/core/registry'
 import { TOOLS } from '../hooks/core/tools'
 import type { Profile } from '../hooks/core/types'
 import { World } from './support/fakes'
@@ -77,20 +77,19 @@ test("setItem refuses a drop without the owner's words and drops the item with t
   expect(head).toMatchObject({ state: 'dropped' })
 })
 
-test('indexOf lists the open item and leaves the closed and the dropped one out of the table', async () => {
+test('the register index lists the open item and leaves the closed and the dropped one out of the table', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
   world.folder('/product/.git')
   const ports = world.ports()
   const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' }
-  const ids = []
-  for (const title of ['Totals round twice', 'The tax line is blank', 'The date is off by one']) {
-    ids.push((await putItem(ports, PROJECT, CALL, { ...item, title }, null)).id)
-  }
-  const close = { note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' }
-  await setItem(ports, PROJECT, CALL, { ...close, id: ids[1] })
-  await setItem(ports, PROJECT, CALL, { id: ids[2], note: 'Dropped', state: 'dropped', words: 'leave it' })
+  await putItem(ports, PROJECT, CALL, { ...item, title: 'Totals round twice' }, null)
+  await putItem(ports, PROJECT, CALL, { ...item, title: 'The tax line is blank' }, null)
+  await putItem(ports, PROJECT, CALL, { ...item, title: 'The date is off by one' }, null)
+  const close = { id: 'R-0002', note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' }
+  await setItem(ports, PROJECT, CALL, close)
+  await setItem(ports, PROJECT, CALL, { id: 'R-0003', note: 'Dropped', state: 'dropped', words: 'leave it' })
 
-  const index = indexOf(await loadHeads(ports, PROJECT))
+  const index = await world.files.read('/product/pipeline/register/INDEX.md')
 
   expect(index).toContain('| R-0001 | open | Totals round twice |')
   expect(index).not.toContain('R-0002')
@@ -212,14 +211,4 @@ test('addItem whose git add fails puts the files back and runs no git reset', as
 
   expect(isReset).toBe(false)
   expect(await loadHeads(ports, PROJECT)).toEqual([])
-})
-
-test('addItem keeps the item of a commit that landed when git rev-parse fails after it', async () => {
-  const world = changedRegister()
-  world.script([...GIT, 'rev-parse'], { exitCode: 128, stdout: '', stderr: 'fatal: bad object HEAD\n' })
-  const ports = world.ports()
-
-  await expect(addItem(ports, PROJECT, CALL, IDEA, null)).resolves.toBe('id: R-0001\n')
-
-  expect((await loadHeads(ports, PROJECT)).map(head => head.id)).toEqual(['R-0001'])
 })

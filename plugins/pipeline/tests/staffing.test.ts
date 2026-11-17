@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import { laneOf, readState } from '../hooks/core/lanes'
 import type { Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
-import { apply, fableEstimate, propose } from '../hooks/core/staffing'
+import { apply, propose } from '../hooks/core/staffing'
 import type { Profile, State } from '../hooks/core/types'
 import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
@@ -95,19 +95,30 @@ test('staffing_propose takes the mean of a role from the closed lanes alone and 
   expect((await staffingOf(world, projectWith(2_000_000, 1)))?.estimate).toBe(150_000)
 })
 
-// The reviewer is the one Fable-type role at a mean of 100, so a plan lane counts its final review, its test-gate scan
-// and four simplify angles per chunk of the code repository, and at least four.
-test('fableEstimate counts the reviewer runs of a plan lane and four angles per chunk, and none for a hotfix lane', () => {
-  const roles = { ...PROFILE.staffing.roles, reviewer: 'fable' }
-  const profile = { ...PROFILE, staffing: { ...PROFILE.staffing, roles } }
-  const means = { author: 0, implementer: 0, reader: 0, reviewer: 100 }
-  const outline = { tasks: [], options: [{ name: 'recommended' }] }
-  const estimate = (kind: string, chunks: number): number =>
-    fableEstimate(profile, means, outline, { name: 'recommended' }, kind, chunks)
+/** Lane 014 of the kind `kind` on the code repository api, whose outline holds no task. */
+function laneOfKind(kind: string): World {
+  const world = worldWithPlan()
+  world.put(`${LANES}/014-batch-15-api/lane.yaml`, `lane: 14\nkind: ${kind}\ncode: api\n`)
+  world.put(
+    `${LANES}/014-batch-15-api/plan.md`,
+    `${FENCE}yaml\noutline: {tasks: [], options: [${RECOMMENDED}]}\n${FENCE}\n`,
+  )
+  return world
+}
 
-  expect(estimate('plan', 3)).toBe(200 + 4 * 3 * 100)
-  expect(estimate('plan', 0)).toBe(200 + 4 * 100)
-  expect(estimate('hotfix', 3)).toBe(0)
+// The reviewer is the one Fable-type role at a mean of 100, so a plan lane counts its final review, its test-gate scan
+// and four simplify angles per chunk of the code repository, and at least four: 200 + 4 x 3 x 100 = 1,400 for three
+// chunks and 200 + 4 x 100 = 600 for none.
+test('staffing_propose counts the reviewer runs of a plan lane and four angles per chunk, and none for a hotfix lane', async () => {
+  const base = projectWith(2_000_000, 100)
+  const staffing = { ...base.profile.staffing, roles: { ...base.profile.staffing.roles, reviewer: 'fable' } }
+  const api = { name: 'api', path: '/work/shop-api', branch: 'main', sources: [], chunks: ['orders', 'cart', 'tax'] }
+  const threeChunks: Project = { ...base, profile: { ...base.profile, staffing, code: [api] } }
+  const noChunks: Project = { ...base, profile: { ...base.profile, staffing, code: [{ ...api, chunks: [] }] } }
+
+  expect((await staffingOf(laneOfKind('plan'), threeChunks))?.estimate).toBe(1_400)
+  expect((await staffingOf(laneOfKind('plan'), noChunks))?.estimate).toBe(600)
+  expect((await staffingOf(laneOfKind('hotfix'), threeChunks))?.estimate).toBe(0)
 })
 
 /** Whether lane 014, whose plan passed its check under `staffing`, stays checked after staffing_apply of `option`. */

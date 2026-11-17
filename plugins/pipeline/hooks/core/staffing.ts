@@ -30,7 +30,7 @@ const LANE_RUNS: readonly string[] = [
 const ANGLES = 4
 
 /** The tokens that the runs of a lane are estimated to take on Fable-type models under an option of its outline. */
-export function fableEstimate(
+function fableEstimate(
   profile: Profile,
   means: Record<Role, number>,
   outline: Outline,
