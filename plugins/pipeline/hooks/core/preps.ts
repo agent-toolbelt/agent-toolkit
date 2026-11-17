@@ -56,7 +56,7 @@ export async function setPrep(ports: Ports, project: Project, call: Call, input:
     const before = earlier?.scope ?? []
     const paths = [prepFolder(name)]
     if (scope !== undefined) paths.push(...(await moveScope(ports, project, call, name, before, scope)))
-    const laneOf = (row: Row): number | null =>
+    const numberOf = (row: Row): number | null =>
       row.lane !== undefined ? row.lane : (earlier?.lanes.find(entry => entry.name === row.name)?.lane ?? null)
     const prep: PrepFile = {
       // The file also holds the dispatches and the usage of the prep, which other operations write.
@@ -64,7 +64,7 @@ export async function setPrep(ports: Ports, project: Project, call: Call, input:
       prep: name,
       state: state ?? earlier?.state ?? 'collect',
       scope: scope ?? before,
-      lanes: rows === undefined ? (earlier?.lanes ?? []) : rows.map(row => ({ ...row, lane: laneOf(row) })),
+      lanes: rows === undefined ? (earlier?.lanes ?? []) : rows.map(row => ({ ...row, lane: numberOf(row) })),
       next: next ?? earlier?.next ?? null,
     }
     await writeYaml(ports, `${project.product}/${prepFolder(name)}/prep.yaml`, prep)
@@ -152,10 +152,8 @@ function idsOf(value: unknown): string[] {
 // The schema check of the adapter stops at the top level of an input, so the keys of a row are checked here.
 function rowsOf(value: unknown): Row[] {
   return (value as unknown[]).map(row => {
-    const { name, handover, lane, ...rest } = (typeof row === 'object' && row !== null ? row : {}) as Record<
-      string,
-      unknown
-    >
+    const fields = (typeof row === 'object' && row !== null ? row : {}) as Record<string, unknown>
+    const { name, handover, lane, ...rest } = fields
     const isName = typeof name === 'string' && NAME.test(name)
     const isHandover = typeof handover === 'string' && handover.trim() !== ''
     const isLane = lane === undefined || lane === null || Number.isInteger(lane)
