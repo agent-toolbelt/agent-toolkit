@@ -1,0 +1,288 @@
+import type { AgentSpawnInput } from 'claude-code'
+import { expect, mock, type Plugin, test } from 'claude-code/testing'
+import type { Profile, State } from '../hooks/core/types'
+import { parse, print } from '../hooks/core/yaml'
+import { beneath } from './support/engine'
+import { World } from './support/fakes'
+
+// Each role runs on opus.
+const PROFILE: Profile = {
+  project: 'shop',
+  lanes: { first: 12 },
+  code: [],
+  gates: { full: 'make gate' },
+  landing: { merge: 'ff-only', push: 'ask' },
+  seats: { route: 'primary', effort: 'max' },
+  staffing: {
+    floor: 'opus',
+    roles: { author: 'opus', implementer: 'opus', reader: 'opus', reviewer: 'opus' },
+    classes: {},
+    purposes: {},
+    escalation: 'opus',
+    fable_models: ['claude-fable-*'],
+    fable_limit: 0,
+    estimates: { author: 1, implementer: 1, reviewer: 1, fix_rate: 0 },
+  },
+}
+const LANE = '/product/pipeline/lanes/012-batch-15-api'
+const STATE = `${LANE}/ledger/state.yaml`
+const PREP = '/product/pipeline/preps/batch-15'
+const START = { cwd: '/product', surface: 'terminal', isInteractive: false } as const
+
+/**
+ * Project shop with lane 012, whose staffing is at `staffing` and whose dispatches 012/07/implement/1 and
+ * 012/07/review/1 are prepared on opus.
+ */
+async function laneWith(staffing: 'applied' | 'waiting'): Promise<World> {
+  const world = new World(Date.parse('2026-11-17T09:00Z'))
+  world.cwd = '/product'
+  world.folder('/product/.git')
+  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  await world.store.set('projects', { '/product/.git': '/product' })
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
+  world.put(
+    `${LANE}/lane.yaml`,
+    'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
+  )
+  world.put(
+    STATE,
+    [
+      'stage: tasks',
+      `staffing: {state: ${staffing}, option: recommended, estimate: 0}`,
+      'plan_checked: true',
+      'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
+      'dispatches:',
+      `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md}`,
+      `  012/07/review/1: {state: prepared, role: reviewer, model: opus, brief: ${LANE}/scratch/briefs/review-1.md}`,
+      '',
+    ].join('\n'),
+  )
+  return world
+}
+
+const IMPLEMENT: AgentSpawnInput = {
+  tool_use_id: 'toolu_implement',
+  prompt: 'Dispatch 012/07/implement/1. Read your brief and follow it.',
+  description: 'Implement task 7',
+  subagentType: 'pipeline:implementer',
+  provider: { plugin: 'pipeline', tier: 'user' },
+  parentModel: 'claude-fable-5-2',
+  background: false,
+  fork: false,
+}
+
+test('a prepared dispatch reaches the engine on the staffed model and not on the caller model', async ($, on) => {
+  const world = await laneWith('applied')
+  let model: string | undefined
+  on('agent.spawn', (_, e) => {
+    model = e.model
+    return { model: 'claude-opus-5-5', agentId: 'a1' }
+  })
+  beneath(on, world)
+
+  await $.agent.spawn(IMPLEMENT)
+
+  expect(model).toBe('opus')
+})
+
+test('a spawn records the agent and the model that the engine answered', async ($, on) => {
+  const world = await laneWith('applied')
+  on('agent.spawn', () => ({ model: 'claude-opus-5-5', agentId: 'a1' }))
+  beneath(on, world)
+
+  await $.agent.spawn(IMPLEMENT)
+
+  const state = parse(await world.files.read(STATE)) as State
+  expect(state.dispatches['012/07/implement/1']).toMatchObject({
+    state: 'started',
+    agent: 'a1',
+    model: 'claude-opus-5-5',
+  })
+})
+
+test('a spawn under a staffing that waits for the owner is denied and starts no agent', async ($, on) => {
+  const world = await laneWith('waiting')
+  let isStarted = false
+  on('agent.spawn', () => {
+    isStarted = true
+    return { model: 'claude-opus-5-5', agentId: 'a1' }
+  })
+  beneath(on, world)
+
+  const answer = await $.agent.spawn(IMPLEMENT)
+
+  expect(answer.deny).toContain("waits for the owner's words")
+  expect(isStarted).toBe(false)
+})
+
+test('a spawn whose hook cannot read the state file is denied and starts no agent', async ($, on) => {
+  const world = await laneWith('applied')
+  let isStarted = false
+  on('agent.spawn', () => {
+    isStarted = true
+    return { model: 'claude-opus-5-5', agentId: 'a1' }
+  })
+  on('fs.read', { path: STATE }, () => ({ deny: 'EACCES: permission denied' }))
+  beneath(on, world)
+
+  const answer = await $.agent.spawn(IMPLEMENT)
+
+  expect(answer.deny).toContain('EACCES')
+  expect(isStarted).toBe(false)
+})
+
+// The engine answers the staffed opus as an id of the same family for the implementer, and a session that forces
+// another model answers a Fable-type model for the reviewer.
+test("a start on a model of another rank than the staffed one is marked for the owner's eye", async ($, on) => {
+  const world = await laneWith('applied')
+  on('agent.spawn', (_, e) =>
+    e.subagentType === 'pipeline:reviewer'
+      ? { model: 'claude-fable-5-2', agentId: 'a2' }
+      : { model: 'claude-opus-5-5', agentId: 'a1' },
+  )
+  beneath(on, world)
+
+  await $.agent.spawn(IMPLEMENT)
+  await $.agent.spawn({
+    ...IMPLEMENT,
+    tool_use_id: 'toolu_review',
+    prompt: 'Dispatch 012/07/review/1. Read your brief and follow it.',
+    subagentType: 'pipeline:reviewer',
+  })
+
+  expect(parse(await world.files.read(`${LANE}/ledger/journal.yaml`))).toEqual([
+    {
+      at: '2026-11-17T09:00Z',
+      event: 'spawn',
+      ref: '012/07/review/1',
+      agent: 'a2',
+      staffed: 'opus',
+      model: 'claude-fable-5-2',
+      eye: true,
+    },
+  ])
+})
+
+// A lock folder of 10 seconds stands for a lane opening of the prep in another session, which holds prep.yaml.
+test('a start whose record fails on a held lock keeps the started agent and tells the controller', async ($, on) => {
+  const world = await laneWith('applied')
+  world.put(
+    `${PREP}/prep.yaml`,
+    [
+      'prep: batch-15',
+      'state: collect',
+      'scope: []',
+      'lanes: []',
+      'next: null',
+      'dispatches:',
+      `  batch-15/-/collect/1: {state: prepared, role: reader, model: opus, brief: ${PREP}/brief-collect.md}`,
+      '',
+    ].join('\n'),
+  )
+  world.folder('/product/.git/pipeline.lock', world.now - 10_000)
+  on('agent.spawn', () => ({ model: 'claude-opus-5-5', agentId: 'r1' }))
+  const session = mock.session(on)
+  beneath(on, world)
+
+  const answer = await $.agent.spawn({
+    ...IMPLEMENT,
+    prompt: 'Dispatch batch-15/-/collect/1. Read your brief and follow it.',
+    subagentType: 'pipeline:reader',
+  })
+
+  expect(answer).toEqual({ model: 'claude-opus-5-5', agentId: 'r1' })
+  expect(session.appended()).toMatchObject([
+    {
+      message: {
+        type: 'user',
+        content: [{ type: 'text', text: expect.stringMatching(/agent r1 .*batch-15\/-\/collect\/1/) }],
+      },
+    },
+  ])
+})
+
+test('a role agent is denied lane_close and answered by status', async ($, on) => {
+  const world = await laneWith('applied')
+  beneath(on, world)
+  await $.session.start(START)
+
+  const close = await $.tool.call({ tool: 'mcp__pipeline__lane_close', agentId: 'a1', lane: 12, landed: 'd8da15b' })
+  const status = await $.tool.call({ tool: 'mcp__pipeline__status', agentId: 'a1' })
+
+  expect(close.deny).toContain('lane_close is for the main loop')
+  expect(status.result).toContain('name: batch-15-api')
+})
+
+const CHECK = { tool: 'mcp__pipeline__check_record', lane: 12, kind: 'gate', result: 'fail' } as const
+
+test('two calls of a session at once run in turn, so the second keeps the check of the first', async ($, on) => {
+  const world = await laneWith('applied')
+  beneath(on, world)
+  await $.session.start(START)
+
+  await Promise.all([$.tool.call({ ...CHECK, name: 'full' }), $.tool.call({ ...CHECK, name: 'unit' })])
+
+  const state = parse(await world.files.read(STATE)) as State
+  expect(state.checks?.map(check => check.name)).toEqual(['full', 'unit'])
+})
+
+// A plugin above the pipeline answers a check named abandoned with a deny once the pipeline's hook of that call has
+// asked for the working directory, which it does right before the call enters the queue. That is how the engine gives
+// up on a call: a hook above settles first, and the signal of each hook beneath aborts.
+const GIVE_UP: Plugin = {
+  name: 'give-up',
+  tier: 'prepend',
+  register(on) {
+    let isAsked: (() => void) | undefined
+    on('session.cwd', async (_, e, next) => {
+      const cwd = await next(e)
+      isAsked?.()
+      return cwd
+    })
+    on('tool.call', { tool: 'mcp__pipeline__check_record' }, async ($, e, next) => {
+      if (e['name'] !== 'abandoned') return next(e)
+      const asked = new Promise<void>(resolve => {
+        isAsked = resolve
+      })
+      next(e).catch(() => undefined)
+      await asked
+      // One more round trip, so that the answer of the working directory reaches the pipeline before the deny.
+      await $.clock.now()
+      return { deny: 'The engine gave up on the call.' }
+    })
+  },
+}
+
+test('a call that the engine gave up on while it waited in the queue changes nothing', { plugins: [GIVE_UP] }, async (
+  $,
+  on,
+) => {
+  const world = await laneWith('applied')
+  let reachState: () => void = () => undefined
+  const isReached = new Promise<void>(resolve => {
+    reachState = resolve
+  })
+  let release: () => void = () => undefined
+  const isReleased = new Promise<void>(resolve => {
+    release = resolve
+  })
+  // Holds the first call inside the queue at its read of the state.
+  on('fs.read', { path: STATE }, async (_, e) => {
+    reachState()
+    await isReleased
+    return { value: await world.files.read(e.path) }
+  })
+  beneath(on, world)
+  await $.session.start(START)
+
+  const first = $.tool.call({ ...CHECK, name: 'full' })
+  await isReached
+  await $.tool.call({ ...CHECK, name: 'abandoned' })
+  release()
+  await first
+  // Queued behind the abandoned call, so its answer comes after the abandoned call had its turn.
+  await $.tool.call({ ...CHECK, name: 'unit' })
+
+  const state = parse(await world.files.read(STATE)) as State
+  expect(state.checks?.map(check => check.name)).toEqual(['full', 'unit'])
+})

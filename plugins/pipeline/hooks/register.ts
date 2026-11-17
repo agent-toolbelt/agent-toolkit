@@ -1,10 +1,27 @@
-import type { EngineInterface, HookFailure, Register, ToolCallInput, ToolCallResult } from 'claude-code'
+import type {
+  AgentSpawnResult,
+  EngineInterface,
+  HookFailure,
+  Register,
+  ToolCallInput,
+  ToolCallResult,
+} from 'claude-code'
+import { laneOfScope, parseRef } from './core/dispatch'
+import { journal, laneOf } from './core/lanes'
+import { rank } from './core/models'
 import type { Call, Input, Ports } from './core/ports'
+import { findProject } from './core/project'
 import { Refusal } from './core/refusal'
 import { faultOf } from './core/schema'
+import { decideSpawn, recordSpawn } from './core/spawn'
+import { statusLine } from './core/status'
 import { TOOLS, type ToolDef } from './core/tools'
+import { recordTurn, type Turn } from './core/usage'
 
 const RESERVED = new Set(['agentId', 'consent', 'requestMeta', 'tool', 'tool_use_id'])
+
+/** The answer of a spawn that started an agent. */
+type Started = Exclude<AgentSpawnResult, { deny: string }>
 
 // Two calls of a session that write the same record must not interleave, so each tool run waits for the one before.
 let queue: Promise<unknown> = Promise.resolve()
@@ -59,8 +76,31 @@ function portsOf($: EngineInterface): Ports {
   }
 }
 
-function denial(reason: string, nextStep: string): ToolCallResult {
+async function callOf($: EngineInterface, agentId?: string): Promise<Call> {
+  const call: Call = { sessionId: await $.session.id(), cwd: await $.session.cwd() }
+  if (agentId !== undefined) call.agentId = agentId
+  return call
+}
+
+function denial(reason: string, nextStep: string): { deny: string } {
   return { deny: new Refusal(reason, nextStep).message }
+}
+
+// The next step of a refusal would mislead where the text goes on with steps of its own.
+function messageOf(error: unknown): string {
+  if (error instanceof Refusal) return error.reason
+  return error instanceof Error ? error.message : String(error)
+}
+
+// The line comes after a change that already landed, so its fault shows in the line and fails no call and no turn.
+async function showStatus($: EngineInterface, ports: Ports, call: Call): Promise<void> {
+  let line: string | undefined
+  try {
+    line = await statusLine(ports, call)
+  } catch (error) {
+    line = `pipeline: no status (${messageOf(error)})`
+  }
+  $.ui.status(line)
 }
 
 async function answer(
@@ -80,11 +120,15 @@ async function answer(
   const fault = faultOf(tool.inputSchema, input)
   if (fault !== undefined) return denial(fault, `Call ${tool.name} again with an input that its schema allows.`)
 
-  const call: Call = { sessionId: await $.session.id(), cwd: await $.session.cwd() }
-  if (e.agentId !== undefined) call.agentId = e.agentId
-
+  const call = await callOf($, e.agentId)
+  const ports = portsOf($)
   try {
-    return { result: await inQueue(e.tool_use_id, signal, () => tool.run(portsOf($), call, input)) }
+    const result = await inQueue(e.tool_use_id, signal, async () => {
+      const text = await tool.run(ports, call, input)
+      await showStatus($, ports, call)
+      return text
+    })
+    return { result }
   } catch (error) {
     if (error instanceof Refusal) return { deny: error.message }
     throw error
@@ -107,6 +151,35 @@ function failed(tool: ToolDef, e: ToolCallInput, failure: HookFailure): ToolCall
   )
 }
 
+/**
+ * Marks a start in the lane's journal for the owner's eye when the engine answered a model of another rank than the
+ * staffed one, as in a session that forces one model on each subagent. A prep has no journal to mark.
+ */
+async function markModel(ports: Ports, call: Call, ref: string, staffed: string, started: Started): Promise<void> {
+  const project = await findProject(ports, call.cwd)
+  const ranked = rank(started.model, project.profile)
+  if (ranked !== undefined && ranked === rank(staffed, project.profile)) return
+  const number = laneOfScope(parseRef(ref).scope)
+  if (number === undefined) return
+  const line = { event: 'spawn', ref, agent: started.agentId, staffed, model: started.model, eye: true }
+  await journal(ports, await laneOf(ports, project, number), line)
+}
+
+// The agent runs already, and a deny after next would fail the hook, so the controller learns of the fault from a note.
+async function tellUnrecorded(
+  $: EngineInterface,
+  ref: string,
+  agentId: string | undefined,
+  error: unknown,
+): Promise<void> {
+  const agent = agentId === undefined ? 'an agent' : `the agent ${agentId}`
+  const text =
+    `The pipeline started ${agent} for the dispatch ${ref} and could not record the start: ${messageOf(error)} ` +
+    `The dispatch still reads as prepared, so do not spawn it again. A report_submit of the agent finds no dispatch, ` +
+    `so when the agent hands its report back in its answer, call report_submit with ref ${ref} and that report.`
+  await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     for (const tool of TOOLS) {
@@ -126,4 +199,54 @@ export const register: Register = on => {
       ($, e, next) => (next.called ? next(e) : failed(tool, e, next.error)),
     )
   }
+
+  on('agent.spawn', async ($, e, next) => {
+    const ports = portsOf($)
+    const call = await callOf($)
+    const decision = await decideSpawn(ports, call, {
+      subagentType: e.subagentType,
+      prompt: e.prompt,
+      resumeAgentId: e.resume?.agentId,
+    })
+    if ('pass' in decision) return next(e)
+    if ('deny' in decision) return { deny: decision.deny }
+
+    // A resume keeps the model of its agent, and the engine ignores a model that a hook sets on one.
+    const { ref, model: staffed } = decision
+    const started = await next(staffed === undefined ? e : { ...e, model: staffed })
+    if (started.deny !== undefined) return started
+    try {
+      await inQueue(e.tool_use_id, next.signal, () => recordSpawn(ports, call, ref, started.agentId, started.model))
+    } catch (error) {
+      await tellUnrecorded($, ref, started.agentId, error)
+      return started
+    }
+    if (staffed !== undefined) {
+      await inQueue(e.tool_use_id, next.signal, () => markModel(ports, call, ref, staffed, started))
+    }
+    return started
+  }).catch(($, e, next) =>
+    next.called
+      ? next(e)
+      : denial(
+          `The pipeline could not check the start of ${e.subagentType} (${next.error.message ?? next.error.kind}).`,
+          'Report the fault.',
+        ),
+  )
+
+  // The turn is over, so a fault refuses nothing, and the handler passes the turn's result on.
+  on('turn.complete', async ($, e, next) => {
+    const done = await next(e)
+    const ports = portsOf($)
+    const call = await callOf($)
+    const turn: Turn = { durationMs: e.durationMs, reason: e.reason }
+    // recordTurn reads the agent of a turn from the turn alone, so a run of a role agent counts under its role.
+    if (e.agentId !== undefined) turn.agentId = e.agentId
+    if (e.usage !== undefined) turn.usage = e.usage
+    await inQueue(e.turnId, next.signal, async () => {
+      await recordTurn(ports, call, turn)
+      await showStatus($, ports, call)
+    })
+    return done
+  }).catch(($, e, next) => (next.called ? next(e) : undefined))
 }
