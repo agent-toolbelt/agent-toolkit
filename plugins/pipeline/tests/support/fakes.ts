@@ -17,8 +17,8 @@ function nameOf(path: string): string {
 
 /**
  * One world in memory with the four ports over it. Its files carry the time of the fake clock at their last write, and
- * its host runs `mkdir`, `mv`, `rm`, `rmdir` and `sleep` against the files and the clock and answers `git` from the
- * scripts that a test sets.
+ * its folders the time of the last entry added, moved or removed in them. Its host runs `mkdir`, `mv`, `rm`, `rmdir`
+ * and `sleep` against the files and the clock and answers `git` from the scripts that a test sets.
  */
 export class World {
   now: number
@@ -58,7 +58,9 @@ export class World {
         const at = this.absolute(path)
         if (this.entries.get(at)?.kind === 'folder') throw new Error(`EISDIR: ${path}`)
         this.makeFolders(parentOf(at))
+        const isNew = !this.entries.has(at)
         this.entries.set(at, { kind: 'file', text, modified: this.now })
+        if (isNew) this.touch(at)
       },
     }
 
@@ -88,6 +90,7 @@ export class World {
     const at = this.absolute(path)
     this.makeFolders(parentOf(at))
     this.entries.set(at, { kind: 'file', text, modified })
+    this.touch(at)
   }
 
   /** Puts a folder with its missing parents, as made at `modified`. */
@@ -131,6 +134,13 @@ export class World {
     }
     this.makeFolders(parentOf(path))
     this.entries.set(path, { kind: 'folder', text: '', modified: this.now })
+    this.touch(path)
+  }
+
+  // The lock reads the age of a folder, so a folder's time moves as it does on Linux.
+  private touch(path: string): void {
+    const parent = path === '/' ? undefined : this.entries.get(parentOf(path))
+    if (parent !== undefined) parent.modified = this.now
   }
 
   private run(argv: readonly string[], cwd?: string): Ran {
@@ -204,6 +214,8 @@ export class World {
         this.entries.set(`${target}${key.slice(from.length)}`, entry)
       }
     }
+    this.touch(from)
+    this.touch(target)
     return DONE
   }
 
@@ -214,6 +226,7 @@ export class World {
     for (const key of [...this.entries.keys()]) {
       if (key === path || key.startsWith(`${path}/`)) this.entries.delete(key)
     }
+    this.touch(path)
     return undefined
   }
 
@@ -223,6 +236,7 @@ export class World {
     if (entry.kind !== 'folder') return `rmdir: failed to remove '${path}': Not a directory`
     if (this.childrenOf(path).length > 0) return `rmdir: failed to remove '${path}': Directory not empty`
     this.entries.delete(path)
+    this.touch(path)
     return undefined
   }
 }
