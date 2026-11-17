@@ -110,7 +110,8 @@ export class World {
     return entry === undefined ? undefined : { kind: entry.kind, size: entry.text.length, modified: entry.modified }
   }
 
-  // A relative path would depend on a working directory that the world does not model, so it is a fault of the caller.
+  // The module passes absolute paths, and $.fs would resolve a relative one against the session's directory, so a
+  // relative path with no cwd of a host command is a fault of the caller.
   private absolute(path: string, cwd?: string): string {
     const at = path.startsWith('/') ? path : cwd === undefined ? undefined : `${cwd}/${path}`
     if (at === undefined) throw new Error(`The world takes absolute paths alone: ${path}`)
