@@ -195,6 +195,21 @@ async function tellUnrecorded(
   await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
 }
 
+async function tellUnmarked(
+  $: EngineInterface,
+  ref: string,
+  staffed: string,
+  started: Started,
+  error: unknown,
+): Promise<void> {
+  const agent = started.agentId === undefined ? 'an agent' : `the agent ${started.agentId}`
+  const text =
+    `The pipeline started ${agent} for the dispatch ${ref} on the model ${started.model}, staffed on ${staffed}, ` +
+    `and could not mark a model of another rank for the owner's eye: ${messageOf(error)} If the two models differ ` +
+    `in rank, tell the owner that the agent ran on ${started.model}.`
+  await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     for (const tool of TOOLS) {
@@ -239,7 +254,11 @@ export const register: Register = on => {
       return started
     }
     if (staffed !== undefined) {
-      await queued(() => markModel(ports, call, ref, staffed, started))
+      try {
+        await queued(() => markModel(ports, call, ref, staffed, started))
+      } catch (error) {
+        await tellUnmarked($, ref, staffed, started, error)
+      }
     }
     return started
   }).catch(($, e, next) =>

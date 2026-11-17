@@ -145,6 +145,34 @@ test("a start on a model of another rank than the staffed one is marked for the 
   ])
 })
 
+// The journal of the lane refuses writes, so the record of the start lands in the state file and the mark fails.
+test('a start whose mark of another model fails keeps the started agent and tells the controller', async ($, on) => {
+  const world = await laneWith('applied')
+  on('agent.spawn', () => ({ model: 'claude-fable-5-2', agentId: 'a2' }))
+  on('fs.write', { path: `${LANE}/ledger/journal.yaml.tmp` }, () => ({ deny: 'EACCES: permission denied' }))
+  const session = mock.session(on)
+  beneath(on, world)
+
+  const answer = await $.agent.spawn({
+    ...IMPLEMENT,
+    tool_use_id: 'toolu_review',
+    prompt: 'Dispatch 012/07/review/1. Read your brief and follow it.',
+    subagentType: 'pipeline:reviewer',
+  })
+
+  expect(answer).toEqual({ model: 'claude-fable-5-2', agentId: 'a2' })
+  const state = parse(await world.files.read(STATE)) as State
+  expect(state.dispatches['012/07/review/1']).toMatchObject({ state: 'started', agent: 'a2' })
+  expect(session.appended()).toMatchObject([
+    {
+      message: {
+        type: 'user',
+        content: [{ type: 'text', text: expect.stringMatching(/agent a2 .*claude-fable-5-2.*opus.*EACCES/) }],
+      },
+    },
+  ])
+})
+
 // A lock folder of 10 seconds stands for a lane opening of the prep in another session, which holds prep.yaml.
 test('a start whose record fails on a held lock keeps the started agent and tells the controller', async ($, on) => {
   const world = await laneWith('applied')
