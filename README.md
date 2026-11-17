@@ -60,8 +60,8 @@ claude --plugin-dir <repository>/plugins/conventions \
 
 `<repository>` is the absolute path of the clone. Where no flag can be given, as for a session that the desktop app
 starts, `CLAUDE_CODE_PLUGIN_DIRS` names the same three folders: absolute paths (`~` allowed) separated by the path-list
-separator of the platform, which is `:` on Linux and macOS, read from the environment of the process or from the `env`
-block of `~/.claude/settings.json`.
+separator of the platform, which is `:` on Linux and macOS. The variable is read from the environment of the process or
+from the `env` block of `~/.claude/settings.json`.
 
 This form needs humanizer installed, for example with `claude plugin install humanizer@agent-toolkit` after the
 marketplace is added. No session has shown that a plugin folder loaded this way brings its dependencies.
