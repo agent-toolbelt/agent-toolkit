@@ -12,6 +12,7 @@ import { ITEM_STATES, SEVERITIES, setLaneItem, submitReport } from './reports'
 import { addRuling, RULERS } from './rulings'
 import { runOf } from './spawn'
 import { apply, propose } from './staffing'
+import { statusText } from './status'
 
 export type ToolDef = {
   name: string
@@ -538,6 +539,30 @@ export const TOOLS: ToolDef[] = [
     },
     isForRoleAgents: false,
     run: inProject(propose),
+  },
+  {
+    name: 'status',
+    description:
+      'Answers where a lane, a prep or the project stands. For a lane: its stage, the HEAD of its worktree, its ' +
+      "tasks by state with the fix round of each open task, what waits for a ruling or for the owner's words, the " +
+      "inbox notes that the lane had not seen, its open lane items, its use, the rulings marked for the owner's eye, " +
+      'the next step and the stages of its kind. The use counts cache writes, input and output: of the role agents ' +
+      'on Fable-type models against the Fable limit, of the role agents on all models, and of the main loop. For a ' +
+      'prep: its state, its scope, its runs that have not ended and its next step. Without lane and prep: the open ' +
+      'lanes with their stages, the preps that are not handed over with their states and next steps, and the ' +
+      'register items that are neither closed nor dropped, by kind. A call of the main loop that names a lane or a ' +
+      'prep binds the session to it, and for a lane that has not closed it takes up the new inbox notes, each with a ' +
+      'journal line. A role agent gets no inbox notes, which stay for the controller. It makes no commit, and the ' +
+      'next commit of the lane takes the records along.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: { type: 'integer', description: 'The number of the lane. Give lane, prep or neither.' },
+        prep: { type: 'string', description: 'The name of the prep. Give lane, prep or neither.' },
+      },
+    },
+    isForRoleAgents: true,
+    run: inProject(statusText),
   },
   {
     name: 'task_close',

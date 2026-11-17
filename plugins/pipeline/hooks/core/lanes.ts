@@ -5,7 +5,7 @@ import { bind, type Project } from './project'
 import { appendLine, nextId, readYaml, stamp, writeText, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { checkName, textOf } from './schema'
-import { loadStages, needsReason, type Stage, stagesOf } from './stages'
+import { loadStages, needsReason, stageList, stagesOf } from './stages'
 import type { InboxEntry, LaneFile, LaneItem, State } from './types'
 import { print, printLine } from './yaml'
 
@@ -82,15 +82,7 @@ export async function writeLaneItems(ports: Ports, lane: LaneRef, items: readonl
 export async function takeNew(ports: Ports, lane: LaneRef): Promise<InboxEntry[]> {
   const state = await readState(ports, lane)
   const seen = state.inbox_seen ?? []
-  // A write that failed before its mv leaves `<name>.yaml.tmp` beside the notes. The stems sort a name before its
-  // `-2`, which a listing of the full names puts first.
-  const stems = (await ports.files.list(`${lane.folder}/${INBOX}`))
-    .filter(name => name.endsWith(NOTE))
-    .map(name => name.slice(0, -NOTE.length))
-  const names = stems
-    .sort()
-    .map(stem => `${stem}${NOTE}`)
-    .filter(name => !seen.includes(name))
+  const names = await unseenNotes(ports, lane, seen)
   if (names.length === 0) return []
 
   const entries: InboxEntry[] = []
@@ -100,6 +92,19 @@ export async function takeNew(ports: Ports, lane: LaneRef): Promise<InboxEntry[]
   }
   await writeState(ports, lane, { ...state, inbox_seen: [...seen, ...names] })
   return entries
+}
+
+/** The file names of the notes in the lane's inbox that `seen` lacks, in the order that they arrived. */
+export async function unseenNotes(ports: Ports, lane: LaneRef, seen: readonly string[]): Promise<string[]> {
+  // A write that failed before its mv leaves `<name>.yaml.tmp` beside the notes. The stems sort a name before its
+  // `-2`, which a listing of the full names puts first.
+  const stems = (await ports.files.list(`${lane.folder}/${INBOX}`))
+    .filter(name => name.endsWith(NOTE))
+    .map(name => name.slice(0, -NOTE.length))
+  return stems
+    .sort()
+    .map(stem => `${stem}${NOTE}`)
+    .filter(name => !seen.includes(name))
 }
 
 /**
@@ -162,7 +167,7 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
   })
 
   await bind(ports, call, { lane: lane.number })
-  return print({ lane: lane.number, folder: lane.folder, stages: listOf(stages) })
+  return print({ lane: lane.number, folder: lane.folder, stages: stageList(stages) })
 }
 
 export async function moveStage(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
@@ -195,7 +200,7 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
     return {
       paths: [pathOf(lane)],
       subject: `Move lane ${numberText(lane.number)} to ${to}`,
-      answer: print({ stage: to, skill: stage.skill, stages: listOf(stages), inbox }),
+      answer: print({ stage: to, skill: stage.skill, stages: stageList(stages), inbox }),
     }
   })
 }
@@ -229,8 +234,4 @@ export function taskText(task: number): string {
 /** The folder of a task, which holds its brief and its reports. */
 export function taskFolder(lane: LaneRef, task: number): string {
   return `${lane.folder}/tasks/${taskText(task)}`
-}
-
-function listOf(stages: readonly Stage[]): Array<{ id: string; skill: string }> {
-  return stages.map(({ id, skill }) => ({ id, skill }))
 }

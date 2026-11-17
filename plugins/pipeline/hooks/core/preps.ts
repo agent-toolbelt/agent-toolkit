@@ -44,6 +44,16 @@ export async function prepOf(ports: Ports, project: Project, name: string): Prom
   return file
 }
 
+/** Each prep of the project, in the order of the names. */
+export async function prepsOf(ports: Ports, project: Project): Promise<PrepFile[]> {
+  const preps: PrepFile[] = []
+  for (const name of await ports.files.list(`${project.product}/${PREPS}`)) {
+    const file = await loadPrep(ports, project, name)
+    if (file !== undefined) preps.push(file)
+  }
+  return preps
+}
+
 /**
  * Changes the file of a prep outside a commit point, with no commit. The read and the write hold the lock, because the
  * session that opens a lane of the prep writes the same file through `linkLane`. A caller that holds the lock already

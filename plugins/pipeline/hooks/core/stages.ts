@@ -15,6 +15,11 @@ export function stagesOf(stages: readonly Stage[], kind: string): Stage[] {
   return stages.filter(stage => !stage.skip?.includes(kind))
 }
 
+/** The stages as the answers of the tools print them. */
+export function stageList(stages: readonly Stage[]): Array<{ id: string; skill: string }> {
+  return stages.map(({ id, skill }) => ({ id, skill }))
+}
+
 export function needsReason(stages: readonly Stage[], kind: string, from: string, to: string): boolean {
   const ids = stagesOf(stages, kind).map(stage => stage.id)
   const at = ids.indexOf(from)
