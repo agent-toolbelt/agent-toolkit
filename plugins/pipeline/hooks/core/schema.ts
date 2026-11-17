@@ -1,0 +1,38 @@
+import type { Input } from './ports'
+
+const TYPES: Record<string, (value: unknown) => boolean> = {
+  array: value => Array.isArray(value),
+  boolean: value => typeof value === 'boolean',
+  integer: value => Number.isInteger(value),
+  number: value => typeof value === 'number',
+  object: value => typeof value === 'object' && value !== null && !Array.isArray(value),
+  string: value => typeof value === 'string',
+}
+
+export function faultOf(schema: Record<string, unknown>, input: Input): string | undefined {
+  const required = Array.isArray(schema['required']) ? (schema['required'] as unknown[]) : []
+  for (const name of required) {
+    if (typeof name === 'string' && input[name] === undefined) return `The input lacks the field ${name}.`
+  }
+
+  const properties = (schema['properties'] ?? {}) as Record<string, Record<string, unknown>>
+  for (const [name, value] of Object.entries(input)) {
+    const property = properties[name]
+    if (property === undefined || value === undefined) continue
+
+    const type = property['type']
+    if (type !== undefined) {
+      const isType = typeof type === 'string' ? TYPES[type] : undefined
+      // A type outside the table is a mistake in a tool's schema, so it fails loudly and passes no input unchecked.
+      if (isType === undefined) throw new Error(`The schema of the field ${name} has the unknown type ${String(type)}.`)
+      if (!isType(value)) return `The field ${name} is not of the type ${type}.`
+    }
+
+    const allowed = property['enum']
+    if (Array.isArray(allowed) && !allowed.includes(value)) {
+      return `The field ${name} is none of ${allowed.map(String).join(', ')}.`
+    }
+  }
+
+  return undefined
+}

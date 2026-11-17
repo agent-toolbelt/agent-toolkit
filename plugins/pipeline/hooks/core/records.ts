@@ -1,0 +1,60 @@
+import type { Ports } from './ports'
+import { parse, print, printLine } from './yaml'
+
+const FENCE = '---\n'
+
+/** The time of a record: UTC to the minute, as in `2026-11-16T21:55Z`. */
+export function stamp(ms: number): string {
+  return `${new Date(ms).toISOString().slice(0, 16)}Z`
+}
+
+export async function readText(ports: Ports, path: string): Promise<string | undefined> {
+  return (await ports.files.exists(path)) ? ports.files.read(path) : undefined
+}
+
+export async function readYaml(ports: Ports, path: string): Promise<unknown> {
+  const text = await readText(ports, path)
+  return text === undefined ? undefined : parse(text)
+}
+
+// The move replaces the file in one step, so a reader never meets a record that is half written.
+export async function writeText(ports: Ports, path: string, text: string): Promise<void> {
+  const temporary = `${path}.tmp`
+  await ports.files.write(temporary, text)
+  const moved = await ports.host.run(['mv', temporary, path])
+  if (moved.exitCode !== 0) throw new Error(`mv ${temporary} ${path} failed: ${moved.stderr.trim()}`)
+}
+
+export async function writeYaml(ports: Ports, path: string, value: unknown): Promise<void> {
+  await writeText(ports, path, print(value))
+}
+
+export async function appendLine(ports: Ports, path: string, mapping: Record<string, unknown>): Promise<void> {
+  const text = (await readText(ports, path)) ?? ''
+  const head = text === '' || text.endsWith('\n') ? text : `${text}\n`
+  await writeText(ports, path, `${head}- ${printLine(mapping)}\n`)
+}
+
+export function splitHead(text: string): { head: unknown; body: string } {
+  const end = text.indexOf(`\n${FENCE}`, FENCE.length - 1)
+  if (!text.startsWith(FENCE) || end === -1) throw new Error('The text has no YAML head between two --- lines.')
+  return { head: parse(text.slice(FENCE.length, end + 1)), body: text.slice(end + 1 + FENCE.length) }
+}
+
+export function joinHead(head: unknown, body: string): string {
+  return `${FENCE}${print(head)}${FENCE}${body}`
+}
+
+/**
+ * The one allocator of ids and numbers: the highest one in use plus one, or `first` when none is in use, written as
+ * the prefix and `width` digits. A name in use counts by the digits that follow the prefix, so `R-0412.md` and the
+ * folder `012-batch-15-api` count as 412 and 12.
+ */
+export function nextId(used: readonly string[], prefix: string, width: number, first: number): string {
+  let highest: number | undefined
+  for (const name of used) {
+    const digits = name.startsWith(prefix) ? /^\d+/.exec(name.slice(prefix.length))?.[0] : undefined
+    if (digits !== undefined) highest = Math.max(highest ?? 0, Number(digits))
+  }
+  return `${prefix}${String(highest === undefined ? first : highest + 1).padStart(width, '0')}`
+}
