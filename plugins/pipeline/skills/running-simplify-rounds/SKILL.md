@@ -6,9 +6,10 @@ description: Use when an implementation plan's last task is complete and reviewe
 # Running simplify rounds
 
 One simplify round accompanies every implementation plan. It runs after the last task's review is complete and
-before the test-gate scan, the final gate, the whole-branch review and the second review point, so every later read
-sees the simplified code and no fix of the round lands unreviewed. The skill `pipeline:running-lanes` fixes that
-cadence. This skill holds the mechanics: the range, the chunks, the reviewers, the fold and the fix wave.
+after the minor pass, before the test-gate scan, the final gate, the whole-branch review and the second review point,
+so every later read sees the simplified code and no fix of the round lands unreviewed. The skill
+`pipeline:running-lanes` fixes that cadence. This skill holds the mechanics: the range, the chunks, the reviewers, the
+fold and the fix wave.
 
 ## The range and the chunks
 
