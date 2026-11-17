@@ -46,10 +46,7 @@ const BLOCK: ReadonlyArray<[keyof TaskBlock, string, (value: unknown) => boolean
   ['checks', 'a list of texts', isTexts],
 ]
 
-/**
- * Reads the outline block, the entries and their task blocks of a plan. Each fault of a task starts with `Task <id>:`,
- * so a caller can order the faults by task.
- */
+/** Each fault of a task starts with `Task <id>:`, so a caller can order the faults by task. */
 export function readPlan(text: string): Plan {
   const lines = text.split(/\r?\n/)
   const { headings, fences } = scan(lines)
@@ -90,7 +87,6 @@ export function readPlan(text: string): Plan {
   return { outline, blocks, entries, faults }
 }
 
-/** The plan of a lane, or a refusal when the lane has none yet. */
 export async function planOf(ports: Ports, lane: LaneRef): Promise<Plan> {
   const text = await readText(ports, `${lane.folder}/${PLAN}`)
   if (text === undefined) {
@@ -102,7 +98,6 @@ export async function planOf(ports: Ports, lane: LaneRef): Promise<Plan> {
   return readPlan(text)
 }
 
-/** The option of the outline that a staffing record of a lane names, with the deviations that the record holds. */
 export function optionOfStaffing(staffing: NonNullable<State['staffing']>): Option {
   return { name: staffing.option, classes: staffing.classes, tasks: staffing.tasks }
 }
@@ -222,7 +217,6 @@ function scan(lines: readonly string[]): { headings: Heading[]; fences: Fence[] 
       headings.push({ line, level: (heading[1] ?? '').length, text: title })
     }
   }
-  // A fence that the text never closes runs to its end.
   if (open !== undefined) fences.push({ line: open.line, info: open.info, body: open.body.join('\n') })
   return { headings, fences }
 }
