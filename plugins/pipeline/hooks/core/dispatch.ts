@@ -37,7 +37,7 @@ const BRIEFS = 'scratch/briefs'
 
 type Task = State['tasks'][number]
 type Request = { purpose: string; role: Role; task?: number; brief?: string; isFresh: boolean }
-/** A run that a dispatch prepares. `agent` names the agent that a resume continues. */
+/** `agent` names the agent that a resume continues. */
 type Prepared = { ref: string; model: string; agent?: string; round?: number }
 
 function headOf(scope: string, task: number | undefined, purpose: string): string {
@@ -185,7 +185,6 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
   return answerOf(run, request.role, path)
 }
 
-/** The reference, the model and the agent to resume of a run, by the rules on fix rounds and on the one author. */
 function prepare(
   profile: Profile,
   option: Option,
@@ -235,7 +234,6 @@ function fixRound(
   return { ...continuing(ref, implementer, isFresh, model), round }
 }
 
-/** A resume of `last` on its model, a fresh start on that model, or a start on `model` when no run came before. */
 function continuing(ref: string, last: Dispatch | undefined, isFresh: boolean, model: string): Prepared {
   if (last === undefined) return { ref, model }
   return isFresh ? { ref, model: last.model } : { ref, model: last.model, agent: last.agent }
