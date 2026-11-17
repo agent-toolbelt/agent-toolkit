@@ -1,3 +1,4 @@
+import { sendInbox } from './inbox'
 import { LANE_KINDS, moveStage, openLane } from './lanes'
 import type { Call, Input, Ports } from './ports'
 import { PREP_STATES, setPrep } from './preps'
@@ -41,6 +42,24 @@ const TARGET = {
 }
 
 export const TOOLS: ToolDef[] = [
+  {
+    name: 'inbox_send',
+    description:
+      'Leaves a note in the inbox of a lane of the project, as ledger/inbox/<time>-<sender>.yaml, adds a journal ' +
+      'line to that lane and commits both files. The sender is the lane or the prep that the session is bound to. ' +
+      'The lane gets the note in the answer of its next lane_stage. Answers the path of the note.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        to: { type: 'integer', description: 'The number of the lane that gets the note.' },
+        text: { type: 'string', description: 'The note, such as a landing that the lane has to rebase onto.' },
+        ruling: { type: 'string', description: 'The id of the ruling of the sender that the note passes on.' },
+      },
+      required: ['to', 'text'],
+    },
+    isForRoleAgents: false,
+    run: inProject(sendInbox),
+  },
   {
     name: 'lane_open',
     description:
@@ -89,7 +108,7 @@ export const TOOLS: ToolDef[] = [
     description:
       'Moves a lane to a stage of its kind, adds a journal line and commits the lane. A move to another stage than ' +
       "the next one needs a reason, and a move with a reason gets a journal line marked for the owner's eye. " +
-      'Answers the stage, its skill and the stages of the kind.',
+      'Answers the stage, its skill, the stages of the kind and the inbox entries that the lane had not seen.',
     inputSchema: {
       type: 'object',
       properties: {

@@ -1,4 +1,5 @@
 import { gitDirOf, writeAndCommit } from './commit'
+import { takeNew } from './inbox'
 import type { Call, Input, Ports } from './ports'
 import { linkLane } from './preps'
 import { bind, type Project } from './project'
@@ -44,8 +45,10 @@ export async function writeState(ports: Ports, lane: LaneRef, state: State): Pro
   await writeYaml(ports, `${lane.folder}/${STATE}`, state)
 }
 
-export async function journal(ports: Ports, lane: LaneRef, entry: Record<string, unknown>): Promise<void> {
+/** Adds the line to the lane's journal and answers the journal's path relative to the product repository. */
+export async function journal(ports: Ports, lane: LaneRef, entry: Record<string, unknown>): Promise<string> {
   await appendLine(ports, `${lane.folder}/${JOURNAL}`, { at: stamp(await ports.clock.now()), ...entry })
+  return `${pathOf(lane)}/${JOURNAL}`
 }
 
 /**
@@ -142,10 +145,11 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
     const line: Record<string, unknown> = { event: 'stage', from: state.stage, to }
     if (reason !== undefined) Object.assign(line, { reason, eye: true })
     await journal(ports, lane, line)
+    const inbox = await takeNew(ports, lane)
     return {
       paths: [pathOf(lane)],
       subject: `Move lane ${numberText(lane.number)} to ${to}`,
-      answer: print({ stage: to, skill: stage.skill, stages: listOf(stages) }),
+      answer: print({ stage: to, skill: stage.skill, stages: listOf(stages), inbox }),
     }
   })
 }

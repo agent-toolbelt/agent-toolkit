@@ -1,5 +1,14 @@
 export type Role = 'author' | 'implementer' | 'reader' | 'reviewer'
 
+/** A file of `ledger/inbox/` of a lane, which another lane or a prep sent. */
+export type InboxEntry = {
+  at: string
+  from: { lane: number } | { prep: string }
+  /** The ruling of the sender that the note passes on. */
+  ruling?: string
+  text: string
+}
+
 /** The YAML head of `pipeline/register/items/<id>.md`. */
 export type ItemHead = {
   id: string
