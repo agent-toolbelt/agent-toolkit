@@ -72,7 +72,8 @@ for dir in plugins/*/skills/*/; do
   if [[ $name == *-* ]]; then
     pattern=(-E "$bare")
   else
-    pattern=(-F "\`$name\`")
+    # A code span may pad its text with one space on each side, as in `` init ``.
+    pattern=(-E "(\`+)( ?)$name\\2\\1")
   fi
   while IFS= read -r hit; do
     file=${hit%%:*}
