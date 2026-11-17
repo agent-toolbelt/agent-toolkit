@@ -4,7 +4,7 @@ import { linkLane } from './preps'
 import { bind, type Project } from './project'
 import { appendLine, nextId, numberText, readYaml, stamp, writeText, writeYaml } from './records'
 import { Refusal } from './refusal'
-import { checkName, textOf } from './schema'
+import { checkName, pathOfInput, textOf } from './schema'
 import { loadStages, needsReason, stageList, stagesOf } from './stages'
 import type { InboxEntry, LaneFile, LaneItem, State } from './types'
 import { print, printLine } from './yaml'
@@ -126,7 +126,7 @@ export async function commitLane(ports: Ports, project: Project, lane: LaneRef, 
 export async function openLane(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const name = input['name'] as string
   const kind = input['kind'] as LaneFile['kind']
-  const worktree = (input['worktree'] as string).replace(/\/+$/, '')
+  const worktree = pathOfInput(input, 'worktree')
   if (!LANE_KINDS.includes(kind)) {
     throw new Refusal(`A lane has the kind hotfix or plan, and ${String(kind)} is neither.`, 'Call again with either.')
   }

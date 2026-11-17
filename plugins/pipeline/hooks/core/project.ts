@@ -4,6 +4,7 @@ import type { Call, Input, Ports } from './ports'
 import { readYaml, stamp, writeText, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { writeIndex } from './registry'
+import { pathOfInput } from './schema'
 import type { Profile } from './types'
 import { print } from './yaml'
 
@@ -61,7 +62,7 @@ export async function projectIn(ports: Ports, cwd: string): Promise<Project | un
 }
 
 export async function initProject(ports: Ports, call: Call, input: Input): Promise<string> {
-  const product = (input['product'] as string).replace(/\/+$/, '')
+  const product = pathOfInput(input, 'product')
   // The map keeps the path for sessions in other directories, and git -C '' takes the directory of the call.
   if (!product.startsWith('/')) {
     throw new Refusal(

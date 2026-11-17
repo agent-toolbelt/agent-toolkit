@@ -55,3 +55,8 @@ export function textOf(input: Input, name: string): string | undefined {
   const value = input[name]
   return typeof value === 'string' && value.trim() !== '' ? value : undefined
 }
+
+/** The module compares paths as text, so a path of the input loses its last slashes, which name the same folder. */
+export function pathOfInput(input: Input, name: string): string {
+  return (input[name] as string).replace(/\/+$/, '')
+}
