@@ -1,4 +1,9 @@
-// js-yaml ships no declarations, so these cover the two functions that the hooks module calls.
+// js-yaml ships no declarations, so these cover what the hooks module imports.
+
+/** A set of the YAML types that a load resolves, opaque to the module. */
+export type Schema = object
+
+export const CORE_SCHEMA: Schema
 
 export interface DumpOptions {
   condenseFlow?: boolean
@@ -21,6 +26,7 @@ export interface LoadOptions {
   json?: boolean
   maxDepth?: number
   maxTotalMergeKeys?: number
+  schema?: Schema
 }
 
 export function dump(value: unknown, options?: DumpOptions): string
