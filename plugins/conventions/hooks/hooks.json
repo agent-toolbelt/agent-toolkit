@@ -1,0 +1,15 @@
+{
+  "modules": ["./register.ts"],
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo \"The plugin conventions adds its instruction file ${CLAUDE_PLUGIN_ROOT}/instructions/conventions.md to the instruction files of each conversation.\""
+          }
+        ]
+      }
+    ]
+  }
+}
