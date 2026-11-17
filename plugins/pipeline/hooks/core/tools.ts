@@ -587,8 +587,9 @@ export const TOOLS: ToolDef[] = [
     name: 'staffing_propose',
     description:
       "Estimates the Fable use of each option of the outline in the lane's plan.md, from the mean use of a run " +
-      "per role in the project's closed lanes or the profile's start values. Refuses an outline with an option " +
-      'whose deviation names a model below the floor of the profile or of no known family. Writes the option ' +
+      "per role in the project's closed lanes or the profile's start values. Refuses an outline with no option " +
+      'recommended, and an outline with an option whose deviation names a model below the floor of the profile ' +
+      'or of no known family. Writes the option ' +
       "recommended as the staffing of the lane: applied, with a journal line marked for the owner's eye, at or below " +
       "the Fable limit of the profile, and waiting above it, which holds the lane until staffing_apply gets the " +
       "owner's words. A staffing other than the one that a passed plan_check saw takes the pass back, and the " +
