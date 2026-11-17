@@ -1,4 +1,4 @@
-import type { EngineInterface, Register, ToolCallInput, ToolCallResult } from 'claude-code'
+import type { EngineInterface, HookFailure, Register, ToolCallInput, ToolCallResult } from 'claude-code'
 import type { Call, Input, Ports } from './core/ports'
 import { Refusal } from './core/refusal'
 import { faultOf } from './core/schema'
@@ -9,8 +9,18 @@ const RESERVED = new Set(['agentId', 'consent', 'requestMeta', 'tool', 'tool_use
 // Two calls of a session that write the same record must not interleave, so each tool run waits for the one before.
 let queue: Promise<unknown> = Promise.resolve()
 
-function inQueue<T>(work: () => Promise<T>): Promise<T> {
-  const done = queue.then(work)
+// The calls that wait in the queue, by tool_use_id. The catch handler of a timeout takes its call out, so the run is
+// skipped even before the signal aborts, and the deny can say that nothing changed.
+const waiting = new Set<string>()
+
+// A call that the engine gave up on while it waited runs nothing, so no record changes after the model got a deny, and
+// a repeated call is not applied twice.
+function inQueue<T>(id: string, signal: AbortSignal, work: () => Promise<T>): Promise<T> {
+  waiting.add(id)
+  const done = queue.then(() => {
+    if (!waiting.delete(id) || signal.aborted) throw new Error('The call was abandoned while it waited in the queue.')
+    return work()
+  })
   queue = done.catch(() => undefined)
   return done
 }
@@ -53,7 +63,12 @@ function denial(reason: string, nextStep: string): ToolCallResult {
   return { deny: new Refusal(reason, nextStep).message }
 }
 
-async function answer($: EngineInterface, e: ToolCallInput, tool: ToolDef): Promise<ToolCallResult> {
+async function answer(
+  $: EngineInterface,
+  e: ToolCallInput,
+  tool: ToolDef,
+  signal: AbortSignal,
+): Promise<ToolCallResult> {
   if (e.agentId !== undefined && !tool.isForRoleAgents) {
     return denial(
       `The tool ${tool.name} is for the main loop, and a role agent may not call it.`,
@@ -69,11 +84,27 @@ async function answer($: EngineInterface, e: ToolCallInput, tool: ToolDef): Prom
   if (e.agentId !== undefined) call.agentId = e.agentId
 
   try {
-    return { result: await inQueue(() => tool.run(portsOf($), call, input)) }
+    return { result: await inQueue(e.tool_use_id, signal, () => tool.run(portsOf($), call, input)) }
   } catch (error) {
     if (error instanceof Refusal) return { deny: error.message }
     throw error
   }
+}
+
+function failed(tool: ToolDef, e: ToolCallInput, failure: HookFailure): ToolCallResult {
+  if (failure.kind === 'throw') {
+    return denial(`The tool ${tool.name} failed (${failure.message ?? 'no message'}).`, 'Report the fault.')
+  }
+  if (waiting.delete(e.tool_use_id)) {
+    return denial(
+      `The tool ${tool.name} waited behind other calls past the time of a hook and changed nothing.`,
+      `Call ${tool.name} again.`,
+    )
+  }
+  return denial(
+    `The tool ${tool.name} ran past the time of a hook, and its change may still land.`,
+    `Check its records before you call ${tool.name} again.`,
+  )
 }
 
 export const register: Register = on => {
@@ -91,10 +122,8 @@ export const register: Register = on => {
 
   for (const tool of TOOLS) {
     // The engine skips a hook that fails and lets the call go on unchecked, so the handler refuses in its place.
-    on('tool.call', { tool: `mcp__pipeline__${tool.name}` }, ($, e) => answer($, e, tool)).catch(($, e, next) =>
-      next.called
-        ? next(e)
-        : denial(`The tool ${tool.name} failed (${next.error.message ?? next.error.kind}).`, 'Report the fault.'),
+    on('tool.call', { tool: `mcp__pipeline__${tool.name}` }, ($, e, next) => answer($, e, tool, next.signal)).catch(
+      ($, e, next) => (next.called ? next(e) : failed(tool, e, next.error)),
     )
   }
 }
