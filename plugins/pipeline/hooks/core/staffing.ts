@@ -127,7 +127,6 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
   return print({ option: name, estimate, limit, tasks, ...(recheck ? { plan_check: RECHECK } : {}) })
 }
 
-/** Refuses an option whose deviation names a model below the floor of the profile or a model of no known family. */
 function checkFloor(profile: Profile, option: Option): void {
   const deviations = [
     ...Object.entries(option.classes ?? {}).map(([name, roles]) => [`classes.${name}`, roles] as const),
@@ -146,10 +145,7 @@ function checkFloor(profile: Profile, option: Option): void {
   }
 }
 
-/**
- * Writes the staffing of the lane with its journal line, and answers whether a passed plan check lost its pass. The
- * detail of each entry follows the staffing, so a plan checked under another staffing needs the check again.
- */
+// The detail of each entry follows the staffing, so a plan checked under another staffing needs the check again.
 async function restaff(
   ports: Ports,
   lane: LaneRef,
@@ -196,7 +192,6 @@ async function outlineOf(ports: Ports, lane: LaneRef): Promise<Outline> {
   return outline
 }
 
-/** The estimate of an option of the lane's outline, at the means of the project's closed lanes. */
 async function estimator(
   ports: Ports,
   project: Project,
@@ -208,10 +203,6 @@ async function estimator(
   return option => fableEstimate(project.profile, means, outline, option, lane.file.kind, chunks)
 }
 
-/**
- * The use of a run by role, as `cache_write` plus `in` plus `out` over the runs of the project's closed lanes, and the
- * profile's start value for a role that no closed lane ran.
- */
 async function meansOf(ports: Ports, project: Project): Promise<Record<Role, number>> {
   const { estimates } = project.profile.staffing
   // The estimate counts no run of a reader, so the profile holds no start value for that role.
