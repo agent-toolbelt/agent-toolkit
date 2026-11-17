@@ -12,8 +12,8 @@ SendMessage tool to the agent that `agent` names. The lines that a step adds sta
 end of the agent's run before the next call.
 
 **The values of earlier answers.** `<lane>` is the number that `mcp__pipeline__lane_open` answers as `lane`, and
-`<item>` is the id that the first `mcp__pipeline__register_add` answers. Each call below that names a lane passes
-`lane: <lane>`.
+`<item>` is the id that the first `mcp__pipeline__register_add` answers. Each call after `mcp__pipeline__lane_open`
+passes `lane: <lane>`.
 
 ## The steps
 
