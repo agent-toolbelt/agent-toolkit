@@ -26,13 +26,13 @@ the range centres on and the ways a change of that kind fails, in one line, deri
 `focus`. Nothing from the plan, the task list, or the fix history goes into it. The codex review skill keeps that
 narrative out of the dispatch, and the focus line is not an exception.
 
-**Each run of a seat goes on record.** When a seat delivers its complete report, call `mcp__pipeline__check_record`
-with `lane`, `kind: seat`, its `name` (`adversarial` or `regular`), `result: pass` and `head`: at point 1 the `HEAD`
-of the worktree at the time of the call of `mcp__pipeline__seat_commands`, and at point 2 the Head line of the seat's
-block. The module tells a first failed run from a second one by the newest check of that seat, so a seat that ran well
-must be on record. After the pass of one seat the lane waits for the other seat, whatever next step the answer names.
-With both seats of a point on record the lane goes on: at `review-point-1` with the fold inside that stage, and at
-`branch-review` with the move to the stage `fold` once the whole-branch review is in.
+**Each run of a seat goes on record.** When a seat delivers its complete report, call `mcp__pipeline__check_record` with
+`lane`, `kind: seat`, its `name` (`adversarial` or `regular`), `result: pass` and `head`: at point 1 the `HEAD` of the
+worktree at the time of the call of `mcp__pipeline__seat_commands`, and at point 2 the Head line of the seat's block.
+The module tells a first failed run from a second one by the newest check of that seat, so a seat that ran well must be
+on record. After the pass of a seat the answer says to wait for the other seat of the point and then to go on as the
+skill of the stage orders. With both seats of a point on record the lane goes on: at `review-point-1` with the fold
+inside that stage, and at `branch-review` with the move to the stage `fold` once the whole-branch review is in.
 
 **A failed seat does not stop the line by itself.** A seat that reports exceeded usage limits, a malfunction, a crash,
 no verdict, or a truncated report goes to `mcp__pipeline__check_record` with `lane`, `kind: seat`, its `name`
