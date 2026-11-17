@@ -4,10 +4,11 @@ Global defaults applied across all projects.
 
 ## Writing style
 
-Always invoke `writing-prose` before you write or edit prose of any kind - chat replies, commit messages, PR titles and
-descriptions, code comments, and documentation. It holds the wording rules and requires the `humanizer:humanizer` skill.
-The rules in one line: no em-dash, no en-dash and no semicolon in prose, a human actor for a human verb, the specific
-case in place of a lazy extreme, and no history of a text or of the code outside a document whose purpose is history.
+Always invoke `conventions:writing-prose` before you write or edit prose of any kind - chat replies, commit messages, PR
+titles and descriptions, code comments, and documentation. It holds the wording rules and requires the
+`humanizer:humanizer` skill. The rules in one line: no em-dash, no en-dash and no semicolon in prose, a human actor for
+a human verb, the specific case in place of a lazy extreme, and no history of a text or of the code outside a document
+whose purpose is history.
 
 **Precedence.** When an active output style sets conflicting rules for conversation prose, the output style wins for
 chat replies. These writing rules and `humanizer:humanizer` keep governing everything committed or published: code
@@ -15,7 +16,7 @@ comments, commit messages, PRs, and docs.
 
 ## Markdown style
 
-Before you write or edit Markdown, invoke `writing-markdown`. It holds the rules for lists, line length and
+Before you write or edit Markdown, invoke `conventions:writing-markdown`. It holds the rules for lists, line length and
 documentation prose. The rule in one line: hard-wrap a Markdown file at 120 columns, and write natural paragraphs in
 Markdown that is no file.
 
@@ -35,8 +36,8 @@ footer mechanically; this rule covers the prose. Only mention AI when the user e
 
 ## Keep internal planning out of published writing
 
-`writing-prose` holds this rule with its examples. The rule in one line: a text for others carries no label from a
-planning session, no pointer to a plan, a chat or a discussion that the reader cannot open, and no reference to a
+`conventions:writing-prose` holds this rule with its examples. The rule in one line: a text for others carries no label
+from a planning session, no pointer to a plan, a chat or a discussion that the reader cannot open, and no reference to a
 private or unpublished resource.
 
 ## Planning artifacts: never commit by default
@@ -54,22 +55,22 @@ designated place (`docs/adr/`, a spec directory, or similar) and this file genui
 
 ## Comments: explain WHY, not WHAT
 
-Before you write or edit a code comment, invoke `writing-comments`. It holds the rules with their examples. The rule in
-one line: a comment exists to capture *why* (the intent, a trade-off, a constraint the code cannot show), and a comment
-that restates the code or narrates an edit is not written.
+Before you write or edit a code comment, invoke `conventions:writing-comments`. It holds the rules with their examples.
+The rule in one line: a comment exists to capture *why* (the intent, a trade-off, a constraint the code cannot show),
+and a comment that restates the code or narrates an edit is not written.
 
 ## Tests: justify each one or do not write it
 
-Invoke `writing-tests` before you write any text that names a test to be written, wherever that text lands: the tests
-section of a design document or spec, a plan, a task brief, a review verdict, a test file, or an answer to a request for
-tests or coverage. The design stage is not exempt. A tests section written without the gate carries the gate's failures
-into the plan and into every task built from it. A subagent that implements, pre-checks or reviews code invokes it too,
-and its dispatch says so. It holds the gate, the catalog of tests not to write, and the rules for the tests that pass.
-The gate restated: a test is written only when you can name the concrete bug or behavior it catches and nothing else
-already catches it. When the honest answer is "the constant", "the data", "the mock was called", "the same formula",
-"the type", or "today's output", the test is not written, and the report names what covers the change instead. A request
-for tests is a request to run the gate, not to pass it. A failing test is evidence about the code: never weaken, skip,
-or delete it to get a green suite.
+Invoke `conventions:writing-tests` before you write any text that names a test to be written, wherever that text lands:
+the tests section of a design document or spec, a plan, a task brief, a review verdict, a test file, or an answer to a
+request for tests or coverage. The design stage is not exempt. A tests section written without the gate carries the
+gate's failures into the plan and into every task built from it. A subagent that implements, pre-checks or reviews code
+invokes it too, and its dispatch says so. It holds the gate, the catalog of tests not to write, and the rules for the
+tests that pass. The gate restated: a test is written only when you can name the concrete bug or behavior it catches and
+nothing else already catches it. When the honest answer is "the constant", "the data", "the mock was called", "the same
+formula", "the type", or "today's output", the test is not written, and the report names what covers the change instead.
+A request for tests is a request to run the gate, not to pass it. A failing test is evidence about the code: never
+weaken, skip, or delete it to get a green suite.
 
 ## Working discipline
 
@@ -173,10 +174,10 @@ classifier refused one of two otherwise identical calls.
 
 ## Workflow: commits, issues, and pull requests
 
-Before you write a commit message, invoke `writing-commit-messages`. Before you open an issue, invoke
-`writing-issues`. Before you open a pull request or write or update its title or description, invoke
-`writing-pull-requests`. Each of those skills holds the format rules for that artifact. The gates in "Workflow:
-public-facing and irreversible actions" still apply and are not repeated inside the skills.
+Before you write a commit message, invoke `conventions:writing-commit-messages`. Before you open an issue, invoke
+`conventions:writing-issues`. Before you open a pull request or write or update its title or description, invoke
+`conventions:writing-pull-requests`. Each of those skills holds the format rules for that artifact. The gates in
+"Workflow: public-facing and irreversible actions" still apply and are not repeated inside the skills.
 
 ## Workflow: review seats
 
@@ -288,5 +289,3 @@ In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the re
 
 If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is the user's decision.
 <!-- CODEGRAPH_END -->
-
-@RTK.md
