@@ -6,7 +6,7 @@ import { checkPlan } from '../hooks/core/plan'
 import type { Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
 import { addRuling } from '../hooks/core/rulings'
-import { recordSpawn } from '../hooks/core/spawn'
+import { decideSpawn, recordSpawn } from '../hooks/core/spawn'
 import { apply, propose } from '../hooks/core/staffing'
 import type { PrepFile, Profile } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
@@ -170,6 +170,66 @@ test('the staffing, the plan check, a ruling, a dispatch and a spawn of a lane m
   expect(steps).toEqual([])
   const state = await readState(ports, await laneOf(ports, PROJECT, 12))
   expect(state.dispatches['012/07/implement/1']?.state).toBe('started')
+})
+
+/** Task 7 after fix round 1, whose resume of the implementer a1 is at `state`. */
+const afterFix1 = (state: string): string =>
+  [
+    'stage: tasks',
+    'plan_checked: true',
+    'tasks: {7: {state: running, class: design, round: 1, commits: []}}',
+    'dispatches:',
+    `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1}`,
+    `  012/07/fix/1: {state: ${state}, role: implementer, model: opus, brief: ${LANE}/fix-1.md, agent: a1}`,
+    '',
+  ].join('\n')
+
+test('a fresh fix takes its round again while the resume of the round has not started, and else the next', async () => {
+  const fresh = { purpose: 'fix', task: 7, fresh: true }
+
+  expect(await dispatchIn(await laneAt(afterFix1('prepared')), fresh)).toMatchObject({
+    ref: '012/07/fix/1',
+    action: 'start',
+    model: 'opus',
+  })
+  expect(await dispatchIn(await laneAt(afterFix1('started')), fresh)).toMatchObject({
+    ref: '012/07/fix/2',
+    action: 'start',
+  })
+})
+
+// A prepared start of the implementer of task 7, and a prepared resume of the agent a1 for its fix round 2.
+const PREPARED = [
+  'stage: tasks',
+  'tasks: {7: {state: running, class: design, round: 2, commits: []}}',
+  'dispatches:',
+  `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md}`,
+  `  012/07/fix/2: {state: prepared, role: implementer, model: opus, brief: ${LANE}/fix-2.md, agent: a1}`,
+  '',
+].join('\n')
+const IMPLEMENT = 'Dispatch 012/07/implement/1. Read your brief and follow it.'
+const FIX_2 = 'Dispatch 012/07/fix/2. Read your brief and follow it.'
+
+test('a spawn of a dispatch is denied for the agent type of another role and passes for its own', async () => {
+  const ports = (await laneAt(PREPARED)).ports()
+
+  expect(await decideSpawn(ports, CALL, { subagentType: 'pipeline:reviewer', prompt: IMPLEMENT })).toEqual({
+    deny: expect.stringContaining('is a run of the role implementer'),
+  })
+  expect(await decideSpawn(ports, CALL, { subagentType: 'pipeline:implementer', prompt: IMPLEMENT })).toEqual({
+    ref: '012/07/implement/1',
+    model: 'opus',
+  })
+})
+
+test('a resume of a dispatch is denied for an agent other than the one it names and passes for that one', async () => {
+  const ports = (await laneAt(PREPARED)).ports()
+  const spawn = { subagentType: 'pipeline:implementer', prompt: FIX_2 }
+
+  expect(await decideSpawn(ports, CALL, { ...spawn, resumeAgentId: 'a2' })).toEqual({
+    deny: expect.stringContaining('prepared a resume of the agent a1'),
+  })
+  expect(await decideSpawn(ports, CALL, { ...spawn, resumeAgentId: 'a1' })).toEqual({ ref: '012/07/fix/2' })
 })
 
 const PREP = '/product/pipeline/preps/batch-15'
