@@ -86,8 +86,10 @@ test('checkPlan refuses detail contract under an opus implementer and passes det
 // The plan of the case detail full above with the class docs in the block, so the class is the one fault.
 test('checkPlan refuses a task block whose class differs from the class of its outline row', async () => {
   const world = worldWith({ detail: 'full', delivers: '[R-0002]', blockClass: 'docs' })
+  const check = checkPlan(world.ports(), PROJECT, CALL, { lane: 12 })
 
-  await expect(checkPlan(world.ports(), PROJECT, CALL, { lane: 12 })).rejects.toBeInstanceOf(Refusal)
+  await expect(check).rejects.toBeInstanceOf(Refusal)
+  await expect(check).rejects.toThrow('class docs')
 })
 
 test('checkPlan holds an open task to the detail of its implementer and a running task to none', async () => {

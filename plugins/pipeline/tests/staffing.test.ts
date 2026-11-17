@@ -123,10 +123,10 @@ test('staffing_propose refuses an option on a model below the floor or of no kno
 
 test('staffing_apply refuses an option on a model below the floor', async () => {
   const world = worldWithPlan([RECOMMENDED, HAIKU_ON_7])
+  const applied = apply(world.ports(), projectWith(2_000_000, 100_000), CALL, { lane: 14, option: 'haiku-on-7' })
 
-  await expect(
-    apply(world.ports(), projectWith(2_000_000, 100_000), CALL, { lane: 14, option: 'haiku-on-7' }),
-  ).rejects.toBeInstanceOf(Refusal)
+  await expect(applied).rejects.toBeInstanceOf(Refusal)
+  await expect(applied).rejects.toThrow('tasks.7.implementer')
 })
 
 // The option recommended takes 150,000 tokens on Fable-type models, one token above the limit of 149,999.
