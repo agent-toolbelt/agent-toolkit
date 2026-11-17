@@ -143,7 +143,9 @@ fi
 
 # A stage that yields no id is a fault of its own, so no form of an entry lets it through unchecked.
 check_stage() {
-  if [[ -z $id ]]; then
+  if [[ -n $written ]]; then
+    fault "$stages" "$entry" "the stage id $written goes on past what this script reads, so it would check $id"
+  elif [[ -z $id ]]; then
     fault "$stages" "$entry" "a stage with no id"
   elif [[ $root_text != *"\`$id\`"* ]]; then
     fault "$stages" "$entry" "the stage id $id stands in no code span of $root_skill"
@@ -152,11 +154,12 @@ check_stage() {
 
 # Each item of the list under stages: is one stage, in flow form ({id: open, ...}) or in block form (- id: open), with
 # its id bare or quoted. The indent of the first item tells an item from one of a deeper list such as skip.
-id_re="(^|[-{,[:space:]])id:[[:space:]]*[\"']?([A-Za-z0-9_-]+)"
+id_re="(^|[-{,[:space:]])id:[[:space:]]*([\"']?)([A-Za-z0-9_-]+)(.*)"
 in_list=0
 indent=none
 entry=0
 id=''
+written=''
 for i in "${!stage_lines[@]}"; do
   text=${stage_lines[i]}
   [[ ! $text =~ ^[[:space:]]*(#|$) ]] || continue
@@ -171,9 +174,24 @@ for i in "${!stage_lines[@]}"; do
     [[ $entry -eq 0 ]] || check_stage
     entry=$((i + 1))
     id=''
+    written=''
   fi
   if [[ $entry -gt 0 && -z $id && $text =~ $id_re ]]; then
-    id=${BASH_REMATCH[2]}
+    quote=${BASH_REMATCH[2]}
+    id=${BASH_REMATCH[3]}
+    tail=${BASH_REMATCH[4]}
+    # The read stops at the first character outside the class, and a check of that part would pass for an id that the
+    # module reads whole. A comment ends a plain scalar in either form, and a comma or a brace ends one in flow form
+    # alone.
+    flow=0
+    [[ ${text%%id:*} != *\{* ]] || flow=1
+    if [[ -n $quote ]]; then
+      [[ $tail == "$quote"* ]] || written=$id${tail%%"$quote"*}
+    elif [[ ! $tail =~ ^([[:space:]]*\$|[[:space:]]+#) && ! ( $flow -eq 1 && $tail =~ ^[[:space:]]*[,}] ) ]]; then
+      written=$id${tail%%[[:space:]]#*}
+      [[ $flow -eq 0 ]] || written=${written%%[,\}]*}
+      written=${written%"${written##*[![:space:]]}"}
+    fi
   fi
 done
 if [[ $entry -gt 0 ]]; then
