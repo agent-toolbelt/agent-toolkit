@@ -85,6 +85,8 @@ export type PrepFile = {
   next: string | null
   /** By reference, as `batch-15/-/collect/1`. */
   dispatches?: Record<string, Dispatch>
+  /** In the form of the state of a lane, for the runs of the prep and the turns of a session bound to it. */
+  usage?: State['usage']
 }
 
 /** The keys of `pipeline/project.yaml`. */
@@ -152,6 +154,11 @@ export type State = {
   dispatches: Record<string, Dispatch>
   /** By role, with `controller` for the main loop and `other` for an agent that no dispatch names. */
   usage: Partial<Record<Role | 'controller' | 'other', Usage>>
+  /**
+   * The tokens that the role agents of the lane took on Fable-type models, as `cache_write` plus `in` plus `out`, which
+   * the status sets against the Fable limit of the profile. The turns of the main loop do not count.
+   */
+  fable_use?: number
   checks: Check[]
   /** The names of the files in `ledger/inbox/` that the lane has seen. */
   inbox_seen: string[]

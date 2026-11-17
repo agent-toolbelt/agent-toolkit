@@ -51,6 +51,16 @@ export async function findProject(ports: Ports, cwd: string): Promise<Project> {
   return { product, root: `${product}/pipeline`, gitDir, profile: checkProfile(raw) }
 }
 
+/** The project of a working directory, or undefined where `findProject` refuses, for a hook with no one to refuse. */
+export async function projectIn(ports: Ports, cwd: string): Promise<Project | undefined> {
+  try {
+    return await findProject(ports, cwd)
+  } catch (error) {
+    if (error instanceof Refusal) return undefined
+    throw error
+  }
+}
+
 export async function initProject(ports: Ports, call: Call, input: Input): Promise<string> {
   const product = (input['product'] as string).replace(/\/+$/, '')
   const gitDir = await gitDirOf(ports, product)
