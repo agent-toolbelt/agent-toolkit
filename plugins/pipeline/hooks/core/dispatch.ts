@@ -3,7 +3,7 @@ import { journal, type LaneRef, laneOf, readState, taskFolder, taskText, writeSt
 import { modelFor, type Need } from './models'
 import { type Option, optionOfStaffing } from './plan'
 import type { Call, Input, Ports } from './ports'
-import { changePrep, prepOf } from './preps'
+import { changePrep, checkPrepName, prepOf } from './preps'
 import { bind, type Project } from './project'
 import { OTHER, PURPOSES, ROLE_OF, ROLES } from './purposes'
 import { numberText, readText, writeText } from './records'
@@ -162,12 +162,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
 }
 
 async function prepDispatch(ports: Ports, project: Project, name: string, request: Request): Promise<string> {
-  if (laneOfScope(name) !== undefined) {
-    throw new Refusal(
-      `The name of the prep ${name} reads as a lane number in a reference.`,
-      'Give the prep a name with a letter in it.',
-    )
-  }
+  checkPrepName(name)
   if (request.task !== undefined) {
     throw new Refusal(`The prep ${name} has no tasks, so its dispatch takes no task.`, 'Call again without task.')
   }

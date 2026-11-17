@@ -30,6 +30,18 @@ test('setPrep refuses two lane rows of one name and takes rows of two names', as
   expect(prep.lanes).toHaveLength(2)
 })
 
+test('setPrep refuses a name of digits alone, which a reference reads as a lane, and takes a name with a letter', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  const ports = world.ports()
+
+  await expect(setPrep(ports, PROJECT, CALL, { name: '015' })).rejects.toBeInstanceOf(Refusal)
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15' })
+
+  expect(await world.files.exists('/product/pipeline/preps/015/prep.yaml')).toBe(false)
+  expect(await readYaml(ports, '/product/pipeline/preps/batch-15/prep.yaml')).toMatchObject({ prep: 'batch-15' })
+})
+
 test('setPrep keeps a closed item of its scope and refuses a closed item that enters it', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')

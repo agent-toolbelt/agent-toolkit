@@ -29,6 +29,16 @@ export function prepFolder(name: string): string {
   return `${PREPS}/${name}`
 }
 
+/** Refuses a prep name of digits alone, which the scope of a reference reads as the number of a lane. */
+export function checkPrepName(name: string): void {
+  if (/^\d+$/.test(name)) {
+    throw new Refusal(
+      `The name of the prep ${name} reads as a lane number in a reference.`,
+      'Give the prep a name with a letter in it.',
+    )
+  }
+}
+
 export async function loadPrep(ports: Ports, project: Project, name: string): Promise<PrepFile | undefined> {
   // A name with a slash or `..` would read a file outside the folder of the preps.
   if (!NAME.test(name)) return undefined
@@ -74,6 +84,7 @@ export async function changePrep(
 export async function setPrep(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const name = input['name'] as string
   checkName(name)
+  checkPrepName(name)
   const state = input['state'] as PrepFile['state'] | undefined
   if (state !== undefined && !PREP_STATES.includes(state)) {
     throw new Refusal(`A prep has no state ${String(state)}.`, `Call again with one of ${PREP_STATES.join(', ')}.`)
