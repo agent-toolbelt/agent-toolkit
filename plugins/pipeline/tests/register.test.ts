@@ -50,7 +50,8 @@ test('setItem refuses to take the lane from a closed item and takes a note that 
   const ports = world.ports()
   const item = { kind: 'defect', title: 'Totals round twice', body: 'The invoice differs.', origin: 'controller' }
   const { id } = await putItem(ports, PROJECT, CALL, item, null)
-  await setItem(ports, PROJECT, CALL, { id, note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' })
+  const close = { id, note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' }
+  await setItem(ports, PROJECT, CALL, close)
 
   await expect(setItem(ports, PROJECT, CALL, { id, note: 'Moved', target: { lane: null } })).rejects.toBeInstanceOf(
     Refusal,
