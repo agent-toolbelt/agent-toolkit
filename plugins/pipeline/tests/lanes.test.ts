@@ -68,9 +68,9 @@ test('moveStage lets a plan lane skip b only with its reason on record and moves
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')
   world.put('/plugin/kit/stages.yaml', STAGES)
-  world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\n')
+  world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\nworktree: /work/api\n')
   world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: a\n')
-  world.put('/product/pipeline/lanes/013-fix-totals/lane.yaml', 'lane: 13\nkind: hotfix\n')
+  world.put('/product/pipeline/lanes/013-fix-totals/lane.yaml', 'lane: 13\nkind: hotfix\nworktree: /work/totals\n')
   world.put('/product/pipeline/lanes/013-fix-totals/ledger/state.yaml', 'stage: a\n')
   const ports = world.ports()
 
@@ -82,4 +82,21 @@ test('moveStage lets a plan lane skip b only with its reason on record and moves
     { from: 'a', to: 'c', reason: 'The owner ruled b out.', eye: true },
   ])
   expect(await readState(ports, await laneOf(ports, PROJECT, 13))).toEqual({ stage: 'c' })
+})
+
+// The worktree is the owner's code checkout, so a move takes the two copies that seat_commands wrote and nothing else.
+test('moveStage from a removes the copies of the spec and the plan and keeps another file of pipeline-review/', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  world.put('/plugin/kit/stages.yaml', STAGES)
+  world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\nworktree: /work/api\n')
+  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: a\n')
+  world.put('/work/api/pipeline-review/spec.md', '# Spec\n')
+  world.put('/work/api/pipeline-review/plan.md', '# Plan\n')
+  world.put('/work/api/pipeline-review/notes.md', '# Notes of the owner\n')
+  const ports = world.ports()
+
+  await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })
+
+  expect(await ports.files.list('/work/api/pipeline-review')).toEqual(['notes.md'])
 })

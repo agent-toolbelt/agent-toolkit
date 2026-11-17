@@ -24,7 +24,8 @@ const NOTE = '.yaml'
 const ITEMS = 'ledger/open-items.yaml'
 /** The folder of a lane's worktree that holds the untracked copies of its spec and plan for review point 1. */
 export const REVIEW_COPIES = 'pipeline-review'
-const REVIEW_POINT_ONE = 'review-point-1'
+/** The files of a lane's folder that review point 1 copies into `REVIEW_COPIES`, under the same names. */
+export const REVIEWED = ['spec.md', 'plan.md']
 
 export async function laneOf(ports: Ports, project: Project, number: number): Promise<LaneRef> {
   const lanes = `${project.product}/${LANES}`
@@ -195,8 +196,9 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
         "Call again with reason, which the journal marks for the owner's eye.",
       )
     }
-    // Inside the work, so a removal that fails keeps the lane at review point 1, where the next move tries it again.
-    if (state.stage === REVIEW_POINT_ONE && to !== REVIEW_POINT_ONE) await removeReviewCopies(ports, lane)
+    // At each move, since seat_commands writes the copies at whatever stage it runs point 1. Inside the work, so a
+    // removal that fails keeps the lane at its stage, and the next move tries it again.
+    await removeReviewCopies(ports, lane)
     await writeState(ports, lane, { ...state, stage: to })
     const line: Record<string, unknown> = { event: 'stage', from: state.stage, to }
     if (reason !== undefined) Object.assign(line, { reason, eye: true })
@@ -210,10 +212,15 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
   })
 }
 
+// The worktree is the owner's code checkout, so the removal takes the copies by name and the folder only when it is
+// empty, and another file in the folder stays.
 export async function removeReviewCopies(ports: Ports, lane: LaneRef): Promise<void> {
-  const copies = `${lane.file.worktree}/${REVIEW_COPIES}`
-  const removed = await ports.host.run(['rm', '-rf', copies])
-  if (removed.exitCode !== 0) throw new Error(`rm -rf ${copies} failed: ${removed.stderr.trim()}`)
+  const folder = `${lane.file.worktree}/${REVIEW_COPIES}`
+  const removed = await ports.host.run(['rm', '-f', ...REVIEWED.map(name => `${folder}/${name}`)])
+  if (removed.exitCode !== 0) throw new Error(`rm -f in ${folder} failed: ${removed.stderr.trim()}`)
+  if (!(await ports.files.exists(folder)) || (await ports.files.list(folder)).length > 0) return
+  const emptied = await ports.host.run(['rmdir', folder])
+  if (emptied.exitCode !== 0) throw new Error(`rmdir ${folder} failed: ${emptied.stderr.trim()}`)
 }
 
 async function mergeBase(ports: Ports, worktree: string, branch: string): Promise<string> {

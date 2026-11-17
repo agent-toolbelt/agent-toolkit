@@ -245,8 +245,9 @@ export const TOOLS: ToolDef[] = [
     description:
       'Moves a lane to a stage of its kind, adds a journal line and commits the lane. A move to another stage than ' +
       "the next one needs a reason, and a move with a reason gets a journal line marked for the owner's eye. " +
-      'Answers the stage, its skill, the stages of the kind and the inbox entries that the lane had not seen, each ' +
-      'with a journal line.',
+      'Each move deletes the copies spec.md and plan.md that seat_commands wrote into pipeline-review/ of the ' +
+      "lane's worktree for review point 1, and the folder when nothing else is in it. Answers the stage, its " +
+      'skill, the stages of the kind and the inbox entries that the lane had not seen, each with a journal line.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -501,14 +502,15 @@ export const TOOLS: ToolDef[] = [
       'Answers the commands of the review seats, one per line, each a bare Bash command with the absolute path of ' +
       'make-seat-blocks.sh or run-seat.sh in seats/ of the plugin, and starts no seat. With lane and point 2: the ' +
       "blocks of the branch diff of the lane's worktree against its base into reviews/point-2/ of the lane, and one " +
-      'run per seat with its report there. With lane and point 1: copies spec.md and plan.md of the lane into ' +
-      'pipeline-review/ of its worktree, refuses when git status does not show both copies as untracked, since a ' +
-      'seat would then review a diff without them, writes the blocks of the working tree diff into reviews/point-1/ ' +
-      'and answers the runs alone. The move of the lane out of review-point-1 removes the copies. With repo, base ' +
-      'and head: the commands of point 2 for that range, in pipeline/scratch/reviews/<time>/ of the project or in a ' +
-      'folder of mktemp -d with no project, and with head working-tree it writes the blocks of the working tree ' +
-      'diff itself. The route and the effort come from seats of the profile, or primary and max with no project. ' +
-      'It makes no commit, and the next commit of the lane takes its files along.',
+      'run per seat with its report there. With lane and point 1, at any stage: copies spec.md and plan.md of the ' +
+      'lane into pipeline-review/ of its worktree, refuses when git status does not show both copies as untracked, ' +
+      'since a seat would then review a diff without them, writes the blocks of the working tree diff into ' +
+      'reviews/point-1/ and answers the runs alone. The next ' +
+      'lane_stage of the lane deletes the copies. With repo, base and head: the commands of point 2 for that ' +
+      'range, in pipeline/scratch/reviews/<time>/ of the project or in a folder of mktemp -d with no project, and ' +
+      'with head working-tree it writes the blocks of the working tree diff itself. The route and the effort come ' +
+      'from seats of the profile, or primary and max with no project. It makes no commit, and the next commit of ' +
+      'the lane takes its files along.',
     inputSchema: {
       type: 'object',
       properties: {

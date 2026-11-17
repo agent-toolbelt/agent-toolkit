@@ -15,7 +15,7 @@ test('inbox_send leaves the journal of the receiving lane to that lane, which re
   world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
   world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: a, skill: s}\n  - {id: b, skill: s}\n')
   world.put('/product/pipeline/lanes/011-batch-15-web/lane.yaml', 'lane: 11\nkind: plan\n')
-  world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\n')
+  world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\nworktree: /work/api\n')
   world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: a\n')
   world.put(JOURNAL, '- {at: 2026-11-16T09:00Z, event: open}\n')
   const ports = world.ports()

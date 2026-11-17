@@ -1,4 +1,4 @@
-import { laneOf, type LaneRef, numberText, REVIEW_COPIES } from './lanes'
+import { laneOf, type LaneRef, numberText, REVIEW_COPIES, REVIEWED } from './lanes'
 import type { Call, Input, Ports } from './ports'
 import { findProject, type Project, projectIn } from './project'
 import { readText, stamp, writeText } from './records'
@@ -16,8 +16,6 @@ type Seat = 'adversarial' | 'regular'
 /** What one call prints the seats with: the route, the effort, the seats and the focus of the adversarial seat. */
 type Setup = { route: string; effort: string; seats: Seat[]; focus: string | undefined }
 
-/** The files of a lane that the seats of review point 1 read. */
-const REVIEWED = ['spec.md', 'plan.md']
 const WORKING_TREE = 'working-tree'
 
 /**
