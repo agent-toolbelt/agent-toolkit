@@ -1,6 +1,6 @@
 import type { Profile } from '../../hooks/core/types'
 
-/** Each role runs on opus. A test that needs another value spreads it over this profile, so the deviation shows. */
+/** A test that needs another value spreads it over this profile, so the deviation shows. */
 export const PROFILE: Profile = {
   project: 'shop',
   lanes: { first: 12 },

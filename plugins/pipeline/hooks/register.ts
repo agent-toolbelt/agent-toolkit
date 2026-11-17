@@ -20,7 +20,6 @@ import { recordTurn, type Turn } from './core/usage'
 
 const RESERVED = new Set(['agentId', 'consent', 'requestMeta', 'tool', 'tool_use_id'])
 
-/** The answer of a spawn that started an agent. */
 type Started = Exclude<AgentSpawnResult, { deny: string }>
 
 // Two writes of a session to the same record must not interleave, so each tool run and each record of a start or a turn
@@ -165,10 +164,8 @@ function failed(tool: ToolDef, e: ToolCallInput, failure: HookFailure): ToolCall
   )
 }
 
-/**
- * Marks a start in the lane's journal for the owner's eye when the engine answered a model of another rank than the
- * staffed one, as in a session that forces one model on each subagent. A prep has no journal to mark.
- */
+// A session can force one model on each subagent, so the engine can answer a model of another rank than the staffed
+// one. A prep has no journal to mark.
 async function markModel(ports: Ports, call: Call, ref: string, staffed: string, started: Started): Promise<void> {
   const project = await findProject(ports, call.cwd)
   const ranked = rank(started.model, project.profile)
