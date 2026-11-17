@@ -15,7 +15,7 @@ const SESSION = 'session/'
 const SESSION_KEEP_MS = 30 * 86_400_000
 const INIT = 'Set the project up with the skill pipeline:init.'
 
-// Relative to the product repository, as commitPaths takes them.
+// Relative to the product repository, as writeAndCommit takes them.
 const PROFILE = 'pipeline/project.yaml'
 export const CONSTRAINTS = 'pipeline/constraints.md'
 const IGNORE = 'pipeline/.gitignore'

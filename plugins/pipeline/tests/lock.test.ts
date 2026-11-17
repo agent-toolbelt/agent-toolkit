@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { commitPaths } from '../hooks/core/commit'
+import { writeAndCommit } from '../hooks/core/commit'
 import { withLock } from '../hooks/core/lock'
 import { Refusal } from '../hooks/core/refusal'
 import { World } from './support/fakes'
@@ -22,9 +22,9 @@ test('withLock releases the lock when the commit of its work fails', async () =>
   })
   const ports = world.ports()
 
-  await expect(
-    withLock(ports, GIT_DIR, () => commitPaths(ports, '/product', ['pipeline/lanes/012-api'], 'Open lane 012')),
-  ).rejects.toThrow('error: cannot run ssh-keygen')
+  const work = async () => ({ paths: ['pipeline/lanes/012-api'], subject: 'Open lane 012', answer: undefined })
+
+  await expect(writeAndCommit(ports, GIT_DIR, '/product', work)).rejects.toThrow('error: cannot run ssh-keygen')
 
   expect(await ports.files.exists(LOCK)).toBe(false)
 })

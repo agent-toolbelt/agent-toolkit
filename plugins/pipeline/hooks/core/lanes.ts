@@ -14,7 +14,7 @@ export type LaneRef = { number: number; folder: string; file: LaneFile }
 
 export const LANE_KINDS: ReadonlyArray<LaneFile['kind']> = ['hotfix', 'plan']
 
-// Relative to the product repository, as commitPaths takes them.
+// Relative to the product repository, as writeAndCommit takes them.
 const LANES = 'pipeline/lanes'
 const STATE = 'ledger/state.yaml'
 const JOURNAL = 'ledger/journal.yaml'
@@ -254,7 +254,7 @@ async function mergeBase(ports: Ports, worktree: string, branch: string): Promis
   return ran.stdout.trim()
 }
 
-/** The folder of a lane, relative to the product repository as `commitPaths` takes it. */
+/** The folder of a lane, relative to the product repository as `writeAndCommit` takes it. */
 export function pathOf(lane: LaneRef): string {
   return `${LANES}/${lane.folder.slice(lane.folder.lastIndexOf('/') + 1)}`
 }

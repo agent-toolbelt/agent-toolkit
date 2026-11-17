@@ -19,18 +19,10 @@ async function git(ports: Ports, repo: string, args: readonly string[]): Promise
   return ran.stdout
 }
 
-/** A commit by path leaves what the owner or another lane staged elsewhere in the index. */
-export async function commitPaths(
-  ports: Ports,
-  repo: string,
-  paths: readonly string[],
-  subject: string,
-): Promise<string | undefined> {
-  if (!(await commitSteps(ports, repo, paths, subject))) return undefined
-  return (await git(ports, repo, ['rev-parse', 'HEAD'])).trim()
-}
-
-/** Stages and commits the changes under `paths`, and answers false when they hold no change. */
+/**
+ * A commit by path leaves what the owner or another lane staged elsewhere in the index. Answers false when the paths
+ * hold no change.
+ */
 async function commitSteps(
   ports: Ports,
   repo: string,

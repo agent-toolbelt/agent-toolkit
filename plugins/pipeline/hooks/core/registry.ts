@@ -7,7 +7,10 @@ import { textOf } from './schema'
 import type { ItemHead } from './types'
 import { print } from './yaml'
 
-/** An item's id and the paths that its change wrote, relative to the product repository as `commitPaths` takes them. */
+/**
+ * An item's id and the paths that its change wrote, relative to the product repository as `writeAndCommit` takes
+ * them.
+ */
 export type Change = { id: string; paths: string[] }
 
 type Target = ItemHead['target']

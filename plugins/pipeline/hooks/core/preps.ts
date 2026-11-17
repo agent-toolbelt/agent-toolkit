@@ -21,7 +21,7 @@ export const PREP_STATES: ReadonlyArray<PrepFile['state']> = [
 
 type Row = { name: string; handover: string; lane?: number | null }
 
-// Relative to the product repository, as commitPaths takes it.
+// Relative to the product repository, as writeAndCommit takes it.
 const PREPS = 'pipeline/preps'
 
 /** The folder of a prep, relative to the product repository. */
