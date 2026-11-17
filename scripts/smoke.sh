@@ -218,20 +218,22 @@ id=${id%%-*}
 journal=$lane/ledger/journal.yaml
 state=$lane/ledger/state.yaml
 
-# The answer of the first call of the main loop to the tool $1 whose input passes the jq filter $2.
+# The answer of the first call of the main loop to the tool $1 whose input passes the jq filter $2, or with a third
+# argument all the answers of such calls in their order.
 answer_of() {
-  jq -rs --arg name "$1" "
+  jq -rs --arg name "$1" --argjson all "${3:-false}" "
     def text: if type == \"string\" then . else map(select(.type == \"text\") | .text) | join(\"\n\") end;
     (map(select(.type == \"user\") | .message.content | arrays | .[] | select(.type == \"tool_result\")
       | {key: .tool_use_id, value: (.content | text)}) | from_entries) as \$results
-    | first(.[] | select(.type == \"assistant\" and .parent_tool_use_id == null) | .message.content | arrays | .[]
-      | select(.type == \"tool_use\" and .name == \$name and (.input | $2)) | \$results[.id] // empty)
+    | def answers: .[] | select(.type == \"assistant\" and .parent_tool_use_id == null) | .message.content | arrays
+      | .[] | select(.type == \"tool_use\" and .name == \$name and (.input | $2)) | \$results[.id] // empty;
+    if \$all then answers else first(answers) end
   " "$scratch/lane.jsonl" 2>/dev/null
 }
 
 # A lane that stopped at a refusal still ends its session with exit 0, and the register sessions would then cost for
-# nothing.
-if ! answer_of mcp__pipeline__lane_close 'true' | grep -q '^landed: '; then
+# nothing. A session can get a close refused and make it at a second call, so each answer of lane_close counts.
+if ! answer_of mcp__pipeline__lane_close 'true' true | grep -q '^landed: '; then
   echo "FAIL: lane_close answered no landed commit, so no other session starts and no check runs"
   finish 1
 fi
