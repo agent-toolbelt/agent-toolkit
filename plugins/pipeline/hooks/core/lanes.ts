@@ -1,0 +1,177 @@
+import { gitDirOf, writeAndCommit } from './commit'
+import type { Call, Input, Ports } from './ports'
+import { bind, type Project } from './project'
+import { appendLine, nextId, readYaml, stamp, writeYaml } from './records'
+import { Refusal } from './refusal'
+import { loadStages, needsReason, type Stage, stagesOf } from './stages'
+import type { LaneFile, State } from './types'
+import { print } from './yaml'
+
+/** A lane with its absolute folder and the keys of its `lane.yaml`. */
+export type LaneRef = { number: number; folder: string; file: LaneFile }
+
+export const LANE_KINDS: ReadonlyArray<LaneFile['kind']> = ['hotfix', 'plan']
+
+// Relative to the product repository, as commitPaths takes them.
+const LANES = 'pipeline/lanes'
+const STATE = 'ledger/state.yaml'
+const JOURNAL = 'ledger/journal.yaml'
+// A name becomes part of a folder name, so it can hold no slash and no `..`.
+const NAME = /^[a-z0-9-]+$/
+
+export async function laneOf(ports: Ports, project: Project, number: number): Promise<LaneRef> {
+  const lanes = `${project.product}/${LANES}`
+  const name = (await ports.files.list(lanes)).find(entry => Number(/^(\d+)-/.exec(entry)?.[1]) === number)
+  const file = name === undefined ? undefined : await readYaml(ports, `${lanes}/${name}/lane.yaml`)
+  if (name === undefined || file === undefined) {
+    throw new Refusal(
+      `The project holds no lane ${numberText(number)}.`,
+      `Find the number in ${LANES}/ and call again.`,
+    )
+  }
+  return { number, folder: `${lanes}/${name}`, file: file as LaneFile }
+}
+
+export async function readState(ports: Ports, lane: LaneRef): Promise<State> {
+  const state = await readYaml(ports, `${lane.folder}/${STATE}`)
+  if (typeof state !== 'object' || state === null) {
+    throw new Error(`The lane ${numberText(lane.number)} has no ${STATE}.`)
+  }
+  return state as State
+}
+
+export async function writeState(ports: Ports, lane: LaneRef, state: State): Promise<void> {
+  await writeYaml(ports, `${lane.folder}/${STATE}`, state)
+}
+
+export async function journal(ports: Ports, lane: LaneRef, entry: Record<string, unknown>): Promise<void> {
+  await appendLine(ports, `${lane.folder}/${JOURNAL}`, { at: stamp(await ports.clock.now()), ...entry })
+}
+
+/**
+ * Commits the lane's folder under the lock. A function that already holds the lock in `writeAndCommit` answers the
+ * folder among its paths and does not call this, since a second take of the lock waits for the first.
+ */
+export async function commitLane(ports: Ports, project: Project, lane: LaneRef, subject: string): Promise<void> {
+  await writeAndCommit(ports, project.gitDir, project.product, async () => ({
+    paths: [pathOf(lane)],
+    subject,
+    answer: undefined,
+  }))
+}
+
+export async function openLane(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  const name = input['name'] as string
+  const kind = input['kind'] as LaneFile['kind']
+  const worktree = (input['worktree'] as string).replace(/\/+$/, '')
+  if (!LANE_KINDS.includes(kind)) {
+    throw new Refusal(`A lane has the kind hotfix or plan, and ${String(kind)} is neither.`, 'Call again with either.')
+  }
+  if (!NAME.test(name)) {
+    throw new Refusal(
+      `The name ${name} holds a character other than a lowercase letter, a digit or a hyphen.`,
+      'Call again with a name of lowercase letters, digits and hyphens.',
+    )
+  }
+  const code = project.profile.code.find(entry => entry.name === input['code'])
+  if (code === undefined) {
+    throw new Refusal(
+      `The profile names no code repository ${String(input['code'])}.`,
+      'Call again with the name of a code repository of pipeline/project.yaml.',
+    )
+  }
+  const codeGitDir = await gitDirOf(ports, code.path)
+  if (codeGitDir === undefined || (await gitDirOf(ports, worktree)) !== codeGitDir) {
+    throw new Refusal(
+      `The path ${worktree} is no worktree of the code repository ${code.name} at ${code.path}.`,
+      `Call again with a worktree of ${code.path}.`,
+    )
+  }
+  const base = textOf(input, 'base') ?? (await mergeBase(ports, worktree, code.branch))
+  const stages = stagesOf(await loadStages(ports), kind)
+
+  const lane = await writeAndCommit(ports, project.gitDir, project.product, async ports => {
+    const number = nextId(await ports.files.list(`${project.product}/${LANES}`), '', 3, project.profile.lanes.first)
+    const file: LaneFile = {
+      lane: Number(number),
+      name,
+      kind,
+      prep: textOf(input, 'prep') ?? null,
+      code: code.name,
+      base,
+      worktree,
+      branch: textOf(input, 'branch') ?? null,
+    }
+    const opened: LaneRef = { number: file.lane, folder: `${project.product}/${LANES}/${number}-${name}`, file }
+    await writeYaml(ports, `${opened.folder}/lane.yaml`, file)
+    await writeState(ports, opened, { stage: 'open', tasks: {}, dispatches: {}, usage: {}, checks: [], inbox_seen: [] })
+    await journal(ports, opened, { event: 'open' })
+    return { paths: [pathOf(opened)], subject: `Open lane ${number} ${name}`, answer: opened }
+  })
+
+  await bind(ports, call, { lane: lane.number })
+  return print({ lane: lane.number, folder: lane.folder, stages: listOf(stages) })
+}
+
+export async function moveStage(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  const lane = await laneOf(ports, project, input['lane'] as number)
+  const all = await loadStages(ports)
+  const stages = stagesOf(all, lane.file.kind)
+  const to = input['to'] as string
+  const stage = stages.find(entry => entry.id === to)
+  if (stage === undefined) {
+    throw new Refusal(
+      `A lane of the kind ${lane.file.kind} has no stage ${to}.`,
+      `Call again with one of ${stages.map(entry => entry.id).join(', ')}.`,
+    )
+  }
+  const reason = textOf(input, 'reason')
+
+  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
+    const state = await readState(ports, lane)
+    if (reason === undefined && needsReason(all, lane.file.kind, state.stage, to)) {
+      throw new Refusal(
+        `The move of lane ${numberText(lane.number)} from ${state.stage} to ${to} leaves the order of the stages.`,
+        "Call again with reason, which the journal marks for the owner's eye.",
+      )
+    }
+    await writeState(ports, lane, { ...state, stage: to })
+    const line: Record<string, unknown> = { event: 'stage', from: state.stage, to }
+    if (reason !== undefined) Object.assign(line, { reason, eye: true })
+    await journal(ports, lane, line)
+    return {
+      paths: [pathOf(lane)],
+      subject: `Move lane ${numberText(lane.number)} to ${to}`,
+      answer: print({ stage: to, skill: stage.skill, stages: listOf(stages) }),
+    }
+  })
+}
+
+async function mergeBase(ports: Ports, worktree: string, branch: string): Promise<string> {
+  const ran = await ports.host.run(['git', '-C', worktree, 'merge-base', 'HEAD', branch])
+  if (ran.exitCode !== 0) {
+    throw new Refusal(
+      `The worktree ${worktree} has no merge base of HEAD and ${branch} (${ran.stderr.trim()}).`,
+      'Call again with base.',
+    )
+  }
+  return ran.stdout.trim()
+}
+
+function pathOf(lane: LaneRef): string {
+  return `${LANES}/${lane.folder.slice(lane.folder.lastIndexOf('/') + 1)}`
+}
+
+function numberText(number: number): string {
+  return String(number).padStart(3, '0')
+}
+
+function listOf(stages: readonly Stage[]): Array<{ id: string; skill: string }> {
+  return stages.map(({ id, skill }) => ({ id, skill }))
+}
+
+/** A text of the input, or undefined for one that is absent or blank. */
+function textOf(input: Input, name: string): string | undefined {
+  const value = input[name]
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined
+}

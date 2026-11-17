@@ -1,0 +1,17 @@
+# The stages of a lane in their order. The order lives in this file alone, because a copy elsewhere would drift from it,
+# and the pipeline module reads it at each call. A lane whose kind `skip` names leaves the stage out.
+stages:
+  - {id: open, skill: "pipeline:running-lanes"}
+  - {id: spec, skill: "pipeline:authoring-specs-and-plans", skip: [hotfix]}
+  - {id: outline, skill: "pipeline:authoring-specs-and-plans", skip: [hotfix]}
+  - {id: plan, skill: "pipeline:authoring-specs-and-plans"}
+  - {id: review-point-1, skill: "pipeline:running-review-seats", skip: [hotfix]}
+  - {id: tasks, skill: "pipeline:driving-task-loops"}
+  - {id: minor-pass, skill: "pipeline:driving-task-loops", skip: [hotfix]}
+  - {id: simplify, skill: "pipeline:running-simplify-rounds", skip: [hotfix]}
+  - {id: test-gate-scan, skill: "pipeline:running-lanes", skip: [hotfix]}
+  - {id: final-gate, skill: "pipeline:running-lanes"}
+  - {id: branch-review, skill: "pipeline:running-review-seats", skip: [hotfix]}
+  - {id: fold, skill: "pipeline:folding-review-findings", skip: [hotfix]}
+  - {id: landing, skill: "pipeline:closing-out-lanes"}
+  - {id: close-out, skill: "pipeline:closing-out-lanes"}

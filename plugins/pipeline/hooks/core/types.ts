@@ -12,6 +12,19 @@ export type ItemHead = {
   history: Array<{ at: string; state: ItemHead['state']; note: string; commit?: string; words?: string }>
 }
 
+/** The keys of `pipeline/lanes/<nnn>-<name>/lane.yaml`. */
+export type LaneFile = {
+  lane: number
+  name: string
+  kind: 'hotfix' | 'plan'
+  prep: string | null
+  /** The name of a code repository of the profile. */
+  code: string
+  base: string
+  worktree: string
+  branch: string | null
+}
+
 /** The keys of `pipeline/project.yaml`. */
 export type Profile = {
   project: string
@@ -34,3 +47,26 @@ export type Profile = {
     estimates: { author: number; implementer: number; reviewer: number; fix_rate: number }
   }
 }
+
+/** The keys of `ledger/state.yaml` of a lane. */
+export type State = {
+  stage: string
+  tasks: Record<
+    number,
+    {
+      state: 'approved' | 'complete' | 'dropped' | 'fixes' | 'open' | 'review' | 'running' | 'waiting'
+      class: string
+      round: number
+      commits: string[]
+    }
+  >
+  /** By reference, as `012/07/implement/1`. */
+  dispatches: Record<string, { state: 'ended' | 'prepared' | 'started'; agent?: string; model: string }>
+  /** By role, with `controller` for the main loop and `other` for an agent that no dispatch names. */
+  usage: Partial<Record<Role | 'controller' | 'other', Usage>>
+  checks: unknown[]
+  /** The names of the files in `ledger/inbox/` that the lane has seen. */
+  inbox_seen: string[]
+}
+
+type Usage = { runs: number; in: number; cache_write: number; cache_read: number; out: number }

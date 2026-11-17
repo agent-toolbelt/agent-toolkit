@@ -1,0 +1,80 @@
+import { expect, test } from 'claude-code/testing'
+import { laneOf, moveStage, openLane, readState } from '../hooks/core/lanes'
+import { findProject, initProject, type Project } from '../hooks/core/project'
+import { Refusal } from '../hooks/core/refusal'
+import type { Profile } from '../hooks/core/types'
+import { World } from './support/fakes'
+
+const CALL = { sessionId: 'session-1', cwd: '/product' }
+const STAGES = 'stages:\n  - {id: a, skill: s}\n  - {id: b, skill: s, skip: [hotfix]}\n  - {id: c, skill: s}\n'
+const API_GIT_DIR = { exitCode: 0, stdout: '/work/shop-api/.git\n', stderr: '' }
+
+test('openLane numbers the first lane by lanes.first and the next one after the folder of lane 012', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  world.put('/plugin/kit/stages.yaml', STAGES)
+  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  world.script(['git', '-C', '/work/shop-api', 'rev-parse'], API_GIT_DIR)
+  world.script(['git', '-C', '/work/shop-api/.claude/worktrees/batch-15-api', 'rev-parse'], API_GIT_DIR)
+  world.script(['git', '-C', '/work/shop-api/.claude/worktrees/batch-15-web', 'rev-parse'], API_GIT_DIR)
+  const ports = world.ports()
+  await initProject(ports, CALL, {
+    product: '/product',
+    first_lane: 12,
+    code: [{ name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: [] }],
+    gates: { full: 'make gate' },
+    landing: { merge: 'ff-only', push: 'ask' },
+    seats: { route: 'primary', effort: 'max' },
+    staffing: {
+      floor: 'opus',
+      roles: { author: 'opus', implementer: 'opus', reader: 'opus', reviewer: 'opus' },
+      classes: {},
+      purposes: {},
+      escalation: 'opus',
+      fable_models: [],
+      fable_limit: 0,
+      estimates: { author: 1, implementer: 1, reviewer: 1, fix_rate: 0 },
+    },
+  })
+  const project = await findProject(ports, '/product')
+
+  await openLane(ports, project, CALL, {
+    name: 'batch-15-api',
+    kind: 'plan',
+    code: 'api',
+    worktree: '/work/shop-api/.claude/worktrees/batch-15-api',
+    base: '7652c3e0a1f0',
+  })
+  await openLane(ports, project, CALL, {
+    name: 'batch-15-web',
+    kind: 'plan',
+    code: 'api',
+    worktree: '/work/shop-api/.claude/worktrees/batch-15-web',
+    base: '7652c3e0a1f0',
+  })
+
+  expect(await ports.files.list('/product/pipeline/lanes')).toEqual(['012-batch-15-api', '013-batch-15-web'])
+})
+
+const PROJECT: Project = {
+  product: '/product',
+  root: '/product/pipeline',
+  gitDir: '/product/.git',
+  profile: {} as Profile,
+}
+
+test('moveStage refuses the skip of a plan lane from a to c with no reason and moves a hotfix lane to c', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  world.put('/plugin/kit/stages.yaml', STAGES)
+  world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\n')
+  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: a\n')
+  world.put('/product/pipeline/lanes/013-fix-totals/lane.yaml', 'lane: 13\nkind: hotfix\n')
+  world.put('/product/pipeline/lanes/013-fix-totals/ledger/state.yaml', 'stage: a\n')
+  const ports = world.ports()
+
+  await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'c' })).rejects.toBeInstanceOf(Refusal)
+  await moveStage(ports, PROJECT, CALL, { lane: 13, to: 'c' })
+
+  expect(await readState(ports, await laneOf(ports, PROJECT, 13))).toEqual({ stage: 'c' })
+})

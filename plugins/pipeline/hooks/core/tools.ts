@@ -1,3 +1,4 @@
+import { LANE_KINDS, moveStage, openLane } from './lanes'
 import type { Call, Input, Ports } from './ports'
 import { boundOf, findProject, initProject, type Project } from './project'
 import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
@@ -38,6 +39,61 @@ const TARGET = {
 }
 
 export const TOOLS: ToolDef[] = [
+  {
+    name: 'lane_open',
+    description:
+      'Opens a lane in the project. Takes the next lane number, writes pipeline/lanes/<nnn>-<name>/ with lane.yaml, ' +
+      'ledger/state.yaml at the stage open and the first journal line, and commits the folder. Binds the session to ' +
+      'the lane and answers the number, the folder and the stages of the kind.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: {
+          type: 'string',
+          description: 'Lowercase letters, digits and hyphens. The folder of the lane takes it.',
+        },
+        kind: {
+          type: 'string',
+          enum: [...LANE_KINDS],
+          description: 'A hotfix lane leaves out the stages that kit/stages.yaml of the plugin skips for hotfix.',
+        },
+        code: { type: 'string', description: 'The name of a code repository in project.yaml.' },
+        worktree: {
+          type: 'string',
+          description: 'The absolute path of the worktree of that code repository that the lane works in.',
+        },
+        base: {
+          type: 'string',
+          description:
+            "The commit that the lane starts from. Without it the merge base of the worktree's HEAD and the default " +
+            'branch of the code repository.',
+        },
+        branch: { type: 'string', description: 'The branch of the lane in the worktree.' },
+        prep: { type: 'string', description: 'The name of the prep that handed the lane over.' },
+      },
+      required: ['name', 'kind', 'code', 'worktree'],
+    },
+    isForRoleAgents: false,
+    run: inProject(openLane),
+  },
+  {
+    name: 'lane_stage',
+    description:
+      'Moves a lane to a stage of its kind, adds a journal line and commits the lane. A move to another stage than ' +
+      "the next one needs a reason, and a move with a reason gets a journal line marked for the owner's eye. " +
+      'Answers the stage, its skill and the stages of the kind.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: { type: 'integer', description: 'The number of the lane.' },
+        to: { type: 'string', description: "The id of a stage of the lane's kind." },
+        reason: { type: 'string', description: 'Why the lane leaves the order of the stages.' },
+      },
+      required: ['lane', 'to'],
+    },
+    isForRoleAgents: false,
+    run: inProject(moveStage),
+  },
   {
     name: 'project_init',
     description:
