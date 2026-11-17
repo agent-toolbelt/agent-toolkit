@@ -32,10 +32,10 @@ claude plugin install pipeline@agent-toolkit
 claude plugin install integrations@agent-toolkit
 ```
 
-`<source>` is the path of a clone of this repository or the GitHub repository as `owner/repo`. `pipeline` names
-`conventions` as a dependency, and `conventions` names humanizer, which the marketplace pins at release 4.0.0 of
-`blader/humanizer`. So the first install brings `pipeline`, `conventions` and humanizer. `claude plugin list` shows what
-it installed.
+`<source>` is the path of a clone of this repository or the GitHub repository as `owner/repo`. The manifest of
+`pipeline` names `conventions` as a dependency, and the manifest of `conventions` names humanizer, which the marketplace
+pins at release 4.0.0 of `blader/humanizer`. No install from the marketplace has been run yet, so no run shows that the
+dependencies come along. `claude plugin list` shows what an install brought.
 
 A review seat needs two client launchers in the home folder, because `seats/run-seat.sh` starts each seat as a headless
 CLI through one of them:
@@ -59,8 +59,9 @@ claude --plugin-dir <repository>/plugins/conventions \
 ```
 
 `<repository>` is the absolute path of the clone. Where no flag can be given, as for a session that the desktop app
-starts, `CLAUDE_CODE_PLUGIN_DIRS` names the same three folders: absolute paths (`~` allowed) separated by `:`, read from
-the environment of the process or from the `env` block of `~/.claude/settings.json`.
+starts, `CLAUDE_CODE_PLUGIN_DIRS` names the same three folders: absolute paths (`~` allowed) separated by the path-list
+separator of the platform, which is `:` on Linux and macOS, read from the environment of the process or from the `env`
+block of `~/.claude/settings.json`.
 
 This form needs humanizer installed, for example with `claude plugin install humanizer@agent-toolkit` after the
 marketplace is added. No session has shown that a plugin folder loaded this way brings its dependencies.
@@ -104,10 +105,8 @@ The owner cuts over all sessions at once, in these steps:
 3. Clear `~/.claude/CLAUDE.md` at the same time. The instruction file of `conventions` takes its place in each session.
    A line that holds for one machine alone, such as an import of a local note, stays in the global file, because the
    bundled file holds no such line.
-4. Turn the plugin superpowers off, because the lanes of `pipeline` take the place of its workflow:
-   `claude plugin disable superpowers@claude-plugins-official`.
-5. Remove the copies in `~/.claude` that the plugins now hold. Each skill folder of the list below has a twin in a
-   plugin, and a session would otherwise list the skill twice, once bare and once with its plugin prefix.
+4. Remove the copies in `~/.claude` that the plugins now hold. Nine of the ten skill folders of the list below and the
+   seat runner differ from their versions in the plugins, so a session that loads a copy reads the older text.
 
 ```
 ~/.claude/output-styles/asd-ste100.md
@@ -124,9 +123,7 @@ The owner cuts over all sessions at once, in these steps:
 ~/.claude/skills/writing-tests/
 ```
 
-The rest of `~/.claude` stays: the skills `deploy-vm-from-template` and `staying-on-the-gpt-ladder`, which the bundle
-does not hold, the skills that their own installers bring, and the `gpt-*` agent definitions in `~/.claude/agents/`,
-whose removal is a decision of its own.
+Each other file under `~/.claude` stays.
 
 ## The gate
 
@@ -182,8 +179,7 @@ USD.
 | Reader | Not measured yet |
 | Reviewer | Not measured yet |
 
-The smoke run prints each figure, as the context of the first turn of one dispatch of the role. The start context holds
-the skills that the agent definition preloads:
+No figure is measured yet. The start context of a role holds the skills that its agent definition preloads:
 
 - Author: `conventions:writing-markdown`, `conventions:writing-prose` and `conventions:writing-tests`.
 - Implementer: `conventions:writing-comments`, `conventions:writing-markdown`, `conventions:writing-prose` and
