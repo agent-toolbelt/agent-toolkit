@@ -41,7 +41,10 @@ async function productOf(ports: Ports, cwd: string): Promise<string> {
 }
 
 export async function findProject(ports: Ports, cwd: string): Promise<Project> {
-  const product = await productOf(ports, cwd)
+  return projectAt(ports, await productOf(ports, cwd))
+}
+
+async function projectAt(ports: Ports, product: string): Promise<Project> {
   const gitDir = await gitDirOf(ports, product)
   if (gitDir === undefined) {
     throw new Refusal(`The product path ${product} of the project is in no git repository.`, INIT)
@@ -51,12 +54,22 @@ export async function findProject(ports: Ports, cwd: string): Promise<Project> {
   return { product, root: `${product}/pipeline`, gitDir, profile: checkProfile(raw) }
 }
 
-/** The project of a working directory, or undefined where `findProject` refuses, for a hook with no one to refuse. */
+/**
+ * The project of a working directory, or undefined where no project is set up, for a hook with no one to refuse. A
+ * project whose records do not read is a fault, so that the failure of the hook reaches the debug log.
+ */
 export async function projectIn(ports: Ports, cwd: string): Promise<Project | undefined> {
+  let product: string
   try {
-    return await findProject(ports, cwd)
+    product = await productOf(ports, cwd)
   } catch (error) {
     if (error instanceof Refusal) return undefined
+    throw error
+  }
+  try {
+    return await projectAt(ports, product)
+  } catch (error) {
+    if (error instanceof Refusal) throw new Error(`The project of ${product} does not read: ${error.reason}`)
     throw error
   }
 }

@@ -1,9 +1,10 @@
 import { expect, test } from 'claude-code/testing'
 import { checkProfile } from '../hooks/core/models'
-import { bind, boundOf, initProject, type Project } from '../hooks/core/project'
+import { bind, boundOf, initProject, type Project, projectIn } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import type { Profile } from '../hooks/core/types'
+import { print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { PROFILE } from './support/profile'
 
@@ -107,6 +108,19 @@ test("initProject leaves the owner's ignore file as it is and writes the constra
 
   expect(await ports.files.read('/product/pipeline/.gitignore')).toBe('scratch/\nnotes/\n')
   expect(committed).toEqual([['pipeline/project.yaml', 'pipeline/constraints.md', 'pipeline/register/INDEX.md']])
+})
+
+// The first lane 0 stands for a hand edit that leaves project.yaml a profile that does not read.
+test('projectIn answers no project where none is set up and faults on a project.yaml that does not read', async () => {
+  const world = productWorld()
+  const ports = world.ports()
+  expect(await projectIn(ports, '/product')).toBeUndefined()
+
+  await ports.store.set('projects', { '/product/.git': '/product' })
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, lanes: { first: 0 } }))
+  const broken = projectIn(ports, '/product')
+  await expect(broken).rejects.toThrow('first lane 0')
+  await expect(broken).rejects.not.toBeInstanceOf(Refusal)
 })
 
 test('boundOf answers no binding for a call in another project and the lane for one in the bound project', async () => {
