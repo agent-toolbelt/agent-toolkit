@@ -1,3 +1,4 @@
+import { inForce } from './brief'
 import { writeAndCommit } from './commit'
 import { parseRef } from './dispatch'
 import { journal, type LaneRef, laneOf, pathOf, readState, takeNew, taskFolder, writeState } from './lanes'
@@ -207,7 +208,7 @@ export async function stepAfterCheck(
   )
 }
 
-/** The ruling of the lane with the id, when it fits, or undefined for no id. */
+/** The ruling of the lane with the id when it fits and no later ruling revises it, and else undefined. */
 async function rulingOf(
   ports: Ports,
   lane: LaneRef,
@@ -215,7 +216,9 @@ async function rulingOf(
   fits: (ruling: Ruling) => boolean,
 ): Promise<Ruling | undefined> {
   if (id === undefined) return undefined
-  return (await loadRulings(ports, rulingsFile(lane))).find(ruling => ruling.id === id && fits(ruling))
+  const rulings = await loadRulings(ports, rulingsFile(lane))
+  const ruling = rulings.find(entry => entry.id === id && fits(entry))
+  return ruling !== undefined && inForce(rulings, ruling.task).includes(ruling) ? ruling : undefined
 }
 
 /**

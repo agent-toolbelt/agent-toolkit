@@ -134,6 +134,26 @@ test("closeLane refuses landed with no full gate passed there, and passes with t
   expect(await lastJournalLine(world)).toMatchObject({ event: 'lane-close', ruling: 'K-002', eye: true })
 })
 
+test("closeLane refuses the owner's ruling that a later one revises and passes with the later one", async () => {
+  const world = laneAt(
+    'stage: landing\ntasks: {7: {state: complete, class: design, round: 0, commits: []}}\ndispatches: {}\n',
+  )
+  world.put(
+    `${LANE}/ledger/rulings.yaml`,
+    print([
+      { id: 'K-001', at: '2026-11-17T08:40Z', by: 'owner', text: 'Land without the gate', words: 'land it' },
+      { id: 'K-002', at: '2026-11-17T08:50Z', by: 'owner', text: 'Land once CI ran', words: 'after CI', revises: 'K-001' },
+    ]),
+  )
+  const ports = world.ports()
+  const close = { lane: 12, landed: '9f1c2d3e4b5a' }
+
+  await expect(closeLane(ports, PROJECT, CALL, { ...close, ruling: 'K-001' })).rejects.toThrow(Refusal)
+  await closeLane(ports, PROJECT, CALL, { ...close, ruling: 'K-002' })
+
+  expect(await lastJournalLine(world)).toMatchObject({ event: 'lane-close', ruling: 'K-002' })
+})
+
 const ITEMS = '/product/pipeline/register/items'
 const FENCE = '```'
 const ASSIGNED = [
