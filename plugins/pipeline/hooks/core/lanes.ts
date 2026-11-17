@@ -147,6 +147,8 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
   }
   const base = textOf(input, 'base') ?? (await mergeBase(ports, worktree, code.branch))
   const stages = stagesOf(await loadStages(ports), kind)
+  const first = stages[0]
+  if (first === undefined) throw new Error(`The kit holds no stage for a lane of the kind ${kind}.`)
   const prep = textOf(input, 'prep')
 
   const lane = await writeAndCommit(ports, project.gitDir, project.product, async ports => {
@@ -165,7 +167,8 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
     }
     const opened: LaneRef = { number: file.lane, folder: `${project.product}/${LANES}/${number}-${name}`, file }
     await writeYaml(ports, `${opened.folder}/lane.yaml`, file)
-    await writeState(ports, opened, { stage: 'open', tasks: {}, dispatches: {}, usage: {}, checks: [], inbox_seen: [] })
+    const state = { stage: first.id, tasks: {}, dispatches: {}, usage: {}, checks: [], inbox_seen: [] }
+    await writeState(ports, opened, state)
     await journal(ports, opened, { event: 'open' })
     return { paths: [pathOf(opened), ...linked], subject: `Open lane ${number} ${name}`, answer: opened }
   })

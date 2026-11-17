@@ -64,14 +64,35 @@ const PROJECT: Project = {
   profile: {} as Profile,
 }
 
-test('openLane whose commit fails leaves no folder of the lane, so the retry takes the same number', async () => {
+const CODE = [{ name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: [] }]
+const LANE_PROJECT = { ...PROJECT, profile: { code: CODE, lanes: { first: 12 } } as unknown as Profile }
+const WORKTREE = '/work/shop-api/.claude/worktrees/batch-15-api'
+const LANE = { name: 'batch-15-api', kind: 'plan', code: 'api', worktree: WORKTREE, base: '7652c3e0a1f0' }
+
+/** A product set up for `LANE_PROJECT`, with the stages of the kit and the worktree of the lane. */
+async function laneWorld(stages: string): Promise<World> {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')
   world.folder('/product/pipeline/lanes')
-  world.put('/plugin/kit/stages.yaml', STAGES)
+  world.put('/plugin/kit/stages.yaml', stages)
   world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
   world.script(['git', '-C', '/work/shop-api', 'rev-parse'], API_GIT_DIR)
-  world.script(['git', '-C', '/work/shop-api/.claude/worktrees/batch-15-api', 'rev-parse'], API_GIT_DIR)
+  world.script(['git', '-C', WORKTREE, 'rev-parse'], API_GIT_DIR)
+  await world.ports().store.set('projects', { '/product/.git': '/product' })
+  return world
+}
+
+test('openLane starts a hotfix lane at the first stage of the kit that hotfix lanes do not skip', async () => {
+  const world = await laneWorld('stages:\n  - {id: a, skill: s, skip: [hotfix]}\n  - {id: b, skill: s}\n')
+  const ports = world.ports()
+
+  await openLane(ports, LANE_PROJECT, CALL, { ...LANE, kind: 'hotfix' })
+
+  expect((await readState(ports, await laneOf(ports, LANE_PROJECT, 12))).stage).toBe('b')
+})
+
+test('openLane whose commit fails leaves no folder of the lane, so the retry takes the same number', async () => {
+  const world = await laneWorld(STAGES)
   const GIT = ['git', '-C', '/product', '--literal-pathspecs']
   const changed = 'A  pipeline/lanes/012-batch-15-api/lane.yaml\n'
   world.script([...GIT, 'status'], { exitCode: 0, stdout: changed, stderr: '' })
@@ -80,11 +101,7 @@ test('openLane whose commit fails leaves no folder of the lane, so the retry tak
     isSigning ? { exitCode: 0, stdout: '', stderr: '' } : { exitCode: 1, stdout: '', stderr: 'error: no key\n' },
   )
   const ports = world.ports()
-  await ports.store.set('projects', { '/product/.git': '/product' })
-  const code = [{ name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: [] }]
-  const project = { ...PROJECT, profile: { code, lanes: { first: 12 } } as unknown as Profile }
-  const worktree = '/work/shop-api/.claude/worktrees/batch-15-api'
-  const input = { name: 'batch-15-api', kind: 'plan', code: 'api', worktree, base: '7652c3e0a1f0' }
+  const [project, input] = [LANE_PROJECT, LANE]
 
   await expect(openLane(ports, project, CALL, input)).rejects.toThrow('error: no key')
   expect(await ports.files.list('/product/pipeline/lanes')).toEqual([])
