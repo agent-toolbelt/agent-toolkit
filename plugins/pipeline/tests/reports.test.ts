@@ -132,7 +132,8 @@ test('closeTask refuses task 7 with no approving review, and passes with a rulin
   expect(await lastJournalLine(world)).toMatchObject({ event: 'task-close', ruling: 'K-001', eye: true })
 })
 
-// Task 7 has a done report and no review, and K-001 carries no mark of its own. The full gate passed at the landed head.
+// Task 7 has a done report and no review, and K-001 carries no mark of its own. The full gate passed at the landed
+// head.
 test('the close-out lines of lane_close name the close of task 7 by a ruling', async () => {
   const world = laneAt(
     [
