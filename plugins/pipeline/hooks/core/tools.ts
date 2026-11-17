@@ -60,9 +60,10 @@ export const TOOLS: ToolDef[] = [
     description:
       "Records a run of a gate, a scan or a seat of a lane with its time in the checks of the lane's state and in " +
       'the journal, and answers the check and the next step: after a pass of a seat the wait for the other seat, ' +
-      'after another pass the stage that follows the current one, after a fail the fix and a new run, and after a failed run a new run, which takes a seat once through the ' +
-      'fallback route. lane_close takes a pass of the gate full with head at the landed commit. It makes no ' +
-      'commit, and the next commit of the lane takes the records along.',
+      'after another pass the stage that follows the current one, after a fail the fix and a new run, and after a ' +
+      'failed run a new run, which takes a seat once through the fallback route. lane_close takes a pass of the ' +
+      'gate full with head at the landed commit. It makes no commit, and the next commit of the lane takes the ' +
+      'records along.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -507,7 +508,8 @@ export const TOOLS: ToolDef[] = [
     name: 'seat_commands',
     description:
       'Answers the commands of the review seats, one per line, each a bare Bash command with the absolute path of ' +
-      'make-seat-blocks.sh or run-seat.sh in seats/ of the plugin, and starts no seat. With lane and point 2: the ' +
+      'make-seat-blocks.sh or run-seat.sh in seats/ of the plugin, and starts no seat. With lane and point, it ' +
+      'refuses a lane that closed. With lane and point 2: the ' +
       "blocks of the branch diff of the lane's worktree against its base into reviews/point-2/ of the lane, and one " +
       'run per seat with its report there. With lane and point 1, at any stage: refuses a worktree that tracks a ' +
       'path in pipeline-review/, copies spec.md and plan.md of the lane into that folder of its worktree, refuses ' +
@@ -528,12 +530,16 @@ export const TOOLS: ToolDef[] = [
           description: "The review point: 1 over the lane's spec and plan, 2 over its branch diff against its base.",
         },
         repo: { type: 'string', description: 'The absolute path of the checkout to review.' },
-        base: { type: 'string', description: 'The base ref of the branch diff.' },
+        base: {
+          type: 'string',
+          description:
+            'The base ref of the branch diff. Needed with repo and head, also with head working-tree, whose blocks ' +
+            'take HEAD as the base.',
+        },
         head: {
           type: 'string',
           description:
-            'The head of the range, or working-tree for the staged, unstaged and untracked changes against HEAD, ' +
-            'for which base is not read.',
+            'The head of the range, or working-tree for the staged, unstaged and untracked changes against HEAD.',
         },
         seats: { type: 'string', enum: [...SEAT_CHOICES], description: 'The seats to run. Without it both.' },
         effort: { type: 'string', enum: [...EFFORTS] },
