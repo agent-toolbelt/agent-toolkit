@@ -59,6 +59,20 @@ test('seat_commands at point 1 refuses a closed lane with no copy in its worktre
   })
 })
 
+// Two sessions start a range review in the same minute, and the seats of each write regular.md and adversarial.md.
+test('two range reviews that start in one minute get a folder each', async () => {
+  const ports = (await laneAtPointOne('')).ports()
+  const range = { repo: '/work/shop-api', base: '7652c3e', head: 'HEAD' }
+  const folderOf = (answer: string): string | undefined =>
+    (parse(answer) as { commands: string[] }).commands[0]?.split(' ')[5]
+
+  const answers = await Promise.all([seatCommands(ports, CALL, range), seatCommands(ports, CALL, range)])
+
+  const folders = answers.map(folderOf)
+  expect(folders[0]).toStartWith('/product/pipeline/scratch/reviews/')
+  expect(folders[1]).not.toBe(folders[0])
+})
+
 // The worktree is the owner's code checkout, where a copy would overwrite a tracked file and its uncommitted edits.
 test('seat_commands at point 1 refuses a worktree that tracks pipeline-review/spec.md and leaves the file as it was', async () => {
   const world = await laneAtPointOne(' M pipeline-review/spec.md\n?? pipeline-review/plan.md\n')

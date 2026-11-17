@@ -182,13 +182,19 @@ async function reviewFolder(ports: Ports, project: Project | undefined): Promise
     if (made.exitCode !== 0) throw new Error(`mktemp -d failed: ${made.stderr.trim()}`)
     return made.stdout.trim()
   }
-  // Two reviews of one minute get a folder each, since the seats of each write regular.md and adversarial.md.
-  const at = `${project.root}/scratch/reviews/${nameStamp(stamp(await ports.clock.now()))}`
-  let folder = at
-  for (let n = 2; await ports.files.exists(folder); n += 1) folder = `${at}-${n}`
-  const made = await ports.host.run(['mkdir', '-p', folder])
-  if (made.exitCode !== 0) throw new Error(`mkdir -p ${folder} failed: ${made.stderr.trim()}`)
-  return folder
+  const reviews = `${project.root}/scratch/reviews`
+  const made = await ports.host.run(['mkdir', '-p', reviews])
+  if (made.exitCode !== 0) throw new Error(`mkdir -p ${reviews} failed: ${made.stderr.trim()}`)
+  // Two reviews of one minute get a folder each, since the seats of each write regular.md and adversarial.md. A
+  // mkdir without -p fails on a folder that exists, so of two sessions in one minute one claims the name and the other
+  // takes the next.
+  const at = `${reviews}/${nameStamp(stamp(await ports.clock.now()))}`
+  for (let n = 1; ; n += 1) {
+    const folder = n === 1 ? at : `${at}-${n}`
+    const claimed = await ports.host.run(['mkdir', folder])
+    if (claimed.exitCode === 0) return folder
+    if (!(await ports.files.exists(folder))) throw new Error(`mkdir ${folder} failed: ${claimed.stderr.trim()}`)
+  }
 }
 
 /** A command in the form of the README of seats/, which an allow rule of the form `bash <script path> *` matches. */
