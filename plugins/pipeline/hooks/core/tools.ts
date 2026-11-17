@@ -1,5 +1,6 @@
 import { LANE_KINDS, moveStage, openLane } from './lanes'
 import type { Call, Input, Ports } from './ports'
+import { PREP_STATES, setPrep } from './preps'
 import { boundOf, findProject, initProject, type Project } from './project'
 import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
 
@@ -43,8 +44,9 @@ export const TOOLS: ToolDef[] = [
     name: 'lane_open',
     description:
       'Opens a lane in the project. Takes the next lane number, writes pipeline/lanes/<nnn>-<name>/ with lane.yaml, ' +
-      'ledger/state.yaml at the stage open and the first journal line, and commits the folder. Binds the session to ' +
-      'the lane and answers the number, the folder and the stages of the kind.',
+      'ledger/state.yaml at the stage open and the first journal line, and commits the folder. With prep it writes ' +
+      "the number into the prep's row of the lane and commits prep.yaml with the folder. Binds the session to the " +
+      'lane and answers the number, the folder and the stages of the kind.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -69,7 +71,12 @@ export const TOOLS: ToolDef[] = [
             'branch of the code repository.',
         },
         branch: { type: 'string', description: 'The branch of the lane in the worktree.' },
-        prep: { type: 'string', description: 'The name of the prep that handed the lane over.' },
+        prep: {
+          type: 'string',
+          description:
+            'The name of the prep that handed the lane over. Its lanes need a row with the name of the lane, which ' +
+            'gets the number of the lane.',
+        },
       },
       required: ['name', 'kind', 'code', 'worktree'],
     },
@@ -93,6 +100,50 @@ export const TOOLS: ToolDef[] = [
     },
     isForRoleAgents: false,
     run: inProject(moveStage),
+  },
+  {
+    name: 'prep_set',
+    description:
+      'Starts a prep at the state collect, or changes it. Writes pipeline/preps/<name>/prep.yaml with the fields ' +
+      'that the call gives. Each id that enters the scope becomes assigned to the prep in the register, and each id ' +
+      'that leaves it becomes open again. Commits the folder of the prep with the changed register files and ' +
+      'answers the prep.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: {
+          type: 'string',
+          description: 'Lowercase letters, digits and hyphens. The folder of the prep takes it.',
+        },
+        state: { type: 'string', enum: [...PREP_STATES] },
+        scope: {
+          ...STRINGS,
+          description: 'The register ids that the prep takes up, each open or assigned. The list replaces the scope.',
+        },
+        lanes: {
+          type: 'array',
+          description:
+            'The lanes that the prep hands over. The list replaces the lanes, and a row with no lane keeps the ' +
+            'number that its name had.',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', description: 'The name that lane_open gets for the lane.' },
+              handover: { type: 'string', description: 'The file of the handover note in the folder of the prep.' },
+              lane: {
+                type: ['integer', 'null'],
+                description: 'The number of the lane, which lane_open with prep writes.',
+              },
+            },
+            required: ['name', 'handover'],
+          },
+        },
+        next: { type: 'string', description: 'The next step of the prep.' },
+      },
+      required: ['name'],
+    },
+    isForRoleAgents: false,
+    run: inProject(setPrep),
   },
   {
     name: 'project_init',

@@ -1,9 +1,10 @@
 import { gitDirOf, writeAndCommit } from './commit'
 import type { Call, Input, Ports } from './ports'
+import { linkLane } from './preps'
 import { bind, type Project } from './project'
 import { appendLine, nextId, readYaml, stamp, writeYaml } from './records'
 import { Refusal } from './refusal'
-import { textOf } from './schema'
+import { NAME, textOf } from './schema'
 import { loadStages, needsReason, type Stage, stagesOf } from './stages'
 import type { LaneFile, State } from './types'
 import { print } from './yaml'
@@ -17,8 +18,6 @@ export const LANE_KINDS: ReadonlyArray<LaneFile['kind']> = ['hotfix', 'plan']
 const LANES = 'pipeline/lanes'
 const STATE = 'ledger/state.yaml'
 const JOURNAL = 'ledger/journal.yaml'
-// A name becomes part of a folder name, so it can hold no slash and no `..`.
-const NAME = /^[a-z0-9-]+$/
 
 export async function laneOf(ports: Ports, project: Project, number: number): Promise<LaneRef> {
   const lanes = `${project.product}/${LANES}`
@@ -90,14 +89,17 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
   }
   const base = textOf(input, 'base') ?? (await mergeBase(ports, worktree, code.branch))
   const stages = stagesOf(await loadStages(ports), kind)
+  const prep = textOf(input, 'prep')
 
   const lane = await writeAndCommit(ports, project.gitDir, project.product, async ports => {
     const number = nextId(await ports.files.list(`${project.product}/${LANES}`), '', 3, project.profile.lanes.first)
+    // Before the lane's files, so a prep that refuses the link leaves no folder of the lane behind.
+    const linked = prep === undefined ? [] : await linkLane(ports, project, prep, name, Number(number))
     const file: LaneFile = {
       lane: Number(number),
       name,
       kind,
-      prep: textOf(input, 'prep') ?? null,
+      prep: prep ?? null,
       code: code.name,
       base,
       worktree,
@@ -107,7 +109,7 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
     await writeYaml(ports, `${opened.folder}/lane.yaml`, file)
     await writeState(ports, opened, { stage: 'open', tasks: {}, dispatches: {}, usage: {}, checks: [], inbox_seen: [] })
     await journal(ports, opened, { event: 'open' })
-    return { paths: [pathOf(opened)], subject: `Open lane ${number} ${name}`, answer: opened }
+    return { paths: [pathOf(opened), ...linked], subject: `Open lane ${number} ${name}`, answer: opened }
   })
 
   await bind(ports, call, { lane: lane.number })

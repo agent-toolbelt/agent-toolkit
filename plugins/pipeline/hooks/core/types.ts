@@ -25,6 +25,17 @@ export type LaneFile = {
   branch: string | null
 }
 
+/** The keys of `pipeline/preps/<name>/prep.yaml`. */
+export type PrepFile = {
+  prep: string
+  state: 'collect' | 'handed-over' | 'index' | 'parked' | 'rule' | 'scope' | 'walk'
+  /** The register ids that the prep takes up. */
+  scope: string[]
+  /** The lanes that the prep hands over, each with the number of its lane once `lane_open` opened it. */
+  lanes: Array<{ name: string; handover: string; lane: number | null }>
+  next: string | null
+}
+
 /** The keys of `pipeline/project.yaml`. */
 export type Profile = {
   project: string

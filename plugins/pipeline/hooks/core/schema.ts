@@ -1,5 +1,8 @@
 import type { Input } from './ports'
 
+// A name becomes part of a folder name, so it can hold no slash and no `..`.
+export const NAME = /^[a-z0-9-]+$/
+
 const TYPES: Record<string, (value: unknown) => boolean> = {
   array: value => Array.isArray(value),
   boolean: value => typeof value === 'boolean',

@@ -1,0 +1,170 @@
+import { writeAndCommit } from './commit'
+import type { Call, Input, Ports } from './ports'
+import type { Project } from './project'
+import { readYaml, writeYaml } from './records'
+import { Refusal } from './refusal'
+import { changeItem, loadHeads } from './registry'
+import { NAME, textOf } from './schema'
+import type { PrepFile } from './types'
+import { print } from './yaml'
+
+export const PREP_STATES: ReadonlyArray<PrepFile['state']> = [
+  'collect',
+  'handed-over',
+  'index',
+  'parked',
+  'rule',
+  'scope',
+  'walk',
+]
+
+/** A row of the input `lanes`, whose lane number may be left out. */
+type Row = { name: string; handover: string; lane?: number | null }
+
+// Relative to the product repository, as commitPaths takes it.
+const PREPS = 'pipeline/preps'
+
+/** The folder of a prep, relative to the product repository. */
+export function prepFolder(name: string): string {
+  return `${PREPS}/${name}`
+}
+
+export async function loadPrep(ports: Ports, project: Project, name: string): Promise<PrepFile | undefined> {
+  // A name with a slash or `..` would read a file outside the folder of the preps.
+  if (!NAME.test(name)) return undefined
+  return (await readYaml(ports, `${project.product}/${prepFolder(name)}/prep.yaml`)) as PrepFile | undefined
+}
+
+export async function setPrep(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  const name = input['name'] as string
+  if (!NAME.test(name)) {
+    throw new Refusal(
+      `The name ${name} holds a character other than a lowercase letter, a digit or a hyphen.`,
+      'Call again with a name of lowercase letters, digits and hyphens.',
+    )
+  }
+  const state = input['state'] as PrepFile['state'] | undefined
+  if (state !== undefined && !PREP_STATES.includes(state)) {
+    throw new Refusal(`A prep has no state ${String(state)}.`, `Call again with one of ${PREP_STATES.join(', ')}.`)
+  }
+  const scope = input['scope'] === undefined ? undefined : idsOf(input['scope'])
+  const rows = input['lanes'] === undefined ? undefined : rowsOf(input['lanes'])
+  const next = textOf(input, 'next')
+
+  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
+    const earlier = await loadPrep(ports, project, name)
+    const before = earlier?.scope ?? []
+    const paths = [prepFolder(name)]
+    if (scope !== undefined) paths.push(...(await moveScope(ports, project, call, name, before, scope)))
+    const laneOf = (row: Row): number | null =>
+      row.lane !== undefined ? row.lane : (earlier?.lanes.find(entry => entry.name === row.name)?.lane ?? null)
+    const prep: PrepFile = {
+      // The file also holds the dispatches and the usage of the prep, which other operations write.
+      ...earlier,
+      prep: name,
+      state: state ?? earlier?.state ?? 'collect',
+      scope: scope ?? before,
+      lanes: rows === undefined ? (earlier?.lanes ?? []) : rows.map(row => ({ ...row, lane: laneOf(row) })),
+      next: next ?? earlier?.next ?? null,
+    }
+    await writeYaml(ports, `${project.product}/${prepFolder(name)}/prep.yaml`, prep)
+    return {
+      paths: [...new Set(paths)],
+      subject: earlier === undefined ? `Start prep ${name}` : `Change prep ${name}`,
+      answer: print(prep),
+    }
+  })
+}
+
+/**
+ * Writes the number of a lane into the row of the prep's `lanes` with the lane's name, with no lock and no commit, and
+ * answers the changed path relative to the product repository.
+ */
+export async function linkLane(
+  ports: Ports,
+  project: Project,
+  prep: string,
+  name: string,
+  lane: number,
+): Promise<string[]> {
+  const file = await loadPrep(ports, project, prep)
+  if (file === undefined) {
+    throw new Refusal(`The project holds no prep ${prep}.`, `Find the name in ${PREPS}/ and call again.`)
+  }
+  if (!file.lanes.some(row => row.name === name)) {
+    throw new Refusal(
+      `The prep ${prep} hands over no lane named ${name}.`,
+      'Add the lane to the lanes of the prep with prep_set, or open the lane under the name of its row.',
+    )
+  }
+  const path = `${prepFolder(prep)}/prep.yaml`
+  const lanes = file.lanes.map(row => (row.name === name ? { ...row, lane } : row))
+  await writeYaml(ports, `${project.product}/${path}`, { ...file, lanes })
+  return [path]
+}
+
+/** Assigns the ids that enter the scope to the prep, opens the ones that leave it, and answers the changed paths. */
+async function moveScope(
+  ports: Ports,
+  project: Project,
+  call: Call,
+  name: string,
+  before: readonly string[],
+  after: readonly string[],
+): Promise<string[]> {
+  const heads = new Map((await loadHeads(ports, project)).map(head => [head.id, head]))
+  for (const id of after) {
+    const state = heads.get(id)?.state
+    if (state !== 'open' && state !== 'assigned') {
+      throw new Refusal(
+        state === undefined
+          ? `The register holds no item ${id}.`
+          : `The register holds ${id} as ${state}, and a scope takes open and assigned items.`,
+        `Call again with a scope without ${id}.`,
+      )
+    }
+  }
+
+  const paths: string[] = []
+  for (const id of after.filter(id => !before.includes(id))) {
+    const input = { id, note: `scope of ${name}`, state: 'assigned', target: { prep: name } }
+    paths.push(...(await changeItem(ports, project, call, input)).paths)
+  }
+  for (const id of before.filter(id => !after.includes(id))) {
+    const head = heads.get(id)
+    // An item that a lane closed or that another target took over since it entered keeps its state.
+    if (head?.state !== 'assigned' || head.target.prep !== name) continue
+    const input = { id, note: `left the scope of ${name}`, state: 'open', target: { prep: null } }
+    paths.push(...(await changeItem(ports, project, call, input)).paths)
+  }
+  return paths
+}
+
+function idsOf(value: unknown): string[] {
+  const ids = value as unknown[]
+  const fault = ids.find(id => typeof id !== 'string')
+  if (fault !== undefined) {
+    throw new Refusal(`The scope holds ${JSON.stringify(fault)}, which is no register id.`, 'Call again with ids.')
+  }
+  return [...new Set(ids as string[])]
+}
+
+// The schema check of the adapter stops at the top level of an input, so the keys of a row are checked here.
+function rowsOf(value: unknown): Row[] {
+  return (value as unknown[]).map(row => {
+    const { name, handover, lane, ...rest } = (typeof row === 'object' && row !== null ? row : {}) as Record<
+      string,
+      unknown
+    >
+    const isName = typeof name === 'string' && NAME.test(name)
+    const isHandover = typeof handover === 'string' && handover.trim() !== ''
+    const isLane = lane === undefined || lane === null || Number.isInteger(lane)
+    if (!isName || !isHandover || !isLane || Object.keys(rest).length > 0) {
+      throw new Refusal(
+        `The lane row ${JSON.stringify(row)} does not fit, and a row takes a name, a handover file and a lane number.`,
+        'Call again with rows of name, handover and lane, where the lane can be left out.',
+      )
+    }
+    return { name, handover, lane: lane as number | null | undefined }
+  })
+}
