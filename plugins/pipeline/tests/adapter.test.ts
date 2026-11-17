@@ -201,6 +201,34 @@ test('a start whose record fails on a held lock keeps the started agent and tell
   ])
 })
 
+// The session is bound to lane 012, where a turn with no agent counts under the controller.
+test('a turn of the agent a1 counts under the role of its dispatch and not under the controller', async ($, on) => {
+  const world = await laneWith('applied')
+  await world.store.set('session/session-1', { product: '/product', lane: 12, at: '2026-11-17T09:00Z' })
+  await world.store.set('run/a1', { product: '/product', ref: '012/07/implement/1' })
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  beneath(on, world)
+
+  await $.turn.complete({
+    answer: 'Done.',
+    durationMs: 1000,
+    isAborted: false,
+    turnId: 'turn-1',
+    agentId: 'a1',
+    reason: 'answer',
+    usage: {
+      input_tokens: 4,
+      output_tokens: 563,
+      cache_read_input_tokens: 37_679,
+      cache_creation_input_tokens: 23_865,
+      model: 'claude-opus-5-5',
+    },
+  })
+
+  const state = parse(await world.files.read(STATE)) as State
+  expect(state.usage).toEqual({ implementer: { runs: 1, in: 4, cache_write: 23_865, cache_read: 37_679, out: 563 } })
+})
+
 test('a role agent is denied lane_close and answered by status', async ($, on) => {
   const world = await laneWith('applied')
   beneath(on, world)
