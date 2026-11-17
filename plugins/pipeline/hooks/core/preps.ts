@@ -1,4 +1,5 @@
 import { writeAndCommit } from './commit'
+import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { readYaml, writeYaml } from './records'
@@ -41,6 +42,24 @@ export async function prepOf(ports: Ports, project: Project, name: string): Prom
     throw new Refusal(`The project holds no prep ${name}.`, `Find the name in ${PREPS}/ and call again.`)
   }
   return file
+}
+
+/**
+ * Changes the file of a prep outside a commit point, with no commit. The read and the write hold the lock, because the
+ * session that opens a lane of the prep writes the same file through `linkLane`. A caller that holds the lock already
+ * writes the file itself.
+ */
+export async function changePrep(
+  ports: Ports,
+  project: Project,
+  name: string,
+  change: (file: PrepFile) => PrepFile,
+): Promise<PrepFile> {
+  return withLock(ports, project.gitDir, async () => {
+    const changed = change(await prepOf(ports, project, name))
+    await writeYaml(ports, `${project.product}/${prepFolder(name)}/prep.yaml`, changed)
+    return changed
+  })
 }
 
 export async function setPrep(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {

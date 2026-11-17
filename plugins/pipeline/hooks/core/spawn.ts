@@ -1,9 +1,8 @@
 import { laneOfScope, parseRef } from './dispatch'
-import { laneOf, readState, writeState } from './lanes'
+import { type LaneRef, laneOf, readState, writeState } from './lanes'
 import type { Call, Ports } from './ports'
-import { prepFolder, prepOf } from './preps'
+import { changePrep, prepOf } from './preps'
 import { findProject, type Project } from './project'
-import { writeYaml } from './records'
 import { Refusal } from './refusal'
 import type { Dispatch } from './types'
 
@@ -84,15 +83,23 @@ async function decide(
   return record.agent === undefined ? { ref, model: record.model } : { ref }
 }
 
+/** The lane or the prep whose records hold the dispatch of `ref`. */
+async function holderOf(ports: Ports, project: Project, ref: string): Promise<{ lane: LaneRef } | { prep: string }> {
+  const { scope } = parseRef(ref)
+  const number = laneOfScope(scope)
+  return number === undefined ? { prep: scope } : { lane: await laneOf(ports, project, number) }
+}
+
 async function recordOf(
   ports: Ports,
   project: Project,
   ref: string,
 ): Promise<{ record: Dispatch | undefined; isWaiting: boolean }> {
-  const { scope } = parseRef(ref)
-  const number = laneOfScope(scope)
-  if (number === undefined) return { record: (await prepOf(ports, project, scope)).dispatches?.[ref], isWaiting: false }
-  const state = await readState(ports, await laneOf(ports, project, number))
+  const holder = await holderOf(ports, project, ref)
+  if ('prep' in holder) {
+    return { record: (await prepOf(ports, project, holder.prep)).dispatches?.[ref], isWaiting: false }
+  }
+  const state = await readState(ports, holder.lane)
   return { record: state.dispatches?.[ref], isWaiting: state.staffing?.state === 'waiting' }
 }
 
@@ -108,28 +115,24 @@ export async function recordSpawn(
   model: string,
 ): Promise<void> {
   const project = await findProject(ports, call.cwd)
-  const { scope } = parseRef(ref)
-  const number = laneOfScope(scope)
+  const holder = await holderOf(ports, project, ref)
   const started = (record: Dispatch | undefined): Dispatch => {
     if (record === undefined) throw new Error(`No dispatch has the reference ${ref}.`)
     return { ...record, state: 'started', model, ...(agentId === undefined ? {} : { agent: agentId }) }
   }
 
   let agent: string | undefined
-  if (number !== undefined) {
-    const lane = await laneOf(ports, project, number)
-    const state = await readState(ports, lane)
+  if ('lane' in holder) {
+    const state = await readState(ports, holder.lane)
     const record = started(state.dispatches?.[ref])
-    await writeState(ports, lane, { ...state, dispatches: { ...state.dispatches, [ref]: record } })
+    await writeState(ports, holder.lane, { ...state, dispatches: { ...state.dispatches, [ref]: record } })
     agent = record.agent
   } else {
-    const file = await prepOf(ports, project, scope)
-    const record = started(file.dispatches?.[ref])
-    await writeYaml(ports, `${project.product}/${prepFolder(scope)}/prep.yaml`, {
-      ...file,
-      dispatches: { ...file.dispatches, [ref]: record },
-    })
-    agent = record.agent
+    const file = await changePrep(ports, project, holder.prep, prep => ({
+      ...prep,
+      dispatches: { ...prep.dispatches, [ref]: started(prep.dispatches?.[ref]) },
+    }))
+    agent = file.dispatches?.[ref]?.agent
   }
 
   // After the record, so that the key names no dispatch whose start the records lack.

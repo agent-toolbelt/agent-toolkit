@@ -3,9 +3,9 @@ import { journal, type LaneRef, laneOf, numberText, readState, taskFolder, taskT
 import { modelFor, type Need } from './models'
 import { type Option, optionOfStaffing } from './plan'
 import type { Call, Input, Ports } from './ports'
-import { prepFolder, prepOf } from './preps'
+import { changePrep, prepOf } from './preps'
 import { bind, type Project } from './project'
-import { readText, writeText, writeYaml } from './records'
+import { readText, writeText } from './records'
 import { Refusal } from './refusal'
 import { textOf } from './schema'
 import { RECOMMENDED } from './staffing'
@@ -200,12 +200,14 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
     )
   }
 
-  const file = await prepOf(ports, project, name)
-  const dispatches = file.dispatches ?? {}
+  // Only the session bound to the prep dispatches its runs, so the count of its dispatches can stay outside the lock.
+  const dispatches = (await prepOf(ports, project, name)).dispatches ?? {}
   const need: Need = { role: request.role, purpose: request.purpose }
   const run = prepare(project.profile, { name: RECOMMENDED }, dispatches, name, need, undefined, request.isFresh)
-  const prep = { ...file, dispatches: added(dispatches, run, request.role, path) }
-  await writeYaml(ports, `${project.product}/${prepFolder(name)}/prep.yaml`, prep)
+  await changePrep(ports, project, name, file => ({
+    ...file,
+    dispatches: added(file.dispatches ?? {}, run, request.role, path),
+  }))
   return answerOf(run, request.role, path)
 }
 

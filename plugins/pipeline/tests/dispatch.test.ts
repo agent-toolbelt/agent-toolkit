@@ -8,7 +8,7 @@ import { Refusal } from '../hooks/core/refusal'
 import { addRuling } from '../hooks/core/rulings'
 import { recordSpawn } from '../hooks/core/spawn'
 import { apply, propose } from '../hooks/core/staffing'
-import type { Profile } from '../hooks/core/types'
+import type { PrepFile, Profile } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 
@@ -35,13 +35,14 @@ const PROJECT: Project = { product: '/product', root: '/product/pipeline', gitDi
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 
-/** Lane 012 at `state`, with an entry for task 7 and a template for the author, the fix and the implementer. */
+/** Lane 012 of a project at `state`, with an entry for task 7 and the templates of the author, fix and implementer. */
 async function laneAt(state: string): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   world.folder('/product/.git')
   // A dispatch binds the session, which finds its project through the git directory of its working directory.
   world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
   await world.store.set('projects', { '/product/.git': '/product' })
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
   world.put(
     `${LANE}/lane.yaml`,
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
@@ -151,7 +152,6 @@ const CHECKED_PLAN = [
 // an operation that took the path of a commit would also commit.
 test('the staffing, the plan check, a ruling, a dispatch and a spawn of a lane make no commit', async () => {
   const world = await laneAt('stage: plan\ntasks: {}\n')
-  world.put('/product/pipeline/project.yaml', print(PROFILE))
   world.put(`${LANE}/plan.md`, CHECKED_PLAN)
   const steps: string[] = []
   world.script(['git', '-C', '/product', '--literal-pathspecs'], argv => {
@@ -170,4 +170,26 @@ test('the staffing, the plan check, a ruling, a dispatch and a spawn of a lane m
   expect(steps).toEqual([])
   const state = await readState(ports, await laneOf(ports, PROJECT, 12))
   expect(state.dispatches['012/07/implement/1']?.state).toBe('started')
+})
+
+const PREP = '/product/pipeline/preps/batch-15'
+const LOCK = '/product/.git/pipeline.lock'
+
+// A lock folder of 10 seconds stands for the lane opening of another session, which writes prep.yaml under the lock.
+test("the dispatch and the spawn of a prep's run wait for the lock that a lane opening of the prep holds", async () => {
+  const world = await laneAt('stage: open\ntasks: {}\n')
+  world.put(`${PREP}/prep.yaml`, 'prep: batch-15\nstate: collect\nscope: []\nlanes: []\nnext: null\n')
+  world.put(`${PREP}/brief-collect.md`, 'Collect the open items of the register.\n')
+  const ports = world.ports()
+  const collect = { prep: 'batch-15', purpose: 'collect', brief: `${PREP}/brief-collect.md` }
+
+  world.folder(LOCK, world.now - 10_000)
+  await expect(dispatch(ports, PROJECT, CALL, collect)).rejects.toThrow('stayed taken')
+  await ports.host.run(['rmdir', LOCK])
+  await dispatch(ports, PROJECT, CALL, collect)
+  world.folder(LOCK, world.now - 10_000)
+  await expect(recordSpawn(ports, CALL, 'batch-15/-/collect/1', 'r1', 'opus')).rejects.toThrow('stayed taken')
+
+  const prep = parse(await world.files.read(`${PREP}/prep.yaml`)) as PrepFile
+  expect(prep.dispatches?.['batch-15/-/collect/1']?.state).toBe('prepared')
 })
