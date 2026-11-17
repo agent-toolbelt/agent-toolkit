@@ -138,3 +138,20 @@ test('staffing_apply refuses an option on a model below the floor', async () => 
     apply(world.ports(), projectWith(2_000_000, 100_000), CALL, { lane: 14, option: 'haiku-on-7' }),
   ).rejects.toBeInstanceOf(Refusal)
 })
+
+// The option recommended takes 150,000 tokens on Fable-type models, one token above the limit of 149,999.
+test("staffing_apply holds an option above the limit for the owner's words and records them", async () => {
+  const world = worldWithPlan()
+  const project = projectWith(149_999, 100_000)
+  const words = 'go ahead with the fable reviews'
+
+  await expect(apply(world.ports(), project, CALL, { lane: 14, option: 'recommended' })).rejects.toBeInstanceOf(Refusal)
+  await apply(world.ports(), project, CALL, { lane: 14, option: 'recommended', words })
+
+  expect((await readState(world.ports(), await laneOf(world.ports(), project, 14))).staffing).toEqual({
+    state: 'applied',
+    option: 'recommended',
+    estimate: 150_000,
+    words,
+  })
+})
