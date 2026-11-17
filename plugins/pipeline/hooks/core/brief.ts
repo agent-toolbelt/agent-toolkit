@@ -1,19 +1,31 @@
-import { type LaneRef, numberText, readState, taskFolder } from './lanes'
+import { type LaneRef, numberText, readLaneItems, readState, taskFolder } from './lanes'
 import type { Need } from './models'
 import { planOf } from './plan'
 import type { Ports } from './ports'
 import { loadPrep, prepFolder } from './preps'
 import { CONSTRAINTS, type Project } from './project'
-import { readYaml, splitHead } from './records'
+import { readText, splitHead } from './records'
 import { Refusal } from './refusal'
 import { loadRulings, type Ruling, rulingsFile } from './rulings'
+import type { Finding, ReportHead } from './types'
+
+type Status = ReportHead['status']
 
 /** The text of a slot that a run has no value for, so that one template serves each of its purposes. */
 const NONE = 'none'
-const LANE_ITEMS = 'ledger/open-items.yaml'
 const VERDICT_PURPOSES = ['rereview', 'review']
-const VERDICTS = ['approved', 'needs-fixes']
-const STATUSES = ['blocked', 'done', 'done-with-concerns', 'needs-ruling']
+const VERDICTS: readonly Status[] = ['approved', 'needs-fixes']
+const STATUSES: readonly Status[] = ['blocked', 'done', 'done-with-concerns', 'needs-ruling']
+const DONE: readonly Status[] = ['done', 'done-with-concerns']
+/** Each status that a report can hand in. */
+export const REPORT_STATUSES: readonly Status[] = [...VERDICTS, ...STATUSES].sort()
+// A fix and a rereview take the round as the number of their reference.
+const TASK_REPORTS: Readonly<Record<string, (n: number) => string>> = {
+  fix: n => `fix-${n}.md`,
+  implement: () => 'report.md',
+  rereview: n => `rereview-${n}.md`,
+  review: () => 'review.md',
+}
 const RUBRICS: Readonly<Record<string, string>> = {
   'final-review': 'rubric-final-review.md',
   rereview: 'rubric-review.md',
@@ -24,8 +36,41 @@ const RUBRICS: Readonly<Record<string, string>> = {
 const SLOT = /\{\{([^{}]*)\}\}/g
 
 type Commit = { hash: string; subject: string }
-type Finding = { severity: string; title: string; site: string; fix: string }
-type LaneItem = { id: string; title: string; site: string; state: string }
+
+/** The statuses that a report of the purpose takes: a verdict for a review and a rereview, and a status otherwise. */
+export function statusesOf(purpose: string): readonly Status[] {
+  return VERDICT_PURPOSES.includes(purpose) ? VERDICTS : STATUSES
+}
+
+export function isDone(status: string | undefined): boolean {
+  return DONE.some(done => done === status)
+}
+
+/** A finding that starts a fix round, where a minor one goes to the lane items. */
+export function isBlocking(finding: Finding): boolean {
+  return finding.severity === 'critical' || finding.severity === 'important'
+}
+
+/** The file name of the report of a run, by the purpose and the number of its reference. */
+export function reportName(purpose: string, n: number): string {
+  return TASK_REPORTS[purpose]?.(n) ?? `${purpose}-${n}.md`
+}
+
+export async function reportHeadOf(ports: Ports, path: string): Promise<ReportHead | undefined> {
+  const text = await readText(ports, path)
+  return text === undefined ? undefined : (splitHead(text).head as ReportHead)
+}
+
+// A rereview follows the review and each fix round, so the rereview of the highest round is the newest verdict.
+export async function newestReview(ports: Ports, lane: LaneRef, task: number): Promise<ReportHead | undefined> {
+  const folder = taskFolder(lane, task)
+  const names = await ports.files.list(folder)
+  const rounds = names.flatMap(name => /^rereview-(\d+)\.md$/.exec(name)?.[1] ?? []).map(Number)
+  const review = reportName('review', 1)
+  const newest =
+    rounds.length > 0 ? reportName('rereview', Math.max(...rounds)) : names.includes(review) ? review : undefined
+  return newest === undefined ? undefined : reportHeadOf(ports, `${folder}/${newest}`)
+}
 
 /** The rulings that bind a run: each one that no ruling revises, of the whole lane or of the given task. */
 export function inForce(rulings: readonly Ruling[], task: number | undefined): Ruling[] {
@@ -86,7 +131,7 @@ export async function slotsFor(
     rubric: rubric === undefined ? NONE : `${ports.pluginRoot}/kit/${rubric}`,
     rulings: listOf(rulings.map(ruling => `${ruling.id}: ${ruling.text}`)),
     spec: `${lane.folder}/spec.md`,
-    statuses: (VERDICT_PURPOSES.includes(purpose) ? VERDICTS : STATUSES).join(', '),
+    statuses: statusesOf(purpose).join(', '),
     task: NONE,
     title: NONE,
     worktree,
@@ -148,24 +193,12 @@ async function handoverOf(ports: Ports, project: Project, lane: LaneRef): Promis
 }
 
 async function itemsOf(ports: Ports, lane: LaneRef): Promise<string> {
-  const items = await readYaml(ports, `${lane.folder}/${LANE_ITEMS}`)
-  const open = Array.isArray(items) ? (items as LaneItem[]).filter(item => item.state === 'open') : []
+  const open = (await readLaneItems(ports, lane)).filter(item => item.state === 'open')
   return listOf(open.map(item => `${item.id}: ${item.title} (${item.site})`))
 }
 
-// A rereview follows the review and each fix round, so the rereview of the highest round is the newest verdict.
 async function findingsOf(ports: Ports, lane: LaneRef, task: number): Promise<string> {
-  const folder = taskFolder(lane, task)
-  const names = await ports.files.list(folder)
-  const rounds = names.flatMap(name => /^rereview-(\d+)\.md$/.exec(name)?.[1] ?? []).map(Number)
-  const newest =
-    rounds.length > 0 ? `rereview-${Math.max(...rounds)}.md` : names.includes('review.md') ? 'review.md' : undefined
-  if (newest === undefined) return NONE
-
-  const { head } = splitHead(await ports.files.read(`${folder}/${newest}`))
-  const findings = (head as { findings?: unknown } | null)?.findings
-  const blocking = (Array.isArray(findings) ? (findings as Finding[]) : []).filter(
-    finding => finding.severity === 'critical' || finding.severity === 'important',
-  )
+  const findings = (await newestReview(ports, lane, task))?.findings
+  const blocking = (Array.isArray(findings) ? findings : []).filter(isBlocking)
   return listOf(blocking.map(finding => `${finding.severity}: ${finding.title} (${finding.site}). Fix: ${finding.fix}`))
 }

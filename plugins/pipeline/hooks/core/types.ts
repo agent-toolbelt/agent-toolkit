@@ -11,6 +11,9 @@ export type Dispatch = {
   agent?: string
 }
 
+/** A finding of a report. A minor one becomes a lane item, and the others start a fix round. */
+export type Finding = { severity: 'critical' | 'important' | 'minor'; title: string; site: string; fix: string }
+
 /** A file of `ledger/inbox/` of a lane, which another lane or a prep sent. */
 export type InboxEntry = {
   at: string
@@ -43,6 +46,21 @@ export type LaneFile = {
   base: string
   worktree: string
   branch: string | null
+}
+
+/** A line of `ledger/open-items.yaml` of a lane: a minor finding of a report, or a point that the controller added. */
+export type LaneItem = {
+  id: string
+  task?: number
+  /** The purpose of the report that found the point, or `controller` for a point of `item_set`. */
+  source: string
+  title: string
+  site: string
+  fix?: string
+  state: 'declined' | 'filed' | 'fixed' | 'open'
+  note?: string
+  /** The register item that the close of the lane filed the point as. */
+  register?: string
 }
 
 /** The keys of `pipeline/preps/<name>/prep.yaml`. */
@@ -79,6 +97,16 @@ export type Profile = {
     fable_limit: number
     estimates: { author: number; implementer: number; reviewer: number; fix_rate: number }
   }
+}
+
+/** The YAML head of the report of a run, which the readers of a report take its status and findings from. */
+export type ReportHead = {
+  ref: string
+  agent: string | null
+  status: 'approved' | 'blocked' | 'done' | 'done-with-concerns' | 'needs-fixes' | 'needs-ruling'
+  at: string
+  commits: string[]
+  findings: Finding[]
 }
 
 /** The keys of `ledger/state.yaml` of a lane. */

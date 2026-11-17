@@ -2,12 +2,12 @@ import { gitDirOf, writeAndCommit } from './commit'
 import type { Call, Input, Ports } from './ports'
 import { linkLane } from './preps'
 import { bind, type Project } from './project'
-import { appendLine, nextId, readYaml, stamp, writeYaml } from './records'
+import { appendLine, nextId, readYaml, stamp, writeText, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { checkName, textOf } from './schema'
 import { loadStages, needsReason, type Stage, stagesOf } from './stages'
-import type { InboxEntry, LaneFile, State } from './types'
-import { print } from './yaml'
+import type { InboxEntry, LaneFile, LaneItem, State } from './types'
+import { print, printLine } from './yaml'
 
 /** A lane with its absolute folder and the keys of its `lane.yaml`. */
 export type LaneRef = { number: number; folder: string; file: LaneFile }
@@ -21,6 +21,7 @@ const JOURNAL = 'ledger/journal.yaml'
 /** The folder of the notes that other lanes and preps send, relative to the folder of a lane. */
 export const INBOX = 'ledger/inbox'
 const NOTE = '.yaml'
+const ITEMS = 'ledger/open-items.yaml'
 
 export async function laneOf(ports: Ports, project: Project, number: number): Promise<LaneRef> {
   const lanes = `${project.product}/${LANES}`
@@ -61,6 +62,17 @@ export async function writeState(ports: Ports, lane: LaneRef, state: State): Pro
 
 export async function journal(ports: Ports, lane: LaneRef, entry: Record<string, unknown>): Promise<void> {
   await appendLine(ports, `${lane.folder}/${JOURNAL}`, { at: stamp(await ports.clock.now()), ...entry })
+}
+
+export async function readLaneItems(ports: Ports, lane: LaneRef): Promise<LaneItem[]> {
+  const items = await readYaml(ports, `${lane.folder}/${ITEMS}`)
+  return Array.isArray(items) ? (items as LaneItem[]) : []
+}
+
+// One flow mapping per line, as in the journal, so that the change of one item is one changed line of the diff.
+export async function writeLaneItems(ports: Ports, lane: LaneRef, items: readonly LaneItem[]): Promise<void> {
+  const text = items.length === 0 ? '[]\n' : items.map(item => `- ${printLine(item)}\n`).join('')
+  await writeText(ports, `${lane.folder}/${ITEMS}`, text)
 }
 
 /**
