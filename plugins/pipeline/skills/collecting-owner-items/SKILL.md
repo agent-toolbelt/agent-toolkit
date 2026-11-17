@@ -23,18 +23,19 @@ and dispatches the others. A lane is one stream of work that lands part of the b
 4. **Scope.** The owner cuts the scope from the index, before anything is ruled. Present the counts, the themes, what
    the controller proposes to leave out, and the plan for the questions: how many the owner walks one per message, how
    many in glance groups, and how many the controller rules. Record the owner's answer as typed and each cut it makes
-   with `mcp__pipeline__ruling_add`, `prep`, `by: owner` and the owner's `words`, and give `mcp__pipeline__prep_set` the
-   register ids that stay in as `scope`.
+   with `mcp__pipeline__ruling_add`: `prep`, `by: owner`, the answer or the cut as `text` and the owner's `words`. Then
+   give `mcp__pipeline__prep_set` the prep's `name` and the register ids that stay in as `scope`.
 5. **Rule.** The controller rules the code-only and the delegated questions from prepared reads (the section "The
    delegated reads").
 6. **Walk.** **REQUIRED SUB-SKILL:** Use `pipeline:presenting-owner-items` for the questions that stay with the owner.
    The walk needs those questions alone, so it can open while the reads of stage 5 run.
 7. **Hand over.** One spec author per lane writes from the ruled set (the section "The hand-over").
 
-The prep starts at the state `collect`. Each stage from the index on starts with a call of `mcp__pipeline__prep_set`
-with its state (`index`, `scope`, `rule`, `walk` and `handed-over`) and the next step as `next`, so
-`mcp__pipeline__status` with `prep` names where the batch stands. While the walk runs beside the reads of stage 5, the
-state is `walk`.
+The prep starts at the state `collect`. Each stage from the index to the walk starts with a call of
+`mcp__pipeline__prep_set` with the prep's `name`, the stage's state (`index`, `scope`, `rule` or `walk`) and the next
+step as `next`, so `mcp__pipeline__status` with `prep` names where the batch stands. While the walk runs beside the
+reads of stage 5, the state is `walk`. The hand-over ends with its call, which sets `handed-over` with the rows of
+`lanes` (the section "The hand-over").
 
 ## The briefs
 
@@ -53,7 +54,9 @@ its reference.
 | `delegated-rulings-brief.md` | One agent per group of questions | `delegated-rulings` | A Fable-type model, which the profile staffs for `delegated-rulings` |
 
 Every other mechanical read of a run (an inventory, a count, a list of places) is a dispatch of the purpose `read` on
-the profile's model for it. The spec authors of the lanes run on the profile's model of the author.
+the profile's model for it. No template serves it, so the controller writes its brief into the folder of the prep:
+what to read, the head to read it at, and its one output file under `notes/`. The spec authors of the lanes run on the
+profile's model of the author.
 
 ## The parts
 
@@ -112,10 +115,10 @@ eye, escalate. For a question that hangs on one of the owner's, the entry gives 
 give. These agents never run on a smaller model, whatever floor the profile sets, since a delegated ruling stands in for
 the owner's own decision.
 
-When a file lands, the controller reads every entry and records each ruling with `mcp__pipeline__ruling_add`, `prep` and
-`by: controller`, with the entry's reason as `reason` and with `eye` for an entry flagged for the owner's eye. It moves
-each escalated question into the walk, and it keeps the entries flagged for the owner's eye for the list the walk shows
-after its last item.
+When a file lands, the controller reads every entry and records each ruling with `mcp__pipeline__ruling_add`: `prep`,
+`by: controller`, the entry's most correct ruling as `text`, its reason as `reason`, and `eye` for an entry flagged for
+the owner's eye. It moves each escalated question into the walk, and it keeps the entries flagged for the owner's eye
+for the list the walk shows after its last item.
 
 ## The records
 
@@ -143,7 +146,7 @@ ruling, a dispatch, a report, a brief, a note and a file of an agent wait in the
 A spec author gets its lane's rows of the index, the part files behind them, `rulings.yaml` of the prep and the
 delegated rulings files, whose "What lands" lines name the tasks. Write one hand-over note per lane into the folder of
 the prep, `handover-<lane name>.md`, that names these rows and the paths of these files. The rulings flagged for the
-owner's eye go into the spec under a heading of their own. Then call `mcp__pipeline__prep_set` with
+owner's eye go into the spec under a heading of their own. Then call `mcp__pipeline__prep_set` with the prep's `name`,
 `state: handed-over`, `next` and one row of `lanes` per lane, with its `name` and its note as `handover`. The author's
 brief takes the hand-over of a lane from its row alone, and `mcp__pipeline__lane_open` with `prep` refuses a lane that
 the rows do not list. From there `pipeline:running-lanes` opens each lane under the name of its row, and

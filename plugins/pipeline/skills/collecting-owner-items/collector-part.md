@@ -72,5 +72,5 @@ item takes no row.
 
 **The residual items of landed work.** The brief names the register items of the kind `residual` from each lane that
 landed since the last collection, says whether a walk ever read them, and sorts them as the template above does. It
-names the review reports in `reviews/` of the lane whose minor findings no fix took. Where a lane's work changed the
-other lane's tree too, it says which part keeps such a row and under which lane.
+names the review reports in the task folders `tasks/NN/` and in `reviews/` of the lane whose minor findings no fix took.
+Where a lane's work changed the other lane's tree too, it says which part keeps such a row and under which lane.
