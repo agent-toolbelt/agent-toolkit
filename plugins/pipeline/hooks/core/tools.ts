@@ -346,7 +346,7 @@ export const TOOLS: ToolDef[] = [
       'Records a ruling of a lane or of a prep as a line of its rulings.yaml and answers the id. Refuses an ' +
       "owner's ruling without the owner's words as typed and a controller's ruling without its reason. A ruling " +
       "for a task records the task's current round, which the fix ladder reads. For a lane it adds a journal line. " +
-      'Commits the folder of the lane or of the prep.',
+      'It makes no commit, and the next commit of the folder of the lane or of the prep takes the ruling along.',
     inputSchema: {
       type: 'object',
       properties: {

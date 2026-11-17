@@ -1,5 +1,5 @@
-import { writeAndCommit } from './commit'
-import { journal, type LaneRef, laneOf, numberText, pathOf, readState, writeState } from './lanes'
+import { journal, type LaneRef, laneOf, numberText, readState, writeState } from './lanes'
+import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { prepFolder, prepOf } from './preps'
 import type { Project } from './project'
@@ -23,8 +23,8 @@ export type Ruling = {
 
 export const RULERS: ReadonlyArray<Ruling['by']> = ['controller', 'owner']
 
-/** The file of the rulings, the folder to commit relative to the product repository, and a name for the texts. */
-type Home = { file: string; folder: string; label: string; lane?: LaneRef }
+/** The file of the rulings and a name for the texts. */
+type Home = { file: string; label: string; lane?: LaneRef }
 
 export async function loadRulings(ports: Ports, path: string): Promise<Ruling[]> {
   const rulings = await readYaml(ports, path)
@@ -55,7 +55,8 @@ export async function addRuling(ports: Ports, project: Project, call: Call, inpu
     throw new Refusal(`The ${home.label} has no tasks, so its ruling takes no task.`, 'Call again without task.')
   }
 
-  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
+  // Under the lock, so that two sessions that add a ruling at the same moment cannot take the same id.
+  return withLock(ports, project.gitDir, async () => {
     const rulings = await loadRulings(ports, home.file)
     if (revises !== undefined && !rulings.some(ruling => ruling.id === revises)) {
       throw new Refusal(
@@ -89,7 +90,7 @@ export async function addRuling(ports: Ports, project: Project, call: Call, inpu
       }
       await journal(ports, lane, { event: 'ruling', id })
     }
-    return { paths: [home.folder], subject: `Add ruling ${id} to ${home.label}`, answer: print({ id }) }
+    return print({ id })
   })
 }
 
@@ -99,12 +100,11 @@ async function homeOf(ports: Ports, project: Project, input: Input): Promise<Hom
   if (number !== undefined && prep === undefined) {
     const lane = await laneOf(ports, project, number)
     const label = `lane ${numberText(lane.number)}`
-    return { file: rulingsFile(lane), folder: pathOf(lane), label, lane }
+    return { file: rulingsFile(lane), label, lane }
   }
   if (prep !== undefined && number === undefined) {
     await prepOf(ports, project, prep)
-    const folder = prepFolder(prep)
-    return { file: `${project.product}/${folder}/rulings.yaml`, folder, label: `prep ${prep}` }
+    return { file: `${project.product}/${prepFolder(prep)}/rulings.yaml`, label: `prep ${prep}` }
   }
   throw new Refusal(
     'A ruling belongs to one lane or one prep, and the call names both or neither.',
