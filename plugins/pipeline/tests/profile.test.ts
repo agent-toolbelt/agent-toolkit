@@ -1,8 +1,9 @@
 import { expect, test } from 'claude-code/testing'
 import { checkProfile } from '../hooks/core/models'
-import { initProject } from '../hooks/core/project'
+import { bind, boundOf, initProject, type Project } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
+import type { Profile } from '../hooks/core/types'
 import { World } from './support/fakes'
 
 const PROFILE = {
@@ -121,4 +122,20 @@ test("initProject leaves the owner's ignore file as it is and writes the constra
 
   expect(await ports.files.read('/product/pipeline/.gitignore')).toBe('scratch/\nnotes/\n')
   expect(committed).toEqual([['pipeline/project.yaml', 'pipeline/constraints.md', 'pipeline/register/INDEX.md']])
+})
+
+test('boundOf answers no binding for a call in another project and the lane for one in the bound project', async () => {
+  const world = productWorld()
+  const ports = world.ports()
+  await ports.store.set('projects', { '/product/.git': '/product' })
+  await bind(ports, CALL, { lane: 12 })
+  const project = (product: string): Project => ({
+    product,
+    root: `${product}/pipeline`,
+    gitDir: `${product}/.git`,
+    profile: {} as Profile,
+  })
+
+  expect(await boundOf(ports, CALL, project('/other'))).toEqual({})
+  expect(await boundOf(ports, CALL, project('/product'))).toEqual({ lane: 12 })
 })

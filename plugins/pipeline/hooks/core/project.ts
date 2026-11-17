@@ -139,9 +139,13 @@ export async function bind(ports: Ports, call: Call, scope: { lane: number } | {
   }
 }
 
-export async function boundOf(ports: Ports, call: Call): Promise<{ lane?: number; prep?: string }> {
-  const entry = (await ports.store.get(`${SESSION}${call.sessionId}`)) as { lane?: unknown; prep?: unknown } | null
+export async function boundOf(ports: Ports, call: Call, project: Project): Promise<{ lane?: number; prep?: string }> {
+  const entry = (await ports.store.get(`${SESSION}${call.sessionId}`)) as
+    | { product?: unknown; lane?: unknown; prep?: unknown }
+    | null
   const bound: { lane?: number; prep?: string } = {}
+  // A session that changed its folder to another project must not write into a lane of the project it left.
+  if (entry?.product !== project.product) return bound
   if (typeof entry?.lane === 'number') bound.lane = entry.lane
   if (typeof entry?.prep === 'string') bound.prep = entry.prep
   return bound

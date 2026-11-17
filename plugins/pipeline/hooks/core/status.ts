@@ -34,7 +34,7 @@ export async function statusText(ports: Ports, project: Project, call: Call, inp
 /** The one line of the lane that the session is bound to, or undefined for a session bound to no lane. */
 export async function statusLine(ports: Ports, call: Call): Promise<string | undefined> {
   const project = await projectIn(ports, call.cwd)
-  const number = project === undefined ? undefined : (await boundOf(ports, call)).lane
+  const number = project === undefined ? undefined : (await boundOf(ports, call, project)).lane
   if (project === undefined || number === undefined) return undefined
   const lane = await laneOf(ports, project, number)
   const state = await readState(ports, lane)

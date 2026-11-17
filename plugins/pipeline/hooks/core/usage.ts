@@ -47,7 +47,7 @@ export async function recordTurn(ports: Ports, call: Call, turn: Turn): Promise<
   }
 
   const source: Source = { counter: turn.agentId === undefined ? 'controller' : 'other' }
-  const bound = await boundOf(ports, call)
+  const bound = await boundOf(ports, call, project)
   if (bound.lane !== undefined) await countInLane(ports, project, bound.lane, source, turn)
   else if (bound.prep !== undefined) await countInPrep(ports, project, bound.prep, source, turn)
 }

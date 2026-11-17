@@ -34,12 +34,12 @@ function inProject(operation: Operation): ToolDef['run'] {
  * The binding is the main loop's, which can look at another lane than the one that a role agent works in, so a role
  * agent's lane comes from its dispatch alone, and a run of a prep has none.
  */
-async function laneOfCall(ports: Ports, call: Call): Promise<number | null> {
+async function laneOfCall(ports: Ports, project: Project, call: Call): Promise<number | null> {
   if (call.agentId !== undefined) {
     const run = await runOf(ports, call.agentId)
     return run === undefined ? null : (laneOfScope(parseRef(run.ref).scope) ?? null)
   }
-  return (await boundOf(ports, call)).lane ?? null
+  return (await boundOf(ports, call, project)).lane ?? null
 }
 
 const STRINGS = { type: 'array', items: { type: 'string' } }
@@ -408,7 +408,7 @@ export const TOOLS: ToolDef[] = [
     },
     isForRoleAgents: true,
     run: inProject(async (ports, project, call, input) =>
-      addItem(ports, project, call, input, await laneOfCall(ports, call)),
+      addItem(ports, project, call, input, await laneOfCall(ports, project, call)),
     ),
   },
   {
