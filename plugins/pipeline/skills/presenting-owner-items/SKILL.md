@@ -210,7 +210,8 @@ stream's default says "This REVISES <the work stream>'s default <number>".
 
 An answer to a glance group takes one call per question of the group. Where the item came from a held finding, its
 register item takes the ruling too: `mcp__pipeline__register_set` with its `id`, the ruling as `note`, and the `state`
-or the `target` that the ruling gives.
+or the `target` that the ruling gives. A drop also takes the owner's words as `words`, the same words as the ruling,
+and a close takes the lane in `target` and the `commit`.
 
 A ruling of the controller, code-only or delegated, takes one call of `mcp__pipeline__ruling_add` with `by: controller`,
 the reason in one or two sentences as `reason`, and this `text`:
