@@ -37,14 +37,25 @@ claude plugin install integrations@agent-toolkit
 pins at release 4.0.0 of `blader/humanizer`. No install from the marketplace has been run yet, so no run shows that the
 dependencies come along. `claude plugin list` shows what an install brought.
 
-A review seat needs two client launchers in the home folder, because `seats/run-seat.sh` starts each seat as a headless
-CLI through one of them:
+## Seat launchers
 
-- `~/claude.sh` for the route `primary`, a client that serves the model that `seats/run-seat.sh` names.
-- `~/claude_elastic_gtp.sh` for the route `fallback`, for a seat whose run on `primary` failed on the usage limit.
+A review seat starts through a seat launcher, because `seats/run-seat.sh` runs each seat as a headless CLI, and the
+bundle holds no credentials and no model name. A seat launcher is an executable file in `~/.claude/seat-launchers/`
+that starts the CLI with its own credentials, routing and model, and hands its arguments on:
 
-A machine without them runs the plugins but no seat. The two seat scripts also need the allow rules of the section
-"Allow rules" below.
+```
+#!/usr/bin/env bash
+exec claude --model <model> "$@"
+```
+
+A launcher can also be a link to a script in another folder. The profile of a project and a call of
+`mcp__pipeline__seat_commands` name a launcher by its file name, which holds letters, digits, dots, hyphens and
+underscores. A call that names none takes the launcher of the profile, and a call outside a project takes `default`.
+
+A machine with no seat launcher runs the plugins but no seat. `mcp__pipeline__seat_commands` then refuses, before it
+writes anything, with a line that names the launcher that is missing and the launchers that are installed, and the
+session gives that line to the owner. The two seat scripts that a session runs also need the allow rules of the
+section "Allow rules" below.
 
 ## Launcher lines
 
@@ -102,10 +113,12 @@ The owner cuts over all sessions at once, in these steps:
    humanizer installed.
 2. In `~/.claude/settings.json`, replace the two allow rules of the seat scripts in `~/.claude/review-seats/` with the
    two rules for `<repository>/plugins/pipeline`, and add `mcp__pipeline__*`.
-3. Clear `~/.claude/CLAUDE.md` at the same time. The instruction file of `conventions` takes its place in each session.
+3. Make the folder `~/.claude/seat-launchers/` and put the seat launcher `default` there, as the section "Seat
+   launchers" shows it, with one more launcher for each other client that a seat is to start through.
+4. Clear `~/.claude/CLAUDE.md` at the same time. The instruction file of `conventions` takes its place in each session.
    A line that holds for one machine alone, such as an import of a local note, stays in the global file, because the
    bundled file holds no such line.
-4. Remove the copies in `~/.claude` that the plugins now hold. Nine of the ten skill folders of the list below and the
+5. Remove the copies in `~/.claude` that the plugins now hold. Nine of the ten skill folders of the list below and the
    seat runner differ from their versions in the plugins, so a session that loads a copy reads the older text. The other
    two copies, `~/.claude/output-styles/asd-ste100.md` and `~/.claude/skills/showing-plannotator-reviews/`, equal their
    versions in the plugins and fall behind at the next change of a plugin.
@@ -136,7 +149,7 @@ claude plugin validate .
 claude plugin validate plugins/<plugin>
 bash scripts/typecheck.sh [<type file>]
 claude plugin test plugins/<plugin>
-shellcheck plugins/pipeline/seats/make-seat-blocks.sh plugins/pipeline/seats/run-seat.sh scripts/*.sh
+shellcheck plugins/pipeline/seats/*.sh scripts/*.sh
 bash scripts/check-references.sh
 ```
 
@@ -148,7 +161,7 @@ bash scripts/check-references.sh
    otherwise the file that the argument names. The bundled skill `plugin-authoring` of the CLI writes that file as
    `types/claude-code.d.ts` into its own folder when it loads. The line needs `tsc`.
 4. `claude plugin test plugins/<plugin>` runs the tests of `conventions` and of `pipeline`. It needs the CLI.
-5. `shellcheck` checks the two seat scripts and the scripts in `scripts/`. It needs `shellcheck`.
+5. `shellcheck` checks the three seat scripts and the scripts in `scripts/`. It needs `shellcheck`.
 6. `check-references.sh` fails on a `<plugin>:<name>` that names no skill and no agent of that plugin, on a bare name
    of a skill of the bundle in a Markdown file of the plugins or in this README, and on a stage id of
    `kit/stages.yaml` that the root skill does not name in a code span. It needs `bash`, `find`, `grep` and `sed`.
@@ -192,7 +205,9 @@ The script checks these points, one printed line each:
 engine about such a key would show, each session writes a debug log (`--debug-file`), and the script prints each line
 of the logs that warns about an agent or a skill of the three plugins.
 
-The run needs `git` with a configuration that signs commits, and `jq`. It removes the scratch folder when each check
+The run needs `git` with a configuration that signs commits, `jq`, and the seat launcher `default`, because the session
+calls `mcp__pipeline__seat_commands`, which refuses a launcher that is not installed. The script looks for that
+launcher before it starts a session, and no session starts it. The run removes the scratch folder when each check
 passes and keeps it when the session of the lane or a check fails. It deletes the store file of `pipeline@inline` when
 the run made that file and each of its keys points into the scratch folder, and otherwise names each key that points
 there. One run is estimated at 10 to 15 USD and 30 to 45 minutes, and no run of the whole lane is measured yet.

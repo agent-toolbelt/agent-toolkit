@@ -2,7 +2,7 @@ import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, OUTCOMES, recordCheck
 import { dispatch, parseRef } from './dispatch'
 import { sendInbox } from './inbox'
 import { LANE_KINDS, moveStage, openLane } from './lanes'
-import { EFFORTS, ROUTES } from './models'
+import { EFFORTS } from './models'
 import { checkPlan } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { PREP_STATES, setPrep } from './preps'
@@ -375,8 +375,14 @@ export const TOOLS: ToolDef[] = [
         },
         seats: {
           type: 'object',
-          properties: { route: { type: 'string' }, effort: { type: 'string' } },
-          required: ['route', 'effort'],
+          properties: {
+            launcher: {
+              type: 'string',
+              description: 'The name of a seat launcher, a file in ~/.claude/seat-launchers/.',
+            },
+            effort: { type: 'string' },
+          },
+          required: ['launcher', 'effort'],
         },
         staffing: { type: 'object', description: 'The staffing block, in the form of kit/project.yaml of the plugin.' },
         first_lane: {
@@ -528,9 +534,10 @@ export const TOOLS: ToolDef[] = [
       'writes the blocks of the working tree diff into reviews/point-1/ and answers the runs alone. The next ' +
       'lane_stage of the lane deletes the copies. With repo, base and head: the commands of point 2 for that ' +
       'range, in pipeline/scratch/reviews/<time>/ of the project or in a folder of mktemp -d with no project, and ' +
-      'with head working-tree it writes the blocks of the working tree diff itself. The route and the effort come ' +
-      'from seats of the profile, or primary and max with no project. It makes no commit, and the next commit of ' +
-      'the lane takes its files along.',
+      'with head working-tree it writes the blocks of the working tree diff itself. The launcher and the effort ' +
+      'come from seats of the profile, or default and max with no project. Before it writes anything, it refuses a ' +
+      'launcher that is no executable file in ~/.claude/seat-launchers/, with a line that names it and the ' +
+      'launchers that are installed. It makes no commit, and the next commit of the lane takes its files along.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -554,10 +561,11 @@ export const TOOLS: ToolDef[] = [
         },
         seats: { type: 'string', enum: [...SEAT_CHOICES], description: 'The seats to run. Without it both.' },
         effort: { type: 'string', enum: [...EFFORTS] },
-        route: {
+        launcher: {
           type: 'string',
-          enum: [...ROUTES],
-          description: 'fallback for a seat whose run on primary failed on the usage limit.',
+          description:
+            'The name of the seat launcher that starts each seat. Without it the launcher of the profile, or ' +
+            'default with no project.',
         },
         focus: {
           type: 'string',

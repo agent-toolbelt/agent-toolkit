@@ -6,8 +6,8 @@ description: Use when the user asks for a codex code review, a codex adversarial
 # Running codex reviews
 
 A codex review is one run of the seat runner `run-seat.sh` per seat, and `mcp__pipeline__seat_commands` prints the
-call of each run. The runner starts a headless `claude` CLI through `~/claude.sh` with the seat's template from the
-folder `seats/templates/` of the plugin as the system prompt, and the runner pins the model. A seat never runs as an
+call of each run. The runner starts a headless `claude` CLI through a seat launcher with the seat's template from the
+folder `seats/templates/` of the plugin as the system prompt, and the launcher sets the model. A seat never runs as an
 in-session subagent, so the run takes no Agent tool dispatch, no model override, no effort text in the prompt, no
 hand-written review prompt, and no `/codex:review` or `/codex:adversarial-review` slash command. Those commands run the
 Codex CLI, a different mechanism, and are not a substitute or a cheaper alternative. Nothing in the codex plugin or in
@@ -15,6 +15,13 @@ Codex CLI, a different mechanism, and are not a substitute or a cheaper alternat
 
 The runner's seat argument picks the template, `adversarial.md` or `regular.md`, and its effort argument sets the
 effort of the run, `max` or `xhigh`.
+
+**The launcher.** A seat launcher is an executable file in `~/.claude/seat-launchers/` that the user installed, and its
+file name is its name. A request that names a launcher runs each of its seats through that one. Without a name the tool
+takes the launcher of the project's profile, or `default` outside a project. The tool refuses a launcher that is not
+installed, before it writes anything, with a line that names the launcher, its path and the launchers that are
+installed. Give the user that line in the first line of your next message and say that no seat started. Pick no other
+launcher then, because the user decides which launcher a seat runs through.
 
 **One effort per request.** The effort the user names applies to every seat that request dispatches, wherever in the
 sentence it appears. A request that names no effort runs at max. Only max and xhigh exist: a request that names
@@ -84,14 +91,14 @@ Commit log: none
 
 Call `mcp__pipeline__seat_commands` with `repo`, the repository, `base`, the base ref, and `head`, the head of the
 range. Add `effort` with the effort of the request, `max` when it names none, `seats` with `regular` or `adversarial`
-when the request runs one seat, and `focus` with the focus text when the request carries one. A request that names an
-effort for each seat takes one call per seat. For a working tree diff, `base` is `HEAD` and `head` is `working-tree`,
-and the tool writes both blocks of a working tree diff itself. For a branch diff, the first command of its answer
-calls `make-seat-blocks.sh`, which writes both blocks, and the README in the folder `seats/` of the plugin documents
-its arguments. Each other command starts one seat:
+when the request runs one seat, `launcher` with the name of the launcher when the request names one, and `focus` with
+the focus text when the request carries one. A request that names an effort for each seat takes one call per seat. For
+a working tree diff, `base` is `HEAD` and `head` is `working-tree`, and the tool writes both blocks of a working tree
+diff itself. For a branch diff, the first command of its answer calls `make-seat-blocks.sh`, which writes both blocks,
+and the README in the folder `seats/` of the plugin documents its arguments. Each other command starts one seat:
 
 ```
-bash <plugin root>/seats/run-seat.sh primary <regular|adversarial> <max|xhigh> <block-file> <report-file>
+bash <plugin root>/seats/run-seat.sh <launcher> <regular|adversarial> <max|xhigh> <block-file> <report-file>
 ```
 
 Run each command as printed, by its absolute path as the bare command, one call per command, with no leading `cd`, no
@@ -115,10 +122,10 @@ finding is a separate request.
 
 ## A new run of a failed seat
 
-A failed seat runs again when the user says so. Call `mcp__pipeline__seat_commands` again with the same inputs and
-`seats` set to the failed seat, and run the commands of its answer as above. The run keeps the block, the seat and the
-effort. The call rules above apply to it, and its report file must also end with `REVIEW COMPLETE`. This is the same
-seat once more, and no lighter pass.
+A failed seat runs again when the user says so. Call `mcp__pipeline__seat_commands` again with the same inputs, `seats`
+set to the failed seat, and `launcher` when the user names another launcher for the run. Then run the commands of its
+answer as above. The run keeps the block, the seat and the effort. The call rules above apply to it, and its report
+file must also end with `REVIEW COMPLETE`. This is the same seat once more, and no lighter pass.
 
 ## Common mistakes
 
@@ -126,6 +133,7 @@ seat once more, and no lighter pass.
 - Applying the named effort to one seat and running the other at the default.
 - Dispatching a seat as a subagent through the Agent tool instead of starting the runner.
 - Offering a slash command or a cheaper agent tier when the user asks for a lighter pass.
+- Picking another launcher when the tool refuses the launcher of the request or of the profile.
 - Reading plugin internals or `~/.codex/config.toml` to decide the effort.
 - Repeating template instructions in the prompt.
 - Running at xhigh because the request named no effort, or because a project instruction written before the

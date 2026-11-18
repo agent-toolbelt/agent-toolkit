@@ -7,7 +7,7 @@ export const PROFILE: Profile = {
   code: [],
   gates: { full: 'make gate' },
   landing: { merge: 'ff-only', push: 'ask' },
-  seats: { route: 'primary', effort: 'max' },
+  seats: { launcher: 'default', effort: 'max' },
   staffing: {
     floor: 'opus',
     roles: { author: 'opus', implementer: 'opus', reader: 'opus', reviewer: 'opus' },

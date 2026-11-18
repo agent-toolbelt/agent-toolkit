@@ -11,9 +11,11 @@ export const SEAT_CHOICES = ['adversarial', 'both', 'regular'] as const
 
 type Seat = 'adversarial' | 'regular'
 
-type Setup = { route: string; effort: string; seats: Seat[]; focus: string | undefined }
+type Setup = { launcher: string; effort: string; seats: Seat[]; focus: string | undefined }
 
 const WORKING_TREE = 'working-tree'
+/** The launcher that a seat starts through when the call and the profile name none. */
+const DEFAULT_LAUNCHER = 'default'
 
 /**
  * Answers the commands of the review seats, one per line, and runs none of them: a seat takes hours, and a command
@@ -38,7 +40,7 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
         'Leave the lane as it is, and open a new lane for work that is left.',
       )
     }
-    const setup = setupOf(input, project)
+    const setup = await setupOf(ports, input, project)
     if (point === 1) return print({ commands: await pointOne(ports, ref, setup) })
     const folder = `${ref.folder}/reviews/point-2`
     const range = [ref.file.worktree, ref.file.base, 'HEAD']
@@ -47,7 +49,7 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
 
   if (repo !== undefined && base !== undefined && head !== undefined && !ofLane) {
     const project = await projectIn(ports, call.cwd)
-    const setup = setupOf(input, project)
+    const setup = await setupOf(ports, input, project)
     const folder = await reviewFolder(ports, project)
     if (head !== WORKING_TREE) {
       return print({ commands: await branchCommands(ports, setup, [repo, base, head], folder, 'review') })
@@ -62,15 +64,31 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
   )
 }
 
-function setupOf(input: Input, project: Project | undefined): Setup {
+/** The setup of the seats of a call. It refuses a launcher that is not installed, so a caller writes nothing before. */
+async function setupOf(ports: Ports, input: Input, project: Project | undefined): Promise<Setup> {
   const chosen = input['seats'] as (typeof SEAT_CHOICES)[number] | undefined
+  const launcher = textOf(input, 'launcher') ?? project?.profile.seats.launcher ?? DEFAULT_LAUNCHER
+  await mustBeInstalled(ports, launcher)
   return {
-    route: textOf(input, 'route') ?? project?.profile.seats.route ?? 'primary',
+    launcher,
     effort: textOf(input, 'effort') ?? project?.profile.seats.effort ?? 'max',
     seats: chosen === undefined || chosen === 'both' ? ['regular', 'adversarial'] : [chosen],
     // The adversarial seat reads its focus from the one line of the block that starts with Focus:.
     focus: textOf(input, 'focus')?.replace(/\s*\n\s*/g, ' '),
   }
+}
+
+/** Refuses a launcher that the owner did not install. The runner of a seat would fail on it only when it starts. */
+async function mustBeInstalled(ports: Ports, launcher: string): Promise<void> {
+  const found = await ports.host.run(['bash', `${ports.pluginRoot}/seats/find-launcher.sh`, launcher])
+  if (found.exitCode === 0) return
+  // The script ends with 2 and one line for the owner when no such launcher is installed, and else it met a fault.
+  if (found.exitCode !== 2) throw new Error(`find-launcher.sh ${launcher} failed: ${found.stderr.trim()}`)
+  throw new Refusal(
+    found.stderr.trim(),
+    'Give this line to the owner in the first line of your next message, start no seat and pick no other launcher. ' +
+      'Call again when the owner installed the launcher or named another one.',
+  )
 }
 
 /** The copies of the spec and the plan go into the lane's worktree, where a working tree diff shows them as new. */
@@ -135,7 +153,7 @@ async function branchCommands(
 function runCommands(ports: Ports, setup: Setup, folder: string, prefix: string): string[] {
   return setup.seats.map(seat =>
     command(ports, 'run-seat.sh', [
-      setup.route,
+      setup.launcher,
       seat,
       setup.effort,
       `${folder}/${prefix}-${seat}-seat.md`,

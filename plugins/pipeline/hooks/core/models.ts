@@ -5,7 +5,8 @@ import { isMapping, TYPES } from './schema'
 import type { Profile, Role } from './types'
 
 export const EFFORTS = ['max', 'xhigh'] as const
-export const ROUTES = ['fallback', 'primary'] as const
+/** The name of a seat launcher as find-launcher.sh takes it: a plain file name, which stays inside one folder. */
+const LAUNCHER = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
 /** The fix round that starts an agent on the escalation model, where the other rounds resume the implementer. */
 export const ESCALATION = 3
 
@@ -35,7 +36,7 @@ const PROFILE: ShapeOf<Profile> = {
   code: [{ name: 'string', path: 'string', branch: 'string', sources: ['string'], chunks: ['string'] }],
   gates: { full: 'string' },
   landing: { merge: 'string', push: 'string' },
-  seats: { route: 'string', effort: 'string' },
+  seats: { launcher: 'string', effort: 'string' },
   staffing: {
     floor: 'string',
     roles: { author: 'string', implementer: 'string', reader: 'string', reviewer: 'string' },
@@ -128,10 +129,14 @@ export function checkProfile(raw: unknown): Profile {
     const below = floorFault(model, profile)
     if (below !== undefined) throw new Refusal(`The model ${model} of ${key} ${below}.`, FIX)
   }
-  // The route and the effort go into the command of each seat, and run-seat.sh fails on any other, hours later.
-  const { route, effort } = profile.seats
-  if (!ROUTES.some(known => known === route)) {
-    throw new Refusal(`The seat route ${route} is none of ${ROUTES.join(', ')}.`, FIX)
+  // The launcher and the effort go into the command of each seat, and run-seat.sh fails on any other, hours later.
+  const { launcher, effort } = profile.seats
+  if (!LAUNCHER.test(launcher)) {
+    throw new Refusal(
+      `The seat launcher ${launcher} is no plain file name. A launcher is a file in ~/.claude/seat-launchers/, and ` +
+        'its name holds letters, digits, dots, hyphens and underscores alone.',
+      FIX,
+    )
   }
   if (!EFFORTS.some(known => known === effort)) {
     throw new Refusal(`The seat effort ${effort} is none of ${EFFORTS.join(', ')}.`, FIX)

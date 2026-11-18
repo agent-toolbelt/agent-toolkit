@@ -169,7 +169,7 @@ where the rule names the plain form, and never inside a script or a subagent tha
 compound call falls through to the auto-mode classifier, which can refuse it, and a refusal then blocks that outcome
 for the rest of the session.
 
-**Why:** on 2026-10-02 a `; echo "exit $?"` suffix on the review-seat fallback runner defeated its allow rule, and the
+**Why:** on 2026-10-02 a `; echo "exit $?"` suffix on the review-seat runner defeated its allow rule, and the
 classifier refused one of two otherwise identical calls.
 
 ## Workflow: commits, issues, and pull requests

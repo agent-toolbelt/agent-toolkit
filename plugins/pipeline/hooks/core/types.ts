@@ -98,7 +98,7 @@ export type Profile = {
   code: Array<{ name: string; path: string; branch: string; sources: string[]; chunks: string[] }>
   gates: { full: string }
   landing: { merge: string; push: string }
-  seats: { route: string; effort: string }
+  seats: { launcher: string; effort: string }
   staffing: {
     floor: string
     roles: Record<Role, string>

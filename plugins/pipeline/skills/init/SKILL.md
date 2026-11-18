@@ -61,8 +61,8 @@ those two files. It commits what it wrote in the product repository and answers 
 `constraints.md` holds the project's permanent rules for its implementers and reviewers, because each brief names it.
 
 **What it refuses.** It refuses a product path or a code path that is no absolute path or is in no git repository, and a
-profile with a missing key, a value of the wrong type, a role or a purpose that the plugin does not know, a seat route
-other than `fallback` or `primary`, a seat effort other than `max` or `xhigh`, a model below the floor or of no known
+profile with a missing key, a value of the wrong type, a role or a purpose that the plugin does not know, a seat
+launcher that is no plain file name, a seat effort other than `max` or `xhigh`, a model below the floor or of no known
 family, a `fable_limit` below zero or a first lane below 1. The refusal names the path, the key or the model. Correct a
 value that you read from the repository yourself, and take a value that the owner gave back to the owner. Then call
 again.

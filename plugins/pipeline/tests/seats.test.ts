@@ -9,9 +9,9 @@ const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const POINT_1 = `${LANE}/reviews/point-1`
 const WORKTREE = '/work/shop-api/.claude/worktrees/batch-15-api'
-// The effort xhigh reaches each command of a seat.
+// The launcher proxy and the effort xhigh of the profile reach each command of a seat.
 const CODE = [{ name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: [] }]
-const PROFILE = print({ ...BASE, code: CODE, seats: { route: 'primary', effort: 'xhigh' } })
+const PROFILE = print({ ...BASE, code: CODE, seats: { launcher: 'proxy', effort: 'xhigh' } })
 
 /** Lane 012 with its spec and plan, whose worktree answers `status` to the git status of the copies. */
 async function laneAtPointOne(status: string): Promise<World> {
@@ -41,8 +41,33 @@ test('seat_commands at point 1 refuses copies that git status leaves out and pri
   await expect(seatCommands(hidden.ports(), CALL, { lane: 12, point: 1 })).rejects.toBeInstanceOf(Refusal)
   expect(parse(await seatCommands(shown.ports(), CALL, { lane: 12, point: 1 }))).toEqual({
     commands: [
-      `bash /plugin/seats/run-seat.sh primary regular xhigh ${POINT_1}/point1-regular-seat.md ${POINT_1}/regular.md`,
-      `bash /plugin/seats/run-seat.sh primary adversarial xhigh ${POINT_1}/point1-adversarial-seat.md ${POINT_1}/adversarial.md`,
+      `bash /plugin/seats/run-seat.sh proxy regular xhigh ${POINT_1}/point1-regular-seat.md ${POINT_1}/regular.md`,
+      `bash /plugin/seats/run-seat.sh proxy adversarial xhigh ${POINT_1}/point1-adversarial-seat.md ${POINT_1}/adversarial.md`,
+    ],
+  })
+})
+
+// The runner of a seat fails on a launcher that is not installed only when it starts, after the copies are made.
+test('seat_commands at point 1 refuses a launcher that is not installed and copies nothing', async () => {
+  const world = await laneAtPointOne('?? pipeline-review/plan.md\n?? pipeline-review/spec.md\n')
+  const line = 'No seat launcher proxy is installed: /home/me/.claude/seat-launchers/proxy is no executable file.'
+  world.script(['bash', '/plugin/seats/find-launcher.sh', 'proxy'], { exitCode: 2, stdout: '', stderr: `${line}\n` })
+
+  const refused = await seatCommands(world.ports(), CALL, { lane: 12, point: 1 }).catch((error: unknown) => error)
+
+  expect(refused).toBeInstanceOf(Refusal)
+  expect((refused as Refusal).reason).toBe(line)
+  expect(await world.files.exists(`${WORKTREE}/pipeline-review/spec.md`)).toBe(false)
+})
+
+// The owner orders the new run of a failed seat on another launcher than the profile names.
+test('seat_commands takes the launcher spare of the call in place of the launcher proxy of the profile', async () => {
+  const world = await laneAtPointOne('?? pipeline-review/plan.md\n?? pipeline-review/spec.md\n')
+  const call = { lane: 12, point: 1, seats: 'regular', launcher: 'spare' }
+
+  expect(parse(await seatCommands(world.ports(), CALL, call))).toEqual({
+    commands: [
+      `bash /plugin/seats/run-seat.sh spare regular xhigh ${POINT_1}/point1-regular-seat.md ${POINT_1}/regular.md`,
     ],
   })
 })

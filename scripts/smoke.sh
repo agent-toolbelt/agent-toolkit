@@ -23,6 +23,9 @@ store=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/store
 for tool in git jq; do
   command -v "$tool" >/dev/null || { echo "smoke: $tool is missing" >&2; exit 2; }
 done
+# The profile of the prompt names the seat launcher default, and a session without it ends at its first call of
+# seat_commands, after it cost its run.
+bash "$root/plugins/pipeline/seats/find-launcher.sh" default >/dev/null || exit 2
 
 scratch=$(mktemp -d)
 code=$scratch/code

@@ -2,7 +2,7 @@ import type { Clock, Files, Host, Ports, Ran, Store } from '../../hooks/core/por
 
 type Entry = { kind: 'file' | 'folder'; text: string; modified: number }
 
-/** What a `git` call answers: a fixed answer, or one made from the call's arguments. */
+/** What a `git` or a `bash` call answers: a fixed answer, or one made from the call's arguments. */
 export type Script = Ran | ((argv: readonly string[], cwd?: string) => Ran)
 
 const DONE: Ran = { exitCode: 0, stdout: '', stderr: '' }
@@ -18,7 +18,7 @@ function nameOf(path: string): string {
 /**
  * One world in memory with the four ports over it. Its files carry the time of the fake clock at their last write, and
  * its folders the time of the last entry added, moved or removed in them. Its host runs `mkdir`, `mv`, `rm`, `rmdir`
- * and `sleep` against the files and the clock and answers `git` from the scripts that a test sets.
+ * and `sleep` against the files and the clock and answers `git` and `bash` from the scripts that a test sets.
  */
 export class World {
   now: number
@@ -100,7 +100,10 @@ export class World {
     this.entries.set(at, { kind: 'folder', text: '', modified })
   }
 
-  /** Sets what a `git` call answers whose arguments start with `lead`, as `['git', '-C', '/repo', 'commit']` does. */
+  /**
+   * Sets what a `git` or a `bash` call answers whose arguments start with `lead`, as `['git', '-C', '/repo', 'commit']`
+   * does.
+   */
   script(lead: readonly string[], script: Script): void {
     this.scripts.push({ lead, script })
   }
@@ -146,7 +149,7 @@ export class World {
 
   private run(argv: readonly string[], cwd?: string): Ran {
     const [command = '', ...rest] = argv
-    if (command === 'git') return this.git(argv, cwd)
+    if (command === 'git' || command === 'bash') return this.scripted(argv, cwd)
     if (command === 'sleep') {
       const seconds = Number(rest[0])
       if (rest.length !== 1 || !Number.isFinite(seconds)) throw new Error(`The fake sleep takes seconds: ${rest}`)
@@ -170,7 +173,7 @@ export class World {
     }
   }
 
-  private git(argv: readonly string[], cwd?: string): Ran {
+  private scripted(argv: readonly string[], cwd?: string): Ran {
     let found: Script | undefined
     let length = -1
     for (const { lead, script } of this.scripts) {

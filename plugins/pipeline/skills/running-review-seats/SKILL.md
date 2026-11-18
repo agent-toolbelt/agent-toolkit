@@ -10,12 +10,17 @@ A lane of the kind `plan` gets two review points, and `pipeline:running-lanes` h
 `branch-review`, reads the lane's whole change from its base to the final head, and never runs per task. At both points
 run both seats over the same range and wait for both verdicts before the lane moves on.
 
-**REQUIRED SUB-SKILL:** Use `pipeline:running-codex-reviews` to run the seats. It names the runner, the template of
-each seat, the efforts of a run, the inputs a run carries, and how a report is recognised and relayed. A review point
-is one request to that skill: both seats, with the commands from `mcp__pipeline__seat_commands` with `lane` and `point`
-(`1` or `2`) in place of `repo`, `base` and `head`. The effort the owner named for the lane's reviews goes into
-`effort`, and without it the tool takes the effort from `seats` of the profile. The reports land as `regular.md` and
-`adversarial.md` in `reviews/point-1/` or `reviews/point-2/` of the lane.
+**REQUIRED SUB-SKILL:** Use `pipeline:running-codex-reviews` to run the seats. It names the runner, the seat launcher,
+the template of each seat, the efforts of a run, the inputs a run carries, and how a report is recognised and relayed.
+A review point is one request to that skill: both seats, with the commands from `mcp__pipeline__seat_commands` with
+`lane` and `point` (`1` or `2`) in place of `repo`, `base` and `head`. The effort the owner named for the lane's
+reviews goes into `effort`, and a launcher that the owner named goes into `launcher`. Without them the tool takes both
+from `seats` of the profile. The reports land as `regular.md` and `adversarial.md` in `reviews/point-1/` or
+`reviews/point-2/` of the lane.
+
+**A launcher that is not installed stops the point.** `mcp__pipeline__seat_commands` refuses it before it writes a copy
+or a block. Give the owner the line of the refusal in the first line of your next message, and call again when the
+owner installed the launcher or named another one. No check goes on record for it, because no seat ran.
 
 **Point 1 reads copies.** With `point: 1` the tool copies `spec.md` and `plan.md` of the lane into `pipeline-review/`
 of its worktree, and the seats read them there as untracked files. Each call of `mcp__pipeline__lane_stage` deletes the
@@ -42,8 +47,8 @@ of the failed one and is no third pass.
 
 **The new run** (`pipeline:running-codex-reviews`, "A new run of a failed seat") takes its commands from
 `mcp__pipeline__seat_commands` with each input of the first call (`lane`, `point`, and `effort` and `focus` where it had
-them) and `seats` set to the failed seat, so the block keeps its focus and the run its effort. The fold waits for its
-report as it would for the first run's.
+them), `seats` set to the failed seat, and `launcher` where the owner names one for the new run. So the block keeps its
+focus and the run its effort. The fold waits for its report as it would for the first run's.
 
 **The fold.** `pipeline:folding-review-findings` folds the reports of point 1 into `fold.md` in `reviews/point-1/`,
 inside the stage `review-point-1`. The reports of point 2 go with the whole-branch review into `fold.md` in
