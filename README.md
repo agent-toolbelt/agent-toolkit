@@ -40,7 +40,7 @@ dependencies come along. `claude plugin list` shows what an install brought.
 A review seat needs two client launchers in the home folder, because `seats/run-seat.sh` starts each seat as a headless
 CLI through one of them:
 
-- `~/claude.sh` for the route `primary`, a client that serves the model of the seat templates.
+- `~/claude.sh` for the route `primary`, a client that serves the model that `seats/run-seat.sh` names.
 - `~/claude_elastic_gtp.sh` for the route `fallback`, for a seat whose run on `primary` failed on the usage limit.
 
 A machine without them runs the plugins but no seat. The two seat scripts also need the allow rules of the section

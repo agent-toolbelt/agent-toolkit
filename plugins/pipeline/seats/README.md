@@ -1,9 +1,9 @@
 # Review seats: the runner
 
 Every review seat runs as a headless `claude` CLI process started by `run-seat.sh`, never as an in-session subagent.
-The runner passes the dispatch block as the prompt and the body of `templates/gpt-review-<seat>-astra-<effort>.md` as
-the system prompt, with the model and the effort from that template's frontmatter and a read-only tool set. The report
-lands in a file and ends with `REVIEW COMPLETE`. The runner exits 3 when it does not.
+The runner passes the dispatch block as the prompt and `templates/<seat>.md` as the system prompt, with the effort of
+its third argument and a read-only tool set. It names the model for the route `primary` itself. The report lands in a
+file and ends with `REVIEW COMPLETE`. The runner exits 3 when it does not.
 
 The first argument picks the route to the model:
 
@@ -16,7 +16,7 @@ The files:
 - `make-seat-blocks.sh REPO BASE_REF HEAD OUT_DIR PREFIX [FOCUS_FILE]`: the two dispatch blocks for a range.
 - `run-seat.sh <primary|fallback> <regular|adversarial> <max|xhigh> <block-file> <report-file>`: one seat.
 - `seat-block.example.md`: the shape of a block.
-- `templates/`: the four seat templates, one per seat and effort.
+- `templates/`: the two seat templates, `adversarial.md` and `regular.md`.
 
 Call both scripts by their absolute path as bare commands, one per call, with no leading `cd`, no `; echo` suffix
 and no `&&` chain. The allow rules in settings.json match the bare command only, and a compound falls through to the

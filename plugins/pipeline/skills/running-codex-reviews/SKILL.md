@@ -7,18 +7,14 @@ description: Use when the user asks for a codex code review, a codex adversarial
 
 A codex review is one run of the seat runner `run-seat.sh` per seat, and `mcp__pipeline__seat_commands` prints the
 call of each run. The runner starts a headless `claude` CLI through `~/claude.sh` with the seat's template from the
-folder `seats/templates/` of the plugin as the system prompt, and the template pins the model and the effort. A seat
-never runs as an in-session subagent, so the run takes no Agent tool dispatch, no model override, no effort text in the
-prompt, no hand-written review prompt, and no `/codex:review` or `/codex:adversarial-review` slash command. Those
-commands run the Codex CLI, a different mechanism, and are not a substitute or a cheaper alternative. Nothing in the
-codex plugin or in `~/.codex/config.toml` affects a seat, so there is nothing there to read before a run.
+folder `seats/templates/` of the plugin as the system prompt, and the runner pins the model. A seat never runs as an
+in-session subagent, so the run takes no Agent tool dispatch, no model override, no effort text in the prompt, no
+hand-written review prompt, and no `/codex:review` or `/codex:adversarial-review` slash command. Those commands run the
+Codex CLI, a different mechanism, and are not a substitute or a cheaper alternative. Nothing in the codex plugin or in
+`~/.codex/config.toml` affects a seat, so there is nothing there to read before a run.
 
-The runner's seat and effort arguments pick one of four templates:
-
-| Seat        | max (default)                      | xhigh                                |
-|-------------|------------------------------------|--------------------------------------|
-| adversarial | `gpt-review-adversarial-astra-max` | `gpt-review-adversarial-astra-xhigh` |
-| regular     | `gpt-review-regular-astra-max`     | `gpt-review-regular-astra-xhigh`     |
+The runner's seat argument picks the template, `adversarial.md` or `regular.md`, and its effort argument sets the
+effort of the run, `max` or `xhigh`.
 
 **One effort per request.** The effort the user names applies to every seat that request dispatches, wherever in the
 sentence it appears. A request that names no effort runs at max. Only max and xhigh exist: a request that names

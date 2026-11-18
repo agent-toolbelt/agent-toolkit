@@ -4,8 +4,8 @@
 # The primary route is ~/claude.sh, the local proxy that serves gpt-6.2-astra. The fallback route is the
 # OpenRouter-backed ~/claude_elastic_gtp.sh, for a seat whose primary run failed on the gpt-6.2-astra usage limit.
 # The dispatch block is the scope block (Repository, Target, Base ref, Merge-base, Head, Commit log, and for the
-# adversarial seat a closing Focus line). The template's body (everything under its frontmatter) becomes the system prompt,
-# and its frontmatter pins the model and the effort. The report must end with REVIEW COMPLETE.
+# adversarial seat a closing Focus line). The seat's template, templates/<seat>.md, becomes the system prompt, and the
+# effort argument sets the effort of the run. The report must end with REVIEW COMPLETE.
 set -euo pipefail
 
 route="${1:?route: primary or fallback}"
@@ -13,31 +13,28 @@ seat="${2:?seat: regular or adversarial}"
 effort="${3:?effort: max or xhigh}"
 block="${4:?dispatch block file}"
 out="${5:?report output file}"
-template="$(dirname "${BASH_SOURCE[0]}")/templates/gpt-review-${seat}-astra-${effort}.md"
+# Absolute, because the path goes to the CLI, and a launcher can start the CLI in another working directory.
+template="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/templates/${seat}.md"
 [ -f "$template" ] || { echo "no template at $template" >&2; exit 2; }
+# The CLI accepts other efforts too, and a report from a run at one of them reads like any other report.
+case "$effort" in
+  max | xhigh) ;;
+  *) echo "effort must be max or xhigh, not $effort" >&2; exit 2 ;;
+esac
 [ -f "$block" ] || { echo "no dispatch block at $block" >&2; exit 2; }
 
-frontmatter() {
-  awk -v key="$1:" 'BEGIN{fm=0} /^---$/{fm++; next} fm==1 && $1==key {sub(/^[^:]*:[ \t]*/, ""); gsub(/"/, ""); print; exit}' "$template"
-}
-
 case "$route" in
-  primary) client=("$HOME/claude.sh" --model "$(frontmatter model)") ;;
+  primary) client=("$HOME/claude.sh" --model 'gpt-6.2-astra[1m]') ;;
   # claude_elastic_gtp.sh sets its own OpenRouter model id.
   fallback) client=("$HOME/claude_elastic_gtp.sh") ;;
   *) echo "route must be primary or fallback, not $route" >&2; exit 2 ;;
 esac
 
-body="$(mktemp)"
-trap 'rm -f "$body"' EXIT
-# The frontmatter is the first block between two --- lines, and the body is what follows it.
-awk 'BEGIN{fm=0} /^---$/{fm++; next} fm>=2{print}' "$template" > "$body"
-
 # CLAUDECODE is unset so the nested CLI does not refuse to start inside a running session, and CLAUDE_EFFORT so the
 # calling session's effort cannot reach the seat.
 env -u CLAUDECODE -u CLAUDE_EFFORT "${client[@]}" -p "$(cat "$block")" \
-  --system-prompt-file "$body" \
-  --effort "$(frontmatter effort)" \
+  --system-prompt-file "$template" \
+  --effort "$effort" \
   --tools "Bash,Glob,Grep,Read" \
   --allowedTools "Bash(git:*)" "Bash(cat:*)" "Bash(sed:*)" "Bash(head:*)" "Bash(tail:*)" "Bash(wc:*)" \
                  "Bash(grep:*)" "Bash(rg:*)" "Bash(find:*)" "Bash(ls:*)" "Bash(codegraph:*)" "Glob" "Grep" "Read" \

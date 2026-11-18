@@ -10,11 +10,11 @@ A lane of the kind `plan` gets two review points, and `pipeline:running-lanes` h
 `branch-review`, reads the lane's whole change from its base to the final head, and never runs per task. At both points
 run both seats over the same range and wait for both verdicts before the lane moves on.
 
-**REQUIRED SUB-SKILL:** Use `pipeline:running-codex-reviews` to run the seats. It names the runner, the template for
-each seat and effort, the inputs a run carries, and how a report is recognised and relayed. A review point is one
-request to that skill: both seats, with the commands from `mcp__pipeline__seat_commands` with `lane` and `point` (`1`
-or `2`) in place of `repo`, `base` and `head`. The effort the owner named for the lane's reviews goes into `effort`,
-and without it the tool takes the effort from `seats` of the profile. The reports land as `regular.md` and
+**REQUIRED SUB-SKILL:** Use `pipeline:running-codex-reviews` to run the seats. It names the runner, the template of
+each seat, the efforts of a run, the inputs a run carries, and how a report is recognised and relayed. A review point
+is one request to that skill: both seats, with the commands from `mcp__pipeline__seat_commands` with `lane` and `point`
+(`1` or `2`) in place of `repo`, `base` and `head`. The effort the owner named for the lane's reviews goes into
+`effort`, and without it the tool takes the effort from `seats` of the profile. The reports land as `regular.md` and
 `adversarial.md` in `reviews/point-1/` or `reviews/point-2/` of the lane.
 
 **Point 1 reads copies.** With `point: 1` the tool copies `spec.md` and `plan.md` of the lane into `pipeline-review/`
