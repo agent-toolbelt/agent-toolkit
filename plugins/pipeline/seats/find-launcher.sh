@@ -10,7 +10,7 @@ folder="$HOME/.claude/seat-launchers"
 # The name goes into a path, and the allow rule of run-seat.sh must start no file outside the folder.
 case "$name" in
   *[!A-Za-z0-9._-]* | .* | -*)
-    echo "The launcher name $name is no plain file name of letters, digits, dots, hyphens and underscores." >&2
+    echo "The launcher name $name is no plain file name of digits, dots, hyphens, letters and underscores." >&2
     exit 2
     ;;
 esac

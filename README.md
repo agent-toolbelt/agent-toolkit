@@ -49,7 +49,7 @@ exec claude --model <model> "$@"
 ```
 
 A launcher can also be a link to a script in another folder. The profile of a project and a call of
-`mcp__pipeline__seat_commands` name a launcher by its file name, which holds letters, digits, dots, hyphens and
+`mcp__pipeline__seat_commands` name a launcher by its file name, which holds digits, dots, hyphens, letters and
 underscores. A call that names none takes the launcher of the profile, and a call outside a project takes `default`.
 
 A machine with no seat launcher runs the plugins but no seat. `mcp__pipeline__seat_commands` then refuses, before it

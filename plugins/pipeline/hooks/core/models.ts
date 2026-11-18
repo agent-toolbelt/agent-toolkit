@@ -134,7 +134,7 @@ export function checkProfile(raw: unknown): Profile {
   if (!LAUNCHER.test(launcher)) {
     throw new Refusal(
       `The seat launcher ${launcher} is no plain file name. A launcher is a file in ~/.claude/seat-launchers/, and ` +
-        'its name holds letters, digits, dots, hyphens and underscores alone.',
+        'its name holds digits, dots, hyphens, letters and underscores alone.',
       FIX,
     )
   }
