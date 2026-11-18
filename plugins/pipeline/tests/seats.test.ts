@@ -60,9 +60,11 @@ test('seat_commands at point 1 refuses a launcher that is not installed and copi
   expect(await world.files.exists(`${WORKTREE}/pipeline-review/spec.md`)).toBe(false)
 })
 
-// The owner orders the new run of a failed seat on another launcher than the profile names.
+// The owner orders the new run of a failed seat on another launcher than the profile names, here because the one of
+// the profile is gone. So the tool asks for the launcher of the call alone.
 test('seat_commands takes the launcher spare of the call in place of the launcher proxy of the profile', async () => {
   const world = await laneAtPointOne('?? pipeline-review/plan.md\n?? pipeline-review/spec.md\n')
+  world.script(['bash', '/plugin/seats/find-launcher.sh', 'proxy'], { exitCode: 2, stdout: '', stderr: 'gone\n' })
   const call = { lane: 12, point: 1, seats: 'regular', launcher: 'spare' }
 
   expect(parse(await seatCommands(world.ports(), CALL, call))).toEqual({
