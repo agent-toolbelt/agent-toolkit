@@ -190,7 +190,8 @@ export async function stepAfterCheck(ports: Ports, lane: LaneRef, stage: string,
   // The owner decides when a failed seat runs again, so the answer orders no new run.
   return (
     `Name the failed seat ${name} in the first line of your next message to the owner. The seat runs again when the ` +
-    'owner says so: then call seat_commands, run the line of the seat and record the run with check_record.'
+    `owner says so: then call seat_commands with seats set to ${name}, and with launcher where the owner names one, ` +
+    'run the line of the seat and record the run with check_record.'
   )
 }
 
