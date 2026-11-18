@@ -13,6 +13,11 @@ seat="${2:?seat: regular or adversarial}"
 effort="${3:?effort: max or xhigh}"
 block="${4:?dispatch block file}"
 out="${5:?report output file}"
+# The seat goes into the path of its template, so another value could name another file as the system prompt.
+case "$seat" in
+  regular | adversarial) ;;
+  *) echo "seat must be regular or adversarial, not $seat" >&2; exit 2 ;;
+esac
 # Absolute, because the path goes to the CLI, and a launcher can start the CLI in another working directory.
 template="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/templates/${seat}.md"
 [ -f "$template" ] || { echo "no template at $template" >&2; exit 2; }
