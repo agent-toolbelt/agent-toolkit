@@ -116,10 +116,11 @@ exits. Leave the working tree untouched while a working tree review runs, becaus
 
 A complete report ends with a line reading `REVIEW COMPLETE`, and the runner then exits 0. It exits 3 when the report
 lacks that line, 2 when it refuses an argument or finds no launcher, and with the CLI's own code when the CLI fails. A
-non-zero exit is a failed or truncated seat: say in the first line of your next message which seat failed, and start no
-new run on your own. After an exit 2 the runner wrote no report, so give the user the line that the runner printed.
-After another exit, read the report file and say what it holds. Relay each complete report to the user as delivered,
-verdict first, and stop there. Fixing a finding is a separate request.
+non-zero exit is a failed or truncated seat: say in the first line of your next message which seat failed and what the
+runner printed, and start no new run on your own. A runner that ends with 2 and a line of its own refused the call
+before the seat started, and a report file at that path is then from an earlier run. In each other case read the report
+file and say what it holds. Relay each complete report to the user as delivered, verdict first, and stop there. Fixing
+a finding is a separate request.
 
 ## A new run of a failed seat
 
