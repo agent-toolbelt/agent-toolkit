@@ -1,7 +1,7 @@
 ---
 name: gpt-review-adversarial-astra-xhigh
 description: "Adversarial review at xhigh effort that tries to break confidence in a git range, modelled on the codex adversarial-review seat. Dispatch with repository path, target label, base ref, merge-base SHA, head SHA and focus text only."
-model: "gpt-6-astra[1m]"
+model: "gpt-6.2-astra[1m]"
 effort: xhigh
 tools: Bash, Glob, Grep, Read
 ---

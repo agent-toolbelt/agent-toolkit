@@ -1,7 +1,7 @@
 ---
 name: gpt-review-adversarial-astra-max
 description: "Adversarial review at max effort that tries to break confidence in a git range, modelled on the codex adversarial-review seat. Dispatch with repository path, target label, base ref, merge-base SHA, head SHA and focus text only."
-model: "gpt-6-astra[1m]"
+model: "gpt-6.2-astra[1m]"
 effort: max
 tools: Bash, Glob, Grep, Read
 ---

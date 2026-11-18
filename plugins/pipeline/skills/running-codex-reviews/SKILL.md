@@ -119,7 +119,7 @@ Fixing a finding is a separate request.
 
 ## Fallback on a usage limit
 
-A primary run that fails with the gpt-6-astra usage limit ("All credentials for model gpt-6-astra are cooling down",
+A primary run that fails with the gpt-6.2-astra usage limit ("All credentials for model gpt-6.2-astra are cooling down",
 `usage_limit_reached`) re-runs at once through the OpenRouter fallback, without asking. Call
 `mcp__pipeline__seat_commands` again with the same inputs, `seats` set to the failed seat and `route: fallback`, and
 run the commands of its answer as above. The run keeps the block, the seat and the effort, with `fallback` in place of

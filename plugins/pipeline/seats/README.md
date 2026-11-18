@@ -7,9 +7,9 @@ lands in a file and ends with `REVIEW COMPLETE`. The runner exits 3 when it does
 
 The first argument picks the route to the model:
 
-- `primary`: `~/claude.sh`, the local proxy that serves `gpt-6-astra[1m]`.
+- `primary`: `~/claude.sh`, the local proxy that serves `gpt-6.2-astra[1m]`.
 - `fallback`: `~/claude_elastic_gtp.sh`, the OpenRouter-backed client, for a seat whose primary run failed on the
-  gpt-6-astra usage limit ("All credentials for model gpt-6-astra are cooling down").
+  gpt-6.2-astra usage limit ("All credentials for model gpt-6.2-astra are cooling down").
 
 The files:
 

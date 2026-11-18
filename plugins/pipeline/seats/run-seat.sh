@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs one review seat as a headless claude CLI and writes its report to a file.
 # Usage: run-seat.sh <primary|fallback> <regular|adversarial> <max|xhigh> <dispatch-block-file> <report-output-file>
-# The primary route is ~/claude.sh, the local proxy that serves gpt-6-astra. The fallback route is the
-# OpenRouter-backed ~/claude_elastic_gtp.sh, for a seat whose primary run failed on the gpt-6-astra usage limit.
+# The primary route is ~/claude.sh, the local proxy that serves gpt-6.2-astra. The fallback route is the
+# OpenRouter-backed ~/claude_elastic_gtp.sh, for a seat whose primary run failed on the gpt-6.2-astra usage limit.
 # The dispatch block is the scope block (Repository, Target, Base ref, Merge-base, Head, Commit log, and for the
 # adversarial seat a closing Focus line). The template's body (everything under its frontmatter) becomes the system prompt,
 # and its frontmatter pins the model and the effort. The report must end with REVIEW COMPLETE.
@@ -23,7 +23,7 @@ frontmatter() {
 
 case "$route" in
   primary) client=("$HOME/claude.sh" --model "$(frontmatter model)") ;;
-  # claude_elastic_gtp.sh sets the OpenRouter id of the same model itself.
+  # claude_elastic_gtp.sh sets its own OpenRouter model id.
   fallback) client=("$HOME/claude_elastic_gtp.sh") ;;
   *) echo "route must be primary or fallback, not $route" >&2; exit 2 ;;
 esac
