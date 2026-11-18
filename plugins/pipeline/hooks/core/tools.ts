@@ -62,10 +62,10 @@ export const TOOLS: ToolDef[] = [
     description:
       "Records a run of a gate, a scan or a seat of a lane with its time in the checks of the lane's state and in " +
       'the journal, and answers the check and the next step: after a pass of a seat the wait for the other seat, ' +
-      'after another pass the stage that follows the current one, after a fail the fix and a new run, and after a ' +
-      'failed run a new run, which takes a seat once through the fallback route. lane_close takes a pass of the ' +
-      'gate full with head at the landed commit. It makes no commit, and the next commit of the lane takes the ' +
-      'records along.',
+      'after another pass the stage that follows the current one, after a fail the fix and a new run, after a ' +
+      'failed run of a gate or a scan a new run, and after a failed run of a seat a line to the owner, who says ' +
+      'when the seat runs again. lane_close takes a pass of the gate full with head at the landed commit. It ' +
+      'makes no commit, and the next commit of the lane takes the records along.',
     inputSchema: {
       type: 'object',
       properties: {

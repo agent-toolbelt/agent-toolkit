@@ -198,9 +198,7 @@ async function nextStep(ports: Ports, lane: LaneRef, state: State, stage: Stage 
   const checks = state.checks ?? []
   const failed = failedCheck(checks)
   // A session that takes the lane up again never saw the answer of check_record, so the status gives the same step.
-  if (failed !== undefined) {
-    return stepAfterCheck(ports, lane, state.stage, checks.slice(0, checks.indexOf(failed)), failed)
-  }
+  if (failed !== undefined) return stepAfterCheck(ports, lane, state.stage, failed)
   if (stage === undefined) return `Move ${label} to a stage of its kind with lane_stage.`
   return `Follow the skill ${stage.skill} at the stage ${stage.id}.`
 }

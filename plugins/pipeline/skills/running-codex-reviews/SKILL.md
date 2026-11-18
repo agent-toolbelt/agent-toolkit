@@ -108,25 +108,17 @@ The report is the seat's final message, written to the report file, and the harn
 exits. Leave the working tree untouched while a working tree review runs, because the seat reads the tree live.
 
 A complete report ends with a line reading `REVIEW COMPLETE`, and the runner then exits 0. It exits 3 when the report
-lacks that line, and with the CLI's own code when the CLI fails. On a non-zero exit, read the report file. A
-usage-limit failure goes to the fallback below. Any other non-zero exit is a failed or truncated seat: say so in the
-first line of your next message and re-run that seat. Relay each report to the user as delivered, verdict first, and stop there.
-Fixing a finding is a separate request.
+lacks that line, and with the CLI's own code when the CLI fails. A non-zero exit is a failed or truncated seat: read
+the report file, say in the first line of your next message which seat failed and what the file holds, and start no
+new run on your own. Relay each complete report to the user as delivered, verdict first, and stop there. Fixing a
+finding is a separate request.
 
-## Fallback on a usage limit
+## A new run of a failed seat
 
-A primary run that fails with the gpt-6.2-astra usage limit ("All credentials for model gpt-6.2-astra are cooling down",
-`usage_limit_reached`) re-runs at once through the OpenRouter fallback, without asking. Call
-`mcp__pipeline__seat_commands` again with the same inputs, `seats` set to the failed seat and `route: fallback`, and
-run the commands of its answer as above. The run keeps the block, the seat and the effort, with `fallback` in place of
-`primary`:
-
-```
-bash <plugin root>/seats/run-seat.sh fallback <regular|adversarial> <max|xhigh> <block-file> <report-file>
-```
-
-The call rules above apply to it, and its report file must also end with `REVIEW COMPLETE`. This is the same seat on
-another route, not a lighter pass.
+A failed seat runs again when the user says so. Call `mcp__pipeline__seat_commands` again with the same inputs and
+`seats` set to the failed seat, and run the commands of its answer as above. The run keeps the block, the seat and the
+effort. The call rules above apply to it, and its report file must also end with `REVIEW COMPLETE`. This is the same
+seat once more, and no lighter pass.
 
 ## Common mistakes
 

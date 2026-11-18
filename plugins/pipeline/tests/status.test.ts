@@ -60,8 +60,8 @@ test('check_record after a pass of a seat answers no stage move, and after a pas
   expect(await nextAfter('gate')).toContain('landing with lane_stage')
 })
 
-// A session that takes the lane up again saw no answer of check_record, and a seat whose one run failed goes once more
-// through the fallback route.
+// A session that takes the lane up again saw no answer of check_record, and a seat whose run failed waits for the
+// owner's word.
 test('status answers the next step that check_record gave for the failed run of the seat regular', async () => {
   const world = await laneAtTasks()
   const ports = world.ports()

@@ -53,7 +53,7 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   const earlier = state.checks ?? []
   await writeState(ports, lane, { ...state, checks: [...earlier, check] })
   await journal(ports, lane, { event: 'check', kind, name, result, head })
-  return print({ check, next: await stepAfterCheck(ports, lane, state.stage, earlier, check) })
+  return print({ check, next: await stepAfterCheck(ports, lane, state.stage, check) })
 }
 
 export async function closeTask(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
@@ -169,14 +169,8 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   })
 }
 
-/** The next step after `check`, a run of the lane at `stage` whose earlier checks are `earlier`. */
-export async function stepAfterCheck(
-  ports: Ports,
-  lane: LaneRef,
-  stage: string,
-  earlier: readonly Check[],
-  check: Check,
-): Promise<string> {
+/** The next step after `check`, a run of the lane at `stage`. */
+export async function stepAfterCheck(ports: Ports, lane: LaneRef, stage: string, check: Check): Promise<string> {
   const label = `lane ${numberText(lane.number)}`
   const { name } = check
   if (check.result === 'pass' && check.kind === 'seat') {
@@ -193,17 +187,10 @@ export async function stepAfterCheck(
     return `Have what failed in ${name} fixed, then run ${name} again and record the run with check_record.`
   }
   if (check.kind !== 'seat') return `Run ${name} again and record the run with check_record.`
-  // A seat whose run failed runs once more through the fallback route, so a second failed run in a row stops there.
-  const last = [...earlier].reverse().find(entry => entry.kind === 'seat' && entry.name === name)
-  if (last?.result === 'failed-run') {
-    return (
-      `The seat ${name} failed on the fallback route as well. Name the failed seat in the first line of your next ` +
-      'message to the owner, and run it again once a route is available.'
-    )
-  }
+  // The owner decides when a failed seat runs again, so the answer orders no new run.
   return (
-    `Run the seat ${name} again on the route fallback: call seat_commands with route fallback, run the line of the ` +
-    'seat and record the run with check_record.'
+    `Name the failed seat ${name} in the first line of your next message to the owner. The seat runs again when the ` +
+    'owner says so: then call seat_commands, run the line of the seat and record the run with check_record.'
   )
 }
 

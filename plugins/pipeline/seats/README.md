@@ -27,4 +27,4 @@ bash <plugin root>/seats/make-seat-blocks.sh <worktree> main HEAD <workspace>/di
 bash <plugin root>/seats/run-seat.sh primary regular max <workspace>/dispatch-drafts/point2-regular-seat.md <workspace>/point2-regular.md
 bash <plugin root>/seats/run-seat.sh primary adversarial max <workspace>/dispatch-drafts/point2-adversarial-seat.md <workspace>/point2-adversarial.md
 
-A seat that fails on the usage limit re-runs with the same arguments and `fallback` in place of `primary`.
+A seat that failed runs again with the same arguments when the owner says so.
