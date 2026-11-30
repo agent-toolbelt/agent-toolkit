@@ -46,7 +46,7 @@ test('status of a1 takes no inbox note and binds no session, and status of the m
   expect(await world.store.get('session/session-1')).toMatchObject({ product: '/product', lane: 12 })
 })
 
-// The lane goes on once both seats of a review point passed and their findings are folded, so one seat moves no stage.
+// The lane goes on once each seat of a review point passed and their findings are folded, so one seat moves no stage.
 test('check_record after a pass of a seat answers no stage move, and after a pass of a gate the move to landing', async () => {
   const world = await laneAtTasks()
   world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: tasks, skill: a}\n  - {id: landing, skill: b}\n')

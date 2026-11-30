@@ -1,12 +1,17 @@
 import type { Option } from './plan'
 import { PURPOSES, ROLES } from './purposes'
 import { Refusal } from './refusal'
-import { isMapping, TYPES } from './schema'
-import type { Profile, Role } from './types'
+import { isMapping, NAME, TYPES } from './schema'
+import type { Profile, Role, SeatRow } from './types'
 
 export const EFFORTS = ['max', 'xhigh'] as const
+/** The templates of seats/templates/, each the system prompt of one kind of seat. */
+export const TEMPLATES = ['adversarial', 'regular'] as const
 /** The name of a seat launcher as find-launcher.sh takes it: a plain file name, which stays inside one folder. */
 const LAUNCHER = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
+/** A model as one argument of the command of a seat, with the square brackets of a context window mark. */
+const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]*$/
+const ROW_KEYS: ReadonlyArray<keyof SeatRow> = ['effort', 'launcher', 'model', 'name', 'templates']
 /** The fix round that starts an agent on the escalation model, where the other rounds resume the implementer. */
 export const ESCALATION = 3
 
@@ -18,6 +23,8 @@ type Shape = Leaf | [Shape] | { [key: string]: Shape }
 
 /** A key of a shape that stands for each key of a mapping whose keys the project chooses, as the names of classes. */
 const EACH = '*'
+/** The end of a key of a shape that a mapping can leave out. */
+const MAYBE = '?'
 
 /** The shape of a value of the type `T`, so that the type checker refuses a key that the shape or the type lacks. */
 type ShapeOf<T> = T extends string
@@ -28,7 +35,11 @@ type ShapeOf<T> = T extends string
       ? [ShapeOf<Item>]
       : {} extends T
         ? { [EACH]: ShapeOf<NonNullable<T[keyof T]>> }
-        : { [Key in keyof T]-?: ShapeOf<T[Key]> }
+        : {
+            [Key in keyof T as {} extends Pick<T, Key> ? `${Key & string}${typeof MAYBE}` : Key]-?: ShapeOf<
+              NonNullable<T[Key]>
+            >
+          }
 
 const PROFILE: ShapeOf<Profile> = {
   project: 'string',
@@ -36,7 +47,7 @@ const PROFILE: ShapeOf<Profile> = {
   code: [{ name: 'string', path: 'string', branch: 'string', sources: ['string'], chunks: ['string'] }],
   gates: { full: 'string' },
   landing: { merge: 'string', push: 'string' },
-  seats: { launcher: 'string', effort: 'string' },
+  seats: [{ name: 'string', launcher: 'string', effort: 'string', 'model?': 'string', 'templates?': ['string'] }],
   staffing: {
     floor: 'string',
     roles: { author: 'string', implementer: 'string', reader: 'string', reviewer: 'string' },
@@ -129,21 +140,60 @@ export function checkProfile(raw: unknown): Profile {
     const below = floorFault(model, profile)
     if (below !== undefined) throw new Refusal(`The model ${model} of ${key} ${below}.`, FIX)
   }
-  // The launcher and the effort go into the command of each seat, and run-seat.sh fails on any other, hours later.
-  const { launcher, effort } = profile.seats
-  if (!LAUNCHER.test(launcher)) {
-    throw new Refusal(
-      `The seat launcher ${launcher} is no plain file name. A launcher is a file in ~/.claude/seat-launchers/, and ` +
-        'its name holds digits, dots, hyphens, letters and underscores alone.',
-      FIX,
-    )
-  }
-  if (!EFFORTS.some(known => known === effort)) {
-    throw new Refusal(`The seat effort ${effort} is none of ${EFFORTS.join(', ')}.`, FIX)
-  }
+  checkSeats(profile.seats)
   if (fable_limit < 0) throw new Refusal(`The fable_limit ${fable_limit} is below zero.`, FIX)
   if (profile.lanes.first < 1) throw new Refusal(`The first lane ${profile.lanes.first} is below 1.`, FIX)
   return profile
+}
+
+// The values of a row go into the command of each of its seats, and run-seat.sh fails on a wrong one hours later.
+function checkSeats(rows: readonly SeatRow[]): void {
+  if (rows.length === 0) {
+    throw new Refusal('The seat matrix of the profile holds no row, so a review point would start no seat.', FIX)
+  }
+  const names = new Set<string>()
+  for (const row of rows) {
+    const { name, launcher, effort, model, templates } = row
+    const label = `The seat row ${name}`
+    // A misspelt key would leave the model or the templates of the row at their default with no message.
+    const unknown = Object.keys(row).find(key => !ROW_KEYS.some(known => known === key))
+    if (unknown !== undefined) {
+      throw new Refusal(`${label} holds the key ${unknown}, and a row holds the keys ${ROW_KEYS.join(', ')}.`, FIX)
+    }
+    if (!NAME.test(name)) {
+      throw new Refusal(
+        `The name ${name} of a seat row holds a character other than a lowercase letter, a digit or a hyphen, and ` +
+          'the name goes into the file name of each report of the row.',
+        FIX,
+      )
+    }
+    if (names.has(name)) {
+      throw new Refusal(`Two seat rows have the name ${name}, so their seats would write the same report files.`, FIX)
+    }
+    names.add(name)
+    if (!LAUNCHER.test(launcher)) {
+      throw new Refusal(
+        `The seat launcher ${launcher} is no plain file name. A launcher is a file in ~/.claude/seat-launchers/, and ` +
+          'its name holds digits, dots, hyphens, letters and underscores alone.',
+        FIX,
+      )
+    }
+    if (!EFFORTS.some(known => known === effort)) {
+      throw new Refusal(`The seat effort ${effort} is none of ${EFFORTS.join(', ')}.`, FIX)
+    }
+    if (model !== undefined && !MODEL.test(model)) {
+      throw new Refusal(
+        `${label} names the model ${model}, which is no single word of digits, letters and the marks . _ : / @ [ ] -.`,
+        FIX,
+      )
+    }
+    if (templates === undefined) continue
+    const other = templates.find(template => !TEMPLATES.some(known => known === template))
+    if (other !== undefined) {
+      throw new Refusal(`${label} names the template ${other}, and a template is one of ${TEMPLATES.join(', ')}.`, FIX)
+    }
+    if (templates.length === 0) throw new Refusal(`${label} names no template, so it would start no seat.`, FIX)
+  }
 }
 
 function modelsOf({ staffing }: Profile): Array<[string, string]> {
@@ -172,9 +222,14 @@ function faultIn(value: unknown, shape: Shape, path: string): string | undefined
   if (!isMapping(value)) return `${where} is no mapping.`
   const each = shape[EACH]
   for (const key of each === undefined ? Object.keys(shape) : Object.keys(value)) {
-    const at = path === '' ? key : `${path}.${key}`
-    if (!Object.hasOwn(value, key)) return `The profile lacks the key ${at}.`
-    const fault = faultIn(value[key], each ?? (shape[key] as Shape), at)
+    const canLack = each === undefined && key.endsWith(MAYBE)
+    const name = canLack ? key.slice(0, -MAYBE.length) : key
+    const at = path === '' ? name : `${path}.${name}`
+    if (!Object.hasOwn(value, name)) {
+      if (canLack) continue
+      return `The profile lacks the key ${at}.`
+    }
+    const fault = faultIn(value[name], each ?? (shape[key] as Shape), at)
     if (fault !== undefined) return fault
   }
   return undefined

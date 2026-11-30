@@ -14,7 +14,8 @@ the whole-branch review at the stage `fold`, and the test-gate scan. The cadence
 
 Write `fold.md` in the folder of the review: `reviews/point-1/` for point 1, `reviews/point-2/` for the seats of point 2
 together with the whole-branch review, whose report is in `reviews/final/`, and `reviews/test-gate/` for the scan. It
-holds one row per finding with its number, its source, its title and one of these dispositions:
+holds one row per finding with its number, its source, which for a finding of a seat is the name of the seat such as
+`regular-default`, its title and one of these dispositions:
 
 - `decline`, with the reason.
 - `fix`.
@@ -42,7 +43,7 @@ the lane. Then call `mcp__pipeline__lane_stage` with `to: tasks`, which also del
 
 ## The stage `fold`
 
-Fold the reports of both seats and of the whole-branch review into the one `fold.md`, then run the rows `fix`:
+Fold the report of each seat and of the whole-branch review into the one `fold.md`, then run the rows `fix`:
 
 1. **One fix wave.** Call `mcp__pipeline__dispatch` with `lane` and `purpose: wave`, and pass the prompt to the Agent
    tool. Add one line under its first line that names the `fold.md`, because no slot of a brief holds that file and the

@@ -50,11 +50,38 @@ test('checkProfile refuses the first lane 0 and passes the first lane 1', () => 
 
 // A launcher is a name in the folder of the owner's launchers, so the path of a script is no launcher.
 test('checkProfile refuses the launcher /home/me/launch.sh and the effort high and passes spare with xhigh', () => {
-  const withSeats = (launcher: string, effort: string) => ({ ...PROFILE, seats: { launcher, effort } })
+  const withSeats = (launcher: string, effort: string) => ({ ...PROFILE, seats: [{ name: 'main', launcher, effort }] })
 
   expect(() => checkProfile(withSeats('/home/me/launch.sh', 'max'))).toThrow(Refusal)
   expect(() => checkProfile(withSeats('default', 'high'))).toThrow(Refusal)
-  expect(checkProfile(withSeats('spare', 'xhigh')).seats).toEqual({ launcher: 'spare', effort: 'xhigh' })
+  const passed = checkProfile(withSeats('spare', 'xhigh')).seats
+  expect(passed).toEqual([{ name: 'main', launcher: 'spare', effort: 'xhigh' }])
+})
+
+const ROW = { name: 'main', launcher: 'default', effort: 'max' }
+const withRows = (...seats: unknown[]) => ({ ...PROFILE, seats })
+
+// The name of a row goes into the file name of each of its reports, so two rows of one name write over one file.
+test('checkProfile refuses two seat rows of the name main and passes the rows main and second', () => {
+  expect(() => checkProfile(withRows(ROW, { ...ROW, launcher: 'spare' }))).toThrow(Refusal)
+  expect(checkProfile(withRows(ROW, { ...ROW, name: 'second' })).seats.map(row => row.name)).toEqual(['main', 'second'])
+})
+
+test('checkProfile refuses the row name ../main, which would move the reports of the row to another folder', () => {
+  expect(() => checkProfile(withRows({ ...ROW, name: '../main' }))).toThrow(Refusal)
+})
+
+// A row with a misspelt key would run on the model of its launcher and tell nobody.
+test('checkProfile refuses a seat row with the key modle and passes one with the key model', () => {
+  expect(() => checkProfile(withRows({ ...ROW, modle: 'model-a' }))).toThrow(Refusal)
+  expect(checkProfile(withRows({ ...ROW, model: 'model-a[1m]' })).seats).toEqual([{ ...ROW, model: 'model-a[1m]' }])
+})
+
+// A row that names a template that the plugin lacks would run one seat less than its owner reads from the profile.
+test('checkProfile refuses the template regualr and a text in place of the list, and passes the list of regular', () => {
+  expect(() => checkProfile(withRows({ ...ROW, templates: ['regualr'] }))).toThrow(Refusal)
+  expect(() => checkProfile(withRows({ ...ROW, templates: 'regular' }))).toThrow(Refusal)
+  expect(checkProfile(withRows({ ...ROW, templates: ['regular'] })).seats).toEqual([{ ...ROW, templates: ['regular'] }])
 })
 
 const CALL = { sessionId: 'session-1', cwd: '/product' }

@@ -50,12 +50,38 @@ exec claude --model <model> "$@"
 
 A launcher can also be a link to a script in another folder. The profile of a project and a call of
 `mcp__pipeline__seat_commands` name a launcher by its file name, which holds digits, dots, hyphens, letters and
-underscores. A call that names none takes the launcher of the profile, and a call outside a project takes `default`.
+underscores. A call that names none takes the launcher of each row of the seat matrix, and a call outside a project
+takes `default`.
 
 A machine with no seat launcher runs the plugins but no seat. `mcp__pipeline__seat_commands` then refuses, before it
 writes anything, with a line that names the launcher that is missing and the launchers that are installed, and the
 session gives that line to the owner. The two seat scripts that a session runs also need the allow rules of the
 section "Allow rules" below.
+
+## The seat matrix
+
+`seats` of the profile of a project is the seat matrix, one row per launcher, model and effort. Each template of each
+row is one seat, and the seats of a review point run side by side, each with a report of its own:
+
+```yaml
+seats:
+  - {name: first, launcher: default, effort: max}
+  - {name: second, launcher: shared, model: "<model>", effort: xhigh}
+```
+
+| Key         | What it holds                                                                                        |
+|-------------|------------------------------------------------------------------------------------------------------|
+| `effort`    | The effort of the seats of the row, `max` or `xhigh`.                                                |
+| `launcher`  | The name of the seat launcher that starts the seats of the row.                                      |
+| `model`     | The model that the runner hands to the launcher as `--model`. Without it the launcher sets its own.  |
+| `name`      | The name of the row, of lowercase letters, digits and hyphens. A seat is named `<template>-<name>`.  |
+| `templates` | The templates that the row runs, `adversarial`, `regular` or both. Without it both.                  |
+
+The runner puts the model of a row behind the arguments of the launcher itself. So a launcher that the rows of more
+than one model share sets no model, and ends with `exec claude "$@"`. A call of `mcp__pipeline__seat_commands` picks
+rows with `rows` and a template with `seats`, and its `effort`, `launcher` and `model` take the place of those of each
+row of the call. A `launcher` of the call also leaves the model of the row out, because another launcher need not serve
+that model.
 
 ## Launcher lines
 
@@ -114,7 +140,8 @@ The owner cuts over all sessions at once, in these steps:
 2. In `~/.claude/settings.json`, replace the two allow rules of the seat scripts in `~/.claude/review-seats/` with the
    two rules for `<repository>/plugins/pipeline`, and add `mcp__pipeline__*`.
 3. Make the folder `~/.claude/seat-launchers/` and put the seat launcher `default` there, as the section "Seat
-   launchers" shows it, with one more launcher for each other client that a seat is to start through.
+   launchers" shows it, with one more launcher for each other client that a seat is to start through. Give the seat
+   matrix of each project one row for each model that a seat is to run on, as the section "The seat matrix" shows it.
 4. Clear `~/.claude/CLAUDE.md` at the same time. The instruction file of `conventions` takes its place in each session.
    A line that holds for one machine alone, such as an import of a local note, stays in the global file, because the
    bundled file holds no such line.

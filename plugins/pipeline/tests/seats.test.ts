@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { Refusal } from '../hooks/core/refusal'
 import { seatCommands } from '../hooks/core/seats'
+import type { SeatRow } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { PROFILE as BASE } from './support/profile'
@@ -9,12 +10,20 @@ const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const POINT_1 = `${LANE}/reviews/point-1`
 const WORKTREE = '/work/shop-api/.claude/worktrees/batch-15-api'
-// The launcher proxy and the effort xhigh of the profile reach each command of a seat.
 const CODE = [{ name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: [] }]
-const PROFILE = print({ ...BASE, code: CODE, seats: { launcher: 'proxy', effort: 'xhigh' } })
+// The launcher proxy and the effort xhigh of the one row reach each command of a seat.
+const ONE_ROW: SeatRow[] = [{ name: 'main', launcher: 'proxy', effort: 'xhigh' }]
+// The row first runs both templates on a model of its own, and the row second runs the adversarial template alone.
+const TWO_ROWS: SeatRow[] = [
+  { name: 'first', launcher: 'proxy', effort: 'max', model: 'model-a[1m]' },
+  { name: 'second', launcher: 'proxy', effort: 'xhigh', templates: ['adversarial'] },
+]
+const RUN = 'bash /plugin/seats/run-seat.sh'
+const REGULAR_BLOCK = `${POINT_1}/point1-regular-seat.md`
+const ADVERSARIAL_BLOCK = `${POINT_1}/point1-adversarial-seat.md`
 
 /** Lane 012 with its spec and plan, whose worktree answers `status` to the git status of the copies. */
-async function laneAtPointOne(status: string): Promise<World> {
+async function laneAtPointOne(status: string, seats: SeatRow[] = ONE_ROW): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
   world.script(['git', '-C', WORKTREE, 'rev-parse'], { exitCode: 0, stdout: 'd8da15bc7e\n', stderr: '' })
@@ -24,7 +33,7 @@ async function laneAtPointOne(status: string): Promise<World> {
     stderr: '',
   })
   await world.store.set('projects', { '/product/.git': '/product' })
-  world.put('/product/pipeline/project.yaml', PROFILE)
+  world.put('/product/pipeline/project.yaml', print({ ...BASE, code: CODE, seats }))
   world.put(`${LANE}/lane.yaml`, `lane: 12\nname: batch-15-api\nkind: plan\nbase: 7652c3e\nworktree: ${WORKTREE}\n`)
   world.put(`${LANE}/ledger/state.yaml`, 'stage: b\ntasks: {}\n')
   world.put(`${LANE}/spec.md`, '# Spec\n')
@@ -32,24 +41,63 @@ async function laneAtPointOne(status: string): Promise<World> {
   return world
 }
 
+const UNTRACKED = '?? pipeline-review/plan.md\n?? pipeline-review/spec.md\n'
+
 // An ignore rule that hides pipeline-review/ in the worktree gives a seat a working tree diff without the spec and the
 // plan.
 test('seat_commands at point 1 refuses copies that git status leaves out and prints both runs for two untracked', async () => {
   const hidden = await laneAtPointOne('?? pipeline-review/spec.md\n')
-  const shown = await laneAtPointOne('?? pipeline-review/plan.md\n?? pipeline-review/spec.md\n')
+  const shown = await laneAtPointOne(UNTRACKED)
 
   await expect(seatCommands(hidden.ports(), CALL, { lane: 12, point: 1 })).rejects.toBeInstanceOf(Refusal)
   expect(parse(await seatCommands(shown.ports(), CALL, { lane: 12, point: 1 }))).toEqual({
+    seats: ['regular-main', 'adversarial-main'],
     commands: [
-      `bash /plugin/seats/run-seat.sh proxy regular xhigh ${POINT_1}/point1-regular-seat.md ${POINT_1}/regular.md`,
-      `bash /plugin/seats/run-seat.sh proxy adversarial xhigh ${POINT_1}/point1-adversarial-seat.md ${POINT_1}/adversarial.md`,
+      `${RUN} proxy regular xhigh ${REGULAR_BLOCK} ${POINT_1}/regular-main.md`,
+      `${RUN} proxy adversarial xhigh ${ADVERSARIAL_BLOCK} ${POINT_1}/adversarial-main.md`,
     ],
   })
 })
 
+// The seats of a point run side by side, so each needs a report file of its own, and the model of a row holds square
+// brackets, which a shell reads as a pattern outside quotes.
+test('seat_commands answers a run per template of each row with its own report, its effort and its model in quotes', async () => {
+  const world = await laneAtPointOne(UNTRACKED, TWO_ROWS)
+
+  expect(parse(await seatCommands(world.ports(), CALL, { lane: 12, point: 1 }))).toEqual({
+    seats: ['regular-first', 'adversarial-first', 'adversarial-second'],
+    commands: [
+      `${RUN} proxy regular max ${REGULAR_BLOCK} ${POINT_1}/regular-first.md 'model-a[1m]'`,
+      `${RUN} proxy adversarial max ${ADVERSARIAL_BLOCK} ${POINT_1}/adversarial-first.md 'model-a[1m]'`,
+      `${RUN} proxy adversarial xhigh ${ADVERSARIAL_BLOCK} ${POINT_1}/adversarial-second.md`,
+    ],
+  })
+})
+
+// The new run of one failed seat must not start the seats of the other rows again, each of which takes hours.
+test('seat_commands with the row second answers its one seat and refuses the row third, which the matrix lacks', async () => {
+  const world = await laneAtPointOne(UNTRACKED, TWO_ROWS)
+  const call = { lane: 12, point: 1, seats: 'adversarial' }
+
+  expect(parse(await seatCommands(world.ports(), CALL, { ...call, rows: ['second'] }))).toEqual({
+    seats: ['adversarial-second'],
+    commands: [`${RUN} proxy adversarial xhigh ${ADVERSARIAL_BLOCK} ${POINT_1}/adversarial-second.md`],
+  })
+  await expect(seatCommands(world.ports(), CALL, { ...call, rows: ['third'] })).rejects.toBeInstanceOf(Refusal)
+})
+
+// An answer with no command would read as a review point with nothing to wait for.
+test('seat_commands refuses the template regular for the row second, which runs the adversarial template alone', async () => {
+  const world = await laneAtPointOne(UNTRACKED, TWO_ROWS)
+  const call = { lane: 12, point: 1, seats: 'regular', rows: ['second'] }
+
+  await expect(seatCommands(world.ports(), CALL, call)).rejects.toBeInstanceOf(Refusal)
+  expect(await world.files.exists(`${WORKTREE}/pipeline-review/spec.md`)).toBe(false)
+})
+
 // The runner of a seat fails on a launcher that is not installed only when it starts, after the copies are made.
 test('seat_commands at point 1 refuses a launcher that is not installed and copies nothing', async () => {
-  const world = await laneAtPointOne('?? pipeline-review/plan.md\n?? pipeline-review/spec.md\n')
+  const world = await laneAtPointOne(UNTRACKED)
   const line = 'No seat launcher proxy is installed: /home/me/.claude/seat-launchers/proxy is no executable file.'
   world.script(['bash', '/plugin/seats/find-launcher.sh', 'proxy'], { exitCode: 2, stdout: '', stderr: `${line}\n` })
 
@@ -60,22 +108,25 @@ test('seat_commands at point 1 refuses a launcher that is not installed and copi
   expect(await world.files.exists(`${WORKTREE}/pipeline-review/spec.md`)).toBe(false)
 })
 
-// The owner orders the new run of a failed seat on another launcher than the profile names, here because the one of
-// the profile is gone. So the tool asks for the launcher of the call alone.
-test('seat_commands takes the launcher spare of the call in place of the launcher proxy of the profile', async () => {
-  const world = await laneAtPointOne('?? pipeline-review/plan.md\n?? pipeline-review/spec.md\n')
+// The owner orders the new run of a failed seat on another launcher than its row names, here because the one of the
+// row is gone. So the tool asks for the launcher of the call alone, and the model of the row stays behind, since the
+// other launcher need not serve it.
+test('seat_commands takes the launcher spare of the call in place of the launcher proxy and the model of the row', async () => {
+  const world = await laneAtPointOne(UNTRACKED, TWO_ROWS)
   world.script(['bash', '/plugin/seats/find-launcher.sh', 'proxy'], { exitCode: 2, stdout: '', stderr: 'gone\n' })
-  const call = { lane: 12, point: 1, seats: 'regular', launcher: 'spare' }
+  const call = { lane: 12, point: 1, seats: 'regular', rows: ['first'], launcher: 'spare' }
 
   expect(parse(await seatCommands(world.ports(), CALL, call))).toEqual({
-    commands: [
-      `bash /plugin/seats/run-seat.sh spare regular xhigh ${POINT_1}/point1-regular-seat.md ${POINT_1}/regular.md`,
-    ],
+    seats: ['regular-first'],
+    commands: [`${RUN} spare regular max ${REGULAR_BLOCK} ${POINT_1}/regular-first.md`],
+  })
+  expect(parse(await seatCommands(world.ports(), CALL, { ...call, model: 'model-b' }))).toMatchObject({
+    commands: [`${RUN} spare regular max ${REGULAR_BLOCK} ${POINT_1}/regular-first.md model-b`],
   })
 })
 
 test('seat_commands at point 1 refuses a closed lane with no copy in its worktree and prints the runs once it is open', async () => {
-  const world = await laneAtPointOne('?? pipeline-review/plan.md\n?? pipeline-review/spec.md\n')
+  const world = await laneAtPointOne(UNTRACKED)
   world.put(`${LANE}/ledger/state.yaml`, 'stage: b\ntasks: {}\nclosed: {at: 2026-11-17T08:00Z, landed: 9f1c2d3e4b5a}\n')
 
   await expect(seatCommands(world.ports(), CALL, { lane: 12, point: 1 })).rejects.toBeInstanceOf(Refusal)
@@ -86,7 +137,7 @@ test('seat_commands at point 1 refuses a closed lane with no copy in its worktre
   })
 })
 
-// Two sessions start a range review in the same minute, and the seats of each write regular.md and adversarial.md.
+// Two sessions start a range review in the same minute, and the seats of each write reports of the same names.
 test('two range reviews that start in one minute get a folder each', async () => {
   const ports = (await laneAtPointOne('')).ports()
   const range = { repo: '/work/shop-api', base: '7652c3e', head: 'HEAD' }

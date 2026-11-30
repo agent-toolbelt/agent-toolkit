@@ -91,6 +91,19 @@ export type PrepFile = {
   usage?: State['usage']
 }
 
+/** A row of the seat matrix of a profile. Each template of a row is one seat of a review. */
+export type SeatRow = {
+  /** Names the row in the name and the report file of each of its seats. */
+  name: string
+  /** The name of a seat launcher, a file in ~/.claude/seat-launchers/. */
+  launcher: string
+  effort: string
+  /** The model that the runner hands to the launcher. Without it the launcher sets its own. */
+  model?: string
+  /** The templates that the row runs. Without it each template of seats/templates/. */
+  templates?: string[]
+}
+
 /** The keys of `pipeline/project.yaml`. */
 export type Profile = {
   project: string
@@ -98,7 +111,7 @@ export type Profile = {
   code: Array<{ name: string; path: string; branch: string; sources: string[]; chunks: string[] }>
   gates: { full: string }
   landing: { merge: string; push: string }
-  seats: { launcher: string; effort: string }
+  seats: SeatRow[]
   staffing: {
     floor: string
     roles: Record<Role, string>

@@ -9,8 +9,13 @@ code:
 # The command of the full gate, from the documents of the code repository.
 gates: {full: ""}
 landing: {merge: ff-only, push: ask}
-# The seat launcher of the review seats, the name of a file in ~/.claude/seat-launchers/, and their effort.
-seats: {launcher: default, effort: max}
+# The seat matrix of the review seats, one row per launcher, model and effort. A row holds its name, the name of its
+# seat launcher, which is a file in ~/.claude/seat-launchers/, and its effort, max or xhigh. It can also hold `model`,
+# the model that the runner hands to the launcher, and `templates`, the list of the templates that it runs, without
+# which it runs adversarial and regular. Each template of each row is one seat, and the seats of a review point run
+# side by side. A second row reads: {name: second, launcher: default, model: "<model>", effort: xhigh}
+seats:
+  - {name: default, launcher: default, effort: max}
 staffing:
   floor: opus
   roles: {author: fable, implementer: opus, reader: opus, reviewer: opus}

@@ -2,7 +2,7 @@ import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, OUTCOMES, recordCheck
 import { dispatch, parseRef } from './dispatch'
 import { sendInbox } from './inbox'
 import { LANE_KINDS, moveStage, openLane } from './lanes'
-import { EFFORTS } from './models'
+import { EFFORTS, TEMPLATES } from './models'
 import { checkPlan } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { PREP_STATES, setPrep } from './preps'
@@ -61,7 +61,7 @@ export const TOOLS: ToolDef[] = [
     name: 'check_record',
     description:
       "Records a run of a gate, a scan or a seat of a lane with its time in the checks of the lane's state and in " +
-      'the journal, and answers the check and the next step: after a pass of a seat the wait for the other seat, ' +
+      'the journal, and answers the check and the next step: after a pass of a seat the wait for the other seats, ' +
       'after another pass the stage that follows the current one, after a fail the fix and a new run, after a ' +
       'failed run of a gate or a scan a new run, and after a failed run of a seat a line to the owner, who says ' +
       'when the seat runs again. lane_close takes a pass of the gate full with head at the landed commit. It ' +
@@ -74,7 +74,8 @@ export const TOOLS: ToolDef[] = [
         name: {
           type: 'string',
           description:
-            'What ran: the name of a gate of the profile such as full, a scan, or the seat regular or adversarial.',
+            'What ran: the name of a gate of the profile such as full, a scan, or a seat by its name in the answer ' +
+            'of seat_commands, such as regular-default.',
         },
         result: {
           type: 'string',
@@ -374,15 +375,36 @@ export const TOOLS: ToolDef[] = [
           required: ['merge', 'push'],
         },
         seats: {
-          type: 'object',
-          properties: {
-            launcher: {
-              type: 'string',
-              description: 'The name of a seat launcher, a file in ~/.claude/seat-launchers/.',
+          type: 'array',
+          description:
+            'The seat matrix, one row per launcher, model and effort. Each template of each row is one seat of a ' +
+            'review point.',
+          items: {
+            type: 'object',
+            properties: {
+              name: {
+                type: 'string',
+                description:
+                  'The name of the row, of lowercase letters, digits and hyphens. It goes into the name and the ' +
+                  'report file of each seat of the row.',
+              },
+              launcher: {
+                type: 'string',
+                description: 'The name of a seat launcher, a file in ~/.claude/seat-launchers/.',
+              },
+              effort: { type: 'string', enum: [...EFFORTS] },
+              model: {
+                type: 'string',
+                description: 'The model that goes to the launcher as --model. Without it the launcher sets its own.',
+              },
+              templates: {
+                type: 'array',
+                items: { type: 'string', enum: [...TEMPLATES] },
+                description: 'The templates that the row runs. Without it each of them.',
+              },
             },
-            effort: { type: 'string' },
+            required: ['name', 'launcher', 'effort'],
           },
-          required: ['launcher', 'effort'],
         },
         staffing: { type: 'object', description: 'The staffing block, in the form of kit/project.yaml of the plugin.' },
         first_lane: {
@@ -524,20 +546,24 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'seat_commands',
     description:
-      'Answers the commands of the review seats, one per line, each a bare Bash command with the absolute path of ' +
-      'make-seat-blocks.sh or run-seat.sh in seats/ of the plugin, and starts no seat. With lane and point, it ' +
-      'refuses a lane that closed. With lane and point 2: the ' +
-      "blocks of the branch diff of the lane's worktree against its base into reviews/point-2/ of the lane, and one " +
-      'run per seat with its report there. With lane and point 1, at any stage: refuses a worktree that tracks a ' +
-      'path in pipeline-review/, copies spec.md and plan.md of the lane into that folder of its worktree, refuses ' +
-      'when git status does not show both copies as untracked, since a seat would then review a diff without them, ' +
-      'writes the blocks of the working tree diff into reviews/point-1/ and answers the runs alone. The next ' +
-      'lane_stage of the lane deletes the copies. With repo, base and head: the commands of point 2 for that ' +
-      'range, in pipeline/scratch/reviews/<time>/ of the project or in a folder of mktemp -d with no project, and ' +
-      'with head working-tree it writes the blocks of the working tree diff itself. The launcher and the effort ' +
-      'come from seats of the profile, or default and max with no project. Before it writes anything, it refuses a ' +
-      'launcher that is no executable file in ~/.claude/seat-launchers/, with a line that names it and the ' +
-      'launchers that are installed. It makes no commit, and the next commit of the lane takes its files along.',
+      'Answers the names and the commands of the review seats, one command per line, each a bare Bash command with ' +
+      'the absolute path of make-seat-blocks.sh or run-seat.sh in seats/ of the plugin, and starts no seat. A seat ' +
+      'is one template on one row of the seat matrix, seats of the profile, and its name is <template>-<row>, which ' +
+      'is also the name of its report file and its name for check_record. The answer holds each template of each ' +
+      'row, and the seats run side by side. With lane and point, it refuses a lane that closed. With lane and ' +
+      "point 2: the blocks of the branch diff of the lane's worktree against its base into reviews/point-2/ of the " +
+      'lane, and one run per seat with its report there. With lane and point 1, at any stage: refuses a worktree ' +
+      'that tracks a path in pipeline-review/, copies spec.md and plan.md of the lane into that folder of its ' +
+      'worktree, refuses when git status does not show both copies as untracked, since a seat would then review a ' +
+      'diff without them, writes the blocks of the working tree diff into reviews/point-1/ and answers the runs ' +
+      'alone. The next lane_stage of the lane deletes the copies. With repo, base and head: the commands of point 2 ' +
+      'for that range, in pipeline/scratch/reviews/<time>/ of the project or in a folder of mktemp -d with no ' +
+      'project, and with head working-tree it writes the blocks of the working tree diff itself. The launcher, the ' +
+      'model and the effort of a seat come from its row, and a call with no project has the one row default with ' +
+      'the launcher default and the effort max. Before it writes anything, it refuses a row that the matrix lacks, ' +
+      'a call whose rows run none of its templates, and a launcher that is no executable file in ' +
+      '~/.claude/seat-launchers/, with a line that names it and the launchers that are installed. It makes no ' +
+      'commit, and the next commit of the lane takes its files along.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -559,17 +585,36 @@ export const TOOLS: ToolDef[] = [
           description:
             'The head of the range, or working-tree for the staged, unstaged and untracked changes against HEAD.',
         },
-        seats: { type: 'string', enum: [...SEAT_CHOICES], description: 'The seats to run. Without it both.' },
-        effort: { type: 'string', enum: [...EFFORTS] },
+        seats: {
+          type: 'string',
+          enum: [...SEAT_CHOICES],
+          description: 'The template to run on each row of the call. Without it both.',
+        },
+        rows: {
+          ...STRINGS,
+          description: 'The names of the rows of the seat matrix to run. Without it each row.',
+        },
+        effort: {
+          type: 'string',
+          enum: [...EFFORTS],
+          description: 'The effort of each seat of the call. Without it the effort of the row of the seat.',
+        },
         launcher: {
           type: 'string',
           description:
-            'The name of the seat launcher that starts each seat. Without it the launcher of the profile, or ' +
-            'default with no project.',
+            'The name of the seat launcher that starts each seat of the call, in place of the launcher and the ' +
+            'model of its row. Without it the launcher of the row.',
+        },
+        model: {
+          type: 'string',
+          description:
+            'The model that goes to the launcher of each seat of the call. Without it the model of the row, and ' +
+            'with launcher and no model the launcher sets its own.',
         },
         focus: {
           type: 'string',
-          description: 'What the adversarial seat attacks, as the Focus line of its block. Without it Focus: none.',
+          description:
+            'What each adversarial seat attacks, as the Focus line of its block. Without it Focus: none.',
         },
       },
     },

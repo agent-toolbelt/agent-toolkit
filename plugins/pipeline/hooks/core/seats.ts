@@ -1,25 +1,32 @@
 import { laneOf, type LaneRef, REVIEW_COPIES, REVIEWED, readState, trackedReviewPath } from './lanes'
+import { TEMPLATES } from './models'
 import type { Call, Input, Ports } from './ports'
 import { findProject, type Project, projectIn } from './project'
 import { mustRun, nameStamp, numberText, readText, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { textOf } from './schema'
+import type { SeatRow } from './types'
 import { print } from './yaml'
 
 export const POINTS = [1, 2] as const
 export const SEAT_CHOICES = ['adversarial', 'both', 'regular'] as const
 
-type Seat = 'adversarial' | 'regular'
+type Template = (typeof TEMPLATES)[number]
 
-type Setup = { launcher: string; effort: string; seats: Seat[]; focus: string | undefined }
+/** One run of a review: a template on a row of the seat matrix. */
+type Seat = { template: Template; row: string; launcher: string; model: string | undefined; effort: string }
+
+type Setup = { seats: Seat[]; focus: string | undefined }
 
 const WORKING_TREE = 'working-tree'
-/** The launcher that a seat starts through when the call and the profile name none. */
-const DEFAULT_LAUNCHER = 'default'
+/** The seat matrix of a call outside a project, which has no profile. */
+const DEFAULT_MATRIX: readonly SeatRow[] = [{ name: 'default', launcher: 'default', effort: 'max' }]
+/** The order of the seats of a row in an answer. */
+const ORDER: readonly Template[] = ['regular', 'adversarial']
 
 /**
- * Answers the commands of the review seats, one per line, and runs none of them: a seat takes hours, and a command
- * that a hook starts ends after ten minutes.
+ * Answers the names and the commands of the review seats, one command per line, and runs none of them: a seat takes
+ * hours, and a command that a hook starts ends after ten minutes.
  */
 export async function seatCommands(ports: Ports, call: Call, input: Input): Promise<string> {
   const lane = input['lane'] as number | undefined
@@ -41,10 +48,10 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
       )
     }
     const setup = await setupOf(ports, input, project)
-    if (point === 1) return print({ commands: await pointOne(ports, ref, setup) })
+    if (point === 1) return answer(setup, await pointOne(ports, ref, setup))
     const folder = `${ref.folder}/reviews/point-2`
     const range = [ref.file.worktree, ref.file.base, 'HEAD']
-    return print({ commands: await branchCommands(ports, setup, range, folder, 'point2') })
+    return answer(setup, await branchCommands(ports, setup, range, folder, 'point2'))
   }
 
   if (repo !== undefined && base !== undefined && head !== undefined && !ofLane) {
@@ -52,10 +59,10 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
     const setup = await setupOf(ports, input, project)
     const folder = await reviewFolder(ports, project)
     if (head !== WORKING_TREE) {
-      return print({ commands: await branchCommands(ports, setup, [repo, base, head], folder, 'review') })
+      return answer(setup, await branchCommands(ports, setup, [repo, base, head], folder, 'review'))
     }
     await writeWorkingTreeBlocks(ports, repo, folder, 'review', setup.focus)
-    return print({ commands: runCommands(ports, setup, folder, 'review') })
+    return answer(setup, runCommands(ports, setup, folder, 'review'))
   }
 
   throw new Refusal(
@@ -64,18 +71,65 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
   )
 }
 
-/** The setup of the seats of a call. It refuses a launcher that is not installed, so a caller writes nothing before. */
+/** The names of the seats come first, since check_record takes a seat by its name. */
+function answer(setup: Setup, commands: readonly string[]): string {
+  return print({ seats: setup.seats.map(nameOf), commands })
+}
+
+/** The name of a seat, which is also the name of its report file. */
+function nameOf(seat: Seat): string {
+  return `${seat.template}-${seat.row}`
+}
+
+/**
+ * The seats of a call: each chosen template on each chosen row that runs it. It refuses a launcher that is not
+ * installed, so a caller writes nothing before.
+ */
 async function setupOf(ports: Ports, input: Input, project: Project | undefined): Promise<Setup> {
   const chosen = input['seats'] as (typeof SEAT_CHOICES)[number] | undefined
-  const launcher = textOf(input, 'launcher') ?? project?.profile.seats.launcher ?? DEFAULT_LAUNCHER
-  await mustBeInstalled(ports, launcher)
+  const templates = chosen === undefined || chosen === 'both' ? ORDER : [chosen]
+  const rows = rowsOf(project?.profile.seats ?? DEFAULT_MATRIX, input['rows'] as readonly string[] | undefined)
+  const launcher = textOf(input, 'launcher')
+  const model = textOf(input, 'model')
+  const effort = textOf(input, 'effort')
+
+  const seats = rows.flatMap(row =>
+    templates
+      .filter(template => (row.templates ?? TEMPLATES).includes(template))
+      .map(template => ({
+        template,
+        row: row.name,
+        launcher: launcher ?? row.launcher,
+        // A model belongs to the launcher that serves it, so a launcher of the call takes the model of the call alone.
+        model: launcher === undefined ? (model ?? row.model) : model,
+        effort: effort ?? row.effort,
+      })),
+  )
+  if (seats.length === 0) {
+    throw new Refusal(
+      `No row of the call runs the template ${templates.join(' or ')}, so the call would start no seat.`,
+      'Call again with rows that run the template, or without seats for each template of the rows.',
+    )
+  }
+  for (const name of new Set(seats.map(seat => seat.launcher))) await mustBeInstalled(ports, name)
   return {
-    launcher,
-    effort: textOf(input, 'effort') ?? project?.profile.seats.effort ?? 'max',
-    seats: chosen === undefined || chosen === 'both' ? ['regular', 'adversarial'] : [chosen],
+    seats,
     // The adversarial seat reads its focus from the one line of the block that starts with Focus:.
     focus: textOf(input, 'focus')?.replace(/\s*\n\s*/g, ' '),
   }
+}
+
+/** The rows of the matrix that the call names, or each row for a call that names none. */
+function rowsOf(matrix: readonly SeatRow[], names: readonly string[] | undefined): readonly SeatRow[] {
+  if (names === undefined || names.length === 0) return matrix
+  const unknown = names.find(name => !matrix.some(row => row.name === name))
+  if (unknown !== undefined) {
+    throw new Refusal(
+      `The seat matrix holds no row ${unknown}. Its rows are ${matrix.map(row => row.name).join(', ')}.`,
+      'Call again with rows of the matrix, or without rows for each row.',
+    )
+  }
+  return matrix.filter(row => names.includes(row.name))
 }
 
 /** Refuses a launcher that the owner did not install. The runner of a seat would fail on it only when it starts. */
@@ -149,15 +203,19 @@ async function branchCommands(
   return [command(ports, 'make-seat-blocks.sh', blocks), ...runCommands(ports, setup, folder, prefix)]
 }
 
-/** The blocks under the names that make-seat-blocks.sh gives them, and the reports beside them. */
+/**
+ * One run per seat. The rows share the block of a template, under the name that make-seat-blocks.sh gives it, and each
+ * seat writes a report of its own beside the blocks.
+ */
 function runCommands(ports: Ports, setup: Setup, folder: string, prefix: string): string[] {
   return setup.seats.map(seat =>
     command(ports, 'run-seat.sh', [
-      setup.launcher,
-      seat,
-      setup.effort,
-      `${folder}/${prefix}-${seat}-seat.md`,
-      `${folder}/${seat}.md`,
+      seat.launcher,
+      seat.template,
+      seat.effort,
+      `${folder}/${prefix}-${seat.template}-seat.md`,
+      `${folder}/${nameOf(seat)}.md`,
+      ...(seat.model === undefined ? [] : [seat.model]),
     ]),
   )
 }
@@ -194,9 +252,9 @@ async function reviewFolder(ports: Ports, project: Project | undefined): Promise
   if (project === undefined) return (await mustRun(ports, ['mktemp', '-d'], 'mktemp -d')).stdout.trim()
   const reviews = `${project.product}/pipeline/scratch/reviews`
   await mustRun(ports, ['mkdir', '-p', reviews], `mkdir -p ${reviews}`)
-  // Two reviews of one minute get a folder each, since the seats of each write regular.md and adversarial.md. A
-  // mkdir without -p fails on a folder that exists, so of two sessions in one minute one claims the name and the other
-  // takes the next.
+  // Two reviews of one minute get a folder each, since the seats of each write reports of the same names. A mkdir
+  // without -p fails on a folder that exists, so of two sessions in one minute one claims the name and the other takes
+  // the next.
   const at = `${reviews}/${nameStamp(stamp(await ports.clock.now()))}`
   for (let n = 1; ; n += 1) {
     const folder = n === 1 ? at : `${at}-${n}`

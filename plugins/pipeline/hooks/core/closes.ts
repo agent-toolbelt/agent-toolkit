@@ -174,7 +174,7 @@ export async function stepAfterCheck(ports: Ports, lane: LaneRef, stage: string,
   const label = `lane ${numberText(lane.number)}`
   const { name } = check
   if (check.result === 'pass' && check.kind === 'seat') {
-    return `Wait for the other seat of the review point, then go on as the skill of the stage ${stage} orders.`
+    return `Wait for each other seat of the review point, then go on as the skill of the stage ${stage} orders.`
   }
   if (check.result === 'pass') {
     const ids = stagesOf(await loadStages(ports), lane.file.kind).map(entry => entry.id)
@@ -190,8 +190,9 @@ export async function stepAfterCheck(ports: Ports, lane: LaneRef, stage: string,
   // The owner decides when a failed seat runs again, so the answer orders no new run.
   return (
     `Name the failed seat ${name} in the first line of your next message to the owner. The seat runs again when the ` +
-    `owner says so: then call seat_commands with seats set to ${name}, and with launcher where the owner names one, ` +
-    'run the line of the seat and record the run with check_record.'
+    'owner says so: then call seat_commands with seats set to the template of the seat and rows set to its row, ' +
+    'which its name holds as <template>-<row>, and with launcher where the owner names one, run the line of the ' +
+    'seat and record the run with check_record.'
   )
 }
 

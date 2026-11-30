@@ -1,38 +1,50 @@
 ---
 name: running-codex-reviews
-description: Use when the user asks for a codex code review, a codex adversarial review, or a regular or adversarial review seat over a branch, a commit range, or uncommitted changes, with or without a named effort level.
+description: Use when the user asks for a codex code review, a codex adversarial review, or a regular or adversarial review seat over a branch, a commit range, or uncommitted changes, with or without a named effort level, model or row of the seat matrix.
 ---
 
 # Running codex reviews
 
 A codex review is one run of the seat runner `run-seat.sh` per seat, and `mcp__pipeline__seat_commands` prints the
-call of each run. The runner starts a headless `claude` CLI through a seat launcher with the seat's template from the
-folder `seats/templates/` of the plugin as the system prompt, and the launcher sets the model. A seat never runs as an
-in-session subagent, so the run takes no Agent tool dispatch, no model override, no effort text in the prompt, no
-hand-written review prompt, and no `/codex:review` or `/codex:adversarial-review` slash command. Those commands run the
-Codex CLI, a different mechanism, and are not a substitute or a cheaper alternative. Nothing in the codex plugin or in
-`~/.codex/config.toml` affects a seat, so there is nothing there to read before a run.
+call of each run. A seat is one template on one row of the seat matrix, and the seats of a request run side by side.
+The runner starts a headless `claude` CLI through the seat launcher of the row, with the seat's template from the
+folder `seats/templates/` of the plugin as the system prompt. The row names the model, and where it names none the
+launcher sets it. A seat never runs as an in-session subagent, so the run takes no Agent tool dispatch, no model
+override, no effort text in the prompt, no hand-written review prompt, and no `/codex:review` or
+`/codex:adversarial-review` slash command. Those commands run the Codex CLI, a different mechanism, and are not a
+substitute or a cheaper alternative. Nothing in the codex plugin or in `~/.codex/config.toml` affects a seat, so there
+is nothing there to read before a run.
 
 The runner's seat argument picks the template, `adversarial.md` or `regular.md`, and its effort argument sets the
 effort of the run, `max` or `xhigh`.
 
+**The seat matrix.** `seats` of the project's profile holds the matrix, one row per launcher, model and effort. A row
+has a `name`, a `launcher` and an `effort`. It can also name a `model`, which the runner hands to the launcher, and its
+`templates`, without which it runs both. Outside a project the matrix is the one row `default` with the launcher
+`default` and the effort `max`. The tool answers one run for each template of each row, and it names each seat
+`<template>-<row>`, such as `regular-default`. You do not read the profile for the rows, because the answer of the tool
+holds each seat. The tool refuses a row that the matrix lacks and a call whose rows run none of its templates. Give the
+user the line of such a refusal, and pick no other row or template on your own.
+
 **The launcher.** A seat launcher is an executable file in `~/.claude/seat-launchers/` that the user installed, and its
-file name is its name. A request that names a launcher runs each of its seats through that one. Without a name the tool
-takes the launcher of the project's profile, or `default` outside a project. The tool refuses a launcher that is not
+file name is its name. Each seat starts through the launcher of its row. A request that names a launcher runs each of
+its seats through that one, and the model of a row then stays behind, because another launcher need not serve it. Such
+a request passes a model of its own as `model` where the user names one. The tool refuses a launcher that is not
 installed, before it writes anything, with a line that names the launcher, its path and the launchers that are
 installed. Give the user that line in the first line of your next message and say that no seat started. Pick no other
 launcher then, because the user decides which launcher a seat runs through.
 
 **One effort per request.** The effort the user names applies to every seat that request dispatches, wherever in the
-sentence it appears. A request that names no effort runs at max. Only max and xhigh exist: a request that names
-"xhigh" runs at xhigh; "lighter", "cheaper", "high", "quick", or "don't burn the expensive model" name no
-effort and run at max, because the seat's value is the depth of its read and a lighter pass is a different
-request (say so and offer the regular seat alone). Per-seat efforts apply only when the user names one for each
-seat.
+sentence it appears. A request that names no effort passes none, and each seat runs at the effort of its row. Only max
+and xhigh exist: a request that names "xhigh" runs at xhigh, and "lighter", "cheaper", "high", "quick", or "don't burn
+the expensive model" name no effort and run each seat at the effort of its row, because the seat's value is the depth
+of its read and a lighter pass is a different request (say so and offer the regular template alone). Per-seat efforts
+apply only when the user names one for each seat.
 
-**Which seats.** "Codex review" or "code review" is the regular seat. "Adversarial review" is the adversarial seat.
-"Both", "the review seats", or a bare "review it" runs both. Start every seat of one request in a single message so
-they run concurrently.
+**Which seats.** "Codex review" or "code review" is the template `regular`. "Adversarial review" is the template
+`adversarial`. "Both", "the review seats", or a bare "review it" runs both. Each template of the request runs on each
+row that lists it. A request runs fewer rows only when the user names the rows or their models. Start every seat of one
+request in a single message so they run concurrently.
 
 ## Scope
 
@@ -59,8 +71,8 @@ Collect the inputs with `git -C <repository>`:
 
 ## The dispatch
 
-The block below is the whole prompt for the regular seat. It carries scope only. The templates already tell the seat
-how to run git, that it is read-only, and how to end its report, so the prompt repeats none of that.
+The block below is the whole prompt for a seat of the template `regular`. It carries scope only. The templates already
+tell the seat how to run git, that it is read-only, and how to end its report, so the prompt repeats none of that.
 
 ```
 Repository: /abs/path/to/repo
@@ -73,10 +85,10 @@ Commit log, oldest first:
 d6f2b7f Cap retries at three
 ```
 
-The adversarial seat takes the same block plus one closing line, `Focus: <the focus text the request carries,
-verbatim>`, or `Focus: none` when it carries none. A focus names what to attack: a file, a function, a failure class.
-A focus you add on your own, from what you know about the change, steers the seat, and a seat cannot refuse the
-framing it is handed.
+A seat of the template `adversarial` takes the same block plus one closing line, `Focus: <the focus text the request
+carries, verbatim>`, or `Focus: none` when it carries none. A focus names what to attack: a file, a function, a failure
+class. A focus you add on your own, from what you know about the change, steers the seat, and a seat cannot refuse the
+framing it is handed. The rows share the block of a template.
 
 For a working tree diff the block reads:
 
@@ -90,15 +102,23 @@ Commit log: none
 ```
 
 Call `mcp__pipeline__seat_commands` with `repo`, the repository, `base`, the base ref, and `head`, the head of the
-range. Add `effort` with the effort of the request, `max` when it names none, `seats` with `regular` or `adversarial`
-when the request runs one seat, `launcher` with the name of the launcher when the request names one, and `focus` with
-the focus text when the request carries one. A request that names an effort for each seat takes one call per seat. For
-a working tree diff, `base` is `HEAD` and `head` is `working-tree`, and the tool writes both blocks of a working tree
-diff itself. For a branch diff, the first command of its answer calls `make-seat-blocks.sh`, which writes both blocks,
-and the README in the folder `seats/` of the plugin documents its arguments. Each other command starts one seat:
+range. Add these inputs where the request calls for them:
+
+- `effort`, when the request names an effort.
+- `focus`, with the focus text, when the request carries one.
+- `launcher`, with the name of the launcher, when the request names one, and `model` with it when the request names a
+  model for that launcher.
+- `rows`, with the list of the names of the rows, when the request names rows or their models.
+- `seats`, with the one word `regular` or `adversarial`, when the request runs one template.
+
+A request that names an effort for each seat takes one call per seat. For a working tree diff, `base` is `HEAD` and
+`head` is `working-tree`, and the tool writes both blocks of a working tree diff itself. The answer holds `seats`, the
+name of each seat of the call, and `commands`. For a branch diff, the first command calls `make-seat-blocks.sh`, which
+writes both blocks, and the README in the folder `seats/` of the plugin documents its arguments. Each other command
+starts one seat and writes its report to `<name of the seat>.md`:
 
 ```
-bash <plugin root>/seats/run-seat.sh <launcher> <regular|adversarial> <max|xhigh> <block-file> <report-file>
+bash <plugin root>/seats/run-seat.sh <launcher> <regular|adversarial> <max|xhigh> <block-file> <report-file> [<model>]
 ```
 
 Run each command as printed, by its absolute path as the bare command, one call per command, with no leading `cd`, no
@@ -106,8 +126,8 @@ Run each command as printed, by its absolute path as the bare command, one call 
 answer calls `make-seat-blocks.sh`, run that call first and wait for it, then each seat with `run_in_background`.
 
 **Intent stays with you.** The plan, the task list, what the change was meant to do, why an earlier attempt failed,
-and "I tested it by hand" are narrative. None of it goes into either dispatch, the focus line included. The diff
-defines the review.
+and "I tested it by hand" are narrative. None of it goes into a dispatch, the focus line included. The diff defines the
+review.
 
 ## Waiting and relaying
 
@@ -116,27 +136,30 @@ exits. Leave the working tree untouched while a working tree review runs, becaus
 
 A complete report ends with a line reading `REVIEW COMPLETE`, and the runner then exits 0. It exits 3 when the report
 lacks that line, 2 when it refuses an argument or finds no launcher, and with the CLI's own code when the CLI fails. A
-non-zero exit is a failed or truncated seat: say in the first line of your next message which seat failed and what the
-runner printed, and start no new run on your own. A runner that ends with 2 and a line of its own refused the call
-before the seat started, and a report file at that path is then from an earlier run. In each other case read the report
-file and say what it holds. Relay each complete report to the user as delivered, verdict first, and stop there. Fixing
-a finding is a separate request.
+non-zero exit is a failed or truncated seat: say in the first line of your next message which seat failed, by its name,
+and what the runner printed, and start no new run on your own. A failed seat leaves the other seats as they are. A
+runner that ends with 2 and a line of its own refused the call before the seat started, and a report file at that path
+is then from an earlier run. In each other case read the report file and say what it holds. Relay each complete report
+to the user as delivered, under the name of its seat, verdict first, and stop there. Fixing a finding is a separate
+request.
 
 ## A new run of a failed seat
 
 A failed seat runs again when the user says so. Call `mcp__pipeline__seat_commands` again with the same inputs, `seats`
-set to the failed seat, and `launcher` when the user names another launcher for the run. Then run the commands of its
-answer as above. The run keeps the block, the seat and the effort. The call rules above apply to it, and its report
-file must also end with `REVIEW COMPLETE`. This is the same seat once more, and no lighter pass.
+set to the template of the failed seat, `rows` set to the list of its one row, and `launcher` when the user names
+another launcher for the run. Then run the commands of its answer as above. The run keeps the block, the seat and the effort. The call rules
+above apply to it, and its report file must also end with `REVIEW COMPLETE`. This is the same seat once more, and no
+lighter pass.
 
 ## Common mistakes
 
 - Adding a focus the request did not carry.
-- Applying the named effort to one seat and running the other at the default.
+- Applying the named effort to one seat and running the other seats at the efforts of their rows.
 - Dispatching a seat as a subagent through the Agent tool instead of starting the runner.
 - Offering a slash command or a cheaper agent tier when the user asks for a lighter pass.
-- Picking another launcher when the tool refuses the launcher of the request or of the profile.
+- Passing `effort` when the request named none, which runs each row at that effort in place of its own.
+- Passing `rows` when the request named no row, which leaves the other rows out of the review.
+- Picking another launcher when the tool refuses the launcher of the request or of a row.
 - Reading plugin internals or `~/.codex/config.toml` to decide the effort.
 - Repeating template instructions in the prompt.
-- Running at xhigh because the request named no effort, or because a project instruction written before the
-  default changed still says xhigh: the default is max, and only an explicit "xhigh" in the request lowers it.
+- Starting the seats of each row again for the new run of one failed seat.

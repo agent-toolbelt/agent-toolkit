@@ -32,7 +32,7 @@ of the order, because a copy would drift from the file, so the paragraphs below 
 next stage needs `reason` and gets a mark for the owner's eye. Each move deletes the copies of review point 1 from the
 worktree, so no move runs while a seat of point 1 reads them.
 
-**`branch-review`.** `pipeline:running-review-seats` runs both seats of review point 2 over the branch diff of the
+**`branch-review`.** `pipeline:running-review-seats` runs the seats of review point 2 over the branch diff of the
 worktree against the lane's base, through `mcp__pipeline__seat_commands` with `point: 2`. The whole-branch review runs
 beside them as a `mcp__pipeline__dispatch` of the purpose `final-review`.
 
@@ -41,7 +41,7 @@ owner the close-out lines.
 
 **`final-gate`.** This skill, in the section on its two stages.
 
-**`fold`.** `pipeline:folding-review-findings` folds the findings of both seats and of the whole-branch review into one
+**`fold`.** `pipeline:folding-review-findings` folds the findings of each seat and of the whole-branch review into one
 `fold.md`, then runs one fix wave, its scoped review and the full gate again.
 
 **`landing`.** `pipeline:closing-out-lanes` merges the branch as `landing` of `project.yaml` orders, after a rebase and
@@ -61,7 +61,7 @@ staffing options, and `mcp__pipeline__staffing_propose` estimates them. A waitin
 `mcp__pipeline__plan_check` passes before the first task is dispatched. In a hotfix you write the outline row and the
 entry of its one task yourself.
 
-**`review-point-1`.** `pipeline:running-review-seats` runs both seats over the spec and the plan, through
+**`review-point-1`.** `pipeline:running-review-seats` runs the seats over the spec and the plan, through
 `mcp__pipeline__seat_commands` with `point: 1`, and the author applies the fix rows of the fold.
 
 **`simplify`.** `pipeline:running-simplify-rounds` runs the lane's one simplify round.
@@ -75,19 +75,22 @@ that `mcp__pipeline__dispatch` orders, and closes each task with `mcp__pipeline_
 
 ## The cadence
 
-**Two review points, both seats at each.** A lane of the kind `plan` gets review point 1 at `review-point-1` and review
-point 2 at `branch-review`, and no other point. At each point the regular seat and the adversarial seat run over the
-same range, and the lane waits for both before it moves on. Point 1 runs once over the spec and the plan, when each
-amendment of the design is in and before the first task is dispatched. The amended plan gets no second pass, because
+**Two review points, each seat of the matrix at each.** A lane of the kind `plan` gets review point 1 at
+`review-point-1` and review point 2 at `branch-review`, and no other point. A seat is one template, regular or
+adversarial, on one row of the seat matrix, `seats` of `project.yaml`, which holds one row per launcher, model and
+effort. At each point the seats of each row run side by side over the same range, and the lane waits for each of them
+before it moves on. Point 1 runs once over the spec and the plan, when each amendment of the design is in and before
+the first task is dispatched. The amended plan gets no second pass, because
 point 2 catches what the fold missed. Point 2 runs once over the lane's whole change, from its base to the final head.
 The review of a task at `tasks` is another gate and counts as no seat. An amendment, a task boundary, a fix round and
 the new run of a failed seat start no seat, and a review beyond the two points runs only when the owner asks.
 
 **A failed seat.** A seat that ends without its verdict, through a usage limit, a crash or a report without its closing
-line, goes to `mcp__pipeline__check_record` with `kind: seat`, its `name` (`adversarial` or `regular`) and
-`result: failed-run`, and into the first line of your next message to the owner. Follow the answer: the seat runs
-again when the owner says so. The new run takes the place of the failed one and is no third pass. A complete report
-goes there as `pass` with `head`, and the lane waits for both seats.
+line, goes to `mcp__pipeline__check_record` with `kind: seat`, its `name` from the answer of
+`mcp__pipeline__seat_commands` (such as `regular-default`) and `result: failed-run`, and into the first line of your
+next message to the owner. Follow the answer: the seat runs again when the owner says so. The new run takes the place
+of the failed one and is no third pass. A complete report goes there as `pass` with `head`, and the lane waits for each
+seat of the point.
 
 **One simplify round.** A lane of the kind `plan` gets one round, at `simplify`, after the review of its last task and
 the minor pass and before `test-gate-scan`, `final-gate` and `branch-review`. So each later read sees the simplified

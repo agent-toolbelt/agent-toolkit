@@ -25,7 +25,7 @@ passes `lane: <lane>`.
      "code": [{"name": "app", "path": "{{root}}/code", "branch": "main", "sources": ["src"], "chunks": ["src"]}],
      "gates": {"full": "true"},
      "landing": {"merge": "ff-only", "push": "ask"},
-     "seats": {"launcher": "default", "effort": "max"},
+     "seats": [{"name": "default", "launcher": "default", "effort": "max"}],
      "staffing": {
        "floor": "opus",
        "roles": {"author": "opus", "implementer": "opus", "reader": "opus", "reviewer": "opus"},
