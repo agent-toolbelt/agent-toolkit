@@ -101,7 +101,10 @@ export const TOOLS: ToolDef[] = [
       'or the prep takes the records along. A fix takes the next round: rounds 1 and 2 resume the ' +
       "task's implementer, round 3 starts on the escalation model of the profile, and a later round needs a ruling " +
       'for the task after the round before and resumes the implementer. fold, outline and plan resume the agent of ' +
-      "the lane's newest author run. Refuses while the staffing of the lane waits, a task purpose before plan_check " +
+      "the lane's newest author run. In a lane of a prep that hands over more than one lane, a spec resumes the " +
+      "agent of the lane's newest spec run or, where the lane has none, of the newest spec run of the prep's lanes, " +
+      "the first outline starts the lane's plan author, and fold, outline and plan resume the newest of those three " +
+      'runs. Refuses while the staffing of the lane waits, a task purpose before plan_check ' +
       'passed or for a complete or dropped task, and a template slot that the cut leaves without a value. Answers ' +
       'the reference, the action (resume or start), the agent type, the model, the one-line prompt and, for a ' +
       'resume, the agent to resume. The prompt goes to the Agent tool with the agent type and no model.',
@@ -125,7 +128,9 @@ export const TOOLS: ToolDef[] = [
         fresh: {
           type: 'boolean',
           description:
-            'Starts a new agent on the same model where the dispatch would resume one that cannot be resumed. A fix ' +
+            'Starts a new agent on the same model where the dispatch would resume one that cannot be resumed, for ' +
+            'the spec of a lane that shares little context with the other lanes of its prep, and for the spec of a ' +
+            'lane that runs in another session than the other lanes of its prep. A fix ' +
             'with fresh takes its round again while the dispatch of that round has not started.',
         },
       },

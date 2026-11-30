@@ -7,7 +7,7 @@ description: Use when the owner asks for the next batch of open work to be prepa
 
 A collection turns the open work scattered over a project's records into a ruled set of requirements that a spec author
 can write from. It starts when the owner asks for the next batch of open work and ends with the hand-over to the spec
-authors. This skill collects the open work and rules what the controller can rule, and the
+author. This skill collects the open work and rules what the controller can rule, and the
 `pipeline:presenting-owner-items` skill walks the rest with the owner. The controller is the agent that runs the session
 and dispatches the others. A lane is one stream of work that lands part of the batch from one spec.
 
@@ -29,7 +29,8 @@ and dispatches the others. A lane is one stream of work that lands part of the b
    delegated read").
 6. **Walk.** **REQUIRED SUB-SKILL:** Use `pipeline:presenting-owner-items` for the questions that stay with the owner.
    The walk needs those questions alone, so it can open while the read of stage 5 runs.
-7. **Hand over.** One spec author per lane writes from the ruled set (the section "The hand-over").
+7. **Hand over.** One spec author writes the specs of the lanes that share their context from the ruled set, one lane
+   after another (the section "The hand-over").
 
 The prep starts at the state `collect`. Each stage from the index to the walk starts with a call of
 `mcp__pipeline__prep_set` with the prep's `name`, the stage's state (`index`, `scope`, `rule` or `walk`) and the next
@@ -56,8 +57,8 @@ its reference.
 Every other mechanical read of a run (an inventory, a count, a list of places) is a dispatch of the purpose `read` on
 the profile's model for it. No template serves it, so the controller writes its brief into the folder of the prep: what
 to read, the head to read it at, and its one output file `notes/read-<topic>.md`, named by a word for its topic, because
-the report of the run lands as `notes/read-<n>.md` and replaces a file of that name. The spec authors of the lanes run
-on the profile's model of the author.
+the report of the run lands as `notes/read-<n>.md` and replaces a file of that name. The spec author runs on the
+profile's model of the author.
 
 ## The parts
 
@@ -149,14 +150,26 @@ ruling, a dispatch, a report, a brief, a note and a file of an agent wait in the
 
 ## The hand-over
 
-A spec author gets its lane's rows of the index, the part files behind them, `rulings.yaml` of the prep and the
-delegated rulings file, whose "What lands" lines name the tasks. Write one hand-over note per lane into the folder of
-the prep, `handover-<lane name>.md`, that names these rows and the paths of these files. The rulings flagged for the
-owner's eye go into the spec under a heading of their own. Then call `mcp__pipeline__prep_set` with the prep's `name`,
-`state: handed-over`, `next` and one row of `lanes` per lane, with its `name` and its note as `handover`. The author's
-brief takes the hand-over of a lane from its row alone, and `mcp__pipeline__lane_open` with `prep` refuses a lane that
-the rows do not list. From there `pipeline:running-lanes` opens each lane under the name of its row, and
-`pipeline:authoring-specs-and-plans` has its author write the spec and then the plan.
+One spec author writes the specs of the lanes of a batch, one lane after another, where one controller runs the lanes
+and the lanes form one unit or share most of their context: the index, the rulings, a seam. The reason is the cost of
+that shared context: one author reads it once, and each further author would read it again. The lanes of one collection
+usually share it, whatever their count and the size of the batch. A lane that shares little gets a spec author of its
+own, and the owner decides that with the cost in view. So does a lane that another session runs. Either one takes a
+`spec` dispatch with `fresh: true`, behind the specs of the lanes that share their context, and
+`pipeline:authoring-specs-and-plans` says how the other session sees that those specs are written. The lane whose
+changes the other lanes read comes first, so one hand writes both sides of each seam. Each lane then gets a plan author
+of its own, and the plan authors run side by side, since a plan reads the spec of its own lane and shares no read with
+the plan of another lane.
+
+For each lane the spec author gets the lane's rows of the index, the part files behind them, `rulings.yaml` of the prep
+and the delegated rulings file, whose "What lands" lines name the tasks. Write one hand-over note per lane into the
+folder of the prep, `handover-<lane name>.md`, that names these rows and the paths of these files. The rulings flagged
+for the owner's eye go into the spec under a heading of their own. Then call `mcp__pipeline__prep_set` with the prep's
+`name`, `state: handed-over`, `next` and one row of `lanes` per lane, with its `name` and its note as `handover`. The
+author's brief takes the hand-over of a lane from its row alone, and `mcp__pipeline__lane_open` with `prep` refuses a
+lane that the rows do not list. From there `pipeline:running-lanes` opens each lane under the name of its row, and
+`pipeline:authoring-specs-and-plans` has the spec author write each spec and then the plan author of each lane write its
+plan.
 
 ## What goes wrong
 

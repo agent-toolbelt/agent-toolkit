@@ -8,9 +8,10 @@ import { Refusal } from '../hooks/core/refusal'
 import { addRuling } from '../hooks/core/rulings'
 import { decideSpawn, recordSpawn } from '../hooks/core/spawn'
 import { apply, propose } from '../hooks/core/staffing'
-import type { PrepFile, Profile } from '../hooks/core/types'
+import type { Dispatch, PrepFile, Profile } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { type PrepLane, putPrep } from './support/preps'
 import { PROFILE as BASE } from './support/profile'
 
 // The third fix round runs on a Fable-type model.
@@ -138,6 +139,172 @@ test("an outline resumes the agent of the lane's spec run and starts an author w
 
   expect(await dispatchIn(afterSpec, { purpose: 'outline' })).toMatchObject({ action: 'resume', agent: 'w1' })
   expect(await dispatchIn(unwritten, { purpose: 'outline' })).toMatchObject({ action: 'start' })
+})
+
+/** A project with the preps of `preps`, each of which hands over its lanes in the order given. */
+function prepsAt(preps: Readonly<Record<string, readonly PrepLane[]>>): World {
+  const world = new World(Date.parse('2026-11-17T11:00Z'))
+  world.put('/plugin/kit/brief-author.md', 'Dispatch {{ref}}.\n')
+  for (const [name, lanes] of Object.entries(preps)) putPrep(world, PROJECT.product, name, lanes)
+  return world
+}
+
+function stateOf(dispatches: Record<string, Dispatch>): string {
+  return print({ stage: 'spec', tasks: {}, dispatches })
+}
+
+/** An author run of `agent` that ended on opus, with `keys` laid over it. */
+function authorRun(agent: string, keys: Partial<Dispatch> = {}): Dispatch {
+  return { state: 'ended', role: 'author', model: 'opus', brief: '/product/spec-brief.md', agent, ...keys }
+}
+
+test('a spec resumes the spec author of another lane of its two-lane prep and starts one in a one-lane prep', async () => {
+  const world = prepsAt({
+    'batch-15': [
+      { lane: 12, state: stateOf({ '012/-/spec/1': authorRun('w1', { started_at: '2026-11-17T09:00Z' }) }) },
+      { lane: 13, state: stateOf({}) },
+    ],
+    'batch-16': [
+      { lane: 14, state: stateOf({ '014/-/spec/1': authorRun('w9', { started_at: '2026-11-17T09:30Z' }) }) },
+    ],
+  })
+
+  expect(await dispatchIn(world, { lane: 13, purpose: 'spec' })).toMatchObject({ action: 'resume', agent: 'w1' })
+  expect(await dispatchIn(world, { lane: 14, purpose: 'spec' })).toMatchObject({ action: 'start' })
+})
+
+// Lane 013 follows lane 012 in the rows of the prep, and the spec run of w2 in lane 012 started last.
+test('a spec resumes the newest started spec author of its prep across lanes', async () => {
+  const world = prepsAt({
+    'batch-15': [
+      {
+        lane: 12,
+        state: stateOf({
+          '012/-/spec/1': authorRun('w1', { started_at: '2026-11-17T09:00Z' }),
+          '012/-/spec/2': authorRun('w2', { started_at: '2026-11-17T10:00Z' }),
+        }),
+      },
+      { lane: 13, state: stateOf({ '013/-/spec/1': authorRun('w1', { started_at: '2026-11-17T09:30Z' }) }) },
+      { lane: 14, state: stateOf({}) },
+    ],
+  })
+
+  expect(await dispatchIn(world, { lane: 14, purpose: 'spec' })).toMatchObject({ action: 'resume', agent: 'w2' })
+})
+
+test("in a lane of a two-lane prep a plan resumes the outline's author over a newer spec run", async () => {
+  const afterOutline = prepsAt({
+    'batch-15': [
+      {
+        lane: 12,
+        state: stateOf({
+          '012/-/spec/1': authorRun('w1'),
+          '012/-/outline/1': authorRun('p1'),
+          '012/-/spec/2': authorRun('w1'),
+        }),
+      },
+      { lane: 13, state: stateOf({}) },
+    ],
+  })
+
+  expect(await dispatchIn(afterOutline, { purpose: 'plan' })).toMatchObject({ action: 'resume', agent: 'p1' })
+})
+
+test("a fresh spec in a two-lane prep starts a new author on the model of the prep's spec author", async () => {
+  const spec = authorRun('w1', { model: 'claude-fable-5-2', started_at: '2026-11-17T09:00Z' })
+  const world = prepsAt({
+    'batch-15': [
+      { lane: 12, state: stateOf({ '012/-/spec/1': spec }) },
+      { lane: 13, state: stateOf({}) },
+    ],
+  })
+
+  const fresh = { lane: 13, purpose: 'spec', fresh: true }
+  expect(await dispatchIn(world, fresh)).toMatchObject({ action: 'start', model: 'claude-fable-5-2' })
+})
+
+// The spec of lane 013 starts at 09:00 and the fresh spec of lane 012 at 10:00, so the times run against the rows.
+test('a spec resumes the spec author whose start was recorded last in its prep, though its lane comes first in the rows', async () => {
+  const world = prepsAt({
+    'batch-15': [
+      { lane: 12, state: stateOf({}) },
+      { lane: 13, state: stateOf({}) },
+      { lane: 14, state: stateOf({}) },
+    ],
+  })
+  // A spawn finds its project through the git directory of its working directory.
+  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  await world.store.set('projects', { '/product/.git': '/product' })
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
+  const ports = world.ports()
+
+  world.now = Date.parse('2026-11-17T09:00Z')
+  await dispatchIn(world, { lane: 13, purpose: 'spec' })
+  await recordSpawn(ports, CALL, '013/-/spec/1', 'w1', 'opus')
+  world.now = Date.parse('2026-11-17T10:00Z')
+  await dispatchIn(world, { lane: 12, purpose: 'spec', fresh: true })
+  await recordSpawn(ports, CALL, '012/-/spec/1', 'w2', 'opus')
+
+  expect(await dispatchIn(world, { lane: 14, purpose: 'spec' })).toMatchObject({ action: 'resume', agent: 'w2' })
+})
+
+test('a spec resumes the spec author of another lane of its prep over a newer outline run of that lane', async () => {
+  const world = prepsAt({
+    'batch-15': [
+      {
+        lane: 12,
+        state: stateOf({
+          '012/-/spec/1': authorRun('w1', { started_at: '2026-11-17T09:00Z' }),
+          '012/-/outline/1': authorRun('p1', { started_at: '2026-11-17T10:00Z' }),
+        }),
+      },
+      { lane: 13, state: stateOf({}) },
+    ],
+  })
+
+  expect(await dispatchIn(world, { lane: 13, purpose: 'spec' })).toMatchObject({ action: 'resume', agent: 'w1' })
+})
+
+// One author wrote the specs of lanes 012 and 013, and a fresh author the spec of lane 014 after them.
+test("a second spec of a lane resumes the author of the lane's own spec, though a later lane started a newer spec author", async () => {
+  const world = prepsAt({
+    'batch-15': [
+      { lane: 12, state: stateOf({ '012/-/spec/1': authorRun('w1', { started_at: '2026-11-17T09:00Z' }) }) },
+      { lane: 13, state: stateOf({ '013/-/spec/1': authorRun('w1', { started_at: '2026-11-17T10:00Z' }) }) },
+      { lane: 14, state: stateOf({ '014/-/spec/1': authorRun('w2', { started_at: '2026-11-17T11:00Z' }) }) },
+    ],
+  })
+
+  expect(await dispatchIn(world, { lane: 13, purpose: 'spec' })).toMatchObject({ action: 'resume', agent: 'w1' })
+})
+
+// The spec author w1 of lane 012 was lost right after its start, and a fresh spec replaced it in the same minute.
+test('a spec resumes the later of two spec runs that started in one minute in another lane of its prep', async () => {
+  const world = prepsAt({
+    'batch-15': [
+      {
+        lane: 12,
+        state: stateOf({
+          '012/-/spec/1': authorRun('w1', { started_at: '2026-11-17T09:00Z' }),
+          '012/-/spec/2': authorRun('w2', { started_at: '2026-11-17T09:00Z' }),
+        }),
+      },
+      { lane: 13, state: stateOf({}) },
+    ],
+  })
+
+  expect(await dispatchIn(world, { lane: 13, purpose: 'spec' })).toMatchObject({ action: 'resume', agent: 'w2' })
+})
+
+test('an outline starts an author where only the spec author ran, in a prep of two rows whose second row names no lane yet', async () => {
+  const world = prepsAt({
+    'batch-15': [
+      { lane: 12, state: stateOf({ '012/-/spec/1': authorRun('w1') }) },
+      { lane: null, name: 'batch-15-web' },
+    ],
+  })
+
+  expect(await dispatchIn(world, { purpose: 'outline' })).toMatchObject({ action: 'start' })
 })
 
 const FENCE = '```'

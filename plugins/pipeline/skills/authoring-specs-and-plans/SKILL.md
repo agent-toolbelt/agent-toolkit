@@ -5,24 +5,46 @@ description: Use when a lane of the plugin `pipeline` reaches the stage `spec`, 
 
 # Authoring specs and plans
 
-One author writes the spec, the outline block and the entries of `plan.md` in the folder of the lane, and you drive it
-from part to part. Its brief, `kit/brief-author.md`, and the kit's `spec.md` and `plan.md` tell the author what to
-write and in which form, so this skill holds what you do around the author. The cadence and your rules are in
-`pipeline:running-lanes`.
+An author writes the spec, the outline block and the entries of `plan.md` in the folder of the lane, and you drive it
+from part to part. A lane on its own has one author for all of them. The lanes of one prep have one spec author between
+them and a plan author each (the section "The authors of a lane"). The author's brief, `kit/brief-author.md`, and the
+kit's `spec.md` and `plan.md` tell the author what to write and in which form, so this skill holds what you do around
+the author. The cadence and your rules are in `pipeline:running-lanes`.
 
 **REQUIRED SUB-SKILL:** Use `conventions:writing-tests`, because you judge each test that the spec and the entries name
 and you write the entry of a hotfix.
 
-## One author per lane
+## The authors of a lane
 
-At `spec`, call `mcp__pipeline__dispatch` with `lane` and `purpose: spec`. It starts the author: pass the prompt of the
-answer to the Agent tool with the agent type of the answer and no model. At `outline` and `plan` the same call with
-that purpose answers `action: resume` and the agent to resume, and you send the prompt as a message to that agent with
-the SendMessage tool. A `fold` at review point 1 continues the author the same way. The reason: twelve authors for one
-spec cost about three million tokens on 2026-11-13.
+At `spec`, `outline` and `plan`, call `mcp__pipeline__dispatch` with `lane` and that purpose. Where the answer says
+`action: start`, pass its prompt to the Agent tool with the agent type of the answer and no model. Where it says
+`action: resume`, send the prompt as a message to the agent of the answer with the SendMessage tool. A `fold` at review
+point 1 goes the same way.
 
-When the author cannot be resumed, make the same call with `fresh: true`. It starts a new author on the model of the
-old one, and you pass its prompt to the Agent tool as at `spec`.
+**A lane on its own.** A lane with no prep, and the one lane of a prep, has one author for all parts: `spec` starts it,
+and `outline`, `plan` and `fold` resume it.
+
+**The lanes of a prep that hands over several lanes.** One spec author writes the specs of the lanes that share their
+context, one lane after another: the `spec` dispatch of the first lane starts it, and the first `spec` dispatch of each
+further lane resumes it. The reason: one controller runs these lanes, and they share most of their context, the index,
+the rulings and the seams, so one author reads that context once, where an author per lane would read it once each. A
+measurement of 2026-11-13 shows the cost: twelve spec authors, each for one part of the specs of one batch, used 200,000
+to 348,000 tokens each, about three million tokens together. Dispatch the specs one lane after another and never two at
+a time, because the one author takes one run at a time, and start with the lane whose changes the other lanes read, so
+one hand writes both sides of each seam. Each lane then gets a plan author of its own: the first `outline` dispatch of
+the lane starts it, and `plan` and `fold` resume it. The reason: a plan reads the spec of its own lane and shares no
+read with the plan of another lane, so the plan authors run side by side.
+
+**A lane that shares little context with the other lanes of its prep** gets a spec author of its own, and the owner
+decides that with the cost of one more author in view. Dispatch its `spec` with `fresh: true`, behind the specs of the
+lanes that share their context, because the first `spec` dispatch of a lane resumes the newest spec author of the prep.
+A session that runs one lane of a prep while another session runs the others does the same for that lane, since the rule
+holds where one controller runs the lanes. It dispatches that `spec` only once each other lane of the prep is open and
+`mcp__pipeline__status` shows it past the stage `spec`. A fresh spec that starts earlier becomes the newest spec author
+of the prep, and the other session's next first `spec` dispatch of a lane would resume it.
+
+When an author cannot be resumed, make the same call with `fresh: true`. It starts a new author on the model of the old
+one, and you pass its prompt to the Agent tool.
 
 ## Questions and decisions
 
@@ -36,15 +58,18 @@ each ruling for the owner's eye and the close-out lines of `mcp__pipeline__lane_
 
 ## The spec
 
-The spec binds the plan and each task of the lane, and it stays short. The kit's `spec.md` gives the author the
-sections and the target of 40 KB, because earlier specs had a median of 148 KB and gained nothing from that size. When
-the report is in, check that the spec ends with `SPEC COMPLETE` and count it with `wc -c`. For a spec above the
-target, record a ruling with `mcp__pipeline__ruling_add`: the author shortens the spec to the target, or the spec stays
-above it with the reason and `eye: true`. The reason: you can rule on a target, the one author goes on, and a stop at
-the owner makes the lane wait. An unfinished spec and a ruling to shorten reach the author as a line under the first
-line of the prompt of the `outline` dispatch, because the outline job of its brief names the outline block alone.
-Check and count the spec again when that report is in. Only a spec that ends with `SPEC COMPLETE` moves on, because
-the plan builds on it: call `mcp__pipeline__lane_stage` with `to: outline`, which commits the folder of the lane.
+The spec binds the plan and each task of the lane, and it stays short. The kit's `spec.md` gives the author the sections
+and the target of 40 KB, because earlier specs had a median of 148 KB and gained nothing from that size. When the report
+is in, check that the spec ends with `SPEC COMPLETE` and count it with `wc -c`. For a spec above the target, record a
+ruling with `mcp__pipeline__ruling_add`: the author shortens the spec to the target, or the spec stays above it with the
+reason and `eye: true`. The reason: you can rule on a target, the author goes on, and a stop at the owner makes the lane
+wait. An unfinished spec and a ruling to shorten go back to the author of the spec. In a lane on its own they reach it
+as a line under the first line of the prompt of the `outline` dispatch, because the outline job of its brief names the
+outline block alone. In a lane of a prep with several lanes the `outline` dispatch starts the plan author, so there you
+dispatch `spec` once more, which resumes the author of that lane's spec, with that line under the first line of its
+prompt. Check and count the spec again when that report is in. Only a spec that ends with `SPEC COMPLETE` moves on,
+because the plan builds on it: call `mcp__pipeline__lane_stage` with `to: outline`, which commits the folder of the
+lane.
 
 ## The outline
 

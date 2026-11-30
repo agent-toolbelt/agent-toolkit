@@ -13,7 +13,7 @@ import {
 import { ESCALATION, modelFor, type Need } from './models'
 import { type Option, optionOfStaffing } from './plan'
 import type { Call, Input, Ports } from './ports'
-import { changePrep, checkPrepName, prepOf } from './preps'
+import { changePrep, checkPrepName, loadPrep, prepOf } from './preps'
 import { bind, type Project } from './project'
 import { OTHER, ROLE_OF, ROLES } from './purposes'
 import { numberText, readText, writeText } from './records'
@@ -21,10 +21,12 @@ import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
 import { laneOrPrep, textOf } from './schema'
 import { RECOMMENDED } from './staffing'
-import type { Dispatch, Profile, Role, State } from './types'
+import type { Dispatch, PrepFile, Profile, Role, State } from './types'
 import { print } from './yaml'
 
-// One author writes the spec, the outline, the plan and the folds of a lane, so each of these runs continues it.
+// An author keeps what it read from part to part, so these runs continue the author of the lane. A plan reads the spec
+// of its own lane and shares no read with the plan of another lane, so in a prep of several lanes these runs continue
+// the lane's plan author and never the spec author that the lanes share.
 const AUTHOR_RESUMES = ['fold', 'outline', 'plan']
 const TEMPLATES: Readonly<Record<string, string>> = {
   'final-review': 'brief-reviewer.md',
@@ -136,7 +138,22 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   const option = state.staffing === undefined ? { name: RECOMMENDED } : optionOfStaffing(state.staffing)
   const need: Need = { role, purpose, task, taskClass: row?.class }
   const dispatches = state.dispatches ?? {}
-  const run = prepare(project.profile, option, dispatches, numberText(lane.number), need, row, request.isFresh)
+  // A spec depends on the runs of the prep's lanes, whose spec author it resumes where its own lane has none. An
+  // outline, a plan and a fold depend only on the count of the prep's rows, and the other runs on nothing of the prep.
+  const isAuthorPart = purpose === 'spec' || AUTHOR_RESUMES.includes(purpose)
+  const prep = isAuthorPart ? await sharedPrepOf(ports, project, lane) : undefined
+  const prepLanes = prep !== undefined && purpose === 'spec' ? await dispatchesOfLanes(ports, project, prep) : []
+  const run = prepare(
+    project.profile,
+    option,
+    dispatches,
+    numberText(lane.number),
+    need,
+    row,
+    request.isFresh,
+    prep !== undefined,
+    prepLanes,
+  )
 
   let path = request.brief
   if (path === undefined) {
@@ -163,6 +180,32 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   return answerOf(run, role, path)
 }
 
+/**
+ * The prep of `lane` where its `prep.yaml` lists more than one row in `lanes`, open or not, since the first lane's
+ * outline runs before the other lanes open. Such lanes share the context of the prep (the index, the rulings, the
+ * seams), so one author writes their specs and reads that context once.
+ */
+async function sharedPrepOf(ports: Ports, project: Project, lane: LaneRef): Promise<PrepFile | undefined> {
+  const name = lane.file.prep
+  const prep = name ? await loadPrep(ports, project, name) : undefined
+  return prep !== undefined && prep.lanes.length > 1 ? prep : undefined
+}
+
+/** The dispatches of the prep's lanes that have a number, in the order of its rows. */
+async function dispatchesOfLanes(
+  ports: Ports,
+  project: Project,
+  prep: PrepFile,
+): Promise<Array<Readonly<Record<string, Dispatch>>>> {
+  const lanes: Array<Readonly<Record<string, Dispatch>>> = []
+  for (const { lane: number } of prep.lanes) {
+    if (number === null) continue
+    const state = await readState(ports, await laneOf(ports, project, number))
+    lanes.push(state.dispatches ?? {})
+  }
+  return lanes
+}
+
 async function prepDispatch(ports: Ports, project: Project, name: string, request: Request): Promise<string> {
   checkPrepName(name)
   if (request.task !== undefined) {
@@ -187,6 +230,10 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
   return answerOf(run, request.role, path)
 }
 
+/**
+ * `isShared` tells that the lane's prep lists more than one row in `lanes`, and `prepLanes` holds the dispatches of the
+ * prep's lanes for a spec of such a lane.
+ */
 function prepare(
   profile: Profile,
   option: Option,
@@ -195,6 +242,8 @@ function prepare(
   need: Need,
   row: Task | undefined,
   isFresh: boolean,
+  isShared = false,
+  prepLanes: ReadonlyArray<Readonly<Record<string, Dispatch>>> = [],
 ): Prepared {
   const { purpose, task } = need
   if (purpose === 'fix' && row !== undefined) return fixRound(profile, option, dispatches, scope, need, row, isFresh)
@@ -203,8 +252,18 @@ function prepare(
   const n = round ?? Object.keys(dispatches).filter(ref => ref.startsWith(headOf(scope, task, purpose))).length + 1
   const ref = refOf(scope, task, purpose, n)
   const model = modelFor(profile, option, { ...need, round })
+  if (purpose === 'spec' && isShared) {
+    const isSpec = (key: string, dispatch: Dispatch): boolean =>
+      dispatch.role === 'author' && parseRef(key).purpose === 'spec'
+    // The lane's own spec author comes first, so that a second spec of a lane, for an unfinished or long spec, reaches
+    // the author who wrote that spec, also behind a fresh spec author of a later lane.
+    const author = newestStarted(dispatches, isSpec) ?? newestOverLanes(prepLanes, isSpec)
+    return continuing(ref, author, isFresh, model)
+  }
   if (!AUTHOR_RESUMES.includes(purpose)) return { ref, model, round }
-  return continuing(ref, newestStarted(dispatches, (_, dispatch) => dispatch.role === 'author'), isFresh, model)
+  const isAuthor = (key: string, dispatch: Dispatch): boolean =>
+    isShared ? AUTHOR_RESUMES.includes(parseRef(key).purpose) : dispatch.role === 'author'
+  return continuing(ref, newestStarted(dispatches, isAuthor), isFresh, model)
 }
 
 function fixRound(
@@ -241,15 +300,36 @@ function continuing(ref: string, last: Dispatch | undefined, isFresh: boolean, m
   return isFresh ? { ref, model: last.model } : { ref, model: last.model, agent: last.agent }
 }
 
+function isStarted(dispatch: Dispatch): boolean {
+  return dispatch.state !== 'prepared' && dispatch.agent !== undefined
+}
+
 // Each dispatch goes to the end of the map, so the last match is the newest.
 function newestStarted(
   dispatches: Readonly<Record<string, Dispatch>>,
   isMatch: (ref: string, dispatch: Dispatch) => boolean,
 ): Dispatch | undefined {
-  const isStarted = (dispatch: Dispatch): boolean => dispatch.state !== 'prepared' && dispatch.agent !== undefined
   return Object.entries(dispatches)
     .reverse()
     .find(([ref, dispatch]) => isStarted(dispatch) && isMatch(ref, dispatch))?.[1]
+}
+
+/**
+ * The newest started match over the dispatches of several lanes, given in the order of the prep's rows. The time of
+ * the start ranks the runs, a run with no time ranks below each run with one, and a tie goes to the later lane and then
+ * to the later run of its map.
+ */
+function newestOverLanes(
+  lanes: ReadonlyArray<Readonly<Record<string, Dispatch>>>,
+  isMatch: (ref: string, dispatch: Dispatch) => boolean,
+): Dispatch | undefined {
+  let newest: Dispatch | undefined
+  for (const [ref, dispatch] of lanes.flatMap(dispatches => Object.entries(dispatches))) {
+    if (!isStarted(dispatch) || !isMatch(ref, dispatch)) continue
+    // The stamps sort as text in the order of time, and the empty text sorts below each of them.
+    if (newest === undefined || (dispatch.started_at ?? '') >= (newest.started_at ?? '')) newest = dispatch
+  }
+  return newest
 }
 
 // A dispatch that replaces one of its reference moves to the end as well, since the order of the map tells the newest.

@@ -3,6 +3,7 @@ import { type LaneRef, laneOf, readState, writeState } from './lanes'
 import type { Call, Ports } from './ports'
 import { changePrep, prepOf } from './preps'
 import { findProject, type Project } from './project'
+import { stamp } from './records'
 import { Refusal } from './refusal'
 import type { Dispatch } from './types'
 
@@ -110,8 +111,8 @@ async function recordOf(
 }
 
 /**
- * Marks the dispatch of `ref` as started with the agent and the model that the engine answered, and points the store
- * key of the agent at it, so that a resumed agent's key names its newest dispatch.
+ * Marks the dispatch of `ref` as started at the current minute with the agent and the model that the engine answered,
+ * and points the store key of the agent at it, so that a resumed agent's key names its newest dispatch.
  */
 export async function recordSpawn(
   ports: Ports,
@@ -122,9 +123,10 @@ export async function recordSpawn(
 ): Promise<void> {
   const project = await findProject(ports, call.cwd)
   const holder = await holderOf(ports, project, ref)
+  const at = stamp(await ports.clock.now())
   const started = (record: Dispatch | undefined): Dispatch => {
     if (record === undefined) throw new Error(`No dispatch has the reference ${ref}.`)
-    return { ...record, state: 'started', model, ...(agentId === undefined ? {} : { agent: agentId }) }
+    return { ...record, state: 'started', model, started_at: at, ...(agentId === undefined ? {} : { agent: agentId }) }
   }
 
   let agent: string | undefined

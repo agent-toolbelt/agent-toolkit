@@ -75,7 +75,7 @@ holds the design as ruled. Call `mcp__pipeline__prep_set` with `state: handed-ov
 follows, and one row of `lanes` per lane that will build the design, with its `name` and `notes/design.md` as its
 `handover`. The row is the one path from the prep to the lane: `mcp__pipeline__lane_open` with `prep` refuses a lane
 that the prep does not list, and the author's brief takes its hand-over from that row alone. The call opens no lane and
-writes no spec. `pipeline:running-lanes` later opens each lane under the name of its row, and its author writes the spec
+writes no spec. `pipeline:running-lanes` later opens each lane under the name of its row, and an author writes its spec
 under `pipeline:authoring-specs-and-plans` from the ruled design.
 
 **When the owner parks it.** Call `mcp__pipeline__prep_set` with `state: parked` and `next` set to the step where the

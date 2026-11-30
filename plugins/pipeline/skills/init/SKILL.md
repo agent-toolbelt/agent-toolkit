@@ -35,7 +35,7 @@ owner ruled on 2026-10-23, so ask once whether the owner means it, and call noth
 
 **The Fable limit of a lane.** Ask for `fable_limit`, the tokens that one lane can spend on Fable-type models. Beside
 the question, show what a typical lane uses in the same unit by `staffing.estimates` of the profile. Under the staffing
-of the template, a lane of the kind `plan` makes five runs on a Fable-type model beside its tasks: the author's four
+of the template, a lane of the kind `plan` makes five runs on a Fable-type model beside its tasks: four author runs
 (`spec`, `outline`, `plan` and `fold`) at `author` each and the whole-branch review at `reviewer`, so 4 times `author`
 plus `reviewer`. Each task of a class that staffs its implementer on a Fable-type model adds `implementer` times one
 plus `fix_rate`, and each task of a class that staffs its reviewer on one adds `reviewer` times one plus `fix_rate`. The

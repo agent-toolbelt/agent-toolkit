@@ -1,6 +1,6 @@
 # Brief {{ref}}
 
-You are the author of lane {{lane}}. This run has the purpose `{{purpose}}`, and the reference `{{ref}}` names it.
+You are an author of lane {{lane}}. This run has the purpose `{{purpose}}`, and the reference `{{ref}}` names it.
 
 ## Read
 
@@ -17,9 +17,10 @@ You are the author of lane {{lane}}. This run has the purpose `{{purpose}}`, and
 
 ## Your job
 
-**`spec`.** Write {{spec}} in the sections of the kit's `spec.md`, at a size of 40 KB or less. Put each decision that
-you took yourself into "Decisions of the author" and each question, with the assumption that you work on, into
-"Questions for the owner". End the file with the line `SPEC COMPLETE`.
+**`spec`.** Write {{spec}} in the sections of the kit's `spec.md`, at a size of 40 KB or less. The hand-over and the
+rulings of this brief bind this spec, also where you wrote the spec of another lane of the same prep before it. Put each
+decision that you took yourself into "Decisions of the author" and each question, with the assumption that you work on,
+into "Questions for the owner". End the file with the line `SPEC COMPLETE`.
 
 **`outline`.** Write the outline block at the head of `{{folder}}/plan.md` in the form of the kit's `plan.md`: one row
 per task with its id, title and class, the option `recommended`, and each other option with its deviations by class or

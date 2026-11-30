@@ -398,7 +398,7 @@ lane_records() {
   for file in brief.md report.md review.md; do
     [[ -f $tasks/$file ]] || { echo "  task: tasks/01 holds no $file"; ok=1; }
   done
-  cut_from "$lane/scratch/briefs/$id---spec-1.md" "You are the author of lane $id." || ok=1
+  cut_from "$lane/scratch/briefs/$id---spec-1.md" "You are an author of lane $id." || ok=1
   cut_from "$tasks/brief.md" "You are the implementer of lane $id." || ok=1
   cut_from "$lane/scratch/briefs/$id-01-fix-1.md" "this run is fix round 1 of task 1" || ok=1
   cut_from "$lane/scratch/briefs/$id-01-rereview-1.md" "You are a reviewer of lane $id." || ok=1
