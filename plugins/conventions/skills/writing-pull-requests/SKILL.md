@@ -19,11 +19,13 @@ squash-merges when squash is the only method that
 `gh repo view --json mergeCommitAllowed,rebaseMergeAllowed,squashMergeAllowed` allows, or when its merged PRs landed as
 single commits.
 
-**Description.** Scale it to the change. Do not pad a small PR. Write natural paragraphs without hard wraps (see the
+**Description.** Scale it to the change. Do not pad a small PR. Describe the change as it stands, and leave out the
+attempts and the changes of direction on the way to it. Write natural paragraphs without hard wraps (see the
 `conventions:writing-markdown` skill). Give each section a `##` heading, and leave the heading out when the description
 is a Summary alone. Default structure:
 
-- **Summary.** What the PR does. Lead with this. It is mandatory. Maximum 5 sentences.
+- **Summary.** What the PR does. Lead with this. It is mandatory. Maximum 5 sentences. When the change breaks
+  compatibility, one of them says what breaks.
 - **Intention.** Why the change is needed: the problem it solves, the motivation, or the goal it serves. Answers "why is
   this needed?" rather than restating what changed. Mandatory, except for a bug fix whose reason is self-evident.
   Maximum 5 sentences.

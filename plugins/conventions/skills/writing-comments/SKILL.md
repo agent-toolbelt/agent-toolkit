@@ -74,6 +74,14 @@ If a comment only makes sense to someone who saw the previous version, cut it.
 
 When a comment is part WHY and part WHAT, keep only the WHY.
 
+## Say what a TODO waits for
+
+A TODO names the condition that is missing and the criterion for its removal, so that a later reader can tell when it is
+done.
+
+- BAD: `// TODO: handle retries properly`
+- OK: `// TODO: remove this fixed 2 s delay when the transport exposes Retry-After (#123).`
+
 ## Keep functional directives
 
 Lines that are not prose are not comments in this sense - never remove them: shebangs, `# shellcheck ...`,

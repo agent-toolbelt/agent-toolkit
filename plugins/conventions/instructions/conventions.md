@@ -38,7 +38,7 @@ footer mechanically; this rule covers the prose. Only mention AI when the user e
 
 `conventions:writing-prose` holds this rule with its examples. The rule in one line: a text for others carries no label
 from a planning session, no pointer to a plan, a chat or a discussion that the reader cannot open, and no reference to a
-private or unpublished resource.
+private or unpublished resource, and it introduces each thing that it refers to.
 
 ## Planning artifacts: never commit by default
 

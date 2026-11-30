@@ -1,6 +1,6 @@
 ---
 name: writing-prose
-description: Use when you are about to write or edit text that another person will read, such as a code comment, a commit message, a pull request or issue text, a README, documentation or a changelog. The writing skills for one kind of text build on this skill.
+description: Use when you are about to write or edit text that another person will read, such as a changelog, a code comment, a commit message, documentation, an error message, an issue or pull request text or a README. The writing skills for one kind of text build on this skill.
 ---
 
 # Writing prose
@@ -8,6 +8,11 @@ description: Use when you are about to write or edit text that another person wi
 These rules hold for each text that another person will read. The skill for one kind of text
 (`conventions:writing-comments`, `conventions:writing-commit-messages`, `conventions:writing-issues`,
 `conventions:writing-markdown`, `conventions:writing-pull-requests`) adds its own rules on top.
+
+**The reader.** Write each text for a technically capable reader who has the repository and none of the conversation or
+of the history of the work. This holds for a comment, a commit message, a docstring, a document, an error message, a
+name, a plan, a pull request text, a report and a technical summary. The test for each sentence: when the reader had to
+be there to understand it, rewrite it.
 
 ## Wording
 
@@ -67,6 +72,37 @@ If that context genuinely matters to the reader, promote it rather than referenc
 description or comment, link an issue that captures it, or push or share the artifact so the pointer actually
 resolves. Never leave the reader chasing something they have no way to find.
 
+## Use names and references that the reader can resolve
+
+**Explain the concept before its identifier.** Say what a thing means before you use its identifier. An internal
+codename, an experiment label, a profile number or a shorthand of the implementation stays out of the vocabulary of the
+text. Write the literal identifier after the description, and only where the reader must use it. An identifier that the
+codebase has established, which "No ephemeral planning identifiers" above lets stand, gets its meaning stated at the
+first reference too.
+
+- BAD: `Profile 7 is the default for batch hosts.`
+- OK: `Batch hosts default to the profile with a retry budget of zero (profile 7 in profiles.yaml).`
+
+**Give the role and the durable identifier at the first reference.** The first reference to a thing says what the thing
+is for. Where the reader has to find it, the reference also gives the identifier that lasts: an artifact name, a hash, a
+manifest, a path, a revision or a schema. The identifier is one that the reader can open, as "No references to private
+or unpublished resources" above rules.
+
+**Introduce a thing before you point at it.** "The experiment", "this approach" and "the 10,000-request run" each point
+at one exact thing, so the same text introduces that thing first and leaves no doubt which one it is. A count, a date or
+a version is an attribute that more than one thing can share, so it does not tell the reader which thing is meant.
+
+- BAD: `The benchmark shows that the retry budget holds.`
+- OK: `The retry benchmark (bench/retry_budget.rs) answers 10,000 requests with 429, and the retry budget holds.`
+
+**Name a thing by what it is.** Used as the name of a thing, `current`, `latest`, `new`, `next`, `old`, `Phase 2`,
+`pilot` and words like them say where the thing stood in the work on the day of writing, and that position changes while
+the text stays. Name the thing by what it is or does. When a document itself defines a label, as a plan does for its
+task numbers, use that label inside that document.
+
+- BAD: `The new scheduler drops a job after three failed runs.`
+- OK: `The queue scheduler drops a job after three failed runs.`
+
 ## Describe the present, not the history
 
 Do not describe what something *is not*, or what it *used to be*, unless that contrast is essential context the reader
@@ -76,6 +112,10 @@ removal, replacement, or "what we used to do" belong in the commit message and t
 History has documents of its own. A changelog, release notes, a migration guide and an ADR exist to say what changed and
 why, so history is their content. In a README, in reference documentation and in a guide it misleads a reader who never
 saw the earlier state. A code comment never holds it (see `conventions:writing-comments`).
+
+When a claim in a README, a reference document or a guide goes stale, replace the claim, because a correction beside it
+keeps the old state in the text. An account of the order of events, a rejected attempt and a retrospective belong in a
+document whose purpose is history.
 
 Stating a present-tense trade-off with "rather than" or "instead of" is fine, because it explains the current design.
 

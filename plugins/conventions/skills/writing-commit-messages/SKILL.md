@@ -18,7 +18,9 @@ prefix (`feat:`, `fix:`, etc.) only when the repo already uses them.
 
 **Body.** Optional. Skip it for trivial or self-evident changes. When the change needs context, add a blank line after
 the subject, then explain *why* the change is needed and anything non-obvious about *how*, wrapped at ~72 chars. Do not
-narrate the diff line by line, because the diff already shows what changed.
+narrate the diff line by line, because the diff already shows what changed. A change that breaks compatibility gets a
+body that says what breaks. Leave out the attempts and the changes of direction on the way to the commit, because the
+message states the behavior that results and the reason for it.
 
 **Planning and attribution.** Check the message against the section "Keep internal planning out of published writing" of
 `conventions:writing-prose` and the instruction file `conventions.md` section "Attribution: never mention AI".

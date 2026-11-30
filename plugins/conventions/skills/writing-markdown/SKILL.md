@@ -22,7 +22,8 @@ paragraphs there. Commit messages keep their own ~72-column wrap (see the `conve
 
 **Documentation.** Documentation legitimately describes what a feature does, so keep normal descriptive prose. Still
 drop redundant restatement, and drop out-of-the-blue negative or historical asides as `conventions:writing-prose` rules
-them.
+them. State the status of a feature explicitly, in the status words of the project where it defines some. Give evidence
+as conditions, measurement, result and conclusion, and leave out the story of how the work went.
 
 **Planning and attribution.** Check the text against the section "Keep internal planning out of published writing" of
 `conventions:writing-prose` and the instruction file `conventions.md` section "Attribution: never mention AI".
