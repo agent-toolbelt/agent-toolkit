@@ -102,6 +102,14 @@ is a fenced block when the owner asks for an example.
 the session has. Decide which option is the most correct, not which is the cheapest or the quickest to land. When
 none of the listed readings is the most correct, add it as the last option and recommend it.
 
+**One agent drafts ahead.** The first item is the controller's own read. While the owner reads it, one background agent
+starts on the items behind it and writes one draft per item, in the walk's order: the notes on the code it read, with
+file and line, then the item in the shape above. The controller sends a draft once it recorded the answer to the item
+before it, so the owner waits for no read and the reads stay out of the controller's context. The notes let the
+controller answer a follow-up question. Exactly one agent drafts. A second one, side by side or by theme, pays again
+for the context, the records and the code, and the owner pays for each of those reads. The agent runs on the
+controller's own model, since the owner reads its recommendation as the controller's.
+
 **Most correct, defined.** The most correct option is the one under which the product behaves as its reference says
 (the spec, the documented contract, the system the product mirrors) in every scenario the read found, the contrived
 ones included, and that keeps the reference's own semantics where two options are correct. Effort, size, risk, the
@@ -245,6 +253,7 @@ follow-up task rather than a rework, and the spec is amended where that is worth
 | An option that amends the reference recommended as the most correct | Judge correctness against the reference as it stands. List the amendment for the owner, recommend the option that meets the reference. |
 | A routing question ruled by the controller because the change is small | It stays with the owner. Walk it. |
 | A Scenario that describes behavior nobody read from the code | Read the path, or leave the Scenario lines out. |
+| Several agents started to draft the walk's items, side by side or by theme | One background agent drafts every item ahead, in the walk's order. Each further agent pays again for the context, the records and the code. |
 | A table of defaults with letters to reply | One item per message, in the shape above. |
 | A visible correction stated as a loss in a Con | Mark it `(which is the correct display)`. A Con names a cost the owner would pay. |
 | A walk that opens on its first title | Open with the one line that gives the total and its split. |
