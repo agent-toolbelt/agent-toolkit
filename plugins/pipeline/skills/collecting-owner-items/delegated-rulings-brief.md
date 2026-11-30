@@ -1,30 +1,30 @@
 # Template: the delegated rulings brief
 
-One brief serves every group: each dispatch passes it as `brief`, and the controller names the agent's group on a line
-under the first line of the prompt. Write the text below into the folder of the prep as `delegated-rulings-brief.md`
-with every `<placeholder>` filled.
+One brief serves the one agent that prepares every delegated ruling of the batch: one dispatch passes it as `brief`.
+Write the text below into the folder of the prep as `delegated-rulings-brief.md` with every `<placeholder>` filled.
 
 ## Before you fill it
 
-1. Every group runs on a Fable-type model, never on a smaller one, since a delegated ruling stands in for the owner's
+1. One agent takes every question of the read, whatever their count. Each further agent would pay again for this
+   brief, the index, the part files and the code around its questions.
+2. The agent runs on a Fable-type model, never on a smaller one, since a delegated ruling stands in for the owner's
    own decision. The profile staffs the purpose `delegated-rulings` that way, and the answer of
-   `mcp__pipeline__dispatch` names the model of each group.
-2. Read the head of the code checkout again right before the dispatch. Where it moved since the parts measured, the
+   `mcp__pipeline__dispatch` names the model.
+3. Read the head of the code checkout again right before the dispatch. Where it moved since the parts measured, the
    brief names both heads and the command that lists the files between them.
-3. Build the groups from the index's themes, ten to twenty questions to a group. Keep questions that hang together with
-   one agent: the pairs the index's section 4 names, questions on one site, a question whose answer decides another.
-4. Leave out the questions with the routing mark, which the owner walks, and the questions of a theme the owner cut into
-   a session of its own. Name the second kind in the brief, so no agent goes looking for them.
-5. Call `mcp__pipeline__dispatch` once per group, start every group in one message, and record each file's counts in
-   `notes/status.md` of the prep when it lands.
+4. Put the questions in one order, theme by theme, after the index's themes. Keep questions that hang together next to
+   each other: the pairs the index's section 4 names, questions on one site, a question whose answer decides another.
+5. Leave out the questions with the routing mark, which the owner walks, and the questions of a theme the owner cut into
+   a session of its own. Name the second kind in the brief, so the agent does not go looking for them.
+6. Call `mcp__pipeline__dispatch` once, and record the file's counts in `notes/status.md` of the prep when it lands.
 
 ## The brief
 
 ```
-# Brief: the delegated rulings of <the batch>, <N> read-only reads
+# Brief: the delegated rulings of <the batch>, one read-only read
 
-You read the code and prepare rulings, and change nothing outside your one output file. The line under the first line
-of your prompt names your group.
+You read the code and prepare rulings, and change nothing outside your one output file. You take every question of the
+list below.
 
 ## The ground
 
@@ -47,7 +47,7 @@ log row, an attention condition, a metrics label, a doc line, a code-only shape)
 which reads the code first and adds the right fix where the recorded readings miss it. A question that changes what the
 product selects, prices or refuses, what a client acts on in an API answer, or what the product sends upstream stays
 with the owner. The collectors marked <count> questions that way ("routing"), and the owner walks those. You prepare the
-rulings of one group of the others, and the controller records them.
+rulings of the others, and the controller records them.
 
 ## Read first
 
@@ -55,7 +55,7 @@ rulings of one group of the others, and the controller records them.
    Those rulings bind you.
 2. `<prep>/notes/requirements.md`, the index: section 5 holds every question in one row, section 3 the candidate tasks,
    section 4 the items two parts both reach, section 6 the items a ruling already settles.
-3. For each question of your group, its own text and its item in the part file its id names
+3. For each question of the list, its own text and its item in the part file its id names
    (`notes/requirements-<letter>.md` for Q<letter> and M<letter>). A question's section gives the readings, and the
    item's section gives the source record and the "Today:" lines. Read the source record where the item names one.
 4. `<rulings.yaml of the prep before>` and `<prep>/rulings.yaml`: search them for the site or the symbol of each
@@ -106,20 +106,24 @@ An entry on an invented subject, for the shape and the length:
       "missed".
     - Escalate: no.
 
-## The groups
+## The questions, in the order to rule them
 
-- Group <n>, <the theme> (<the lane or lanes>): <the question ids, in the order to rule them>.
+- <The theme> (<the lane or lanes>): <the question ids, in the order to rule them>.
 
-<The questions that are in no group, and why.> <What to read for one kind of question, for example: for a question on a
-visible surface, the component, its style rules, the mock or fixture that draws it and the page's sentence in the docs.>
+<The questions that are not in the list, and why.> <What to read for one kind of question, for example: for a question
+on a visible surface, the component, its style rules, the mock or fixture that draws it and the page's sentence in the
+docs.>
 
 ## The output
 
-One file, `<prep>/notes/delegated-rulings-group-<group>.md`: a title line, a line that names the head you read, one
-entry per question in your group's order, then a section "For the owner's eye" that lists the yes entries in one line
-each, then a section "Escalated" that lists the YES entries or reads "none". Create the file within your first three
-turns and append each entry with its own call the moment it is complete. End it with a last line that reads exactly
-REPORT COMPLETE.
+One file, `<prep>/notes/delegated-rulings.md`: a title line, a line that names the head you read, one entry per question
+in the list's order, then a section "For the owner's eye" that lists the yes entries in one line each, then a section
+"Escalated" that lists the YES entries or reads "none". Create the file within your first three turns and append each
+entry with its own call the moment it is complete. End it with a last line that reads exactly REPORT COMPLETE.
+
+The list is long, and a long run summarizes your context. The file is your record of what is done: where you are not
+sure which question comes next, read the file's `###` lines and go on with the first question of the list that has
+none.
 
 Hard-wrap every line at 120 columns (paths exempt). Write no em-dash or en-dash and no semicolon between sentences, and
 say nothing about who or what wrote the text.

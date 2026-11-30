@@ -10,7 +10,7 @@ item has the same shape, and the owner's answer is recorded before the next item
 in one sitting and relies on the shape to compare them. An item names the record it came from in its source line (a
 register item, a review finding, a spec default, an earlier ruling). A held finding is a register item, which
 `mcp__pipeline__register_add` files and `mcp__pipeline__register_set` changes. The `pipeline:collecting-owner-items`
-skill holds how those records are collected and marked before a walk, and the brief for the reads that prepare the
+skill holds how those records are collected and marked before a walk, and the brief for the read that prepares the
 controller's rulings.
 
 ## Sort before the walk: three destinations
@@ -176,13 +176,14 @@ the owner asks for it one per message.
 The controller rules a delegated question from a prepared read of the code, under the rule of "The recommendation": the
 most correct reading wins, and the right fix is added where the recorded readings miss it.
 
-**The reads.** Read-only agents read the code paths and prepare one entry per question, in groups by theme. The
-`pipeline:collecting-owner-items` skill holds their brief and the entry's shape. A code-only question can ride in the
-group of its theme. Each agent starts through `mcp__pipeline__dispatch` with `lane` or `prep`,
-`purpose: delegated-rulings` and the filled brief's absolute path as `brief`, and the prompt of the answer goes to the
-Agent tool with the agent type of the answer and no model. The profile staffs `delegated-rulings` on a Fable-type model,
-never on a smaller one, whatever floor it sets for the other runs. A delegated ruling stands in for the owner's own
-decision, so the strongest model prepares it.
+**The read.** One read-only agent reads the code paths and prepares one entry per question, for every delegated
+question of the walk, whatever their count. Each further agent would pay again for the brief, the records and the code
+around its questions. The `pipeline:collecting-owner-items` skill holds the brief and the entry's shape. A code-only
+question rides in the same read, beside the questions of its theme. The agent starts through `mcp__pipeline__dispatch`
+with `lane` or `prep`, `purpose: delegated-rulings` and the filled brief's absolute path as `brief`, and the prompt of
+the answer goes to the Agent tool with the agent type of the answer and no model. The profile staffs
+`delegated-rulings` on a Fable-type model, never on a smaller one, whatever floor it sets for the other runs. A
+delegated ruling stands in for the owner's own decision, so the strongest model prepares it.
 
 **For the owner's eye.** A ruling that changes something an operator sees or an API route answers carries the flag "for
 the owner's eye" and one sentence that names the change. After the walk's last item, the flagged rulings go to the owner
@@ -235,7 +236,8 @@ follow-up task rather than a rework, and the spec is amended where that is worth
 | A confirmation of landed behavior walked one per message unasked | Put it in its theme's glance group, with "keep as built" as the default. |
 | A confirmation sent to the running work stream | Record it and send nothing. |
 | A delegated question walked | Rule it from the prepared read and record it. Flag it where an operator would see the change. |
-| A delegated read run on the profile's floor model | Dispatch it with `delegated-rulings`, which the profile staffs on a Fable-type model. |
+| The delegated read run on the profile's floor model | Dispatch it with `delegated-rulings`, which the profile staffs on a Fable-type model. |
+| The delegated questions split over several read agents | One agent prepares every delegated ruling of the walk. |
 | A flagged ruling recorded and never shown | Show the flagged rulings as one list after the walk's last item. |
 | A recommendation picked for its size, its cost or the callers it spares | The Recommendation line names the most correct option. The smallest change gets its own line. |
 | A recommendation picked from the readings alone | Read the code first and add the missing most correct option. |

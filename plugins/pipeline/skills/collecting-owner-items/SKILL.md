@@ -25,16 +25,16 @@ and dispatches the others. A lane is one stream of work that lands part of the b
    many in glance groups, and how many the controller rules. Record the owner's answer as typed and each cut it makes
    with `mcp__pipeline__ruling_add`: `prep`, `by: owner`, the answer or the cut as `text` and the owner's `words`. Then
    give `mcp__pipeline__prep_set` the prep's `name` and the register ids that stay in as `scope`.
-5. **Rule.** The controller rules the code-only and the delegated questions from prepared reads (the section "The
-   delegated reads").
+5. **Rule.** The controller rules the code-only and the delegated questions from one prepared read (the section "The
+   delegated read").
 6. **Walk.** **REQUIRED SUB-SKILL:** Use `pipeline:presenting-owner-items` for the questions that stay with the owner.
-   The walk needs those questions alone, so it can open while the reads of stage 5 run.
+   The walk needs those questions alone, so it can open while the read of stage 5 runs.
 7. **Hand over.** One spec author per lane writes from the ruled set (the section "The hand-over").
 
 The prep starts at the state `collect`. Each stage from the index to the walk starts with a call of
 `mcp__pipeline__prep_set` with the prep's `name`, the stage's state (`index`, `scope`, `rule` or `walk`) and the next
 step as `next`, so `mcp__pipeline__status` with `prep` names where the batch stands. While the walk runs beside the
-reads of stage 5, the state is `walk`. The hand-over ends with its call, which sets `handed-over` with the rows of
+read of stage 5, the state is `walk`. The hand-over ends with its call, which sets `handed-over` with the rows of
 `lanes` (the section "The hand-over").
 
 ## The briefs
@@ -51,7 +51,7 @@ its reference.
 | `collector-common.md` | Every collector, first | `collect`, read from the part brief | The profile's model for `collect` |
 | `collector-part.md` | One collector per part, second | `collect`, as `brief` | The profile's model for `collect` |
 | `index-brief.md` | The index agent | `index` | The profile's model for `index` |
-| `delegated-rulings-brief.md` | One agent per group of questions | `delegated-rulings` | A Fable-type model, which the profile staffs for `delegated-rulings` |
+| `delegated-rulings-brief.md` | The one agent of the delegated read | `delegated-rulings` | A Fable-type model, which the profile staffs for `delegated-rulings` |
 
 Every other mechanical read of a run (an inventory, a count, a list of places) is a dispatch of the purpose `read` on
 the profile's model for it. No template serves it, so the controller writes its brief into the folder of the prep: what
@@ -104,19 +104,24 @@ hotfix, a new item joins). The index gives:
 6. The items that a standing ruling already settles.
 7. What stays out, by pointer to the parts' own tables.
 
-## The delegated reads
+## The delegated read
 
-Every question without the routing mark goes to a read: the delegated ones, and the code-only ones of the same themes.
-Group them by theme, ten to twenty to a group, and keep questions that hang together (one site, one mechanism, one
-answer that decides another) with one agent. A theme that the owner cut into a session of its own is in no group.
+Every question without the routing mark goes to the read: the delegated ones, and the code-only ones of the same themes.
+The read is one dispatch: one read-only agent takes every one of these questions, whatever their count and however
+many themes they span. Each further agent would pay again for the brief, the index, the part files and the code around
+its questions. A theme that the owner cut into a session of its own is not in the read.
 
-Each agent is read-only, runs on the Fable-type model that the profile staffs for `delegated-rulings` and writes one
-file with one entry per question: today, the recorded readings, the most correct ruling, what lands, for the owner's
-eye, escalate. For a question that hangs on one of the owner's, the entry gives a ruling for each answer the owner can
-give. These agents never run on a smaller model, whatever floor the profile sets, since a delegated ruling stands in for
-the owner's own decision.
+The brief lists the questions in one order, theme by theme, with the questions that hang together (one site, one
+mechanism, one answer that decides another) next to each other, so that code read once serves the questions beside it.
 
-When a file lands, the controller reads every entry and records each ruling with `mcp__pipeline__ruling_add`: `prep`,
+The agent runs on the Fable-type model that the profile staffs for `delegated-rulings` and writes one file with one
+entry per question: today, the recorded readings, the most correct ruling, what lands, for the owner's eye, escalate. It
+appends each entry the moment the entry is complete, so the file holds every finished ruling when a long run
+summarizes the agent's context. For a question that hangs on one of the owner's, the entry gives a ruling for each
+answer the owner can give. The agent never runs on a smaller model, whatever floor the profile sets, since a delegated
+ruling stands in for the owner's own decision.
+
+When the file lands, the controller reads every entry and records each ruling with `mcp__pipeline__ruling_add`: `prep`,
 `by: controller`, the entry's most correct ruling as `text`, its reason as `reason`, and `eye` for an entry flagged for
 the owner's eye. It moves each escalated question into the walk, and it keeps the entries flagged for the owner's eye
 for the list the walk shows after its last item.
@@ -132,7 +137,7 @@ The prep is the folder `pipeline/preps/<name>/` of the product repository. It ho
    words as typed, and the controller's rulings with their reasons.
 3. One file per part, `notes/requirements-<letter>.md`.
 4. The index, `notes/requirements.md`.
-5. One file per group of delegated rulings, `notes/delegated-rulings-group-<n>.md`.
+5. The one file of the delegated rulings, `notes/delegated-rulings.md`.
 
 The briefs lie in the folder of the prep, and the reports of the runs lie in `notes/` beside the files of the agents.
 
@@ -145,7 +150,7 @@ ruling, a dispatch, a report, a brief, a note and a file of an agent wait in the
 ## The hand-over
 
 A spec author gets its lane's rows of the index, the part files behind them, `rulings.yaml` of the prep and the
-delegated rulings files, whose "What lands" lines name the tasks. Write one hand-over note per lane into the folder of
+delegated rulings file, whose "What lands" lines name the tasks. Write one hand-over note per lane into the folder of
 the prep, `handover-<lane name>.md`, that names these rows and the paths of these files. The rulings flagged for the
 owner's eye go into the spec under a heading of their own. Then call `mcp__pipeline__prep_set` with the prep's `name`,
 `state: handed-over`, `next` and one row of `lanes` per lane, with its `name` and its note as `handover`. The author's
@@ -158,7 +163,8 @@ the rows do not list. From there `pipeline:running-lanes` opens each lane under 
 | What goes wrong | The rule that prevents it |
 |---|---|
 | A collector runs a command after a `cd`, against its brief | The common brief gives the one command form with its reason, and `notes/status.md` names a breach when a part's report shows one. |
-| A delegated read runs on the floor model | The profile staffs the purpose `delegated-rulings` on a Fable-type model, which the answer of each dispatch names. |
+| The delegated read is split over several agents, by theme or by count | One agent takes every question in the brief's one order. Each further agent pays again for the brief, the index, the parts and the code. |
+| The delegated read runs on the floor model | The profile staffs the purpose `delegated-rulings` on a Fable-type model, which the answer of the dispatch names. |
 | Findings are filed after the briefs were written | A part reads the tail of each source that grows again before it finishes. |
 | Line numbers move while a collector reads a record | An entry is cited by its heading and date, with a line as a hint. The controller adds nothing to a record that a collector reads, or tells the part what moved. |
 | One collector takes every source and runs out of context | The sources are split into parts by kind before the first dispatch. |
