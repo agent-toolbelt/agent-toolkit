@@ -231,6 +231,25 @@ test('project_use of /other is refused while lane 012 of /product, to which sess
   expect(await boundOf(world.ports(), call, PROJECT)).toBeUndefined()
 })
 
+// lane_close ends prepared runs alone, so it left the claim of 012/-/read/1, whose start the engine then denied, as
+// starting, and a closed lane takes no write of the release. Catches a switch check that reads such a claim as a live
+// run, which no call can end once the lane is closed, so that the session can never select another product.
+test('project_use of /other passes while lane 012 of /product, to which session-1 is bound, is closed and holds a starting claim', async () => {
+  const world = productAndCode()
+  productAt(world, '/other')
+  world.put('/other/pipeline/project.yaml', print({ ...PROFILE, code: [] }))
+  world.put(`${LANE}/lane.yaml`, 'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nworktree: /work/shop-api\n')
+  world.put(
+    `${LANE}/ledger/state.yaml`,
+    'stage: a\ntasks: {}\ndispatches:\n' +
+      '  012/-/read/1: {state: starting, attempt: 1, role: reader, model: opus, brief: /product/b.md}\n' +
+      'closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T08:00Z}\n',
+  )
+  const call = { sessionId: 'session-1', cwd: '/product' }
+  await bind(world.ports(), call, PROJECT, { lane: 12 })
+  expect(parse(await tool('project_use').run(world.ports(), call, { product: '/other' }))).toMatchObject({ product: '/other' })
+})
+
 // A resumed session keeps its id in a new process, whose token holds no selection, and its folder /work is in no
 // product. Catches a selection that then finds no product before it and drops the binding to lane 012 of the product
 // that the session selects again, and a selection that drops the binding in each case.

@@ -160,17 +160,19 @@ async function readLeniently(ports: Ports, path: string): Promise<Before | undef
 
 /**
  * Refuses while the lane or the prep that the session is bound to in `old` holds a run that has not ended, since the
- * spawn and the report of that run would then look for it in the product that the session selects.
+ * spawn and the report of that run would then look for it in the product that the session selects. A lane that closed
+ * passes: it refuses each spawn and each report, so no run of it looks for its product after the switch, and no call
+ * can end a run that its close left.
  */
 async function checkRuns(ports: Ports, call: Call, old: Project): Promise<void> {
   const bound = await boundOf(ports, call, old)
   if (bound === undefined) return
   const label = 'lane' in bound ? `lane ${numberText(bound.lane)}` : `prep ${bound.prep}`
-  const dispatches = await withLock(ports, old.gitDir, async locked =>
-    'lane' in bound
-      ? (await readState(locked, await laneOf(locked, old, bound.lane))).dispatches
-      : (await prepOf(locked, old, bound.prep)).dispatches,
-  )
+  const dispatches = await withLock(ports, old.gitDir, async locked => {
+    if (!('lane' in bound)) return (await prepOf(locked, old, bound.prep)).dispatches
+    const state = await readState(locked, await laneOf(locked, old, bound.lane))
+    return state.closed === undefined ? state.dispatches : undefined
+  })
   const open = Object.entries(dispatches ?? {}).find(([, run]) => run.state !== 'ended')
   if (open === undefined) return
   const [ref, run] = open

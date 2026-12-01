@@ -701,6 +701,7 @@ export const TOOLS: ToolDef[] = [
       'session had is the selection of its process, else the product of its folder, else the product of its binding, ' +
       'which a session resumed in a new process keeps. A switch to another product is refused while the lane or the ' +
       'prep that the session is bound to there holds a run that has not ended, and the switch drops that binding. A ' +
+      'lane that closed lets the switch pass, since it refuses each spawn and each report of its runs. A ' +
       'selection of the same product keeps the binding. ' +
       'A product of the session that does not read now, as after a move of the product repository, gives way with no ' +
       'check of its runs, and the answer names its path under unchecked. Answers the name of the project, the ' +
