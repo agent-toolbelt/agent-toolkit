@@ -95,19 +95,19 @@ code repositories again.
 
 **Its answer.** It names the changed keys under `changed`, under `plan_check` the lanes whose pass it took back, under
 `ended` the prepared task runs that a change under `staffing` ended, and under `staffing` the lanes whose applied
-staffing it set back to waiting, because the estimate of their option under the changed profile is above the Fable
-limit or their plan has no outline that reads. For each lane under `staffing`, call `mcp__pipeline__staffing_propose`
-with `lane`, show the owner the proposal with its estimates as the whole final message of a turn, and call
+staffing it set back to waiting, because the estimate of their option under the changed profile is above the Fable limit
+or their plan has no outline that reads. For each lane under `staffing`, call `mcp__pipeline__staffing_propose` with
+`lane`, show the owner the proposal with its estimates as the whole final message of a turn, and call
 `mcp__pipeline__staffing_apply` with the option that the owner chooses and the owner's words as typed, since
 `mcp__pipeline__dispatch` refuses each run of the lane until then. The lanes under `plan_check` run
 `mcp__pipeline__plan_check` again, a lane under `staffing` once its staffing is applied, and you dispatch the ended runs
-again once their lane passes it. A change of `gates.full` makes
-`mcp__pipeline__lane_close` refuse the runs of the gate `full` under the earlier command, so each open lane that ran the
-gate before the change runs it again.
+again once their lane passes it. A change of `gates.full` makes `mcp__pipeline__lane_close` refuse the runs of the gate
+`full` under the earlier command, so each open lane that ran the gate before the change runs it again.
 
 **Its refusals.** It refuses what `mcp__pipeline__project_init` refuses in a profile, an input that it does not take, a
 key that the profile does not know, `null` for a key that cannot be empty or that the profile lacks, a remove of a name
-that the profile lacks, and the removal of a code repository that an open lane names.
+that the profile lacks, and the removal of a code repository that an open lane names. `mcp__pipeline__profile_set` has
+no input for a key at the top of `project.yaml` that the profile does not know, so remove such a key by hand.
 
 ## Stops
 
