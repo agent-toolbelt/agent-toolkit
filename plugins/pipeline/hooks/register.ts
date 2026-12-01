@@ -236,6 +236,12 @@ async function tellUnmarked(
   await tell($, text)
 }
 
+// A failed record of a turn refuses nothing, since the turn is over. The use and the Fable count of the lane then miss
+// the turn, so the controller tells the owner.
+async function tellUncounted($: EngineInterface, error: unknown): Promise<void> {
+  await tell($, `${messageOf(error)} Tell the owner that the usage figures of the pipeline miss this turn.`)
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     for (const tool of TOOLS) {
@@ -319,7 +325,11 @@ export const register: Register = on => {
     await queued(async () => {
       // A turn of a role agent counts in the product of its run.
       const project = await projectFor(ports, { ...call, agentId: e.agentId })
-      await recordTurn(ports, project, call, turn)
+      try {
+        await recordTurn(ports, project, call, turn)
+      } catch (error) {
+        await tellUncounted($, error)
+      }
       await showStatus($, () => statusLineOf(ports, call, project))
     })
     return done

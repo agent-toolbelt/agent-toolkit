@@ -5,6 +5,8 @@ import { isFable, limitTokens } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep } from './preps'
 import { boundOf, type Project } from './project'
+import { numberText } from './records'
+import { Refusal } from './refusal'
 import type { Dispatch, Profile, State } from './types'
 
 /** The end of a turn of the main loop, or of a run of the agent `agentId`, as the engine reports it. */
@@ -31,7 +33,8 @@ type Source = { ref: string } | { counter: 'controller' | 'other' }
  * Counts the tokens of a turn in the lane or the prep of the newest dispatch of `turn.agentId`, or else in the lane or
  * the prep that the session of `call` is bound to, and ends that dispatch while it is still started. A lane gets a
  * journal line and its totals, and a prep its totals. It makes no commit, so the next commit of the folder takes the
- * records along. A turn outside a project, whose `project` is undefined, counts nowhere.
+ * records along. A turn outside a project, whose `project` is undefined, counts nowhere. A count that fails names the
+ * turn and its lane or prep in its fault.
  */
 export async function recordTurn(ports: Ports, project: Project | undefined, call: Call, turn: Turn): Promise<void> {
   if (project === undefined) return
@@ -39,16 +42,39 @@ export async function recordTurn(ports: Ports, project: Project | undefined, cal
   if (run !== undefined) {
     const { scope, lane } = parseRef(run.ref)
     const source = { ref: run.ref }
-    if (lane === undefined) await countInPrep(ports, project, scope, source, turn)
-    else await countInLane(ports, project, lane, source, turn)
+    if (lane === undefined) {
+      await countedIn(`prep ${scope}`, turn, () => countInPrep(ports, project, scope, source, turn))
+    } else {
+      await countedIn(`lane ${numberText(lane)}`, turn, () => countInLane(ports, project, lane, source, turn))
+    }
     return
   }
 
   const source: Source = { counter: turn.agentId === undefined ? 'controller' : 'other' }
   const bound = await boundOf(ports, call, project)
   if (bound === undefined) return
-  if ('lane' in bound) await countInLane(ports, project, bound.lane, source, turn)
-  else await countInPrep(ports, project, bound.prep, source, turn)
+  if ('lane' in bound) {
+    const { lane } = bound
+    await countedIn(`lane ${numberText(lane)}`, turn, () => countInLane(ports, project, lane, source, turn))
+  } else {
+    const { prep } = bound
+    await countedIn(`prep ${prep}`, turn, () => countInPrep(ports, project, prep, source, turn))
+  }
+}
+
+/**
+ * Runs `count`, which counts `turn` in `place`, and names the turn and the place in its fault, since the note of the
+ * hook tells the owner where the use of the turn is missing.
+ */
+async function countedIn(place: string, turn: Turn, count: () => Promise<void>): Promise<void> {
+  try {
+    await count()
+  } catch (error) {
+    const who = turn.agentId === undefined ? 'the main loop' : `the agent ${turn.agentId}`
+    // The next step of a refusal names a call of a tool, and the note of the hook gives steps of its own.
+    const reason = error instanceof Refusal ? error.reason : error instanceof Error ? error.message : String(error)
+    throw new Error(`The pipeline could not count the turn of ${who} in ${place}: ${reason}`)
+  }
 }
 
 async function countInLane(ports: Ports, project: Project, number: number, source: Source, turn: Turn): Promise<void> {

@@ -532,6 +532,28 @@ test('a call that the engine gave up on while it waited in the queue changes not
   expect(state.checks?.map(check => check.name)).toEqual(['full', 'unit'])
 })
 
+// The checkout of the records is in a merge when a1 ends its turn. Catches a hook that swallows the fault of a turn
+// record, which leaves the owner with usage figures that miss the turn and no word of it.
+test('a turn of a1 whose record a merge in the checkout of the records refuses tells the controller that lane 012 misses it', async ($, on) => {
+  const world = await laneWith('applied')
+  await world.store.set('run/a1', { product: '/product', ref: '012/07/implement/1' })
+  world.put('/product/.git/MERGE_HEAD', '7652c3e\n')
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  const session = mock.session(on)
+  beneath(on, world)
+
+  await $.turn.complete(TURN_OF_A1)
+
+  expect(session.appended()).toMatchObject([
+    {
+      message: {
+        type: 'user',
+        content: [{ type: 'text', text: expect.stringMatching(/agent a1 in lane 012: .* in a merge.* miss this turn/) }],
+      },
+    },
+  ])
+})
+
 // A turn that happened is counted whatever became of its hook, since the staffing limit reads the counts.
 test('a turn whose hook the engine gave up on while its record waited is counted', { plugins: [GIVE_UP] }, async (
   $,
