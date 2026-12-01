@@ -107,6 +107,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
 
 async function prepStatus(ports: Ports, project: Project, call: Call, name: string, isMove: boolean): Promise<string> {
   const file = await prepOf(ports, project, name)
+  const lanes = await Promise.all(file.lanes.map(row => prepLaneRow(ports, project, row)))
   // A lane controller reads its prep too, and its inbox notes and its usage go by the binding to its lane. A lane that
   // closed leaves its session no controller work, so that binding gives way to the prep. A session that takes up the
   // work of the prep, such as the walk of its questions, moves to it with bind, so that its notes name the prep as
@@ -118,14 +119,14 @@ async function prepStatus(ports: Ports, project: Project, call: Call, name: stri
       !isMove &&
       bound !== undefined &&
       'lane' in bound &&
-      (await laneStateOf(ports, project, bound.lane))?.closed === undefined
+      !(
+        lanes.find(entry => entry.lane === bound.lane)?.closed ??
+        ((await laneStateOf(ports, project, bound.lane))?.closed !== undefined)
+      )
     if (!keepsLane) await bind(ports, call, project, { prep: name })
   }
   const runs = Object.entries(file.dispatches ?? {}).filter(([, run]) => run.state !== 'ended')
-  const [lanes, rulings] = await Promise.all([
-    Promise.all(file.lanes.map(row => prepLaneRow(ports, project, row))),
-    loadRulings(ports, prepRulingsFile(project, name)),
-  ])
+  const rulings = await loadRulings(ports, prepRulingsFile(project, name))
   return print({
     prep: name,
     state: file.state,

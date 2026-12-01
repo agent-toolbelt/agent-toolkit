@@ -59,6 +59,10 @@ const PREP_TEMPLATES: Readonly<Record<string, string>> = {
   index: 'brief-index.md',
   [WALK_DRAFT]: 'brief-walk-draft.md',
 }
+/** The purposes of a lane run that the kit has a template for. */
+export const LANE_KIT_PURPOSES = Object.keys(LANE_TEMPLATES)
+/** The purposes of a prep run that the kit has a template for. */
+export const PREP_KIT_PURPOSES = Object.keys(PREP_TEMPLATES)
 /** The kit's template of the common brief, which each collector of a prep reads before the brief of its part. */
 const COMMON_TEMPLATE = 'brief-collect-common.md'
 /** The folder of the cut briefs of a lane, which `pipeline/.gitignore` keeps out of the commits of the lane. */

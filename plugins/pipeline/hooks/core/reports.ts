@@ -287,11 +287,9 @@ async function changedItem(ports: Ports, lane: LaneRef, id: string, fields: Fiel
     title: fields.title ?? earlier.title,
     site: fields.site ?? earlier.site,
     state: fields.state ?? earlier.state,
+    task: fields.task === null ? undefined : (fields.task ?? earlier.task),
+    note: fields.note === null ? undefined : (fields.note ?? earlier.note),
   }
-  if (fields.task === null) delete item.task
-  else if (fields.task !== undefined) item.task = fields.task
-  if (fields.note === null) delete item.note
-  else if (fields.note !== undefined) item.note = fields.note
   await writeLaneItems(ports, lane, items.map(entry => (entry.id === id ? item : entry)))
   return item
 }

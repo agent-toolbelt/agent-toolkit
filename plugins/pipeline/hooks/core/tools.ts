@@ -1,5 +1,5 @@
 import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, OUTCOMES, recordCheck } from './closes'
-import { dispatch, parseRef, runOf } from './dispatch'
+import { dispatch, LANE_KIT_PURPOSES, PREP_KIT_PURPOSES, parseRef, runOf } from './dispatch'
 import { sendInbox } from './inbox'
 import { LANE_KINDS, moveStage, openLane } from './lanes'
 import { EFFORTS, MODEL_FORM, rowFields, TEMPLATES } from './models'
@@ -44,6 +44,10 @@ async function laneOfCall(ports: Ports, project: Project, call: Call): Promise<n
   return bound !== undefined && 'lane' in bound ? bound.lane : null
 }
 
+function joinWithAnd(items: readonly string[]): string {
+  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
+}
+
 const LANE = { type: 'integer', description: 'The number of the lane.' }
 const STRINGS = { type: 'array', items: { type: 'string' } }
 
@@ -85,6 +89,14 @@ const TARGET = {
     lane: { type: ['integer', 'null'], description: 'The number of a lane.' },
   },
 }
+
+/** What a changed staffing does to a plan_check pass and to prepared runs, in staffing_apply and staffing_propose. */
+const STAFFING_CHANGE =
+  'A staffing other than the one that a passed plan_check saw takes the pass back, and the journal line and the ' +
+  'answer say to run plan_check again. A staffing other than the one on record also ends each prepared run of a ' +
+  'task purpose of the lane, whether or not a pass is on record: a task whose implement and fix runs never started ' +
+  'goes back to open, and a fix round that never started gives its round back. The journal line and the answer ' +
+  'name the ended runs under ended, and the controller dispatches them again after the next pass of plan_check. '
 
 export const TOOLS: ToolDef[] = [
   {
@@ -136,9 +148,8 @@ export const TOOLS: ToolDef[] = [
     description:
       'Prepares the run of a role agent of a lane or a prep, which is the one way to start one. Takes the filled ' +
       'brief file of the call as it stands, or else cuts the brief from the template file of the call, or else from ' +
-      "the kit's template of the purpose. The kit has templates for these purposes of a lane: final-review, fix, " +
-      'fold, implement, minor-pass, outline, plan, rereview, review, simplify-angle, spec, test-gate-scan, ' +
-      'walk-draft and wave, and for these purposes of a prep: collect, delegated-rulings, index and walk-draft. A ' +
+      "the kit's template of the purpose. The kit has templates for these purposes of a lane: " +
+      `${joinWithAnd(LANE_KIT_PURPOSES)}, and for these purposes of a prep: ${joinWithAnd(PREP_KIT_PURPOSES)}. A ` +
       'cut fills each {{slot}} of the template from the records and from slots, the values of the call that no ' +
       'record holds. The record slots of a lane and of a prep are code, folder, kit, n (the number that ends the ' +
       'reference of the run), notes, owner_mark (the owner_mark of the profile, or the general definition of the ' +
@@ -858,12 +869,9 @@ export const TOOLS: ToolDef[] = [
       'Refuses an option that the outline lacks, an option whose deviation names a model below the floor of the ' +
       "profile or of no known family, and an option above the Fable limit of the profile without the owner's " +
       "words. An option at or below the limit passes without words, and its journal line is marked for the owner's " +
-      'eye. A staffing other than the one that a passed plan_check saw takes the pass back, and the journal line ' +
-      'and the answer say to run plan_check again. A staffing other than the one on record also ends each prepared ' +
-      'run of a task purpose of the lane, whether or not a pass is on record: a task whose implement and fix runs ' +
-      'never started goes back to open, and a fix round that never started gives its round back. The journal line ' +
-      'and the answer name the ended runs under ended, and the controller dispatches them again after the next pass ' +
-      'of plan_check. Answers the models of each task by role.',
+      'eye. ' +
+      STAFFING_CHANGE +
+      'Answers the models of each task by role.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -888,12 +896,9 @@ export const TOOLS: ToolDef[] = [
       'floor of the profile or of no known family. Writes the option ' +
       "recommended as the staffing of the lane: applied, with a journal line marked for the owner's eye, at or below " +
       "the Fable limit of the profile, and waiting above it, which holds the lane until staffing_apply gets the " +
-      "owner's words. A staffing other than the one that a passed plan_check saw takes the pass back, and the " +
-      'journal line and the answer say to run plan_check again. A staffing other than the one on record also ends ' +
-      'each prepared run of a task purpose of the lane, whether or not a pass is on record: a task whose implement ' +
-      'and fix runs never started goes back to open, and a fix round that never started gives its round back. The ' +
-      'journal line and the answer name the ended runs under ended, and the controller dispatches them again after ' +
-      'the next pass of plan_check. It makes no commit, and the next commit of the lane takes the records along. ' +
+      "owner's words. " +
+      STAFFING_CHANGE +
+      'It makes no commit, and the next commit of the lane takes the records along. ' +
       'Answers one row per option with its deviations and its estimate, the limit and the state, and under replaced ' +
       "an applied staffing that the write took the place of, with the owner's words.",
     inputSchema: {

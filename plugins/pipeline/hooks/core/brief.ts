@@ -1,4 +1,4 @@
-import { type LaneRef, readLaneItems } from './lanes'
+import { codeOf, type LaneRef, readLaneItems } from './lanes'
 import type { Need } from './models'
 import { type Plan, planOf } from './plan'
 import type { Ports } from './ports'
@@ -372,7 +372,7 @@ function checkChunk(project: Project, lane: LaneRef, chunk: string): void {
       'Call again with the path of the chunk from the top of the worktree.',
     )
   }
-  const { chunks = [], sources = [] } = project.profile.code.find(code => code.name === lane.file.code) ?? {}
+  const { chunks = [], sources = [] } = codeOf(project, lane) ?? {}
   const folders = chunks.length > 0 ? chunks : sources
   const isInside = folders.some(folder => {
     const top = trimSlashes(folder.replace(/^(\.\/+)+/, ''))

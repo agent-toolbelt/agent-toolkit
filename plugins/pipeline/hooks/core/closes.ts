@@ -63,7 +63,7 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   }
   const at = stamp(await ports.clock.now())
   const stage = given ?? state.stage
-  const command = kind === 'gate' && name === FULL ? project.profile.gates.full : undefined
+  const command = isFullGate({ kind, name }) ? project.profile.gates.full : undefined
   const check: Check = { at, kind, name, result, stage, head, command, note: textOf(input, 'note') }
 
   const earlier = state.checks ?? []
@@ -143,7 +143,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   let ruling: Ruling | undefined
   const command = project.profile.gates.full
   // The checks hold their runs in the order of their records, so a later failure at the commit takes back a pass.
-  const newest = (state.checks ?? []).filter(check => isFullAt(check, landed, command)).at(-1)
+  const newest = (state.checks ?? []).findLast(check => isFullAt(check, landed, command))
   if (complete.length > 0 && newest?.result !== 'pass') {
     const isOwners = (entry: Ruling): boolean => entry.by === 'owner' && (entry.words ?? '').trim() !== ''
     ruling = await rulingOf(ports, lane, textOf(input, 'ruling'), isOwners)
@@ -370,9 +370,17 @@ async function nextTask(ports: Ports, lane: LaneRef, tasks: State['tasks']): Pro
  * unchanged profile.
  */
 function isFullAt(check: Check, landed: string, command: string): boolean {
-  const isFull = check.kind === 'gate' && check.name === FULL
+  const isFull = isFullGate(check)
   const isCommand = check.command === undefined || check.command === command
   return isFull && isCommand && check.head !== undefined && isSameCommit(check.head, landed)
+}
+
+/**
+ * Whether `check` is a run of the gate full. `recordCheck` stores a command only for such a run, and `isFullAt` counts
+ * a run that holds no command under any command, so the two have to agree on the test.
+ */
+function isFullGate(check: Pick<Check, 'kind' | 'name'>): boolean {
+  return check.kind === 'gate' && check.name === FULL
 }
 
 // A record can hold a commit abbreviated, so two names match when the shorter one starts the longer one.

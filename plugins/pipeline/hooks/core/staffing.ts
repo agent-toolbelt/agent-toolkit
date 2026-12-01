@@ -1,5 +1,5 @@
 import { endPrepared } from './dispatch'
-import { journal, type LaneRef, laneOf, lanesOf, openState, readState, writeState } from './lanes'
+import { codeOf, journal, type LaneRef, laneOf, lanesOf, openState, readState, writeState } from './lanes'
 import { floorFault, isFable, limitTokens, modelFor, type Need } from './models'
 import { implementerOf, type Option, optionOfStaffing, type Outline, planOf, RECOMMENDED } from './plan'
 import type { Call, Input, Ports } from './ports'
@@ -235,7 +235,7 @@ async function estimator(
   means = meansOf(ports, project),
 ): Promise<(option: Option) => number> {
   const roleMeans = await means
-  const chunks = project.profile.code.find(code => code.name === lane.file.code)?.chunks.length ?? 0
+  const chunks = codeOf(project, lane)?.chunks.length ?? 0
   return option => fableEstimate(project.profile, roleMeans, outline, option, lane.file.kind, chunks)
 }
 

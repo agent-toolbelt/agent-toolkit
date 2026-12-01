@@ -23,7 +23,7 @@ import {
 import { Refusal } from './refusal'
 import { checkName, isMapping, pathOfInput, textOf } from './schema'
 import { loadStages, needsReason, type Stage, stageList, stagesOf } from './stages'
-import type { Check, InboxEntry, LaneFile, LaneItem, State } from './types'
+import type { Check, InboxEntry, LaneFile, LaneItem, Profile, State } from './types'
 import { print } from './yaml'
 
 /** A lane with its absolute folder and the keys of its `lane.yaml`. */
@@ -352,6 +352,11 @@ async function mergeBase(ports: Ports, worktree: string, branch: string): Promis
 /** The folder of a lane, relative to the product repository as `writeAndCommit` takes it. */
 export function pathOf(lane: LaneRef): string {
   return `${LANES}/${lane.folder.slice(lane.folder.lastIndexOf('/') + 1)}`
+}
+
+/** The row of the profile for the lane's code repository, found by the name that lane.yaml holds. */
+export function codeOf(project: Project, lane: LaneRef): Profile['code'][number] | undefined {
+  return project.profile.code.find(code => code.name === lane.file.code)
 }
 
 export function taskText(task: number): string {
