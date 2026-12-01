@@ -111,11 +111,11 @@ range. Add these inputs where the request calls for them:
 - `rows`, with the list of the names of the rows, when the request names rows or their models.
 - `seats`, with the one word `regular` or `adversarial`, when the request runs one template.
 
-A request that names an effort for each seat takes one call per seat. For a working tree diff, `base` is `HEAD` and
-`head` is `working-tree`, and the tool writes both blocks of a working tree diff itself. The answer holds `seats`, the
-name of each seat of the call, and `commands`. For a branch diff, the first command calls `make-seat-blocks.sh`, which
-writes both blocks, and the README in the folder `seats/` of the plugin documents its arguments. Each other command
-starts one seat and writes its report to `<name of the seat>.md`:
+A request that names an effort for each seat takes one call per seat. For a working tree diff, `head` is `working-tree`
+and the call takes no `base`, and the tool writes both blocks of a working tree diff itself. The answer holds `seats`,
+the name of each seat of the call, and `commands`. For a branch diff, the first command calls `make-seat-blocks.sh`,
+which writes both blocks, and the README in the folder `seats/` of the plugin documents its arguments. Each other
+command starts one seat and writes its report to `<name of the seat>.md`:
 
 ```
 bash <plugin root>/seats/run-seat.sh <launcher> <regular|adversarial> <max|xhigh> <block-file> <report-file> [<model>]

@@ -54,6 +54,16 @@ test('checkProfile refuses the first lane 0 and passes the first lane 1', () => 
   expect(checkProfile({ ...PROFILE, lanes: { first: 1 } }).lanes).toEqual({ first: 1 })
 })
 
+const API = { name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: [] }
+
+// Catches an estimate below zero, which lowers the staffing estimate, and two code entries that lanes cannot tell apart.
+test('checkProfile refuses a reviewer estimate of -1 and two code repositories named api, and passes api and web', () => {
+  const estimates = { ...PROFILE.staffing.estimates, reviewer: -1 }
+  expect(() => checkProfile({ ...PROFILE, staffing: { ...PROFILE.staffing, estimates } })).toThrow(Refusal)
+  expect(() => checkProfile({ ...PROFILE, code: [API, { ...API, path: '/work/other' }] })).toThrow(Refusal)
+  expect(checkProfile({ ...PROFILE, code: [API, { ...API, name: 'web' }] }).code).toHaveLength(2)
+})
+
 // A launcher is a name in the folder of the owner's launchers, so the path of a script is no launcher.
 test('checkProfile refuses the launcher /home/me/launch.sh and the effort high and passes spare with xhigh', () => {
   const withSeats = (launcher: string, effort: string) => ({ ...PROFILE, seats: [{ name: 'main', launcher, effort }] })

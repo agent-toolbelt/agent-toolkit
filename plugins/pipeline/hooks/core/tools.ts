@@ -610,16 +610,22 @@ export const TOOLS: ToolDef[] = [
       'diff without them, writes the blocks of the working tree diff into reviews/point-1/ and answers the runs ' +
       'alone. The next lane_stage of the lane deletes the copies. With repo, base and head: the commands of point 2 ' +
       'for that range, in pipeline/scratch/reviews/<time>/ of the project or in a folder of mktemp -d with no ' +
-      'project, and with head working-tree it writes the blocks of the working tree diff itself. The launcher, the ' +
-      'model and the effort of a seat come from its row, and a call with no project has the one row default with ' +
-      'the launcher default and the effort max. Before it writes anything, it refuses a row that the matrix lacks, ' +
-      'a call whose rows run none of its templates, and a launcher that is no executable file in ' +
-      '~/.claude/seat-launchers/, with a line that names it and the launchers that are installed. It makes no ' +
-      'commit, and the next commit of the lane takes its files along.',
+      'project. With repo and head working-tree, and no base or the base HEAD: it writes the blocks of the working ' +
+      'tree diff itself into that folder and answers the runs alone, and it refuses another base, since the blocks ' +
+      'take HEAD as the base. The launcher, the model and the effort of a seat come from its row, and a call with ' +
+      'no project has the one row default with the launcher default and the effort max. Before it writes anything, ' +
+      'it refuses a row that the matrix lacks, a model of the call that is no single word of digits, letters and ' +
+      'the marks . _ : / @ [ ] -, a call whose rows run none of its templates, and a launcher that is no ' +
+      'executable file in ~/.claude/seat-launchers/, with a line that names it and the launchers that are ' +
+      'installed. It makes no commit, and the next commit of the lane takes its files along.',
     inputSchema: {
       type: 'object',
       properties: {
-        lane: { type: 'integer', description: 'The number of the lane. Give lane and point, or repo, base and head.' },
+        lane: {
+          type: 'integer',
+          description:
+            'The number of the lane. Give lane and point, or repo and head, with base unless head is working-tree.',
+        },
         point: {
           type: 'integer',
           enum: [...POINTS],
@@ -629,8 +635,8 @@ export const TOOLS: ToolDef[] = [
         base: {
           type: 'string',
           description:
-            'The base ref of the branch diff. Needed with repo and head, also with head working-tree, whose blocks ' +
-            'take HEAD as the base.',
+            'The base ref of the branch diff, needed with repo and a head other than working-tree. A working tree ' +
+            'review takes no base or the base HEAD, since its blocks take HEAD as the base.',
         },
         head: {
           type: 'string',
@@ -661,7 +667,9 @@ export const TOOLS: ToolDef[] = [
           type: 'string',
           description:
             'The model that goes to the launcher of each seat of the call. Without it the model of the row, and ' +
-            'with launcher and no model the launcher sets its own.',
+            'with launcher and no model the launcher sets its own. Refused when it is no single word of digits, ' +
+            'letters and the marks . _ : / @ [ ] -, since the launcher would read a model such as --some-flag as a ' +
+            'flag of its own.',
         },
         focus: {
           type: 'string',

@@ -10,7 +10,7 @@ export const TEMPLATES = ['adversarial', 'regular'] as const
 /** The name of a seat launcher as find-launcher.sh takes it: a plain file name, which stays inside one folder. */
 const LAUNCHER = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
 /** A model as one argument of the command of a seat, with the square brackets of a context window mark. */
-const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]*$/
+export const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]*$/
 const ROW_KEYS: ReadonlyArray<keyof SeatRow> = ['effort', 'launcher', 'model', 'name', 'templates']
 /** The fix round that starts an agent on the escalation model, where the other rounds resume the implementer. */
 export const ESCALATION = 3
@@ -149,7 +149,19 @@ export function checkProfile(raw: unknown): Profile {
     if (below !== undefined) throw new Refusal(`The model ${model} of ${key} ${below}.`, FIX)
   }
   checkSeats(profile.seats)
+  // A lane holds the name of its code repository alone, so of two repositories of one name it would find the first.
+  const codeNames = new Set<string>()
+  for (const { name } of profile.code) {
+    if (codeNames.has(name)) {
+      throw new Refusal(`Two code repositories have the name ${name}, so a lane could not tell them apart.`, FIX)
+    }
+    codeNames.add(name)
+  }
   if (fable_limit < 0) throw new Refusal(`The fable_limit ${fable_limit} is below zero.`, FIX)
+  // An estimate below zero lowers the Fable estimate of an option, which the owner compares with the limit.
+  for (const [key, value] of Object.entries(profile.staffing.estimates)) {
+    if (value < 0) throw new Refusal(`The estimate ${key} ${value} is below zero.`, FIX)
+  }
   if (profile.lanes.first < 1) throw new Refusal(`The first lane ${profile.lanes.first} is below 1.`, FIX)
   return profile
 }

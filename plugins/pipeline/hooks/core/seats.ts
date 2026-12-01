@@ -1,5 +1,5 @@
 import { checkOpen, laneOf, type LaneRef, REVIEW_COPIES, REVIEWED, readState, trackedReviewPath } from './lanes'
-import { TEMPLATES } from './models'
+import { MODEL, TEMPLATES } from './models'
 import type { Call, Input, Ports } from './ports'
 import { findProject, type Project, projectIn } from './project'
 import { mustRun, nameStamp, numberText, readText, stamp, writeText } from './records'
@@ -48,20 +48,32 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
     return answer(setup, await branchCommands(ports, setup, range, folder, 'point2'))
   }
 
-  if (repo !== undefined && base !== undefined && head !== undefined && !ofLane) {
+  if (repo !== undefined && head === WORKING_TREE && !ofLane) {
+    // The blocks of a working tree diff name HEAD as the base, so a seat would review another range than the call asks.
+    if (base !== undefined && base !== 'HEAD') {
+      throw new Refusal(
+        `A working tree review takes HEAD as its base, and the call names ${base}.`,
+        'Call again without base.',
+      )
+    }
     const project = await projectIn(ports, call.cwd)
     const setup = await setupOf(ports, input, project)
     const folder = await reviewFolder(ports, project)
-    if (head !== WORKING_TREE) {
-      return answer(setup, await branchCommands(ports, setup, [repo, base, head], folder, 'review'))
-    }
     await writeWorkingTreeBlocks(ports, repo, folder, 'review', setup.focus)
     return answer(setup, runCommands(ports, setup, folder, 'review'))
   }
 
+  if (repo !== undefined && base !== undefined && head !== undefined && !ofLane) {
+    const project = await projectIn(ports, call.cwd)
+    const setup = await setupOf(ports, input, project)
+    const folder = await reviewFolder(ports, project)
+    return answer(setup, await branchCommands(ports, setup, [repo, base, head], folder, 'review'))
+  }
+
   throw new Refusal(
-    'seat_commands takes lane and point, or repo, base and head.',
-    'Call again with one of the two sets and none of the other.',
+    'seat_commands takes lane and point, or repo and head with base for a range, or repo with head working-tree and ' +
+      'no base or the base HEAD.',
+    'Call again with one of these sets and no input outside it.',
   )
 }
 
@@ -85,6 +97,13 @@ async function setupOf(ports: Ports, input: Input, project: Project | undefined)
   const rows = rowsOf(project?.profile.seats ?? DEFAULT_MATRIX, input['rows'] as readonly string[] | undefined)
   const launcher = textOf(input, 'launcher')
   const model = textOf(input, 'model')
+  // run-seat.sh hands the model to the launcher behind --model, where a value such as --some-flag reads as a flag.
+  if (model !== undefined && !MODEL.test(model)) {
+    throw new Refusal(
+      `The model ${model} is no single word of digits, letters and the marks . _ : / @ [ ] -.`,
+      'Call again with the model as one word, or without model.',
+    )
+  }
   const effort = textOf(input, 'effort')
 
   const seats = rows.flatMap(row =>

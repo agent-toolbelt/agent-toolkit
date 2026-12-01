@@ -125,6 +125,22 @@ test('seat_commands takes the launcher spare of the call in place of the launche
   })
 })
 
+// Catches a model of the call that reaches the launcher as a flag.
+test('seat_commands refuses the model --some-flag of the call and copies nothing', async () => {
+  const world = await laneAtPointOne(UNTRACKED)
+  await expect(seatCommands(world.ports(), CALL, { lane: 12, point: 1, model: '--some-flag' })).rejects.toBeInstanceOf(Refusal)
+  expect(await world.files.exists(`${WORKTREE}/pipeline-review/spec.md`)).toBe(false)
+})
+
+// Catches a working tree review that needs a base it ignores, or that writes HEAD while the call named another base.
+test('seat_commands of a working tree takes no base or the base HEAD, and refuses the base main', async () => {
+  const ports = (await laneAtPointOne('')).ports()
+  const tree = { repo: '/work/shop-api', head: 'working-tree' }
+  expect(parse(await seatCommands(ports, CALL, tree))).toMatchObject({ seats: ['regular-main', 'adversarial-main'] })
+  expect(parse(await seatCommands(ports, CALL, { ...tree, base: 'HEAD' }))).toMatchObject({ seats: ['regular-main', 'adversarial-main'] })
+  await expect(seatCommands(ports, CALL, { ...tree, base: 'main' })).rejects.toBeInstanceOf(Refusal)
+})
+
 test('seat_commands at point 1 refuses a closed lane with no copy in its worktree and prints the runs once it is open', async () => {
   const world = await laneAtPointOne(UNTRACKED)
   world.put(`${LANE}/ledger/state.yaml`, 'stage: b\ntasks: {}\nclosed: {at: 2026-11-17T08:00Z, landed: 9f1c2d3e4b5a}\n')
