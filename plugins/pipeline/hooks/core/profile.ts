@@ -1,4 +1,5 @@
 import { writeAndCommit } from './commit'
+import { endPrepared } from './dispatch'
 import { journal, type LaneRef, lanesOf, pathOf, readState, writeState } from './lanes'
 import { checkProfile } from './models'
 import { addRemove, changedPaths, mergeMapping, type Named, namesOf, patchRows } from './patch'
@@ -15,6 +16,7 @@ import {
 import { numberText, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { isMapping, textOf } from './schema'
+import type { State } from './types'
 import { print } from './yaml'
 
 const INPUTS = new Set([
@@ -46,7 +48,7 @@ export async function setProfile(ports: Ports, call: Call, input: Input): Promis
   const codeRemove = namesOf(input['code_remove'], 'code_remove')
   const seatsRemove = namesOf(input['seats_remove'], 'seats_remove')
 
-  const { changed, rechecked, gitDirs } = await writeAndCommit(ports, gitDir, product, async ports => {
+  const { changed, rechecked, ended, gitDirs } = await writeAndCommit(ports, gitDir, product, async ports => {
     const before = await recordedProfile(ports, product)
     if (before === undefined) {
       throw new Refusal(
@@ -60,19 +62,24 @@ export async function setProfile(ports: Ports, call: Call, input: Input): Promis
     await checkOpenLanes(ports, lanes, codeRemove)
     const gitDirs = [gitDir, ...(await codeGitDirs(ports, profile, 'profile_set'))]
     const changed = changedPaths(before, profile)
-    if (changed.length === 0) return { paths: [], subject: SUBJECT, answer: { changed, rechecked: [], gitDirs } }
+    if (changed.length === 0) {
+      return { paths: [], subject: SUBJECT, answer: { changed, rechecked: [], ended: [], gitDirs } }
+    }
     await writeYaml(ports, `${product}/${PROFILE_PATH}`, profile)
 
-    const rechecked = changed.some(isReadByPlanCheck) ? await takeBackPasses(ports, lanes) : []
+    const isReread = changed.some(isReadByPlanCheck)
+    const isRestaffed = changed.some(path => touches(path, 'staffing'))
+    const { rechecked, ended, written } = await changeOpenLanes(ports, lanes, isReread, isRestaffed)
 
-    // With the folders of the lanes, so a checkout of the commit holds no pass that its profile took back.
-    const paths = [PROFILE_PATH, ...rechecked.map(pathOf)]
-    return { paths, subject: SUBJECT, answer: { changed, rechecked, gitDirs } }
+    // With the folders of the lanes, so a checkout of the commit holds no pass that its profile took back and no run
+    // that it ended as prepared.
+    const paths = [PROFILE_PATH, ...written.map(pathOf)]
+    return { paths, subject: SUBJECT, answer: { changed, rechecked, ended, gitDirs } }
   })
 
   await mapRepositories(ports, product, gitDirs)
   const passes = rechecked.length === 0 ? {} : { plan_check: rechecked.map(lane => lane.number) }
-  return print({ changed, ...passes })
+  return print({ changed, ...passes, ...(ended.length === 0 ? {} : { ended }) })
 }
 
 // The adapter checks the keys that the schema names and lets each other key through.
@@ -166,24 +173,46 @@ async function checkOpenLanes(ports: Ports, lanes: readonly LaneRef[], codeRemov
   }
 }
 
-// A changed path can lie under a key that plan_check reads, or above it when the record held no mapping there.
 function isReadByPlanCheck(path: string): boolean {
-  return PLAN_CHECK_READS.some(key => `${path}.`.startsWith(`${key}.`) || `${key}.`.startsWith(`${path}.`))
+  return PLAN_CHECK_READS.some(key => touches(path, key))
+}
+
+// A changed path can lie under a key, or above it when the record held no mapping there.
+function touches(path: string, key: string): boolean {
+  return `${path}.`.startsWith(`${key}.`) || `${key}.`.startsWith(`${path}.`)
 }
 
 /**
- * Takes back the pass of plan_check of each open lane that holds one, since plan_check held each task to the detail of
- * its implementer under the staffing and checked the tasks against the full gate of the profile that it read.
+ * Changes the state of each open lane that the change of the profile reaches, with one journal line per lane, and
+ * answers the lanes that it wrote. With `isReread` it takes back the pass of plan_check of each lane that holds one,
+ * since plan_check held each task to the detail of its implementer under the staffing and checked the tasks against the
+ * full gate of the profile that it read. With `isRestaffed` it ends the prepared task runs of each lane, whether or not
+ * the lane holds a pass, as staffing_apply does for another option. A change of gates.full reaches no brief and no
+ * model, so it ends no run.
  */
-async function takeBackPasses(ports: Ports, lanes: readonly LaneRef[]): Promise<LaneRef[]> {
-  const taken: LaneRef[] = []
+async function changeOpenLanes(
+  ports: Ports,
+  lanes: readonly LaneRef[],
+  isReread: boolean,
+  isRestaffed: boolean,
+): Promise<{ rechecked: LaneRef[]; ended: string[]; written: LaneRef[] }> {
+  const rechecked: LaneRef[] = []
+  const ended: string[] = []
+  const written: LaneRef[] = []
   for (const lane of lanes) {
     const state = await readState(ports, lane).catch(() => undefined)
-    if (state === undefined || state.closed !== undefined || state.plan_checked === undefined) continue
-    const { plan_checked, ...rest } = state
-    await writeState(ports, lane, rest)
-    await journal(ports, lane, { event: 'profile', plan_check: RECHECK })
-    taken.push(lane)
+    if (state === undefined || state.closed !== undefined) continue
+    const isTaken = isReread && state.plan_checked !== undefined
+    const end = isRestaffed ? endPrepared(state) : { state, ended: [] }
+    if (!isTaken && end.ended.length === 0) continue
+    const next: State = { ...end.state }
+    if (isTaken) delete next.plan_checked
+    await writeState(ports, lane, next)
+    const line = { event: 'profile', ...(isTaken ? { plan_check: RECHECK } : {}) }
+    await journal(ports, lane, end.ended.length === 0 ? line : { ...line, ended: end.ended })
+    if (isTaken) rechecked.push(lane)
+    ended.push(...end.ended)
+    written.push(lane)
   }
-  return taken
+  return { rechecked, ended, written }
 }

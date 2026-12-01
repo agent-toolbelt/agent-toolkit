@@ -30,6 +30,7 @@ export type TaskBlock = {
  */
 export type Plan = { outline?: Outline; blocks: Map<number, TaskBlock>; entries: Map<number, string>; faults: string[] }
 
+export const RECOMMENDED = 'recommended'
 const ENTRY = /^Task (\d+)\b/
 
 type Heading = { line: number; level: number; text: string }

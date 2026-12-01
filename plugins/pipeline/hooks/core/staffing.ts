@@ -1,6 +1,7 @@
+import { endPrepared } from './dispatch'
 import { journal, type LaneRef, laneOf, lanesOf, openState, readState, writeState } from './lanes'
 import { floorFault, isFable, limitTokens, modelFor, type Need } from './models'
-import { implementerOf, type Option, type Outline, planOf } from './plan'
+import { implementerOf, type Option, type Outline, planOf, RECOMMENDED } from './plan'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { ROLE_OF } from './purposes'
@@ -10,7 +11,6 @@ import { textOf } from './schema'
 import type { Profile, Role, State } from './types'
 import { print } from './yaml'
 
-export const RECOMMENDED = 'recommended'
 const RECHECK = 'run it again, since the staffing changed after it passed'
 
 type Staffing = NonNullable<State['staffing']>
@@ -78,7 +78,7 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
   const line: Record<string, unknown> = { event: 'staffing', state: verdict, option: RECOMMENDED, estimate: ours }
   if (verdict === 'applied') line['eye'] = true
   const staffing = recordOf(recommended, verdict, ours)
-  const { recheck, before } = await restaff(ports, lane, staffing, line)
+  const { recheck, before, ended } = await restaff(ports, lane, staffing, line)
   // The owner may have applied another option with words, which this write takes the place of.
   const replaced =
     before?.state === 'applied' && !sameStaffing(before, staffing)
@@ -95,6 +95,7 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
     state: verdict,
     replaced,
     ...(recheck ? { plan_check: RECHECK } : {}),
+    ...endedOf(ended),
   })
 }
 
@@ -127,14 +128,25 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
   const line: Record<string, unknown> = { event: 'staffing', state: 'applied', option: name, estimate, words }
   // With the owner's words on record the owner chose the option, and without them the owner has yet to see it.
   if (words === undefined) line['eye'] = true
-  const { recheck } = await restaff(ports, lane, { ...recordOf(option, 'applied', estimate), words }, line)
+  const { recheck, ended } = await restaff(ports, lane, { ...recordOf(option, 'applied', estimate), words }, line)
   const tasks = outline.tasks.map(({ id: task, class: taskClass }) => ({
     task,
     class: taskClass,
     implementer: implementerOf(profile, option, task, taskClass),
     reviewer: modelFor(profile, option, { role: 'reviewer', purpose: 'review', taskClass, task }),
   }))
-  return print({ option: name, estimate, limit, tasks, ...(recheck ? { plan_check: RECHECK } : {}) })
+  return print({
+    option: name,
+    estimate,
+    limit,
+    tasks,
+    ...(recheck ? { plan_check: RECHECK } : {}),
+    ...endedOf(ended),
+  })
+}
+
+function endedOf(ended: readonly string[]): { ended?: readonly string[] } {
+  return ended.length === 0 ? {} : { ended }
 }
 
 function checkFloor(profile: Profile, option: Option): void {
@@ -155,20 +167,27 @@ function checkFloor(profile: Profile, option: Option): void {
   }
 }
 
-// The detail of each entry follows the staffing, so a plan checked under another staffing needs the check again.
+/**
+ * The detail of each entry follows the staffing, so a plan checked under another staffing needs the check again. Each
+ * prepared task run ends as well, also where no pass is on record, since a pass that a failed plan_check took back
+ * comes back with the next pass of the same text, and the run would then start on the model of the old staffing.
+ */
 async function restaff(
   ports: Ports,
   lane: LaneRef,
   staffing: Staffing,
   line: Record<string, unknown>,
-): Promise<{ recheck: boolean; before: State['staffing'] }> {
+): Promise<{ recheck: boolean; before: State['staffing']; ended: string[] }> {
   const state = await readState(ports, lane)
-  const recheck = state.plan_checked !== undefined && !sameStaffing(state.staffing, staffing)
-  const next: State = { ...state, staffing }
+  const isChanged = !sameStaffing(state.staffing, staffing)
+  const recheck = state.plan_checked !== undefined && isChanged
+  const { state: kept, ended } = isChanged ? endPrepared(state) : { state, ended: [] }
+  const next: State = { ...kept, staffing }
   if (recheck) delete next.plan_checked
   await writeState(ports, lane, next)
-  await journal(ports, lane, recheck ? { ...line, plan_check: RECHECK } : line)
-  return { recheck, before: state.staffing }
+  const named = { ...line, ...endedOf(ended) }
+  await journal(ports, lane, recheck ? { ...named, plan_check: RECHECK } : named)
+  return { recheck, before: state.staffing, ended }
 }
 
 // The estimate and the words leave the model of each run as it was, so they count for no change.

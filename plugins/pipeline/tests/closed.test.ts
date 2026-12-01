@@ -123,7 +123,8 @@ test('the spawn of the prepared implementer of task 7 is denied once task 7 is d
       'plan_checked: 3ba58dd0422693e9a97e44daff555b477c5ce6802e84c7f8e79154baec6c5e8e',
       'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
       'dispatches:',
-      `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md}`,
+      `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, ` +
+        'plan_digest: 3ba58dd0422693e9a97e44daff555b477c5ce6802e84c7f8e79154baec6c5e8e}',
       '',
     ].join('\n'),
   )

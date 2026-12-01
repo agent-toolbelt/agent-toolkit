@@ -125,6 +125,16 @@ export function floorFault(model: string, profile: Profile): string | undefined 
   return undefined
 }
 
+/**
+ * `floorFault` of the model that a run starts on where `rank` places the model, and undefined where it cannot. That
+ * model can be one that the profile does not name, as the model of the main loop or the model that the engine started
+ * an earlier agent of the run on. Such a model is the owner's choice, so only one that ranks below the floor is
+ * refused.
+ */
+export function startFloorFault(model: string, profile: Profile): string | undefined {
+  return rank(model, profile) === undefined ? undefined : floorFault(model, profile)
+}
+
 export function checkProfile(raw: unknown): Profile {
   const fault = faultIn(raw, PROFILE, '')
   if (fault !== undefined) throw new Refusal(fault, FIX)

@@ -1,6 +1,6 @@
 import { parseRef, RUN, runOf, staffingWaits } from './dispatch'
 import { hasPlanPass, type LaneRef, laneOf, openState, PLAN, readState, writeState } from './lanes'
-import { floorFault, INHERIT, rank } from './models'
+import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep, prepOf } from './preps'
 import { findProject, type Project } from './project'
@@ -81,8 +81,8 @@ async function decide(
   if (isWaiting) throw staffingWaits(`the lane of ${ref}`)
   if (isPlanStale) {
     throw new Refusal(
-      `The plan of the lane of ${ref} has no pass of plan_check for its current text, or its staffing changed after ` +
-        'the pass, and the brief of the run was cut from the plan that passed.',
+      `The brief of the run ${ref} was cut from another text of plan.md than the one that has a pass of plan_check ` +
+        'now, or plan.md or the staffing changed after the pass.',
       'Call plan_check, then call dispatch for the run again, which cuts its brief from the plan that passed, and ' +
         'spawn the prompt of that answer.',
     )
@@ -96,17 +96,22 @@ async function decide(
     )
   }
   if (record.agent !== undefined) return { ref }
-  if (record.model !== INHERIT) return { ref, model: record.model }
-  return { ref, model: heldToFloor(parentModel, project.profile, ref) }
+  if (record.model === INHERIT) return { ref, model: heldToFloor(parentModel, project.profile, ref) }
+  // The floor can rise between the dispatch and the spawn, and a fresh dispatch records the model that the engine
+  // started the earlier agent on, which no check of the profile saw.
+  if (startFloorFault(record.model, project.profile) !== undefined) {
+    throw new Refusal(
+      `The dispatch ${ref} runs on ${record.model}, which ranks below the floor ${project.profile.staffing.floor} of ` +
+        'the profile.',
+      'Dispatch the run again, and where the staffing of its lane names that model, propose the staffing again.',
+    )
+  }
+  return { ref, model: record.model }
 }
 
-/**
- * The parent's model for the start of `ref`, held to the floor as the dispatch holds the model of the main loop. The
- * model is the owner's choice, so only one that ranks below the floor is refused, and one that `rank` cannot place
- * passes.
- */
+/** The parent's model for the start of `ref`, held to the floor as the dispatch holds the model of the main loop. */
 function heldToFloor(parentModel: string, profile: Profile, ref: string): string {
-  const fault = rank(parentModel, profile) === undefined ? undefined : floorFault(parentModel, profile)
+  const fault = startFloorFault(parentModel, profile)
   if (fault === undefined) return parentModel
   const { floor } = profile.staffing
   throw new Refusal(
@@ -120,7 +125,10 @@ async function holderOf(ports: Ports, project: Project, ref: string): Promise<{ 
   return lane === undefined ? { prep: scope } : { lane: await laneOf(ports, project, lane) }
 }
 
-/** `isPlanStale` tells that a run of a task would start from a brief cut from a plan text that no pass covers now. */
+/**
+ * `isPlanStale` tells that a run of a task would start from a brief cut from a plan text that no pass covers now, also
+ * where plan_check passed an edit of plan.md after the dispatch, since the brief came from the text before the edit.
+ */
 async function recordOf(
   ports: Ports,
   project: Project,
@@ -133,9 +141,13 @@ async function recordOf(
   }
   const { lane } = holder
   const state = await openState(ports, lane)
+  const record = state.dispatches?.[ref]
   const isTaskRun = TASK_PURPOSES.includes(parseRef(ref).purpose)
-  const isPlanStale = isTaskRun && !(await hasPlanPass(state, await readText(ports, `${lane.folder}/${PLAN}`)))
-  return { record: state.dispatches?.[ref], isWaiting: state.staffing?.state === 'waiting', isPlanStale }
+  const isPlanStale =
+    isTaskRun &&
+    (!(await hasPlanPass(state, await readText(ports, `${lane.folder}/${PLAN}`))) ||
+      record?.plan_digest !== state.plan_checked)
+  return { record, isWaiting: state.staffing?.state === 'waiting', isPlanStale }
 }
 
 /**

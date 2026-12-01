@@ -14,8 +14,8 @@ import {
   taskText,
   writeState,
 } from './lanes'
-import { ESCALATION, floorFault, INHERIT, modelFor, type Need, rank } from './models'
-import { type Option, optionOfStaffing, type Plan, readPlan, unmetDependencies } from './plan'
+import { ESCALATION, INHERIT, modelFor, type Need, startFloorFault } from './models'
+import { type Option, optionOfStaffing, type Plan, RECOMMENDED, readPlan, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { changePrep, checkPrepName, loadPrep, prepFolder } from './preps'
 import { bind, type Project } from './project'
@@ -25,7 +25,6 @@ import { Refusal } from './refusal'
 import { newestDispatch, numberedName, TASK_PURPOSES } from './reportform'
 import { hasTaskRuling, loadRulings, type Ruling, rulingsFile } from './rulings'
 import { isText, laneOrPrep, textOf } from './schema'
-import { RECOMMENDED } from './staffing'
 import type { Dispatch, PrepFile, Profile, Role, State } from './types'
 import { print } from './yaml'
 
@@ -178,14 +177,13 @@ async function checkFile(ports: Ports, name: string, path: string | undefined): 
 }
 
 /**
- * The model of the main loop, read at each dispatch, since the owner can switch it between two dispatches. The model is
- * the owner's choice, so only one that ranks below the floor is refused, and one that `rank` cannot place passes. The
- * read serves this early refusal alone: the text is the model as /model shows it, which can be a label that the engine
- * does not take, so a walk-draft records INHERIT and starts on the parent's model that the engine names at the spawn.
+ * The model of the main loop, read at each dispatch, since the owner can switch it between two dispatches. The read
+ * serves this early refusal alone: the text is the model as /model shows it, which can be a label that the engine does
+ * not take, so a walk-draft records INHERIT and starts on the parent's model that the engine names at the spawn.
  */
 async function mainLoopModel(ports: Ports, profile: Profile): Promise<string> {
   const model = await ports.session.model()
-  if (rank(model, profile) === undefined || floorFault(model, profile) === undefined) return model
+  if (startFloorFault(model, profile) === undefined) return model
   const { floor } = profile.staffing
   throw new Refusal(
     `The model of the main loop ${model} ranks below the floor ${floor} of the profile, and a walk-draft runs on ` +
@@ -282,7 +280,9 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   // A writer of another lane keeps its state, since a dispatch writes the state of its own lane alone.
   const overridden = new Set(writers.map(writer => writer.ref))
   const kept = ended(dispatches, ref => overridden.has(ref))
-  await writeState(ports, lane, { ...state, tasks, dispatches: added(kept, run, role, path) })
+  // The pass above holds for the text that the brief came from, so its digest names that text.
+  const digest = isTaskPurpose ? state.plan_checked : undefined
+  await writeState(ports, lane, { ...state, tasks, dispatches: added(kept, run, role, path, digest) })
   // A late report of the agent of a retaken run would otherwise land as the report of the retry.
   const earlier = dispatches[run.ref]?.agent
   if (earlier !== undefined) await forgetRun(ports, project.product, earlier, run.ref)
@@ -432,6 +432,39 @@ export function ended(
       isEnding(ref, dispatch) ? { ...dispatch, state: 'ended' as const } : dispatch,
     ]),
   )
+}
+
+/**
+ * Ends each prepared run of a task purpose and answers their references. A change of the staffing calls it, since the
+ * digest of a dispatch covers plan.md alone, and such a run would start on the model of the old staffing once
+ * plan_check passed the same text again. Each ended writer run gives back what its dispatch took in its task row. A
+ * task none of whose implement and fix runs started goes back to open, where plan_check holds its detail to the new
+ * implementer and next_task names it again. An ended fix of the round of its task sets that round back by one and the
+ * task to fixes, the state that asks for the round, so a round that never started does not count toward the
+ * escalation. A task with a started writer run keeps its other fields.
+ */
+export function endPrepared(state: State): { state: State; ended: string[] } {
+  const dispatches = state.dispatches ?? {}
+  const isEnding = (ref: string, dispatch: Dispatch): boolean =>
+    dispatch.state === 'prepared' && TASK_PURPOSES.includes(parseRef(ref).purpose)
+  const refs = Object.entries(dispatches)
+    .filter(([ref, dispatch]) => isEnding(ref, dispatch))
+    .map(([ref]) => ref)
+  if (refs.length === 0) return { state, ended: [] }
+
+  const tasks = { ...state.tasks }
+  for (const ref of refs) {
+    const { task, purpose, n } = parseRef(ref)
+    const row = task === undefined ? undefined : tasks[task]
+    if (task === undefined || row === undefined || !isWriterOf(ref, task)) continue
+    let given = purpose === 'fix' && n === row.round ? { ...row, state: 'fixes' as const, round: row.round - 1 } : row
+    const isStarted = Object.entries(dispatches).some(
+      ([key, dispatch]) => isWriterOf(key, task) && dispatch.started_at !== undefined,
+    )
+    if (!isStarted) given = { ...given, state: 'open' }
+    tasks[task] = given
+  }
+  return { state: { ...state, tasks, dispatches: ended(dispatches, isEnding) }, ended: refs }
 }
 
 async function prepDispatch(ports: Ports, project: Project, name: string, request: Request): Promise<string> {
@@ -607,10 +640,12 @@ function added(
   run: Prepared,
   role: Role,
   brief: string,
+  planDigest?: string,
 ): Record<string, Dispatch> {
   const next = { ...dispatches }
   delete next[run.ref]
-  next[run.ref] = { state: 'prepared', role, model: run.model, brief, ...agentOf(run) }
+  const digest = planDigest === undefined ? {} : { plan_digest: planDigest }
+  next[run.ref] = { state: 'prepared', role, model: run.model, brief, ...agentOf(run), ...digest }
   return next
 }
 

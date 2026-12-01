@@ -30,6 +30,8 @@ export type Dispatch = {
   started_at?: string
   /** The absolute path of the report of the run, once one came in. A run can end with its turn and no report. */
   report?: string
+  /** The SHA-256 of the text of plan.md that the brief of a run of a task purpose was cut from. */
+  plan_digest?: string
 }
 
 /** A finding of a report. A minor one becomes a lane item, and the others start a fix round. */

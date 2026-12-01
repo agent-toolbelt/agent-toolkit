@@ -607,11 +607,13 @@ const PREPARED = [
   `plan_checked: ${PLAN_SHA}`,
   'tasks: {7: {state: running, class: design, round: 2, commits: []}}',
   'dispatches:',
-  `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md}`,
-  `  012/07/fix/2: {state: prepared, role: implementer, model: opus, brief: ${LANE}/fix-2.md, agent: a1}`,
+  `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, ` +
+    `plan_digest: ${PLAN_SHA}}`,
+  `  012/07/fix/2: {state: prepared, role: implementer, model: opus, brief: ${LANE}/fix-2.md, agent: a1, ` +
+    `plan_digest: ${PLAN_SHA}}`,
   '',
 ].join('\n')
-const IMPLEMENT = 'Dispatch 012/07/implement/1. Read your brief and follow it.'
+const IMPLEMENT ='Dispatch 012/07/implement/1. Read your brief and follow it.'
 const FIX_2 = 'Dispatch 012/07/fix/2. Read your brief and follow it.'
 
 test('a spawn of a dispatch is denied for the agent type of another role and passes for its own', async () => {
@@ -635,6 +637,23 @@ test('the spawn of an implement of task 7 passes on the plan that it was cut fro
   expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ ref: '012/07/implement/1', model: 'opus' })
   world.put(`${LANE}/plan.md`, '### Task 7: Stable sort key for the order list\n\nSort the orders by the order date.\n')
   expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ deny: expect.stringContaining('plan_check') })
+})
+
+const EDITED_PLAN = CHECKED_PLAN.replace('touches: ["orders::sort_key"]', 'touches: ["orders::sort_date"]')
+
+// Catches a start from a brief cut from the text of plan.md before an edit that plan_check passed since.
+test('the spawn of an implement of task 7 dispatched under one pass is denied after an edit of plan.md and its new pass', async () => {
+  const world = await laneAt('stage: plan\ntasks: {}\n')
+  world.put(`${LANE}/plan.md`, CHECKED_PLAN)
+  const ports = world.ports()
+  await propose(ports, PROJECT, CALL, { lane: 12 })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
+  world.put(`${LANE}/plan.md`, EDITED_PLAN)
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(ports, CALL, spawn)).toEqual({ deny: expect.stringContaining('plan_check') })
 })
 
 test('a resume of a dispatch is denied for an agent other than the one it names and passes for that one', async () => {
@@ -699,6 +718,19 @@ test('a dispatch of the prep batch-15 takes collect/2 when another session recor
     'batch-15/-/collect/1',
     'batch-15/-/collect/2',
   ])
+})
+
+// Catches a run prepared before the floor of the profile rose, which starts below the floor that holds at its spawn.
+test('the spawn of a read of prep batch-15 prepared on claude-sonnet-5 is denied under the floor opus', async () => {
+  const world = await laneAt('stage: open\ntasks: {}\n')
+  world.put(
+    `${PREP}/prep.yaml`,
+    'prep: batch-15\nstate: collect\nscope: []\nlanes: []\nnext: null\n' +
+      `dispatches: {batch-15/-/read/1: {state: prepared, role: reader, model: claude-sonnet-5, brief: ${PREP}/r.md}}\n`,
+  )
+  const prompt = 'Dispatch batch-15/-/read/1. Read your brief and follow it.'
+  const spawn = { subagentType: 'pipeline:reader', prompt, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ deny: expect.stringContaining('floor opus') })
 })
 
 const MARK = 'A question on prices stays with the owner.'

@@ -151,6 +151,37 @@ test('a staffing write names plan_check in its answer when it takes the pass bac
   expect(keysOf(proposed)).toContain('plan_check')
 })
 
+// Task 7 has a prepared first implement and no started run, and task 8 a started implement and a prepared fix of
+// round 2. No pass is on record, as after a plan_check that failed on a closed item of delivers.
+const PREPARED_RUNS = [
+  'stage: tasks',
+  'tasks:',
+  '  7: {state: running, class: design, round: 0, commits: []}',
+  '  8: {state: running, class: design, round: 2, commits: []}',
+  'staffing: {state: applied, option: recommended}',
+  'dispatches:',
+  `  014/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANES}/014-batch-15-api/b7.md}`,
+  `  014/08/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANES}/014-batch-15-api/b8.md, ` +
+    'agent: a8, started_at: 2026-11-17T07:00:00Z}',
+  `  014/08/fix/2: {state: prepared, role: implementer, model: opus, brief: ${LANES}/014-batch-15-api/f8.md, agent: a8}`,
+  '',
+].join('\n')
+
+// Catches a staffing change that leaves a run prepared under the old staffing to start on its old model once
+// plan_check passes the same text, also where no pass was on record to take back, an ended first implement that leaves
+// task 7 at running, where plan_check no longer holds its detail to the new implementer and next_task passes it over,
+// and an ended fix that uses up round 2 of task 8 on the way to the escalation.
+test('staffing_apply of fable-on-7 ends the prepared runs of tasks 7 and 8 of lane 014, sets task 7 back to open and task 8 back to round 1', async () => {
+  const world = worldWithPlan([RECOMMENDED, FABLE_ON_7], PREPARED_RUNS)
+  const project = projectWith(2_000_000, 100_000)
+  await apply(world.ports(), project, CALL, { lane: 14, option: 'fable-on-7' })
+  const state = await readState(world.ports(), await laneOf(world.ports(), project, 14))
+  expect(state.dispatches?.['014/07/implement/1']?.state).toBe('ended')
+  expect(state.dispatches?.['014/08/fix/2']?.state).toBe('ended')
+  expect(state.tasks[7]).toEqual({ state: 'open', class: 'design', round: 0, commits: [] })
+  expect(state.tasks[8]).toEqual({ state: 'fixes', class: 'design', round: 1, commits: [] })
+})
+
 test('staffing_propose refuses an option on a model below the floor or of no known family', async () => {
   const unknown = '{name: other-on-7, tasks: {7: {implementer: gpt-6}}}'
   const project = projectWith(2_000_000, 100_000)

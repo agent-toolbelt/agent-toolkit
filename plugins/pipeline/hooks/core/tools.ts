@@ -170,9 +170,12 @@ export const TOOLS: ToolDef[] = [
       'purpose with no kit template for its lane or prep when the call gives neither brief nor template. Refuses ' +
       'while the staffing of the lane waits, a task purpose before plan_check passed or for a complete or dropped ' +
       'task, and a template slot that neither the records nor slots fill. A pass of plan_check holds for the text ' +
-      'of plan.md that passed and the staffing that it saw, so a ' +
-      'change of either after the pass needs plan_check again, and the spawn of a prepared run of a task purpose is ' +
-      'refused until then. Refuses a writer run, which is a run of the role ' +
+      'of plan.md that passed and the staffing that it saw, so a change of either after the pass needs plan_check ' +
+      'again. A dispatch of a task purpose records the digest of the text whose pass it read, and the spawn of its ' +
+      'prepared run is refused unless that pass holds for the current text, so a run dispatched before an edit of ' +
+      'plan.md stays refused after plan_check passed the new text. The spawn of a start is refused while its model ' +
+      'ranks below the floor of the profile at the spawn, and a model of no known family passes. Refuses a writer ' +
+      'run, which is a run of the role ' +
       'implementer, while another writer run reads as prepared or started in the worktree of the lane, in the lane ' +
       'or in another open lane with the same worktree, unless the call gives reason. Refuses an implement or a fix ' +
       'while a task that its task depends on is not complete. A dropped one counts as complete with a ruling for ' +
@@ -478,12 +481,16 @@ export const TOOLS: ToolDef[] = [
       'name that the call both gives and removes, and the removal of a code repository that an open lane names. It ' +
       'reads a profile that fails the check as it stands, so a call can repair it, and a profile without project ' +
       'takes the folder name of the product repository. A change under staffing or of gates.full takes back the ' +
-      'pass of plan_check of each open lane that holds one, with a journal line, since plan_check reads both. ' +
-      'Commits project.yaml with the folder of each such lane, and a call that changes nothing writes and commits ' +
-      'nothing. Then it maps the product repository and each code repository to the project, also for a call that ' +
-      'changes nothing, and drops the entry of a code repository that the profile no longer names. Answers the ' +
-      'changed paths under changed, such as staffing.roles.reviewer or code.web, and the lanes whose pass it took ' +
-      'back under plan_check. The skill pipeline:init calls it.',
+      'pass of plan_check of each open lane that holds one, since plan_check reads both. A change under staffing ' +
+      'also ends each prepared run of a task purpose of each open lane, whether or not the lane holds a pass: a ' +
+      'task whose implement and fix runs never started goes back to open, a fix round that never started gives its ' +
+      'round back, and the controller dispatches the ended runs again after the next pass of plan_check. Each lane ' +
+      'that it changes gets a journal line, which names the ended runs under ended. Commits project.yaml with the ' +
+      'folder of each such lane, and a call that changes nothing writes and commits nothing. Then it maps the ' +
+      'product repository and each code repository to the project, also for a call that changes nothing, and drops ' +
+      'the entry of a code repository that the profile no longer names. Answers the changed paths under changed, ' +
+      'such as staffing.roles.reviewer or code.web, the lanes whose pass it took back under plan_check and the ' +
+      'ended runs under ended. The skill pipeline:init calls it.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -823,7 +830,11 @@ export const TOOLS: ToolDef[] = [
       "profile or of no known family, and an option above the Fable limit of the profile without the owner's " +
       "words. An option at or below the limit passes without words, and its journal line is marked for the owner's " +
       'eye. A staffing other than the one that a passed plan_check saw takes the pass back, and the journal line ' +
-      'and the answer say to run plan_check again. Answers the models of each task by role.',
+      'and the answer say to run plan_check again. A staffing other than the one on record also ends each prepared ' +
+      'run of a task purpose of the lane, whether or not a pass is on record: a task whose implement and fix runs ' +
+      'never started goes back to open, and a fix round that never started gives its round back. The journal line ' +
+      'and the answer name the ended runs under ended, and the controller dispatches them again after the next pass ' +
+      'of plan_check. Answers the models of each task by role.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -849,9 +860,13 @@ export const TOOLS: ToolDef[] = [
       "recommended as the staffing of the lane: applied, with a journal line marked for the owner's eye, at or below " +
       "the Fable limit of the profile, and waiting above it, which holds the lane until staffing_apply gets the " +
       "owner's words. A staffing other than the one that a passed plan_check saw takes the pass back, and the " +
-      'journal line and the answer say to run plan_check again. It makes no commit, and the next commit of the lane ' +
-      'takes the records along. Answers one row per option with its deviations and its estimate, the limit and the ' +
-      "state, and under replaced an applied staffing that the write took the place of, with the owner's words.",
+      'journal line and the answer say to run plan_check again. A staffing other than the one on record also ends ' +
+      'each prepared run of a task purpose of the lane, whether or not a pass is on record: a task whose implement ' +
+      'and fix runs never started goes back to open, and a fix round that never started gives its round back. The ' +
+      'journal line and the answer name the ended runs under ended, and the controller dispatches them again after ' +
+      'the next pass of plan_check. It makes no commit, and the next commit of the lane takes the records along. ' +
+      'Answers one row per option with its deviations and its estimate, the limit and the state, and under replaced ' +
+      "an applied staffing that the write took the place of, with the owner's words.",
     inputSchema: {
       type: 'object',
       properties: { lane: LANE },

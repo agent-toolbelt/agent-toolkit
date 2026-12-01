@@ -38,10 +38,18 @@ close by a ruling for the owner's eye. It refuses a task that is complete or dro
 task stands. A close ends each prepared run of the task, which then can no longer start.
 
 **A plan that changed.** The spawn of a prepared run of a task is refused while `plan.md` has no pass of
-`mcp__pipeline__plan_check` for its current text, as after an edit of the plan or a change of the staffing, because its
-brief was cut from the text that passed before. Call `mcp__pipeline__plan_check`, then dispatch the run again, so that
-its brief comes from the current plan. A writer run that takes the place of the prepared one needs `reason`, as the
-section on one writer says.
+`mcp__pipeline__plan_check` for its current text, as after an edit of the plan or a change of the staffing. After an
+edit of the plan the spawn stays refused also once `mcp__pipeline__plan_check` passed the new text, because the brief of
+the run was cut from the text before. Call `mcp__pipeline__plan_check`, then dispatch the run again, so that its brief
+comes from the current plan. A writer run that takes the place of the prepared one needs `reason`, as the section on
+one writer says.
+
+A change of the staffing through `mcp__pipeline__profile_set`, `mcp__pipeline__staffing_apply` or
+`mcp__pipeline__staffing_propose` ends each prepared run of a task and names it under `ended` in the answer, because
+the run would otherwise start on the model of the old staffing. A task whose implement and fix runs never started goes
+back to `open`, and a fix round that never started gives its round back. Dispatch the ended runs again after the next
+pass of `mcp__pipeline__plan_check`. An ended run no longer counts as the writer of the worktree, so its new dispatch
+needs no `reason` for it.
 
 **One writer.** One implementer works in the worktree at a time, and reviewers and readers can run beside it, because a
 commit of one agent can sweep the change of another. `mcp__pipeline__dispatch` refuses a run of the purpose `fix`,

@@ -10,6 +10,8 @@ const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const STATE = `${LANE}/ledger/state.yaml`
 const PREP = '/product/pipeline/preps/batch-15'
 const START = { cwd: '/product', surface: 'terminal', isInteractive: false } as const
+/** The SHA-256 of the plan.md that `laneWith` puts. */
+const PLAN_SHA = '3ba58dd0422693e9a97e44daff555b477c5ce6802e84c7f8e79154baec6c5e8e'
 
 /**
  * Project shop with lane 012, whose staffing is at `staffing`, whose plan.md passed plan_check, and whose dispatches
@@ -32,12 +34,13 @@ async function laneWith(staffing: 'applied' | 'waiting'): Promise<World> {
     [
       'stage: tasks',
       `staffing: {state: ${staffing}, option: recommended, estimate: 0}`,
-      // The SHA-256 of plan.md.
-      'plan_checked: 3ba58dd0422693e9a97e44daff555b477c5ce6802e84c7f8e79154baec6c5e8e',
+      `plan_checked: ${PLAN_SHA}`,
       'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
       'dispatches:',
-      `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md}`,
-      `  012/07/review/1: {state: prepared, role: reviewer, model: opus, brief: ${LANE}/scratch/briefs/review-1.md}`,
+      `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, ` +
+        `plan_digest: ${PLAN_SHA}}`,
+      `  012/07/review/1: {state: prepared, role: reviewer, model: opus, brief: ${LANE}/scratch/briefs/review-1.md, ` +
+        `plan_digest: ${PLAN_SHA}}`,
       '',
     ].join('\n'),
   )
