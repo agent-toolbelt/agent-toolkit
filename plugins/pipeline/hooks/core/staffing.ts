@@ -1,4 +1,4 @@
-import { checkOpen, journal, type LaneRef, laneOf, lanesOf, readState, writeState } from './lanes'
+import { journal, type LaneRef, laneOf, lanesOf, openState, readState, writeState } from './lanes'
 import { floorFault, isFable, limitTokens, modelFor, type Need } from './models'
 import { implementerOf, type Option, type Outline, planOf } from './plan'
 import type { Call, Input, Ports } from './ports'
@@ -58,7 +58,7 @@ function fableEstimate(
 
 export async function propose(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
-  checkOpen(lane, await readState(ports, lane))
+  await openState(ports, lane)
   const label = `lane ${numberText(lane.number)}`
   const outline = await outlineOf(ports, lane)
   const recommended = outline.options.find(option => option.name === RECOMMENDED)
@@ -100,7 +100,7 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
 
 export async function apply(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
-  checkOpen(lane, await readState(ports, lane))
+  await openState(ports, lane)
   const label = `lane ${numberText(lane.number)}`
   const name = input['option'] as string
   const words = textOf(input, 'words')

@@ -16,11 +16,9 @@ export async function withLock<T>(ports: Ports, gitDir: string, work: () => Prom
   for (;;) {
     const made = await ports.host.run(['mkdir', lock])
     if (made.exitCode === 0) break
-    // A folder that is gone by now was released after the mkdir, so a failed read of its age is no fault.
-    const modified = await ports.files.modified(lock).catch(() => undefined)
+    const modified = await modifiedOf(ports, lock)
     const now = await ports.clock.now()
-    const isStale = modified !== undefined && now - modified > STALE_MS
-    if (isStale && (await takeOver(ports, lock))) continue
+    if (isStale(modified, now) && (await takeOver(ports, lock))) continue
     if (now >= deadline) {
       if (modified === undefined) {
         throw new Refusal(
@@ -53,7 +51,7 @@ async function takeOver(ports: Ports, lock: string): Promise<boolean> {
   if ((await ports.host.run(['mkdir', guard])).exitCode !== 0) {
     // Only the owner removes a stale guard: a waiter that removed it by its path could remove the guard that another
     // waiter had made in its place, and both would take over the lock.
-    if (await isStale(ports, guard)) {
+    if (isStale(await modifiedOf(ports, guard), await ports.clock.now())) {
       throw new Refusal(
         `The takeover guard ${guard} is older than ${STALE_MS / 1000} seconds, so a session ended inside a ` +
           `takeover of the lock ${lock}.`,
@@ -64,14 +62,20 @@ async function takeOver(ports: Ports, lock: string): Promise<boolean> {
   }
   try {
     // Another call may have released the lock and made it again since the first read of its age.
-    return (await isStale(ports, lock)) && (await ports.host.run(['rmdir', lock])).exitCode === 0
+    return (
+      isStale(await modifiedOf(ports, lock), await ports.clock.now()) &&
+      (await ports.host.run(['rmdir', lock])).exitCode === 0
+    )
   } finally {
     await ports.host.run(['rmdir', guard])
   }
 }
 
 // A folder that is gone by now was removed after the failed mkdir, so a failed read of its age is no fault.
-async function isStale(ports: Ports, folder: string): Promise<boolean> {
-  const modified = await ports.files.modified(folder).catch(() => undefined)
-  return modified !== undefined && (await ports.clock.now()) - modified > STALE_MS
+async function modifiedOf(ports: Ports, folder: string): Promise<number | undefined> {
+  return ports.files.modified(folder).catch(() => undefined)
+}
+
+function isStale(modified: number | undefined, now: number): boolean {
+  return modified !== undefined && now - modified > STALE_MS
 }

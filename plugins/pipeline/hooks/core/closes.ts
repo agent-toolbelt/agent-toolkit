@@ -7,6 +7,7 @@ import {
   journal,
   type LaneRef,
   laneOf,
+  openState,
   pathOf,
   readState,
   takeNew,
@@ -47,8 +48,7 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   const name = textOf(input, 'name')
   if (name === undefined) throw new Refusal('A check needs the name of what ran.', 'Call again with name.')
   const head = textOf(input, 'head')
-  const state = await readState(ports, lane)
-  checkOpen(lane, state)
+  const state = await openState(ports, lane)
   const at = stamp(await ports.clock.now())
   const stage = textOf(input, 'stage') ?? state.stage
   const check: Check = { at, kind, name, result, stage, head, note: textOf(input, 'note') }

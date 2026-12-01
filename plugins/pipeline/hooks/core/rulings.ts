@@ -1,4 +1,4 @@
-import { checkOpen, journal, type LaneRef, laneOf, readJournal, readState, taskRow, writeState } from './lanes'
+import { journal, type LaneRef, laneOf, openState, readJournal, taskRow, writeState } from './lanes'
 import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { prepFolder, prepOf } from './preps'
@@ -6,7 +6,6 @@ import type { Project } from './project'
 import { appendLine, nextId, numberText, readList, stamp } from './records'
 import { Refusal } from './refusal'
 import { laneOrPrep, neededText, textOf } from './schema'
-import type { State } from './types'
 import { print } from './yaml'
 
 /** A line of `rulings.yaml` of a lane or a prep. */
@@ -42,6 +41,10 @@ export function rulingLine(ruling: Ruling): string {
   return `${ruling.id}: ${ruling.text}`
 }
 
+export function eyeLines(rulings: readonly Ruling[]): string[] {
+  return rulings.filter(ruling => ruling.eye === true).map(rulingLine)
+}
+
 /**
  * The rulings and the journal lines of the lane that carry the mark for the owner's eye. It writes nothing, because a
  * lane that closed takes no more writes and still answers them.
@@ -52,7 +55,7 @@ export async function forTheEye(
 ): Promise<{ eye: string[]; eye_journal: Array<Record<string, unknown>> }> {
   const rulings = await loadRulings(ports, rulingsFile(lane))
   return {
-    eye: rulings.filter(ruling => ruling.eye === true).map(rulingLine),
+    eye: eyeLines(rulings),
     eye_journal: (await readJournal(ports, lane)).filter(line => line['eye'] === true),
   }
 }
@@ -77,11 +80,7 @@ export async function addRuling(ports: Ports, project: Project, call: Call, inpu
 
   // Under the lock, so that two sessions that add a ruling at the same moment cannot take the same id.
   return withLock(ports, project.gitDir, async () => {
-    let state: State | undefined
-    if (lane !== undefined) {
-      state = await readState(ports, lane)
-      checkOpen(lane, state)
-    }
+    const state = lane === undefined ? undefined : await openState(ports, lane)
     const text = neededText(input, 'text', 'A ruling')
     const rulings = await loadRulings(ports, home.file)
     if (revises !== undefined && !rulings.some(ruling => ruling.id === revises)) {

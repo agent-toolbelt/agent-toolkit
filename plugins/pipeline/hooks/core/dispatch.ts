@@ -1,12 +1,12 @@
 import { type BriefNeed, fill, hasTaskRuling, slotsFor } from './brief'
 import {
-  checkOpen,
   hasPlanPass,
   isTaskClosed,
   journal,
   type LaneRef,
   laneOf,
   lanesOf,
+  openState,
   PLAN,
   readState,
   taskFolder,
@@ -157,8 +157,7 @@ async function mainLoopModel(ports: Ports, profile: Profile): Promise<string> {
 async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, request: Request): Promise<string> {
   const { purpose, role, task } = request
   const label = `lane ${numberText(lane.number)}`
-  const state = await readState(ports, lane)
-  checkOpen(lane, state)
+  const state = await openState(ports, lane)
   if (state.staffing?.state === 'waiting') throw staffingWaits(label)
   const isTaskPurpose = TASK_PURPOSES.includes(purpose)
   // One read serves the pass, the dependencies and the brief, so each of them works from the text whose digest passed.

@@ -1,12 +1,11 @@
 import { parseRef, runOf } from './dispatch'
 import {
-  checkOpen,
   isTaskClosed,
   journal,
   type LaneRef,
   laneOf,
+  openState,
   readLaneItems,
-  readState,
   taskFolder,
   writeLaneItems,
   writeState,
@@ -86,7 +85,7 @@ export async function submitReport(ports: Ports, project: Project, call: Call, i
 
 export async function setLaneItem(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
-  checkOpen(lane, await readState(ports, lane))
+  await openState(ports, lane)
   const state = input['state'] as LaneItem['state'] | undefined
   const id = textOf(input, 'id')
   const fields: Fields = {
@@ -135,12 +134,11 @@ export async function fileOpenItems(
 async function laneReport(ports: Ports, project: Project, call: Call, lane: LaneRef, report: Report): Promise<string> {
   const { ref, status, commits, findings } = report
   const { task, purpose, n } = parseRef(ref)
-  const state = await readState(ports, lane)
   const nextStep =
     call.agentId === undefined
       ? undefined
       : 'Put the report into your answer to the controller, since the lane takes no more records.'
-  checkOpen(lane, state, nextStep)
+  const state = await openState(ports, lane, nextStep)
   const folder = task === undefined ? `${lane.folder}/${REVIEW_FOLDERS[purpose] ?? REVIEWS}` : taskFolder(lane, task)
   const path = `${folder}/${reportName(purpose, n)}`
   const dispatch = openDispatch(state.dispatches?.[ref], ref)

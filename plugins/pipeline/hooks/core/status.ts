@@ -18,7 +18,7 @@ import { bind, boundOf, type Project, projectIn } from './project'
 import { numberText } from './records'
 import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
-import { forTheEye, loadRulings, prepRulingsFile, rulingLine } from './rulings'
+import { eyeLines, forTheEye, loadRulings, prepRulingsFile } from './rulings'
 import { textOf } from './schema'
 import { loadStages, type Stage, stageList, stagesOf } from './stages'
 import type { PrepFile, Profile, State } from './types'
@@ -110,41 +110,41 @@ async function prepStatus(ports: Ports, project: Project, call: Call, name: stri
   // closed leaves its session no controller work, so that binding gives way to the prep.
   if (call.agentId === undefined) {
     const bound = await boundOf(ports, call, project)
-    const keepsLane = bound !== undefined && 'lane' in bound && !(await isLaneClosed(ports, project, bound.lane))
+    // A bound lane that does not read keeps its binding, so a status of a prep changes no binding on a guess.
+    const keepsLane =
+      bound !== undefined && 'lane' in bound && (await laneStateOf(ports, project, bound.lane))?.closed === undefined
     if (!keepsLane) await bind(ports, call, project, { prep: name })
   }
   const runs = Object.entries(file.dispatches ?? {}).filter(([, run]) => run.state !== 'ended')
-  const lanes: PrepLaneRow[] = []
-  for (const row of file.lanes) lanes.push(await prepLaneRow(ports, project, row))
-  const rulings = await loadRulings(ports, prepRulingsFile(project, name))
+  const [lanes, rulings] = await Promise.all([
+    Promise.all(file.lanes.map(row => prepLaneRow(ports, project, row))),
+    loadRulings(ports, prepRulingsFile(project, name)),
+  ])
   return print({
     prep: name,
     state: file.state,
     scope: file.scope,
     lanes,
     runs: Object.fromEntries(runs),
-    eye: rulings.filter(ruling => ruling.eye === true).map(rulingLine),
+    eye: eyeLines(rulings),
     next: file.next ?? 'No next step is on record. Set one with prep_set.',
   })
 }
 
-// A bound lane that does not read keeps its binding, so a status of a prep changes no binding on a guess.
-async function isLaneClosed(ports: Ports, project: Project, number: number): Promise<boolean> {
-  const state = await laneOf(ports, project, number)
+async function laneStateOf(ports: Ports, project: Project, number: number): Promise<State | undefined> {
+  return laneOf(ports, project, number)
     .then(lane => readState(ports, lane))
     .catch(() => undefined)
-  return state?.closed !== undefined
 }
 
 async function prepLaneRow(ports: Ports, project: Project, row: PrepFile['lanes'][number]): Promise<PrepLaneRow> {
-  const unread = { name: row.name, lane: row.lane, stage: null, closed: false }
-  if (row.lane === null) return unread
-  try {
-    const state = await readState(ports, await laneOf(ports, project, row.lane))
-    return { name: row.name, lane: row.lane, stage: state.stage, closed: state.closed !== undefined }
-  } catch {
-    // The session that opens a lane of the prep links its row before it writes the lane's lane.yaml and state.
-    return unread
+  // The session that opens a lane of the prep links its row before it writes the lane's lane.yaml and state.
+  const state = row.lane === null ? undefined : await laneStateOf(ports, project, row.lane)
+  return {
+    name: row.name,
+    lane: row.lane,
+    stage: state === undefined ? null : state.stage,
+    closed: state?.closed !== undefined,
   }
 }
 

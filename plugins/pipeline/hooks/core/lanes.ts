@@ -5,6 +5,7 @@ import { bind, type Project } from './project'
 import {
   appendLine,
   digestOf,
+  entryLine,
   lastLine,
   mustRun,
   nextId,
@@ -20,7 +21,7 @@ import { Refusal } from './refusal'
 import { checkName, pathOfInput, textOf } from './schema'
 import { loadStages, needsReason, type Stage, stageList, stagesOf } from './stages'
 import type { Check, InboxEntry, LaneFile, LaneItem, State } from './types'
-import { print, printLine } from './yaml'
+import { print } from './yaml'
 
 /** A lane with its absolute folder and the keys of its `lane.yaml`. */
 export type LaneRef = { number: number; folder: string; file: LaneFile }
@@ -106,7 +107,7 @@ export async function readLaneItems(ports: Ports, lane: LaneRef): Promise<LaneIt
 
 // One flow mapping per line, as in the journal, so that the change of one item is one changed line of the diff.
 export async function writeLaneItems(ports: Ports, lane: LaneRef, items: readonly LaneItem[]): Promise<void> {
-  const text = items.length === 0 ? '[]\n' : items.map(item => `- ${printLine(item)}\n`).join('')
+  const text = items.length === 0 ? '[]\n' : items.map(item => entryLine(item)).join('')
   await writeText(ports, `${lane.folder}/${ITEMS}`, text)
 }
 
@@ -226,8 +227,7 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
   const reason = textOf(input, 'reason')
 
   return writeAndCommit(ports, project.gitDir, project.product, async ports => {
-    const state = await readState(ports, lane)
-    checkOpen(lane, state)
+    const state = await openState(ports, lane)
     await checkCompletion(ports, lane, state, stages, to)
     if (reason === undefined && needsReason(all, lane.file.kind, state.stage, to)) {
       throw new Refusal(
@@ -363,6 +363,12 @@ export function checkOpen(
     `The lane ${numberText(lane.number)} closed at ${state.closed.at}, so it takes no more changes.`,
     nextStep,
   )
+}
+
+export async function openState(ports: Ports, lane: LaneRef, nextStep?: string): Promise<State> {
+  const state = await readState(ports, lane)
+  checkOpen(lane, state, nextStep)
+  return state
 }
 
 /**

@@ -59,10 +59,14 @@ export async function writeYaml(ports: Ports, path: string, value: unknown): Pro
   await writeText(ports, path, print(value))
 }
 
+export function entryLine(mapping: Record<string, unknown>): string {
+  return `- ${printLine(mapping)}\n`
+}
+
 export async function appendLine(ports: Ports, path: string, mapping: Record<string, unknown>): Promise<void> {
   let head = (await readText(ports, path)) ?? ''
   if (head !== '' && !head.endsWith('\n')) head += '\n'
-  const line = `- ${printLine(mapping)}\n`
+  const line = entryLine(mapping)
   const last = lastLine(head)
   // A head whose last line is an entry of the block form written here takes the next entry after it, so a journal with
   // entries costs no parse at each append.

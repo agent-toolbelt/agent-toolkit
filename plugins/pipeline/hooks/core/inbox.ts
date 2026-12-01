@@ -1,5 +1,5 @@
 import { writeAndCommit } from './commit'
-import { checkOpen, INBOX, laneOf, NOTE, pathOf, readState } from './lanes'
+import { INBOX, laneOf, NOTE, openState, pathOf } from './lanes'
 import type { Call, Input, Ports } from './ports'
 import { boundOf, type Project } from './project'
 import { nameStamp, numberText, stamp, writeText } from './records'
@@ -10,7 +10,7 @@ import { print, printLine } from './yaml'
 
 export async function sendInbox(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const to = await laneOf(ports, project, input['to'] as number)
-  checkOpen(to, await readState(ports, to))
+  await openState(ports, to)
   const from = await boundOf(ports, call, project)
   if (from === undefined) {
     throw new Refusal(

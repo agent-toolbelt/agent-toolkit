@@ -1,4 +1,4 @@
-import { checkOpen, laneOf, type LaneRef, REVIEW_COPIES, REVIEWED, readState, trackedReviewPath } from './lanes'
+import { laneOf, type LaneRef, openState, REVIEW_COPIES, REVIEWED, trackedReviewPath } from './lanes'
 import { MODEL, TEMPLATES } from './models'
 import type { Call, Input, Ports } from './ports'
 import { findProject, type Project, projectIn } from './project'
@@ -40,7 +40,7 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
   if (lane !== undefined && point !== undefined && !ofRange) {
     const project = await findProject(ports, call.cwd)
     const ref = await laneOf(ports, project, lane)
-    checkOpen(ref, await readState(ports, ref))
+    await openState(ports, ref)
     const setup = await setupOf(ports, input, project)
     if (point === 1) return answer(setup, await pointOne(ports, ref, setup))
     const folder = `${ref.folder}/reviews/point-2`

@@ -1,5 +1,5 @@
 import { parseRef, RUN, runOf, staffingWaits } from './dispatch'
-import { checkOpen, type LaneRef, laneOf, readState, writeState } from './lanes'
+import { type LaneRef, laneOf, openState, readState, writeState } from './lanes'
 import type { Call, Ports } from './ports'
 import { changePrep, prepOf } from './preps'
 import { findProject, type Project } from './project'
@@ -97,8 +97,7 @@ async function recordOf(
   if ('prep' in holder) {
     return { record: (await prepOf(ports, project, holder.prep)).dispatches?.[ref], isWaiting: false }
   }
-  const state = await readState(ports, holder.lane)
-  checkOpen(holder.lane, state)
+  const state = await openState(ports, holder.lane)
   return { record: state.dispatches?.[ref], isWaiting: state.staffing?.state === 'waiting' }
 }
 
