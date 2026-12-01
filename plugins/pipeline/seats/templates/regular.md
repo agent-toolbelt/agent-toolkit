@@ -73,6 +73,10 @@ Inspect `git diff <merge-base> <head>` (or the staged, unstaged and untracked ch
 to judge each changed path. In this environment the project instruction files named above are `CLAUDE.md` files;
 `AGENTS.md` where present is a symlink to the same content.
 
+For a document target the dispatch names a product repository, a commit and the paths of documents. Read each document
+with `git -C <product path> show <commit>:<path>`, review the documents as the change, and read the repository path as
+the code that they plan.
+
 You are read-only. Never run a git command that mutates the repository or its index, and never create or modify any
 file. You have no file-writing tool; do not reach for shell redirection instead.
 

@@ -465,16 +465,21 @@ contexts_reported() {
   return "$ok"
 }
 
-# seat_commands answers the runs of point 1 only after git status showed both copies in the worktree as untracked.
+# seat_commands answers the runs of point 1 only once the commit of the lane folder holds spec.md and plan.md, and it
+# writes nothing into the worktree.
 seats_prepared() {
-  local blocks=$lane/reviews/point-2 ok=0
+  local blocks=$lane/reviews/point-2 regular=$lane/reviews/point-1/point1-regular-seat.md ok=0
   if ! answer_of mcp__pipeline__seat_commands '.point == 1' |
-    grep -qF "bash $root/plugins/pipeline/seats/run-seat.sh " || [[ ! -f $lane/reviews/point-1/point1-regular-seat.md ]]
+    grep -qF "bash $root/plugins/pipeline/seats/run-seat.sh " || [[ ! -f $regular ]]
   then
-    echo "  point 1: seat_commands answered no runs over the copies"
+    echo "  point 1: seat_commands answered no runs"
     ok=1
   fi
-  [[ ! -e $worktree/pipeline-review ]] || { echo "  point 1: the copies are still in the worktree"; ok=1; }
+  if ! { grep -qx "Product: $product" "$regular" && grep -qE '^Commit: [0-9a-f]+$' "$regular"; } 2>/dev/null; then
+    echo "  point 1: the regular block names no Product: $product with a Commit: line"
+    ok=1
+  fi
+  [[ ! -e $worktree/pipeline-review ]] || { echo "  point 1: the worktree holds pipeline-review"; ok=1; }
   if ! { [[ $point_two_status -eq 0 ]] && grep -qx "Repository: $worktree" "$blocks/point2-regular-seat.md" &&
     grep -qx 'Focus: none' "$blocks/point2-adversarial-seat.md"; } 2>/dev/null; then
     echo "  point 2: make-seat-blocks.sh wrote no two blocks"
@@ -515,7 +520,7 @@ contexts_reported
 check $? "each role named its skills, each but the reader quoted the bundled file, none holds a disallowed tool, and \
 each with Bash started in the worktree"
 seats_prepared
-check $? 'the copies of review point 1 are gone and make-seat-blocks.sh wrote the two blocks of point 2'
+check $? 'the blocks of review point 1 name the product commit and make-seat-blocks.sh wrote the two blocks of point 2'
 start_contexts
 check $? 'one dispatch per role gave its start context'
 

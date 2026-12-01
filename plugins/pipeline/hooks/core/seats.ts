@@ -1,5 +1,5 @@
-import { withRecords } from './commit'
-import { laneOf, type LaneRef, openState, REVIEW_COPIES, REVIEWED, trackedReviewPath, writeState } from './lanes'
+import { withRecords, writeAndCommit } from './commit'
+import { laneOf, type LaneRef, openState, pathOf, PLAN, writeState } from './lanes'
 import { leased } from './lease'
 import type { Locked } from './lock'
 import { MODEL, MODEL_FORM, TEMPLATES } from './models'
@@ -22,9 +22,16 @@ type Seat = { template: Template; row: string; launcher: string; model: string |
 
 type Setup = { seats: Seat[]; focus: string | undefined }
 
+/** The state of a lane under the lease of the call, and the seats of the call. */
+type Opened = { state: State; setup: Setup }
+
 const WORKING_TREE = 'working-tree'
+/** The stage of kit/stages.yaml at which review point 1 runs. */
+const POINT_ONE = 'review-point-1'
 /** The stage of kit/stages.yaml at which review point 2 runs. */
 const POINT_TWO = 'branch-review'
+/** The files of a lane's folder that review point 1 reviews. */
+const DOCUMENTS = ['spec.md', PLAN]
 /** The seat matrix of a call outside a project, which has no profile. */
 const DEFAULT_MATRIX: readonly SeatRow[] = [{ name: 'default', launcher: 'default', effort: 'max' }]
 /** The order of the seats of a row in an answer. */
@@ -52,10 +59,11 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
   if (lane !== undefined && point !== undefined && !ofRange) {
     const project = await projectOfCall(ports, call)
     const ref = await laneOf(ports, project, lane)
-    const openSetup = async (locked: Locked): Promise<{ state: State; setup: Setup }> => {
+    const openSetup = async (locked: Locked): Promise<Opened> => {
       const read = await openState(locked, ref)
       const state = await leased(locked, project.product, call, ref, read)
-      // The worktree is the repository of each block of the lane, so it takes the check of a repo before any write.
+      // The worktree is the repository of each block of the lane, and the checkout of the records the product of each
+      // block of point 1, so they take the check of a repo before any write.
       const { worktree } = ref.file
       if (!REPO.test(worktree)) {
         throw new Refusal(
@@ -64,18 +72,21 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
           'Tell the owner that no seat can review the lane in this worktree, and ask how to review it.',
         )
       }
+      if (point === 1 && !REPO.test(project.product)) {
+        throw new Refusal(
+          `The checkout ${project.product} of the records is no ${REPO_FORM}, so run-seat.sh refuses the blocks of ` +
+            'point 1 that name it.',
+          'Tell the owner that no seat can review the spec and the plan of the lane in this checkout, and ask how to ' +
+            'review them.',
+        )
+      }
       const setup = await setupOf(locked, input, project)
       if (state !== read) await writeState(locked, ref, state)
       return { state, setup }
     }
     // The folder reviews/ of the lane is no ignored scratch, and a later commit of the lane folder takes the blocks
-    // along, so they take the check of the checkout as each record does.
-    if (point === 1) {
-      return withRecords(ports, project, async locked => {
-        const { setup } = await openSetup(locked)
-        return answer(setup, await pointOne(locked, ref, setup))
-      })
-    }
+    // along, so they take the check of the checkout as each record does. The commit of point 1 takes the lock itself.
+    if (point === 1) return pointOne(ports, project, ref, openSetup)
     return withRecords(ports, project, async locked => {
       const { state, setup } = await openSetup(locked)
       const folder = `${ref.folder}/reviews/point-2`
@@ -194,57 +205,89 @@ async function mustBeInstalled(ports: Ports, launcher: string): Promise<void> {
   )
 }
 
-/** The copies of the spec and the plan go into the lane's worktree, where a working tree diff shows them as new. */
-async function pointOne(ports: Ports, lane: LaneRef, setup: Setup): Promise<string[]> {
-  const { worktree } = lane.file
-  // Before the first write, since the worktree is the owner's code checkout and a copy would overwrite a tracked file.
-  const tracked = await trackedReviewPath(ports, worktree)
-  if (tracked !== undefined) {
-    throw new Refusal(
-      `The worktree ${worktree} tracks ${tracked} in ${REVIEW_COPIES}/, the folder of the copies of the spec and the ` +
-        'plan for review point 1.',
-      'Ask the owner how to review the spec and the plan, since the copies cannot go into a tracked folder.',
-    )
-  }
-
-  for (const name of REVIEWED) {
-    const text = await readText(ports, `${lane.folder}/${name}`)
-    if (text === undefined) {
-      throw new Refusal(
-        `The lane ${numberText(lane.number)} has no ${name}.`,
-        `Have the author write ${name} in the folder of the lane, then call again.`,
-      )
-    }
-    await writeText(ports, `${worktree}/${REVIEW_COPIES}/${name}`, text)
-  }
-
-  // An ignore rule keeps a copy out of the working tree diff, and the seat would review the plan without reading it.
-  const argv = ['git', '-C', worktree, 'status', '--porcelain', '--untracked-files=all', '--', REVIEW_COPIES]
-  const status = await mustRun(ports, argv, `git status in ${worktree}`)
-  const lines = status.stdout.split('\n')
-  const hidden = REVIEWED.filter(name => !lines.includes(`?? ${REVIEW_COPIES}/${name}`))
-  if (hidden.length > 0) {
-    throw new Refusal(
-      `Git status in ${worktree} does not show ${hidden.map(name => `${REVIEW_COPIES}/${name}`).join(' and ')} as ` +
-        `untracked, so a seat would review a diff that lacks the lane's ${hidden.join(' and ')}.`,
-      `Lift what hides ${REVIEW_COPIES}/ in the worktree (git check-ignore -v names an ignore rule), then call again.`,
-    )
-  }
-
+/**
+ * Commits the lane folder and answers the runs over the spec and the plan at a commit of the product repository, so
+ * that each seat of the point reads the same text, whatever changes in the lane folder after the call.
+ */
+async function pointOne(
+  ports: Ports,
+  project: Project,
+  lane: LaneRef,
+  open: (locked: Locked) => Promise<Opened>,
+): Promise<string> {
   const folder = `${lane.folder}/reviews/point-1`
-  await writeWorkingTreeBlocks(ports, worktree, folder, 'point1', setup.focus)
-  return runCommands(ports, setup, folder, 'point1')
+  const documents = DOCUMENTS.map(name => `${pathOf(lane)}/${name}`)
+  return writeAndCommit(
+    ports,
+    project,
+    async locked => {
+      const opened = await open(locked)
+      for (const name of DOCUMENTS) {
+        if (await locked.files.exists(`${lane.folder}/${name}`)) continue
+        throw new Refusal(
+          `The lane ${numberText(lane.number)} has no ${name}.`,
+          `Have the author write ${name} in the folder of the lane, then call again.`,
+        )
+      }
+      const subject = `Commit lane ${numberText(lane.number)} for review point 1`
+      return { paths: [pathOf(lane)], subject, answer: opened }
+    },
+    // Another call can commit to the product repository once the lock is free, so the commit of the blocks comes from
+    // inside the lock of the commit of the lane folder.
+    async (locked, { state, setup }) => {
+      const commit = await pointOneCommit(locked, project, state, folder)
+      for (const document of documents) {
+        const held = await locked.host.run(['git', '-C', project.product, 'cat-file', '-e', `${commit}:${document}`])
+        if (held.exitCode === 0) continue
+        const name = document.slice(document.lastIndexOf('/') + 1)
+        throw new Refusal(
+          `The commit ${commit} of the product repository holds no ${document}, since an ignore rule or a hand edit ` +
+            'kept it out of the commit of the lane folder.',
+          `Lift what keeps ${name} out of the commit, as git check-ignore -v names an ignore rule, then call again.`,
+        )
+      }
+      const lines = [
+        `Repository: ${lane.file.worktree}`,
+        `Target: the spec and the plan of lane ${numberText(lane.number)} at a commit of the product repository`,
+        `Product: ${project.product}`,
+        `Commit: ${commit}`,
+        `Documents: ${documents.join(' ')}`,
+        `Head: ${await headOf(locked, lane.file.worktree)}`,
+      ]
+      await writeBlocks(locked, folder, 'point1', lines, setup.focus)
+      return answer(setup, runCommands(locked, setup, folder, 'point1'))
+    },
+  )
 }
 
 /**
- * The head of the blocks of point 2: HEAD for its first run, and the head of the blocks of that run once a seat of the
- * point is on record, since make-seat-blocks.sh writes both blocks again and a new run of a failed seat must review the
- * revision that the other seats reviewed.
+ * The value of the line `key` of `block`, the regular block of an earlier run of a point, once a seat check of `stage`
+ * is on record, and `fallback` before. Each call writes both blocks of its point again, and a new run of a failed seat
+ * must review what the other seats of the point reviewed.
  */
+async function earlierLine(
+  ports: Ports,
+  state: State,
+  stage: string,
+  block: string,
+  key: string,
+  fallback: () => Promise<string>,
+): Promise<string> {
+  const isRun = (state.checks ?? []).some(check => check.kind === 'seat' && check.stage === stage)
+  const text = isRun ? await readText(ports, block) : undefined
+  return new RegExp(`^${key}: (\\S+)$`, 'm').exec(text ?? '')?.[1] ?? fallback()
+}
+
+/** The commit of the blocks of point 1, by `earlierLine`: HEAD of the product repository for its first run. */
+async function pointOneCommit(locked: Locked, project: Project, state: State, folder: string): Promise<string> {
+  const block = `${folder}/point1-regular-seat.md`
+  return earlierLine(locked, state, POINT_ONE, block, 'Commit', () => headOf(locked, project.product))
+}
+
+/** The head of the blocks of point 2, by `earlierLine`: HEAD for its first run. */
 async function pointTwoHead(ports: Ports, state: State, folder: string): Promise<string> {
-  const isRun = (state.checks ?? []).some(check => check.kind === 'seat' && check.stage === POINT_TWO)
-  const block = isRun ? await readText(ports, `${folder}/point2-regular-seat.md`) : undefined
-  return /^Head: (\S+)$/m.exec(block ?? '')?.[1] ?? 'HEAD'
+  const block = `${folder}/point2-regular-seat.md`
+  return earlierLine(ports, state, POINT_TWO, block, 'Head', async () => 'HEAD')
 }
 
 async function branchCommands(
@@ -288,6 +331,32 @@ async function writeWorkingTreeBlocks(
   prefix: string,
   focus: string | undefined,
 ): Promise<void> {
+  const lines = [
+    `Repository: ${repo}`,
+    'Target: working tree diff',
+    'Base ref: HEAD',
+    `Merge-base: ${await headOf(ports, repo)}`,
+    'Head: uncommitted; the staged, unstaged and untracked changes against HEAD',
+    'Commit log: none',
+  ]
+  await writeBlocks(ports, folder, prefix, lines, focus)
+}
+
+/** The regular block of `lines`, and the adversarial block, which adds the line of the focus. */
+async function writeBlocks(
+  ports: Ports,
+  folder: string,
+  prefix: string,
+  lines: readonly string[],
+  focus: string | undefined,
+): Promise<void> {
+  const block = [...lines, ''].join('\n')
+  await writeText(ports, `${folder}/${prefix}-regular-seat.md`, block)
+  await writeText(ports, `${folder}/${prefix}-adversarial-seat.md`, `${block}Focus: ${focus ?? 'none'}\n`)
+}
+
+/** The commit at HEAD of the checkout `repo`. */
+async function headOf(ports: Ports, repo: string): Promise<string> {
   const head = await ports.host.run(['git', '-C', repo, 'rev-parse', 'HEAD'])
   if (head.exitCode !== 0) {
     throw new Refusal(
@@ -295,17 +364,7 @@ async function writeWorkingTreeBlocks(
       `Check that ${repo} is a git checkout with a commit, then call again.`,
     )
   }
-  const block = [
-    `Repository: ${repo}`,
-    'Target: working tree diff',
-    'Base ref: HEAD',
-    `Merge-base: ${head.stdout.trim()}`,
-    'Head: uncommitted; the staged, unstaged and untracked changes against HEAD',
-    'Commit log: none',
-    '',
-  ].join('\n')
-  await writeText(ports, `${folder}/${prefix}-regular-seat.md`, block)
-  await writeText(ports, `${folder}/${prefix}-adversarial-seat.md`, `${block}Focus: ${focus ?? 'none'}\n`)
+  return head.stdout.trim()
 }
 
 async function reviewFolder(ports: Ports, project: Project | undefined): Promise<string> {

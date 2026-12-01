@@ -45,8 +45,7 @@ ruling in force names such a task. Then `mcp__pipeline__plan_check` refuses, and
 plan, or put it back where the fold removed it, and drop the task with `mcp__pipeline__task_close`, `outcome: dropped`
 and the ruling in force for the task. Where a dispatch alone blocks the removal, no such ruling exists yet, so record
 one for the task with `mcp__pipeline__ruling_add` first, since `mcp__pipeline__task_close` refuses a drop without it.
-Once the check passes, call `mcp__pipeline__lane_stage` with `to: tasks`, which also deletes the copies that the seats
-read.
+Once the check passes, call `mcp__pipeline__lane_stage` with `to: tasks`.
 
 ## The stage `fold`
 

@@ -4,9 +4,11 @@
 # The launcher is the name of an executable file in ~/.claude/seat-launchers/, which starts the CLI with its own
 # credentials and routing and hands its arguments on. find-launcher.sh beside this script finds it. With a model, the
 # launcher gets it as --model behind its own arguments, and without one the launcher sets the model.
-# The dispatch block is the scope block (Repository, Target, Base ref, Merge-base, Head, Commit log, and for the
-# adversarial seat a closing Focus line). The seat's template, templates/<seat>.md, becomes the system prompt, and the
-# effort argument sets the effort of the run. The report must end with REVIEW COMPLETE.
+# The dispatch block is the scope block of a branch, a working tree or a document target: Repository and Target, then
+# Base ref, Merge-base, Head and Commit log for a branch or a working tree, or Product, Commit, Documents and Head for
+# the documents at a commit of a product repository, and for the adversarial seat a closing Focus line. The seat's
+# template, templates/<seat>.md, becomes the system prompt, and the effort argument sets the effort of the run. The
+# report must end with REVIEW COMPLETE.
 # Exit codes: 0 the report is complete, 2 the runner refused the call and started no CLI, 3 the report lacks
 # REVIEW COMPLETE, 4 the CLI ended with a code other than 0.
 set -euo pipefail
@@ -34,26 +36,34 @@ case "$effort" in
   *) echo "effort must be max or xhigh, not $effort" >&2; exit 2 ;;
 esac
 [ -f "$block" ] || { echo "no dispatch block at $block" >&2; exit 2; }
+# Ends the run with 2 and one line that names <what> and <path> where that checkout path breaks a rule below.
+check_checkout() {
+  local what="$1" path="$2" top
+  # The CLI starts in the folder of the report file, from which a relative path names another folder, and the path
+  # stands unquoted in the git rules of the allow list, which a space or a quote breaks.
+  case "$path" in
+    [!/]*) echo "the $what $path of the dispatch block $block is no absolute path" >&2; exit 2 ;;
+    *[!A-Za-z0-9._+/@-]*)
+      echo "the $what $path of the dispatch block $block holds a character other than a letter, a digit or one" \
+        "of the marks . _ + / @ -" >&2
+      exit 2
+      ;;
+  esac
+  [ -d "$path" ] || { echo "the $what $path of the dispatch block $block is no folder" >&2; exit 2; }
+  # The path goes to --add-dir, which grants the seat file access to the whole folder, so a folder above the checkout,
+  # such as one that holds several checkouts, would open each of them to the seat.
+  top="$(git -C "$path" rev-parse --show-toplevel 2>/dev/null)" || top=''
+  [ "$top" = "$path" ] || {
+    echo "the $what $path of the dispatch block $block is not the top of a git checkout" >&2
+    exit 2
+  }
+}
 repo="$(awk 'sub(/^Repository: /, "") { print; exit }' "$block")"
 [ -n "$repo" ] || { echo "the dispatch block $block names no repository on a Repository: line" >&2; exit 2; }
-# The CLI starts in the folder of the report file, from which a relative path names another folder, and the path stands
-# unquoted in the git rules of the allow list, which a space or a quote breaks.
-case "$repo" in
-  [!/]*) echo "the repository $repo of the dispatch block $block is no absolute path" >&2; exit 2 ;;
-  *[!A-Za-z0-9._+/@-]*)
-    echo "the repository $repo of the dispatch block $block holds a character other than a letter, a digit or one" \
-      "of the marks . _ + / @ -" >&2
-    exit 2
-    ;;
-esac
-[ -d "$repo" ] || { echo "the repository $repo of the dispatch block $block is no folder" >&2; exit 2; }
-# The repository goes to --add-dir, which grants the seat file access to the whole folder, so a folder above the
-# checkout, such as one that holds several checkouts, would open each of them to the seat.
-top="$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null)" || top=''
-[ "$top" = "$repo" ] || {
-  echo "the repository $repo of the dispatch block $block is not the top of a git checkout" >&2
-  exit 2
-}
+check_checkout repository "$repo"
+# A document target names the product repository that holds the documents at their commit.
+product="$(awk 'sub(/^Product: /, "") { print; exit }' "$block")"
+[ -z "$product" ] || check_checkout "product repository" "$product"
 # The CLI starts in the folder of the report file and not in the checkout, so that the project settings and the hooks of
 # the reviewed checkout do not load into the seat. The reports of a lane and of a range or working tree review of a
 # project lie inside the product repository, so the project settings and the hooks of the product repository do load. In
@@ -79,6 +89,7 @@ allowed=()
 for sub in blame cat-file diff log ls-files merge-base rev-parse show status; do
   allowed+=("Bash(git -C $repo $sub *)")
 done
+[ -z "$product" ] || allowed+=("Bash(git -C $product show *)")
 # rg stays off the list, because its --pre and --hostname-bin options run a program.
 for command in cat grep head ls tail wc; do
   allowed+=("Bash($command *)")
@@ -98,6 +109,12 @@ denied=(
   "Bash(git push:*)"
 )
 
+# dontAsk denies a read command on a path outside the working directories even where an allow rule names it, and the
+# CLI starts in the folder of the report below the product repository, so git show of a document needs the product
+# repository as an added directory.
+dirs=(--add-dir "$repo")
+[ -z "$product" ] || [ "$product" = "$repo" ] || dirs+=(--add-dir "$product")
+
 run="$launcher${model:+, $model}, $effort"
 # The block is read and the report redirected outside the subshell, so a relative path of either resolves from the
 # folder of the caller and not from the folder of the report.
@@ -113,7 +130,7 @@ status=0
     --effort "$effort" \
     --tools "Bash,Glob,Grep,Read" \
     --permission-mode dontAsk \
-    --add-dir "$repo" \
+    "${dirs[@]}" \
     --allowedTools "${allowed[@]}" \
     --disallowedTools "${denied[@]}" \
     --output-format text

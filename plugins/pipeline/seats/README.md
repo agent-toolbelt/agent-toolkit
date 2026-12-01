@@ -19,6 +19,8 @@ denies each call that would otherwise ask for permission. The allow list of the 
 
 - `Bash(git -C <repository> <subcommand> *)` for `blame`, `cat-file`, `diff`, `log`, `ls-files`, `merge-base`,
   `rev-parse`, `show` and `status`, with `<repository>` the literal path of the first `Repository: ` line of the block.
+- `Bash(git -C <product> show *)` for a block with a `Product: ` line, with `<product>` the literal path of the first
+  such line.
 - `Bash(<command> *)` for `cat`, `grep`, `head`, `ls`, `tail` and `wc`.
 - `Glob`, `Grep` and `Read`.
 
@@ -31,6 +33,12 @@ a path that does not start with `/`, names a path with a character other than a 
 from which a relative path names another folder, and the path stands unquoted in the rules, which a space or a quote
 breaks. `mcp__pipeline__seat_commands` refuses a `repo` that does not start with `/` or holds another character than
 those, and a lane whose worktree does either, before it writes a block.
+
+A block of a document target, which review point 1 writes, names a product repository on a `Product: ` line, the commit
+that holds the documents on a `Commit: ` line and their paths in that repository on a `Documents: ` line. The runner
+applies the checks of the repository path to the path of the first `Product: ` line, and each refusal names that path.
+`mcp__pipeline__seat_commands` refuses a checkout of the records whose path breaks the form above before it writes a
+block of point 1.
 
 None of the listed subcommands runs a program that an option names. `git grep` stays off the list, because its
 `--open-files-in-pager` option (`-O`) runs a program, and git accepts that option abbreviated or inside a cluster of
@@ -61,6 +69,10 @@ rule names each command. Of an added directory the CLI loads only the `enabledPl
 of its `.claude/settings.json` and `.claude/settings.local.json` and the skills, commands and agents under its
 `.claude/`. Its `CLAUDE.md` files load only with `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`.
 
+Where the product repository of a block differs from its repository, the runner passes it with a second `--add-dir`.
+The CLI starts in the folder of the report below the product repository, and `dontAsk` denies
+`git -C <product> show <commit>:<path>` on a path outside the working directories, although the allow rule names it.
+
 ## The exit codes
 
 | Code | Meaning |
@@ -72,10 +84,10 @@ of its `.claude/settings.json` and `.claude/settings.local.json` and the skills,
 
 A report is complete when its last line that is not blank, with trailing spaces and carriage returns cut, reads
 `REVIEW COMPLETE`. The runner refuses an argument that it does not take, a missing block, report folder or template, a
-block with no repository folder or with a repository path outside the form above, a launcher that is not installed, and
-a report file that it cannot open for writing, each with one stderr line that names the cause. It opens the report file
-last, right before the CLI starts, so a report file after a 2 is from an earlier run, and after a 3 or a 4 it holds the
-output of this run. On a 4 the stderr line names the code of the CLI and the report file.
+block with no repository folder or with a repository or product path outside the form above, a launcher that is not
+installed, and a report file that it cannot open for writing, each with one stderr line that names the cause. It opens
+the report file last, right before the CLI starts, so a report file after a 2 is from an earlier run, and after a 3 or a
+4 it holds the output of this run. On a 4 the stderr line names the code of the CLI and the report file.
 
 ## The seat matrix
 

@@ -40,8 +40,7 @@ of the order, because a copy would drift from the file, so the paragraphs below 
 next stage needs `reason`, and so does a move out of a stage whose newest run of a gate, a scan or a seat failed with no
 pass after it. A move with `reason` gets a mark for the owner's eye. No `reason` lifts two refusals: a move that leaves
 or skips `spec` before `spec.md` ends with `SPEC COMPLETE`, and one that leaves or skips `plan` before a pass of
-`mcp__pipeline__plan_check` and a `plan.md` that ends with `PLAN COMPLETE`. Each move deletes the copies of review
-point 1 from the worktree, so no move runs while a seat of point 1 reads them.
+`mcp__pipeline__plan_check` and a `plan.md` that ends with `PLAN COMPLETE`.
 
 **`branch-review`.** `pipeline:running-review-seats` runs the seats of review point 2 over the branch diff of the
 worktree against the lane's base, through `mcp__pipeline__seat_commands` with `point: 2`. The whole-branch review runs

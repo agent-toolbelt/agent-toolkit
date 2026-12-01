@@ -91,17 +91,22 @@ export async function withRecords<T>(ports: Ports, ledger: Ledger, work: (locked
  * removed and the paths leave the index, so that a retry finds the records as they were. Only the writes through the
  * ports that `work` gets are put back. A call whose lock went to another call during the work commits nothing and puts
  * nothing back.
+ *
+ * `after` gets the answer of the work once the commit passed, and its answer is the answer of the call. It runs inside
+ * the lock and outside the put-back, so a refusal of it leaves the commit standing and puts no file back.
  */
-export async function writeAndCommit<T>(
+export async function writeAndCommit<T, U = T>(
   ports: Ports,
   ledger: Ledger,
   work: (locked: Locked) => Promise<Written<T>>,
-): Promise<T> {
+  after?: (locked: Locked, answer: T) => Promise<U>,
+): Promise<U> {
   const repo = ledger.product
   return withRecords(ports, ledger, async locked => {
     const earlier = new Map<string, string | undefined>()
     const made: string[] = []
     let staged: readonly string[] = []
+    let answer: T
     try {
       const written = await work(recording(locked, earlier, made))
       if (!(await isHeld(locked))) throw new Error(lostText(locked.lock.path))
@@ -113,7 +118,7 @@ export async function writeAndCommit<T>(
       await commitSteps(ports, repo, written.paths, written.subject, () => {
         staged = written.paths
       })
-      return written.answer
+      answer = written.answer
     } catch (failure) {
       // Once the lock went to another call, the files and the index belong to that call, so a put-back would write over
       // its writes and a reset would take its paths out of the index.
@@ -122,6 +127,8 @@ export async function writeAndCommit<T>(
       if (faults.length > 0) throw new Error([messageOf(failure), ...faults].join(' '))
       throw failure
     }
+    // Without `after`, U is T by its default.
+    return after === undefined ? (answer as unknown as U) : after(locked, answer)
   })
 }
 

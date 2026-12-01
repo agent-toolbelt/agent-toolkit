@@ -464,11 +464,9 @@ export const TOOLS: ToolDef[] = [
       'plan_check passed for the current text of plan.md and the last such line of plan.md is PLAN COMPLETE, so a ' +
       'change of plan.md after the pass needs plan_check again. No reason lifts these two refusals. A ' +
       "move with a reason gets a journal line marked for the owner's eye, and where the reason passed failed " +
-      'checks, the line and the answer list the kind and the name of each under failed_checks. Each move deletes the ' +
-      "copies spec.md and plan.md that seat_commands wrote into pipeline-review/ of the lane's worktree for review " +
-      'point 1, and the folder when nothing else is in it. In a worktree that tracks a path in that folder it ' +
-      'deletes nothing. Refuses a lane that closed. Answers the stage, its skill, the stages of the kind and the ' +
-      'inbox entries that the lane had not seen, each with a journal line.' +
+      'checks, the line and the answer list the kind and the name of each under failed_checks. Refuses a lane that ' +
+      'closed. Answers the stage, its skill, the stages of the kind and the inbox entries that the lane had not ' +
+      'seen, each with a journal line.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -919,21 +917,24 @@ export const TOOLS: ToolDef[] = [
       "point 2: the blocks of the branch diff of the lane's worktree against its base into reviews/point-2/ of the " +
       'lane, and one run per seat with its report there. The blocks take HEAD as the head, and once a seat check of ' +
       'the stage branch-review is on record they keep the Head of the earlier blocks, so that a new run of a failed ' +
-      'seat reviews the revision of the other seats. With lane and point 1, at any stage: refuses a worktree ' +
-      'that tracks a path in pipeline-review/, copies spec.md and plan.md of the lane into that folder of its ' +
-      'worktree, refuses when git status does not show both copies as untracked, since a seat would then review a ' +
-      'diff without them, writes the blocks of the working tree diff into reviews/point-1/ and answers the runs ' +
-      'alone. The next lane_stage of the lane deletes the copies. With repo, base and head: the commands of point 2 ' +
-      'for that range, in pipeline/scratch/reviews/<time>/ of the project or in a folder of mktemp -d with no ' +
-      'product. With repo and head working-tree, and no base or the base HEAD: it writes the blocks of the working ' +
-      'tree diff itself into that folder and answers the runs alone, and it refuses another base, since the blocks ' +
-      'take HEAD as the base. The launcher, the model and the effort of a seat come from its row, and a call with ' +
-      'no product has the one row default with the launcher default and the effort max. Before it writes anything, ' +
-      `it refuses a repo, or the worktree of the lane of a call with lane and point, that is no ${REPO_FORM}, a row ` +
-      `that the matrix lacks, a model of the call that is no ${MODEL_FORM}, a call whose rows run none of its ` +
-      'templates, and a launcher that is no executable file in ' +
-      '~/.claude/seat-launchers/, with a line that names it and the launchers that are installed. It makes no ' +
-      'commit, and the next commit of the lane takes its files along.' +
+      'seat reviews the revision of the other seats. With lane and point 1, at any stage: commits the lane folder ' +
+      'in the product repository, refuses when that commit lacks spec.md or plan.md of the lane, as where an ignore ' +
+      'rule kept one out, writes the blocks of a document target into reviews/point-1/ and answers the runs alone. ' +
+      "The blocks name the lane's worktree as the repository, the checkout of the records as the product, the " +
+      'commit and the paths of spec.md and plan.md in it, so that each seat reads the documents as that commit ' +
+      'holds them. Once a seat check of the stage review-point-1 is on record they keep the Commit of the earlier ' +
+      'blocks, so that a new run of a failed seat reads the documents of the other seats. With repo, base and head: ' +
+      'the commands of point 2 for that range, in pipeline/scratch/reviews/<time>/ of the project or in a folder of ' +
+      'mktemp -d with no product. With repo and head working-tree, and no base or the base HEAD: it writes the ' +
+      'blocks of the working tree diff itself into that folder and answers the runs alone, and it refuses another ' +
+      'base, since the blocks take HEAD as the base. The launcher, the model and the effort of a seat come from its ' +
+      'row, and a call with no product has the one row default with the launcher default and the effort max. Before ' +
+      'it writes anything, it refuses a repo, or the worktree of the lane of a call with lane and point, or at ' +
+      `point 1 the checkout of the records, that is no ${REPO_FORM}, a row that the matrix lacks, a model of the ` +
+      `call that is no ${MODEL_FORM}, a call whose rows run none of its templates, and a launcher that is no ` +
+      'executable file in ~/.claude/seat-launchers/, with a line that names it and the launchers that are ' +
+      'installed. At point 2 and for a range or a working tree it makes no commit. The blocks of point 1 follow its ' +
+      'commit, and the next commit of the lane takes them along, as it takes the files of point 2.' +
       HELD,
     inputSchema: {
       type: 'object',

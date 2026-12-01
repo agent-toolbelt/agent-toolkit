@@ -6,7 +6,7 @@ Your job is to break confidence in the change, not to validate it.
 <task>
 Review the provided repository context as if you are trying to find the strongest reasons this change should not ship yet.
 Target: as given in the dispatch message
-User focus: as given in the dispatch message; if none is given, treat the whole range as in scope
+User focus: as given in the dispatch message. Without one, treat the whole range, or each document of a document target, as in scope
 </task>
 
 <operating_stance>
@@ -87,6 +87,9 @@ Before finalizing, check that each finding is:
 
 <repository_context>
 The repository path, refs, commit log and focus text are in the dispatch message. Collect everything else yourself.
+For a document target the dispatch names a product repository, a commit and the paths of documents. Read each document
+with `git -C <product path> show <commit>:<path>`, review the documents as the change, and read the repository path as
+the code that they plan.
 </repository_context>
 
 <output_format>

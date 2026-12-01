@@ -10,7 +10,6 @@ import {
   entryLine,
   LANES,
   lastLine,
-  mustRun,
   nextId,
   numberOfLane,
   numberText,
@@ -42,11 +41,7 @@ const JOURNAL = 'ledger/journal.yaml'
 export const INBOX = 'ledger/inbox'
 export const NOTE = '.yaml'
 export const ITEMS = 'ledger/open-items.yaml'
-/** The folder of a lane's worktree that holds the untracked copies of its spec and plan for review point 1. */
-export const REVIEW_COPIES = 'pipeline-review'
 export const PLAN = 'plan.md'
-/** The files of a lane's folder that review point 1 copies into `REVIEW_COPIES`, under the same names. */
-export const REVIEWED = ['spec.md', PLAN]
 
 export async function laneOf(ports: Ports, project: Project, number: number): Promise<LaneRef> {
   const lanes = `${project.product}/${LANES}`
@@ -280,9 +275,6 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
           "the owner's eye.",
       )
     }
-    // At each move, since seat_commands writes the copies at whatever stage it runs point 1. Inside the work, so a
-    // removal that fails keeps the lane at its stage, and the next move tries it again.
-    await removeReviewCopies(ports, lane)
     await writeState(ports, lane, { ...state, stage: to })
     // One reason lifts both refusals, so the line and the answer name each failed check that it passed, which a reason
     // for a skip would otherwise hide.
@@ -345,26 +337,6 @@ async function checkCompletion(
  */
 export async function hasPlanPass(state: State, text: string | undefined): Promise<boolean> {
   return text !== undefined && state.plan_checked === (await digestOf(text))
-}
-
-export async function trackedReviewPath(ports: Ports, worktree: string): Promise<string | undefined> {
-  const argv = ['git', '-C', worktree, 'ls-files', '--', REVIEW_COPIES]
-  const ran = await mustRun(ports, argv, `git ls-files in ${worktree}`)
-  const first = ran.stdout.trim().split('\n')[0] ?? ''
-  return first === '' ? undefined : first
-}
-
-// The worktree is the owner's code checkout, so the removal takes the copies by name and the folder only when it is
-// empty, and another file in the folder stays. Point 1 writes nothing into a folder that git tracks a path in, so each
-// file of such a folder belongs to the code repository and stays.
-export async function removeReviewCopies(ports: Ports, lane: LaneRef): Promise<void> {
-  const folder = `${lane.file.worktree}/${REVIEW_COPIES}`
-  // A worktree that is gone after its landing has no git to ask.
-  if (!(await ports.files.exists(folder))) return
-  if ((await trackedReviewPath(ports, lane.file.worktree)) !== undefined) return
-  await mustRun(ports, ['rm', '-f', ...REVIEWED.map(name => `${folder}/${name}`)], `rm -f in ${folder}`)
-  if ((await ports.files.list(folder)).length > 0) return
-  await mustRun(ports, ['rmdir', folder], `rmdir ${folder}`)
 }
 
 async function mergeBase(ports: Ports, worktree: string, branch: string): Promise<string> {

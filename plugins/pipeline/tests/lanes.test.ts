@@ -171,39 +171,6 @@ test('moveStage lets a plan lane skip b only with its reason on record and moves
   expect(await laneState(world, '/product/pipeline/lanes/013-fix-totals')).toEqual({ stage: 'c', lease })
 })
 
-// The worktree is the owner's code checkout, so a move takes the two copies that seat_commands wrote and nothing else.
-test('moveStage from a removes the copies of the spec and the plan and keeps another file of pipeline-review/', async () => {
-  const world = new World(Date.parse('2026-11-17T08:00Z'))
-  productAt(world)
-  world.put('/plugin/kit/stages.yaml', STAGES)
-  world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\nworktree: /work/api\n')
-  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: a\n')
-  world.put('/work/api/pipeline-review/spec.md', '# Spec\n')
-  world.put('/work/api/pipeline-review/plan.md', '# Plan\n')
-  world.put('/work/api/pipeline-review/notes.md', '# Notes of the owner\n')
-  const ports = world.ports()
-
-  await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })
-
-  expect(await ports.files.list('/work/api/pipeline-review')).toEqual(['notes.md'])
-})
-
-// Point 1 writes nothing into a worktree that tracks a path in pipeline-review/, so each file there is the owner's.
-test('moveStage in a worktree that tracks pipeline-review/spec.md leaves the file with its text', async () => {
-  const world = new World(Date.parse('2026-11-17T08:00Z'))
-  productAt(world)
-  world.put('/plugin/kit/stages.yaml', STAGES)
-  world.script(['git', '-C', '/work/api', 'ls-files'], { exitCode: 0, stdout: 'pipeline-review/spec.md\n', stderr: '' })
-  world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\nworktree: /work/api\n')
-  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: a\n')
-  world.put('/work/api/pipeline-review/spec.md', '# Owner edit\n')
-  const ports = world.ports()
-
-  await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })
-
-  expect(await ports.files.read('/work/api/pipeline-review/spec.md')).toBe('# Owner edit\n')
-})
-
 /** Lane 012 of the kind plan with the state text `state`, under the stages a, b and c of `STAGES`. */
 function atStage(state: string): World {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
