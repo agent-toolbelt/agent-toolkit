@@ -46,15 +46,17 @@ Fable use wait for the owner's words, because the owner then rules on the staffi
 
 Show the rest of the profile once, as the YAML that the call will hold, and ask for one confirmation: the code
 repositories with their names, paths, default branches, sources and chunks, `gates.full`, `landing`, the seat matrix
-`seats` with one row per launcher, model and effort of the review seats, the `staffing` block and the first lane
-number. A change that the owner names goes into the YAML, and the owner confirms the
-result.
+`seats` with one row per launcher, model and effort of the review seats, the `staffing` block, the first lane number
+and the `owner_mark` of the start values, if they hold one. A change that the owner names goes into the YAML, and the
+owner confirms the result.
 
 **The owner mark.** In the same message, ask for the optional key `owner_mark`: the product's own definition, in words,
 of the questions that stay with the owner. The collectors of open items and the controller of an owner walk read it in
 place of the general definition, by which the owner keeps a question whose answer changes a core decision of the
-product, or a contract that an outside party acts on. Show the value that `pipeline/project.yaml` holds, if any. Without
-an answer the profile holds no `owner_mark`, and the general definition applies.
+product, or a contract that an outside party acts on. An `owner_mark` of an existing `pipeline/project.yaml` is a start
+value like the others, so it stays in the confirmed YAML unless the owner changes it or clears it. The profile holds no
+`owner_mark` only when the owner clears it, or when the start values hold none and the owner gives none. Then the
+general definition applies.
 
 ## The call
 
