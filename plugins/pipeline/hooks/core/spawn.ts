@@ -3,10 +3,11 @@ import { hasPlanPass, type LaneRef, laneOf, openState, PLAN, parseRef, readState
 import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep, prepOf } from './preps'
-import { findProject, type Project } from './project'
+import type { Project } from './project'
 import { readText, stampToSecond } from './records'
 import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
+import { projectOfCall } from './selection'
 import type { Dispatch, Profile } from './types'
 
 export type SpawnDecision = { deny: string } | { ref: string; model?: string }
@@ -67,7 +68,7 @@ async function decide(
       'Call dispatch, and pass the prompt of its answer to the Agent tool as it stands.',
     )
   }
-  const project = await findProject(ports, call.cwd)
+  const project = await projectOfCall(ports, call)
   const { record, isWaiting, isPlanStale } = await recordOf(ports, project, ref)
   if (record?.state !== 'prepared') {
     throw new Refusal(`No prepared dispatch has the reference ${ref}.`, 'Call dispatch for the run, then spawn it.')
@@ -170,7 +171,7 @@ export async function recordSpawn(
   agentId: string | undefined,
   model: string,
 ): Promise<Recorded> {
-  const project = await findProject(ports, call.cwd)
+  const project = await projectOfCall(ports, call)
   const holder = await holderOf(ports, project, ref)
   const at = stampToSecond(await ports.clock.now())
   const started = (record: Dispatch | undefined): Dispatch => {

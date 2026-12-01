@@ -9,9 +9,9 @@ import type {
 import { journal, readState } from './core/lanes'
 import { rank } from './core/models'
 import type { Call, Input, Ports } from './core/ports'
-import { projectIn } from './core/project'
 import { Refusal } from './core/refusal'
 import { faultOf } from './core/schema'
+import { projectFor } from './core/selection'
 import { decideSpawn, isPipelineAgent, type Recorded, recordSpawn, refOf } from './core/spawn'
 import { statusLine, statusLineOf } from './core/status'
 import { TOOLS, type ToolDef } from './core/tools'
@@ -314,7 +314,8 @@ export const register: Register = on => {
     if (e.agentId !== undefined) turn.agentId = e.agentId
     if (e.usage !== undefined) turn.usage = e.usage
     await queued(async () => {
-      const project = await projectIn(ports, call.cwd)
+      // A turn of a role agent counts in the product of its run.
+      const project = await projectFor(ports, { ...call, agentId: e.agentId })
       await recordTurn(ports, project, call, turn)
       await showStatus($, () => statusLineOf(ports, call, project))
     })

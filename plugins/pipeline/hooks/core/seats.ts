@@ -1,10 +1,11 @@
 import { laneOf, type LaneRef, openState, REVIEW_COPIES, REVIEWED, trackedReviewPath } from './lanes'
 import { MODEL, MODEL_FORM, TEMPLATES } from './models'
 import type { Call, Input, Ports } from './ports'
-import { findProject, type Project, projectIn } from './project'
+import type { Project } from './project'
 import { mustRun, nameStamp, numberText, readText, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { textOf } from './schema'
+import { projectFor, projectOfCall } from './selection'
 import type { SeatRow, State } from './types'
 import { print } from './yaml'
 
@@ -53,7 +54,7 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
   }
 
   if (lane !== undefined && point !== undefined && !ofRange) {
-    const project = await findProject(ports, call.cwd)
+    const project = await projectOfCall(ports, call)
     const ref = await laneOf(ports, project, lane)
     const state = await openState(ports, ref)
     // The worktree is the repository of each block of the lane, so it takes the check of a repo before any write.
@@ -80,7 +81,7 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
         'Call again without base.',
       )
     }
-    const project = await projectIn(ports, call.cwd)
+    const project = await projectFor(ports, call)
     const setup = await setupOf(ports, input, project)
     const folder = await reviewFolder(ports, project)
     await writeWorkingTreeBlocks(ports, repo, folder, 'review', setup.focus)
@@ -88,7 +89,7 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
   }
 
   if (repo !== undefined && base !== undefined && head !== undefined && !ofLane) {
-    const project = await projectIn(ports, call.cwd)
+    const project = await projectFor(ports, call)
     const setup = await setupOf(ports, input, project)
     const folder = await reviewFolder(ports, project)
     return answer(setup, await branchCommands(ports, setup, [repo, base, head], folder, 'review'))

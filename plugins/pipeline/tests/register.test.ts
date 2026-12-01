@@ -181,9 +181,10 @@ test('register_add of the main loop records the lane that its session is bound t
   expect(head?.origin.lane).toBe(12)
 })
 
-// The run of a1 is of lane 12 in the project /other, and the run of a2 of lane 12 in this project.
-// Catches the lane of another project recorded as the origin.
-test('register_add of a role agent records the lane of its run only when the run is of this project', async () => {
+// The run of a1 is of lane 12 in the product /other, which holds no profile, and the run of a2 of lane 12 in this
+// product. Catches a call of a role agent that lands in the product of the session's folder, with the lane of a run of
+// another product recorded as the origin or with none.
+test('register_add of a role agent goes to the product of its run: refused for a1 of /other, lane 12 for a2', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
   productAt(world)
   const ports = world.ports()
@@ -198,10 +199,10 @@ test('register_add of a role agent records the lane of its run only when the run
       origin: 'agent',
     })
 
-  await registerAdd({ ...CALL, agentId: 'a1' })
+  await expect(registerAdd({ ...CALL, agentId: 'a1' })).rejects.toThrow('/other')
   await registerAdd({ ...CALL, agentId: 'a2' })
 
-  expect((await loadHeads(ports, PROJECT)).map(head => head.origin.lane)).toEqual([null, 12])
+  expect((await loadHeads(ports, PROJECT)).map(head => head.origin.lane)).toEqual([12])
 })
 
 // Catches a blank ruling that stands in for an approving review at task_close, and blank items and notes.

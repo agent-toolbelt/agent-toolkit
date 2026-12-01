@@ -1,8 +1,9 @@
 import { expect, test } from 'claude-code/testing'
 import { sendInbox } from '../hooks/core/inbox'
 import { moveStage } from '../hooks/core/lanes'
-import { bind, findProject, initProject } from '../hooks/core/project'
+import { bind, initProject } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
+import { projectOfCall } from '../hooks/core/selection'
 import { World } from './support/fakes'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
@@ -21,7 +22,7 @@ test('inbox_send leaves the journal of the receiving lane to that lane, which re
   world.put(JOURNAL, '- {at: 2026-11-16T09:00Z, event: open}\n')
   const ports = world.ports()
   await initProject(ports, RECEIVER, { ...PROFILE, product: '/product' })
-  const project = await findProject(ports, '/product')
+  const project = await projectOfCall(ports, RECEIVER)
   await bind(ports, SENDER, project, { lane: 11 })
 
   await sendInbox(ports, project, SENDER, { to: 12, text: 'Lane 11 landed first. Rebase before your final gate.' })

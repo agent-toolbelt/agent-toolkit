@@ -4,12 +4,10 @@ import { checkProfile, rowFields } from './models'
 import { addRemove, changedPaths, mergeMapping, type Named, namesOf, patchRows } from './patch'
 import type { Call, Input, Ports } from './ports'
 import {
-  codeGitDirs,
+  checkCodePaths,
   ledgerOf,
-  mapRepositories,
   PROFILE_PATH,
   type Project,
-  productOf,
   productRepository,
   projectNameOf,
   recordedProfile,
@@ -17,7 +15,9 @@ import {
 import { numberText, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { checkInputNames, clearableTextOf } from './schema'
+import { ledgerOfCall } from './selection'
 import { restaffedState, staffingUnder } from './staffing'
+import type { Ledger } from './types'
 import { print } from './yaml'
 
 const INPUTS = [
@@ -43,17 +43,14 @@ const SUBJECT = 'Change the pipeline profile'
 
 export async function setProfile(ports: Ports, call: Call, input: Input): Promise<string> {
   checkInputNames(input, 'profile_set', INPUTS, ', where first_lane sets lanes.first')
-  // The product of the call wins over the folder of the session, so a call can map a product whose entries the store
-  // lost.
-  const named = input['product'] === undefined ? { product: await productOf(ports, call.cwd) } : input
-  const { product: checkout } = await productRepository(ports, named, 'profile_set')
-  const ledger = await ledgerOf(ports, checkout)
-  if (ledger === undefined) throw noProfile(checkout)
-  const { product, gitDir } = ledger
+  // The ledger alone and not the project of the session, since a profile that fails its check is the one that the call
+  // repairs.
+  const ledger = input['product'] === undefined ? await ledgerOfCall(ports, call) : await namedLedger(ports, input)
+  const { product } = ledger
   const codeRemove = namesOf(input['code_remove'], 'code_remove')
   const seatsRemove = namesOf(input['seats_remove'], 'seats_remove')
 
-  const { changed, rechecked, ended, held, gitDirs } = await writeAndCommit(ports, ledger, async ports => {
+  const { changed, rechecked, ended, held } = await writeAndCommit(ports, ledger, async ports => {
     const before = await recordedProfile(ports, product)
     if (before === undefined) throw noProfile(product)
     // The profile on record goes in with no check, so a call can repair a hand edit that fails the check.
@@ -61,10 +58,10 @@ export async function setProfile(ports: Ports, call: Call, input: Input): Promis
     const project: Project = { ...ledger, profile }
     const lanes = await lanesOf(ports, project)
     await checkOpenLanes(ports, lanes, codeRemove)
-    const gitDirs = [gitDir, ...(await codeGitDirs(ports, profile, 'profile_set'))]
+    await checkCodePaths(ports, project, 'profile_set')
     const changed = changedPaths(before, profile)
     if (changed.length === 0) {
-      return { paths: [], subject: SUBJECT, answer: { changed, rechecked: [], ended: [], held: [], gitDirs } }
+      return { paths: [], subject: SUBJECT, answer: { changed, rechecked: [], ended: [], held: [] } }
     }
     await writeYaml(ports, `${product}/${PROFILE_PATH}`, profile)
 
@@ -75,13 +72,20 @@ export async function setProfile(ports: Ports, call: Call, input: Input): Promis
     // With the folders of the lanes, so a checkout of the commit holds no pass that its profile took back and no run
     // that it ended as prepared.
     const paths = [PROFILE_PATH, ...written.map(pathOf)]
-    return { paths, subject: SUBJECT, answer: { changed, rechecked, ended, held, gitDirs } }
+    return { paths, subject: SUBJECT, answer: { changed, rechecked, ended, held } }
   })
 
-  await mapRepositories(ports, product, gitDirs)
   const passes = rechecked.length === 0 ? {} : { plan_check: rechecked.map(lane => lane.number) }
   const waits = held.length === 0 ? {} : { staffing: held.map(lane => lane.number) }
   return print({ changed, ...passes, ...endedOf(ended), ...waits })
+}
+
+/** The ledger of the product that the input names for this one call, which selects nothing. */
+async function namedLedger(ports: Ports, input: Input): Promise<Ledger> {
+  const { product } = await productRepository(ports, input, 'profile_set')
+  const ledger = await ledgerOf(ports, product)
+  if (ledger === undefined) throw noProfile(product)
+  return ledger
 }
 
 function noProfile(product: string): Refusal {

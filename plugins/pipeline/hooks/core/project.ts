@@ -13,11 +13,14 @@ export type Project = Ledger & { profile: Profile }
 /** The lane or the prep that a session is bound to. */
 export type Scope = { lane: number } | { prep: string }
 
-/** The store key of the map from the git common directory of a repository to the root of its product repository. */
-const PROJECTS = 'projects'
-const SESSION = 'session/'
+export const SESSION = 'session/'
+/**
+ * The store key of a process, by its token, which holds `{ at, product? }`, where `product` is the path that
+ * project_use took. A /clear keeps the process and so the selection.
+ */
+export const PROCESS_KEY = 'process/'
 const SESSION_KEEP_MS = 30 * 86_400_000
-const INIT = 'Set the project up with the skill pipeline:init.'
+export const INIT = 'Set the project up with the skill pipeline:init.'
 
 // Relative to the product repository, as writeAndCommit takes them.
 export const PROFILE_PATH = 'pipeline/project.yaml'
@@ -29,23 +32,6 @@ const CONSTRAINTS_STUB = `# Constraints
 The permanent rules of this project for its implementers and reviewers. A brief that the pipeline cuts names this file.
 `
 
-async function projectsOf(ports: Ports): Promise<Record<string, unknown>> {
-  const projects = await ports.store.get(PROJECTS)
-  return isMapping(projects) ? projects : {}
-}
-
-export async function productOf(ports: Ports, cwd: string): Promise<string> {
-  const gitDir = await gitDirOf(ports, cwd)
-  if (gitDir === undefined) throw new Refusal(`The working directory ${cwd} is in no git repository.`, INIT)
-  const product = (await projectsOf(ports))[gitDir]
-  if (typeof product !== 'string') throw new Refusal(`No project is set up for the repository at ${gitDir}.`, INIT)
-  return product
-}
-
-export async function findProject(ports: Ports, cwd: string): Promise<Project> {
-  return projectAt(ports, await productOf(ports, cwd))
-}
-
 /** The ledger of the repository of `path` with the checked profile of its checkout of the records. */
 export async function projectAt(ports: Ports, path: string): Promise<Project> {
   const ledger = await ledgerOf(ports, path)
@@ -55,6 +41,11 @@ export async function projectAt(ports: Ports, path: string): Promise<Project> {
     }
     throw new Refusal(`The product repository ${path} has no ${PROFILE_PATH}.`, INIT)
   }
+  return checkedProject(ports, ledger)
+}
+
+/** `ledger` with the checked profile of its checkout of the records. */
+export async function checkedProject(ports: Ports, ledger: Ledger): Promise<Project> {
   return { ...ledger, profile: checkProfile(await readYaml(ports, `${ledger.product}/${PROFILE_PATH}`)) }
 }
 
@@ -159,26 +150,6 @@ export async function branchWithProfile(ports: Ports, path: string, except?: str
   return undefined
 }
 
-/**
- * The project of a working directory, or undefined where no project is set up, for a hook with no one to refuse. A
- * project whose records do not read is a fault, so that the failure of the hook reaches the debug log.
- */
-export async function projectIn(ports: Ports, cwd: string): Promise<Project | undefined> {
-  let product: string
-  try {
-    product = await productOf(ports, cwd)
-  } catch (error) {
-    if (error instanceof Refusal) return undefined
-    throw error
-  }
-  try {
-    return await projectAt(ports, product)
-  } catch (error) {
-    if (error instanceof Refusal) throw new Error(`The project of ${product} does not read: ${error.reason}`)
-    throw error
-  }
-}
-
 /** The product repository that `input` names, with its git folder, or a refusal whose next step calls `tool` again. */
 export async function productRepository(
   ports: Ports,
@@ -186,7 +157,7 @@ export async function productRepository(
   tool: string,
 ): Promise<{ product: string; gitDir: string }> {
   const product = pathOfInput(input, 'product')
-  // The map keeps the path for sessions in other directories, and git -C '' takes the directory of the call.
+  // The selection keeps the path for sessions in other directories, and git -C '' takes the directory of the call.
   if (!product.startsWith('/')) {
     throw new Refusal(
       `The product path ${String(input['product'])} is no absolute path below the root.`,
@@ -217,33 +188,29 @@ export function projectNameOf(product: string): string {
   return product.slice(product.lastIndexOf('/') + 1)
 }
 
-/** The git folder of each code repository of `profile`, or a refusal whose next step calls `tool` again. */
-export async function codeGitDirs(ports: Ports, profile: Profile, tool: string): Promise<string[]> {
-  const gitDirs: string[] = []
-  for (const { name, path } of profile.code) {
-    const gitDir = path.startsWith('/') ? await gitDirOf(ports, path) : undefined
-    if (gitDir === undefined) {
-      throw new Refusal(
-        `The path ${path} of the code repository ${name} is no absolute path in a git repository.`,
-        `Call ${tool} again with the absolute path of a git repository for each code repository.`,
-      )
-    }
-    gitDirs.push(gitDir)
+type Code = Profile['code'][number]
+
+async function missingCode(ports: Ports, project: Project): Promise<Code[]> {
+  const missing: Code[] = []
+  for (const code of project.profile.code) {
+    if (!code.path.startsWith('/') || (await gitDirOf(ports, code.path)) === undefined) missing.push(code)
   }
-  return gitDirs
+  return missing
 }
 
-/**
- * Maps each of `gitDirs` to `product` and drops each other entry of the product, so a session in a code repository
- * that the profile no longer names finds no project. The entries of other products stay.
- */
-export async function mapRepositories(ports: Ports, product: string, gitDirs: readonly string[]): Promise<void> {
-  const projects = await projectsOf(ports)
-  for (const [dir, mapped] of Object.entries(projects)) {
-    if (mapped === product && !gitDirs.includes(dir)) delete projects[dir]
-  }
-  for (const dir of gitDirs) projects[dir] = product
-  await ports.store.set(PROJECTS, projects)
+/** The paths of the code repositories of `project` that are no absolute path in a git repository. */
+export async function missingCodePaths(ports: Ports, project: Project): Promise<string[]> {
+  return (await missingCode(ports, project)).map(code => code.path)
+}
+
+/** Refuses a code path of `project` that is no absolute path in a git repository, with `tool` in the next step. */
+export async function checkCodePaths(ports: Ports, project: Project, tool: string): Promise<void> {
+  const [missing] = await missingCode(ports, project)
+  if (missing === undefined) return
+  throw new Refusal(
+    `The path ${missing.path} of the code repository ${missing.name} is no absolute path in a git repository.`,
+    `Call ${tool} again with the absolute path of a git repository for each code repository.`,
+  )
 }
 
 export async function initProject(ports: Ports, call: Call, input: Input): Promise<string> {
@@ -284,7 +251,7 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
   }
   const ledger: Ledger = { product, gitDir, branch: ref.slice(HEADS.length) }
 
-  const { gitDirs, index } = await writeAndCommit(ports, ledger, async ports => {
+  const index = await writeAndCommit(ports, ledger, async ports => {
     // A file that does not parse is one that this call repairs. A profile on record would lose each key that the input
     // leaves out, so it changes through profile_set. A second project_init can write one while this call waits for
     // the lock.
@@ -301,7 +268,7 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
       staffing: input['staffing'],
       ...(ownerMark === undefined ? {} : { owner_mark: ownerMark }),
     })
-    const gitDirs = [gitDir, ...(await codeGitDirs(ports, profile, 'project_init'))]
+    await checkCodePaths(ports, { ...ledger, profile }, 'project_init')
 
     await writeYaml(ports, `${product}/${PROFILE_PATH}`, profile)
     const written = [PROFILE_PATH]
@@ -317,18 +284,17 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
     }
     // From the items on disk, so a later call keeps the open items of a register that holds some.
     const index = await writeIndex(ports, { ...ledger, profile })
-    return { paths: [...written, index], subject: 'Set up the pipeline records', answer: { gitDirs, index } }
+    return { paths: [...written, index], subject: 'Set up the pipeline records', answer: index }
   })
 
-  await mapRepositories(ports, product, gitDirs)
   return print({ paths: [PROFILE_PATH, CONSTRAINTS, IGNORE, index].map(path => `${product}/${path}`) })
 }
 
 function profileOnRecord(product: string): Refusal {
   return new Refusal(
     `The checkout ${product} of the product repository holds a profile in ${PROFILE_PATH} already.`,
-    'Change it with profile_set, which takes the keys that change, or call profile_set with product alone to map ' +
-      'its repositories again.',
+    'Change it with profile_set, which takes the keys that change. A session outside the product repository ' +
+      'selects the product with project_use.',
   )
 }
 
@@ -337,9 +303,10 @@ export async function bind(ports: Ports, call: Call, project: Project, scope: Sc
   await ports.store.set(`${SESSION}${call.sessionId}`, { product: project.product, ...scope, at: stamp(now) })
 
   for (const key of await ports.store.keys()) {
-    if (!key.startsWith(SESSION)) continue
+    if (!key.startsWith(SESSION) && !key.startsWith(PROCESS_KEY)) continue
     const at = Date.parse(String(((await ports.store.get(key)) as { at?: unknown } | null | undefined)?.at))
-    // An entry with no time to read goes too, since the next bind of its session writes it again.
+    // An entry with no time to read goes too, since the next bind of its session or the next project_use of its
+    // process writes it again.
     if (Number.isNaN(at) || now - at > SESSION_KEEP_MS) await ports.store.delete(key)
   }
 }

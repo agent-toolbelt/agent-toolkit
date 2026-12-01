@@ -1,10 +1,11 @@
 import { expect, test } from 'claude-code/testing'
 import { writeAndCommit } from '../hooks/core/commit'
 import type { Locked } from '../hooks/core/lock'
-import { initProject, ledgerOf, type Project, projectAt } from '../hooks/core/project'
+import { bind, boundOf, initProject, ledgerOf, type Project, projectAt } from '../hooks/core/project'
 import { readYaml, writeText } from '../hooks/core/records'
 import { addItem } from '../hooks/core/registry'
-import { print } from '../hooks/core/yaml'
+import { TOOLS, type ToolDef } from '../hooks/core/tools'
+import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
@@ -146,4 +147,100 @@ test('project_init refuses /product/sub with the top /product of its checkout na
   world.script(['git', '-C', '/product/sub', 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: '/product\n', stderr: '' })
   await expect(initProject(world.ports(), CALL, { ...PROFILE, product: '/product/sub', code: [] })).rejects.toThrow('top /product')
   expect(await world.files.exists('/product/sub/pipeline/project.yaml')).toBe(false)
+})
+
+const API = { name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: [] }
+const LANE = '/product/pipeline/lanes/012-batch-15-api'
+const OPEN_API = { name: 'batch-15-api', kind: 'plan', code: 'api', worktree: '/work/shop-api', base: '7652c3e' }
+
+function tool(name: string): ToolDef {
+  return TOOLS.find(entry => entry.name === name) as ToolDef
+}
+
+/** The product /product with api as its code, and the checkout /work/shop-api of api, which holds no records. */
+function productAndCode(): World {
+  const world = new World(Date.parse('2026-11-17T09:00Z'))
+  productAt(world)
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, code: [API], lanes: { first: 12 } }))
+  world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: a, skill: s}\n')
+  const code = 'worktree /work/shop-api\nHEAD 7652c3e\nbranch refs/heads/main\n\n'
+  world.script(['git', '-C', '/work/shop-api', 'worktree', 'list'], { exitCode: 0, stdout: code, stderr: '' })
+  world.script(['git', '-C', '/work/shop-api', 'rev-parse'], { exitCode: 0, stdout: '/work/shop-api/.git\n', stderr: '' })
+  world.script(['git', '-C', '/work/shop-api', 'rev-parse', '--show-toplevel'], {
+    exitCode: 0,
+    stdout: '/work/shop-api\n',
+    stderr: '',
+  })
+  return world
+}
+
+// Catches a call in a code repository that writes before it knows its product, or that finds one by a guess.
+test('lane_open in /work/shop-api is refused with project_use named and opens lane 012 once project_use selected /product', async () => {
+  const world = productAndCode()
+  const call = { sessionId: 'session-1', cwd: '/work/shop-api' }
+  await expect(tool('lane_open').run(world.ports(), call, OPEN_API)).rejects.toThrow('project_use')
+  expect(await world.files.list('/product/pipeline/lanes')).toEqual([])
+  await tool('project_use').run(world.ports(), call, { product: '/product' })
+  expect(parse(await tool('lane_open').run(world.ports(), call, OPEN_API))).toMatchObject({ lane: 12 })
+})
+
+// A /clear gives the session a new id in the same process. Catches a selection kept by the session id, which the clear
+// loses, and one kept for the machine, which a second process would take over unasked.
+test('the selection of /product by session-1 holds for session-2 of process-1 and not for session-3 of process-2', async () => {
+  const world = productAndCode()
+  await tool('project_use').run(world.ports(), { sessionId: 'session-1', cwd: '/work' }, { product: '/product' })
+  expect(parse(await tool('status').run(world.ports(), { sessionId: 'session-2', cwd: '/work' }, {}))).toMatchObject({ lanes: [] })
+  const other = { ...world.ports(), process: 'process-2' }
+  await expect(tool('status').run(other, { sessionId: 'session-3', cwd: '/work' }, {})).rejects.toThrow('project_use')
+})
+
+// The agent a1 works in the checkout of the code repository, which holds no records, and no product is selected.
+// Catches a call of a role agent that finds its product through the folder or the selection of the session.
+test('report_submit of the agent a1 in /work/shop-api lands in lane 012 of /product through its run', async () => {
+  const world = productAndCode()
+  world.put(
+    `${LANE}/lane.yaml`,
+    'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
+  )
+  world.put(
+    `${LANE}/ledger/state.yaml`,
+    'stage: a\ntasks: {7: {state: running, class: design, round: 0, commits: []}}\ndispatches:\n' +
+      `  012/07/implement/1: {state: started, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1}\n`,
+  )
+  await world.store.set('run/a1', { product: '/product', ref: '012/07/implement/1' })
+  const call = { sessionId: 'session-1', cwd: '/work/shop-api', agentId: 'a1' }
+  await tool('report_submit').run(world.ports(), call, { status: 'done', text: 'Task 7 is done.' })
+  expect(await world.files.exists(`${LANE}/tasks/07/report.md`)).toBe(true)
+})
+
+// Catches a switch of product that leaves a prepared run of the old product to a spawn that then looks for it in the
+// new product, and a switch that keeps the binding to the old lane, which a switch back would revive.
+test('project_use of /other is refused while lane 012 of /product, to which session-1 is bound, holds a prepared run, and drops the binding once the run ended', async () => {
+  const world = productAndCode()
+  productAt(world, '/other')
+  world.put('/other/pipeline/project.yaml', print({ ...PROFILE, code: [] }))
+  world.put(`${LANE}/lane.yaml`, 'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nworktree: /work/shop-api\n')
+  const run = (state: string): string =>
+    `stage: a\ntasks: {}\ndispatches:\n  012/-/read/1: {state: ${state}, role: reader, model: opus, brief: /product/b.md}\n`
+  world.put(`${LANE}/ledger/state.yaml`, run('prepared'))
+  const call = { sessionId: 'session-1', cwd: '/product' }
+  await bind(world.ports(), call, PROJECT, { lane: 12 })
+  await expect(tool('project_use').run(world.ports(), call, { product: '/other' })).rejects.toThrow('012/-/read/1')
+  world.put(`${LANE}/ledger/state.yaml`, run('ended'))
+  await tool('project_use').run(world.ports(), call, { product: '/other' })
+  expect(await boundOf(world.ports(), call, PROJECT)).toBeUndefined()
+})
+
+// The owner moved the product repository from /product to /moved/product after process-1 selected it. Catches a switch
+// that first reads the runs of the old selection, which fails on the path that holds no profile now, so that the
+// session can never select the new path that the refusal of each other call names.
+test('project_use of /moved/product passes after /product, which process-1 selected, moved there', async () => {
+  const world = productAndCode()
+  const call = { sessionId: 'session-1', cwd: '/work' }
+  await tool('project_use').run(world.ports(), call, { product: '/product' })
+  world.folder('/moved')
+  await world.host.run(['mv', '/product', '/moved/product'])
+  productAt(world, '/moved/product')
+  const moved = parse(await tool('project_use').run(world.ports(), call, { product: '/moved/product' }))
+  expect(moved).toMatchObject({ product: '/moved/product', unchecked: '/product' })
 })

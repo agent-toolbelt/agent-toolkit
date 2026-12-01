@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { projectIn } from '../hooks/core/project'
+import { projectFor } from '../hooks/core/selection'
 import type { Profile, State } from '../hooks/core/types'
 import { recordTurn } from '../hooks/core/usage'
 import { parse, print } from '../hooks/core/yaml'
@@ -9,12 +9,12 @@ import { PROFILE as BASE } from './support/profile'
 
 const PROFILE: Profile = { ...BASE, staffing: { ...BASE.staffing, fable_limit: 2000000 } }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
+const CALL = { sessionId: 'session-1', cwd: '/product' }
 
 /** Lane 012 of a project, whose implement run of task 7 runs as the agent a1, staffed on opus. */
 async function laneWithRun(): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   productAt(world)
-  await world.store.set('projects', { '/product/.git': '/product' })
   await world.store.set('run/a1', { product: '/product', ref: '012/07/implement/1' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   world.put(
@@ -39,8 +39,8 @@ async function fableUseAfterTurnOn(model: string): Promise<unknown> {
   const ports = world.ports()
   await recordTurn(
     ports,
-    await projectIn(ports, '/product'),
-    { sessionId: 'session-1', cwd: '/product' },
+    await projectFor(ports, CALL),
+    CALL,
     {
       agentId: 'a1',
       durationMs: 61000,
@@ -63,7 +63,7 @@ test('a turn end of a1 with no report ends its started dispatch', async () => {
   const ports = world.ports()
   const turn = { agentId: 'a1', durationMs: 4000, reason: 'interrupt' }
 
-  await recordTurn(ports, await projectIn(ports, '/product'), { sessionId: 'session-1', cwd: '/product' }, turn)
+  await recordTurn(ports, await projectFor(ports, CALL), CALL, turn)
 
   const state = parse(await world.files.read(`${LANE}/ledger/state.yaml`)) as State
   expect(state.dispatches['012/07/implement/1']?.state).toBe('ended')

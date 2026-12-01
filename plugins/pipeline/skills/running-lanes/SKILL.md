@@ -15,7 +15,8 @@ product repository. You are its controller. This skill holds the cadence of a la
 open lanes, the preps and the open register items. With `lane` it binds the session to the lane, takes up the lane's
 new inbox notes and names the next step. A session knows of a lane only what its records hold.
 
-**No project.** When a tool answers that the session has no project, follow `pipeline:init`, then call the tool again.
+**No product.** When a tool answers that the session has no product, call `mcp__pipeline__project_use` with the path
+of the product repository, or follow `pipeline:init` where none is set up, then call the tool again.
 
 **REQUIRED SUB-SKILLS:** Use `conventions:writing-comments`, `conventions:writing-markdown`, `conventions:writing-prose`
 and `conventions:writing-tests`, because you write the folds, the rulings, the entry of a hotfix and the messages to

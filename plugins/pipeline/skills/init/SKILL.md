@@ -1,15 +1,13 @@
 ---
 name: init
-description: Use when the owner sets a project up for the plugin `pipeline`, when the owner wants to change the profile of a project, or when a tool of the plugin answers that the session has no project.
+description: Use when the owner sets a project up for the plugin `pipeline`, when the owner wants to change the profile of a project, or when a tool of the plugin answers that the session has no product.
 ---
 
 # Setting a project up
 
 A project keeps its records under `pipeline/` of its product repository, and its code lives in one or more code
-repositories. This skill writes the first profile `pipeline/project.yaml` through `mcp__pipeline__project_init`, which
-also maps each repository to the project, so a tool called in any of them finds the records.
-`mcp__pipeline__profile_set` changes the profile and maps the repositories again. The cadence and your rules are in
-`pipeline:running-lanes`.
+repositories. This skill writes the first profile `pipeline/project.yaml` through `mcp__pipeline__project_init`, and
+`mcp__pipeline__profile_set` changes it. The cadence and your rules are in `pipeline:running-lanes`.
 
 ## What you read first
 
@@ -22,8 +20,8 @@ its source folders and the folders that a simplify round can review as one chunk
 holds the start values and says what the keys of a repository take.
 
 **A profile on record.** When the product repository holds `pipeline/project.yaml` already, the project is set up. A
-change of its profile goes through the section "A change of the profile" below, and so does a session in which a tool
-answered that the session has no project.
+change of its profile goes through the section "A change of the profile" below. A session in which a tool answered that
+the session has no product selects the product as the section "The product of a session" says.
 
 ## The two questions
 
@@ -87,15 +85,20 @@ read from the repository yourself, and take a value that the owner gave back to 
 **No remote and no push.** The skill creates no remote and pushes nothing, because a push leaves the machine and waits
 for the owner's word for that act.
 
-After the call of either tool, call the tool again that answered that the session has no project.
+After the call, call the tool again that answered that the session has no product.
+
+## The product of a session
+
+A session in a checkout of the product repository finds the product by itself. A session in another folder, such as a
+checkout of a code repository, calls `mcp__pipeline__project_use` with the absolute path of the product repository
+after `mcp__pipeline__project_init` and before it calls the tool again that sent it here, and whenever a tool answers
+that the session has no product. The selection holds for the process of the session, so a `/clear` keeps it.
 
 ## A change of the profile
 
 Show the owner the keys that change as YAML, with the path of the product repository, and ask for one confirmation.
 Then call `mcp__pipeline__profile_set` with `product`, the absolute path of that product repository, and those keys
-alone, in the forms of its description. When a tool answered that the session has no project and the product repository
-holds a profile already, call it with `product` alone, which changes nothing and maps the product repository and its
-code repositories again.
+alone, in the forms of its description.
 
 **Its answer.** It names the changed keys under `changed`, under `plan_check` the lanes whose pass it took back, under
 `ended` the prepared task runs that a change under `staffing` ended, and under `staffing` the lanes whose applied

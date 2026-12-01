@@ -14,12 +14,13 @@ import {
 import { limitTokens } from './models'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
-import { bind, boundOf, type Project, projectIn } from './project'
+import { bind, boundOf, type Project } from './project'
 import { numberText, revParse } from './records'
 import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
 import { eyeLines, forTheEye, loadRulings, prepRulingsFile } from './rulings'
 import { textOf } from './schema'
+import { projectFor } from './selection'
 import { loadStages, type Stage, stageList, stagesOf } from './stages'
 import type { PrepFile, Profile, State } from './types'
 import { print } from './yaml'
@@ -50,7 +51,7 @@ export async function statusText(ports: Ports, project: Project, call: Call, inp
 
 /** The one line of the lane that the session is bound to, or undefined for a session bound to no lane. */
 export async function statusLine(ports: Ports, call: Call): Promise<string | undefined> {
-  return statusLineOf(ports, call, await projectIn(ports, call.cwd))
+  return statusLineOf(ports, call, await projectFor(ports, call))
 }
 
 /** The line of `statusLine` in the project of the call, which the caller resolved. */

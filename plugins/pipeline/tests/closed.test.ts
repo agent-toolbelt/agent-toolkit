@@ -58,7 +58,6 @@ const OPEN_STATE = [
 async function lane012(): Promise<{ world: World; ports: Ports; lane: LaneRef }> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   productAt(world)
-  await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: a, skill: s}\n  - {id: b, skill: s}\n')
   world.put(

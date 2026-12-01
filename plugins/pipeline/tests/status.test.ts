@@ -17,7 +17,6 @@ const LANE = '/product/pipeline/lanes/012-batch-15-api'
 async function laneAtTasks(): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   productAt(world)
-  await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: tasks, skill: "pipeline:driving-task-loops"}\n')
   world.put(
     `${LANE}/lane.yaml`,
@@ -31,7 +30,6 @@ async function laneAtTasks(): Promise<World> {
 async function laneAtPointOne(): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   productAt(world)
-  await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: review-point-1, skill: a}\n  - {id: tasks, skill: b}\n')
   world.put(
     `${LANE}/lane.yaml`,

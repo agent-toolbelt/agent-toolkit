@@ -22,7 +22,6 @@ async function laneWith(staffing: 'applied' | 'waiting'): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   world.cwd = '/product'
   productAt(world)
-  await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   world.put(
     `${LANE}/lane.yaml`,

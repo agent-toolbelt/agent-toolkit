@@ -5,12 +5,12 @@
 # run through the launcher that the argument names, so the owner's credentials and model routing stay in the launcher.
 #
 # The scratch folder goes when each check passes, and stays for a look when a session or a check fails. A session
-# writes the project map and its binding into the store of pipeline@inline, the file
-# plugins/store/pipeline_inline-<hash>.json in the configuration folder of the engine. The engine names that file by the
-# plugin name and its source alone, so each --plugin-dir session of a plugin named pipeline shares it. The script
-# deletes the file whole when the run made it and each of its keys points into the scratch folder. In each other case it
-# writes nothing, because another session can write the file at the same moment, and it names each key of the file that
-# points into the scratch folder. It reads no store file of an installed plugin.
+# writes the selection of its process, its binding and the runs of its agents into the store of pipeline@inline, the
+# file plugins/store/pipeline_inline-<hash>.json in the configuration folder of the engine. The engine names that file
+# by the plugin name and its source alone, so each --plugin-dir session of a plugin named pipeline shares it. The script
+# deletes the file whole when the run made it and each of its keys points into the scratch folder. In each other case
+# it writes nothing, because another session can write the file at the same moment, and it names each key of the file
+# that points into the scratch folder. It reads no store file of an installed plugin.
 #
 # Usage: bash scripts/smoke.sh <launcher>
 set -uo pipefail
@@ -144,9 +144,8 @@ clean_store() {
   # A launcher that sets another configuration folder keeps the store there, out of the script's sight.
   [[ ${#stores[@]} -gt 0 ]] || echo "store: $store holds no store file of pipeline@inline after the run"
   for file in "${stores[@]}"; do
-    # One line per key, led by all, some or none: how much of its value points into the scratch folder. A record of a
-    # session or an agent points there by its product, and a map such as projects by each of its entries, because
-    # another session can add its own project to the map of a file that the run made.
+    # One line per key, led by all, some or none: how much of its value points into the scratch folder. The selection
+    # of a process, the binding of a session and the run of an agent each point there by their product.
     if ! keys=$(jq -r --arg root "$scratch/" '
       def inside: tostring | contains($root);
       def share:

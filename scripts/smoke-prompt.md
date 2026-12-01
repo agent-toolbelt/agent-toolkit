@@ -39,6 +39,9 @@ passes `lane: <lane>`.
    }
    ```
 
+   Then call `mcp__pipeline__project_use` with `{"product": "{{root}}/product"}`, since this session runs in a checkout
+   of the code repository.
+
    Then call `mcp__pipeline__register_add` with this input:
 
    ```json

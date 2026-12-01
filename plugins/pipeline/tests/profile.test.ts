@@ -1,9 +1,10 @@
 import { expect, test } from 'claude-code/testing'
 import { checkProfile } from '../hooks/core/models'
 import { setProfile } from '../hooks/core/profile'
-import { bind, boundOf, initProject, type Project, projectIn } from '../hooks/core/project'
+import { bind, boundOf, initProject, type Project } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
+import { projectFor } from '../hooks/core/selection'
 import type { Profile, State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
@@ -123,10 +124,9 @@ const WEB = { ...API, name: 'web', path: '/work/shop-web' }
 const SET_UP: Profile = { ...PROFILE, code: [API], owner_mark: 'A question on prices stays with the owner.' }
 const LANES = '/product/pipeline/lanes'
 
-/** The product with `profile` in project.yaml, mapped for a session in /product, and the checkouts of api and web. */
+/** The product with `profile` in project.yaml, which a session in /product finds, and the checkouts of api and web. */
 async function setUp(profile: unknown = SET_UP): Promise<World> {
   const world = productWorld()
-  await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/product/pipeline/project.yaml', print(profile))
   world.script(['git', '-C', '/work/shop-api', 'rev-parse'], { exitCode: 0, stdout: '/work/shop-api/.git\n', stderr: '' })
   world.script(['git', '-C', '/work/shop-web', 'rev-parse'], { exitCode: 0, stdout: '/work/shop-web/.git\n', stderr: '' })
@@ -209,14 +209,13 @@ test("initProject leaves the owner's ignore file as it is and writes the constra
 })
 
 // The first lane 0 stands for a hand edit that leaves project.yaml a profile that does not read.
-test('projectIn answers no project where none is set up and faults on a project.yaml that does not read', async () => {
+test('projectFor answers no project where none is set up and faults on a project.yaml that does not read', async () => {
   const world = productWorld()
   const ports = world.ports()
-  expect(await projectIn(ports, '/product')).toBeUndefined()
+  expect(await projectFor(ports, CALL)).toBeUndefined()
 
-  await ports.store.set('projects', { '/product/.git': '/product' })
   world.put('/product/pipeline/project.yaml', print({ ...PROFILE, lanes: { first: 0 } }))
-  const broken = projectIn(ports, '/product')
+  const broken = projectFor(ports, CALL)
   await expect(broken).rejects.toThrow('first lane 0')
   await expect(broken).rejects.not.toBeInstanceOf(Refusal)
 })
@@ -224,7 +223,6 @@ test('projectIn answers no project where none is set up and faults on a project.
 test('boundOf answers no binding for a call in another project and the lane for one in the bound project', async () => {
   const world = productWorld()
   const ports = world.ports()
-  await ports.store.set('projects', { '/product/.git': '/product' })
   const project = (product: string): Project => ({
     product,
     gitDir: `${product}/.git`,
@@ -269,26 +267,20 @@ test('profile_set with fable_models_add claude-fable-6-* and fable_models_remove
   expect((await profileOf(world)).staffing.fable_models).toEqual(['claude-fable-6-*'])
 })
 
-// Catches a code repository that the patch adds and whose sessions find no project, since the map lacks its git folder.
-test('profile_set adds the code repository web after api and maps its git folder to the product', async () => {
+// Catches a row of a new name that takes the place of the rows on record or goes before them.
+test('profile_set adds the code repository web after api', async () => {
   const world = await setUp()
   await setProfile(world.ports(), CALL, { code: [WEB] })
   expect((await profileOf(world)).code.map(code => code.name)).toEqual(['api', 'web'])
-  expect(await world.store.get('projects')).toMatchObject({ '/work/shop-web/.git': '/product' })
 })
 
-// Catches a removal that leaves the open lane 012 with a code repository that the profile no longer names, a removed
-// repository whose sessions still reach the product through the map, and a prune of the map that takes the entry of
-// another product along.
-test('profile_set refuses code_remove of api, which open lane 012 names, and removes web, which closed lane 011 names, with its map entry', async () => {
+// Catches a removal that leaves the open lane 012 with a code repository that the profile no longer names.
+test('profile_set refuses code_remove of api, which open lane 012 names, and removes web, which closed lane 011 names', async () => {
   const world = await setUp({ ...SET_UP, code: [API, WEB] })
   withLanes(world)
-  const mapped = { '/product/.git': '/product', '/work/shop-api/.git': '/product', '/work/other/.git': '/other' }
-  await world.store.set('projects', { ...mapped, '/work/shop-web/.git': '/product' })
   await expect(setProfile(world.ports(), CALL, { code_remove: ['api'] })).rejects.toThrow('012')
   await setProfile(world.ports(), CALL, { code_remove: ['web'] })
   expect((await profileOf(world)).code.map(code => code.name)).toEqual(['api'])
-  expect(await world.store.get('projects')).toEqual(mapped)
 })
 
 // Catches a staffing change that leaves the pass under which plan_check held each entry to the detail of its
@@ -383,16 +375,6 @@ test('profile_set repairs a profile whose fable_limit reads .nan and whose key p
   const repaired = await profileOf(world)
   expect(repaired.staffing.fable_limit).toBe(0)
   expect(repaired.project).toBe('product')
-})
-
-// Catches a product whose map entries are gone, which project_init refuses since it holds a profile, and which
-// profile_set cannot find from the folder of the session.
-test('profile_set with product /product and no other key maps the product and api for a session in /work, which the store does not map', async () => {
-  const world = await setUp()
-  await world.store.set('projects', {})
-  const answer = parse(await setProfile(world.ports(), { ...CALL, cwd: '/work' }, { product: '/product' }))
-  expect(answer).toEqual({ changed: [] })
-  expect(await world.store.get('projects')).toEqual({ '/product/.git': '/product', '/work/shop-api/.git': '/product' })
 })
 
 // Catches a second project_init that writes the whole profile of its input over the profile on record.

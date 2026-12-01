@@ -33,7 +33,6 @@ async function laneAt(state: string): Promise<World> {
   productAt(world)
   // A dispatch binds the session, which finds its project through the git directory of its working directory.
   productAt(world)
-  await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   world.put(
     `${LANE}/lane.yaml`,
@@ -261,7 +260,6 @@ test('a spec resumes the spec author whose start was recorded last in its prep, 
   })
   // A spawn finds its project through the git directory of its working directory.
   productAt(world)
-  await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   const ports = world.ports()
 
@@ -287,7 +285,6 @@ test('a spec resumes the spec author that started 30 seconds after another one i
   })
   // A spawn finds its project through the git directory of its working directory.
   productAt(world)
-  await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   const ports = world.ports()
 

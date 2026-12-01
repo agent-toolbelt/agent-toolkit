@@ -33,7 +33,6 @@ async function laneAtPointOne(status: string, seats: SeatRow[] = ONE_ROW): Promi
     stdout: status,
     stderr: '',
   })
-  await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/product/pipeline/project.yaml', print({ ...BASE, code: CODE, seats }))
   world.put(`${LANE}/lane.yaml`, `lane: 12\nname: batch-15-api\nkind: plan\nbase: 7652c3e\nworktree: ${WORKTREE}\n`)
   world.put(`${LANE}/ledger/state.yaml`, 'stage: b\ntasks: {}\n')

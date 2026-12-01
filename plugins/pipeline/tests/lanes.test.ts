@@ -1,9 +1,10 @@
 import { expect, test } from 'claude-code/testing'
 import { recordCheck } from '../hooks/core/closes'
 import { laneOf, moveStage, openLane, readState } from '../hooks/core/lanes'
-import { findProject, initProject, type Project } from '../hooks/core/project'
+import { initProject, type Project } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
+import { projectOfCall } from '../hooks/core/selection'
 import type { Profile } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
@@ -31,7 +32,7 @@ test('openLane numbers the first lane by lanes.first and the next one after the 
   checkout(world, '/work/shop-api/.claude/worktrees/batch-15-web')
   const ports = world.ports()
   await initProject(ports, CALL, { ...PROFILE, product: '/product', first_lane: 12, code: CODE })
-  const project = await findProject(ports, '/product')
+  const project = await projectOfCall(ports, CALL)
 
   await openLane(ports, project, CALL, {
     name: 'batch-15-api',
@@ -73,7 +74,6 @@ async function laneWorld(stages: string): Promise<World> {
   world.script(['git', '-C', '/work/shop-api', 'rev-parse'], API_GIT_DIR)
   checkout(world, WORKTREE)
   world.put('/product/pipeline/project.yaml', print({ ...PROFILE, code: CODE, lanes: { first: 12 } }))
-  await world.ports().store.set('projects', { '/product/.git': '/product' })
   return world
 }
 

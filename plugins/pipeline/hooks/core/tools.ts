@@ -7,13 +7,14 @@ import { checkPlan } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { PREP_STATES, setPrep } from './preps'
 import { setProfile } from './profile'
-import { boundOf, findProject, initProject, type Project } from './project'
+import { boundOf, initProject, type Project } from './project'
 import { PURPOSES, ROLES } from './purposes'
 import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
 import { REPORT_STATUSES } from './reportform'
 import { ITEM_STATES, SEVERITIES, setLaneItem, submitReport } from './reports'
 import { addRuling, RULERS } from './rulings'
 import { POINTS, REPO_FORM, SEAT_CHOICES, seatCommands } from './seats'
+import { projectOfCall, useProduct } from './selection'
 import { apply, propose } from './staffing'
 import { statusText } from './status'
 
@@ -28,7 +29,7 @@ export type ToolDef = {
 type Operation = (ports: Ports, project: Project, call: Call, input: Input) => Promise<string>
 
 function inProject(operation: Operation): ToolDef['run'] {
-  return async (ports, call, input) => operation(ports, await findProject(ports, call.cwd), call, input)
+  return async (ports, call, input) => operation(ports, await projectOfCall(ports, call), call, input)
 }
 
 /**
@@ -516,12 +517,12 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'profile_set',
     description:
-      'Changes the profile pipeline/project.yaml of a project by the keys that the call gives. product, the ' +
-      'absolute path of the product repository, wins over the folder of the session, so a call can reach a product ' +
-      'that the store does not map. product can name any checkout of the product repository, and the call changes ' +
-      'the profile in the checkout on the product branch, which product_branch of the profile names and no input ' +
-      'changes. A key that the call leaves out keeps its value, and gates, landing and staffing ' +
-      'change key by key. code and seats take rows by name: a row of a name on record changes the fields that it ' +
+      'Changes the profile pipeline/project.yaml of a project by the keys that the call gives. Without product it ' +
+      "changes the profile of the session's product, and product names a product for this one call. product can " +
+      'name any checkout of the product repository, and the call changes the profile in the checkout on the product ' +
+      'branch, which product_branch of the profile names and no input changes. A key that the call leaves out keeps ' +
+      'its value, and gates, landing and staffing change key by key. code and seats take rows by name: a row of a ' +
+      'name on record changes the fields that it ' +
       'gives, a list field that it gives (chunks, sources, templates) replaces that list, and a row of a new name ' +
       'follows the rows on record and needs the fields that project_init needs. code_remove and seats_remove take ' +
       'names. null clears a key that can be empty, as the model or the templates of a seat row, or an entry of ' +
@@ -547,19 +548,18 @@ export const TOOLS: ToolDef[] = [
       'and the author repairs the outline through a dispatch of outline. ' +
       'Each lane that it changes gets a journal line, which names the ended runs under ended and, for a lane that it ' +
       'set to waiting, has the event staffing with the option and the estimate. Commits project.yaml with the folder ' +
-      'of each such lane, and a call that changes nothing writes and commits nothing. Then it maps the product ' +
-      'repository and each code repository to the project, also for a call that changes nothing, and drops the entry ' +
-      'of a code repository that the profile no longer names. Answers the changed paths under changed, such as ' +
-      'staffing.roles.reviewer or code.web, the lanes whose pass it took back under plan_check, the ended runs under ' +
-      'ended and the lanes that it set to waiting under staffing. The skill pipeline:init calls it.',
+      'of each such lane, and a call that changes nothing writes and commits nothing. Answers the changed paths ' +
+      'under changed, such as staffing.roles.reviewer or code.web, the lanes whose pass it took back under ' +
+      'plan_check, the ended runs under ended and the lanes that it set to waiting under staffing. The skill ' +
+      'pipeline:init calls it.',
     inputSchema: {
       type: 'object',
       properties: {
         product: {
           type: 'string',
           description:
-            'The absolute path of the product repository, which holds the records. Without it the product of the ' +
-            'folder of the session.',
+            'The absolute path of the product repository, which holds the records, for this one call. Without it the ' +
+            "session's product.",
         },
         code: {
           type: 'array',
@@ -612,9 +612,9 @@ export const TOOLS: ToolDef[] = [
       'product path below the top of its checkout, a product checkout with a detached HEAD, a repository one of ' +
       'whose checkouts holds a profile in pipeline/project.yaml, which profile_set changes, or whose other checkout ' +
       'holds a pipeline/project.yaml that does not parse, and a repository one of whose other branches holds ' +
-      'pipeline/project.yaml in its commit. Commits what it wrote on the branch of the product checkout, maps the ' +
-      'product repository and each code repository to the project, and answers the paths. The skill pipeline:init ' +
-      'calls it.',
+      'pipeline/project.yaml in its commit. Commits what it wrote on the branch of the product checkout and answers ' +
+      'the paths. It selects no product, so a session outside the product repository then selects it with ' +
+      'project_use. The skill pipeline:init calls it.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -664,6 +664,36 @@ export const TOOLS: ToolDef[] = [
     },
     isForRoleAgents: false,
     run: initProject,
+  },
+  {
+    name: 'project_use',
+    description:
+      'Selects a product repository for the process of the session, so that each later call of the main loop takes ' +
+      'that product, whatever the folder of the session, also in a new session of the same process after a /clear. ' +
+      'A session in a checkout of the product repository finds its product with no selection, and a selection wins ' +
+      'over that folder. A role agent takes the product of its run. product can name any checkout of the product ' +
+      'repository, and the calls read and write the records in the checkout on the product branch, which ' +
+      'product_branch of the profile names. Refuses a product path that is no absolute path or lies in no git ' +
+      'repository, a repository with no profile in a checkout, with the branch named that holds ' +
+      'pipeline/project.yaml where one does, and a profile that fails the check of project_init. A switch to another ' +
+      'product is refused while the lane or the prep that the session is bound to in the product that it had holds a ' +
+      'run that has not ended, and the switch drops that binding. A selection of the same product keeps the binding. ' +
+      'A product of the session that does not read now, as after a move of the product repository, gives way with no ' +
+      'check of its runs, and the answer names its path under unchecked. Answers the name of the project, the ' +
+      'checkout of the records under product, the product branch under branch, the code repositories with name, path ' +
+      'and branch, and under missing the code paths that are no absolute path in a git repository.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        product: {
+          type: 'string',
+          description: 'The absolute path of a checkout of the product repository.',
+        },
+      },
+      required: ['product'],
+    },
+    isForRoleAgents: false,
+    run: useProduct,
   },
   {
     name: 'register_add',
@@ -813,10 +843,10 @@ export const TOOLS: ToolDef[] = [
       'diff without them, writes the blocks of the working tree diff into reviews/point-1/ and answers the runs ' +
       'alone. The next lane_stage of the lane deletes the copies. With repo, base and head: the commands of point 2 ' +
       'for that range, in pipeline/scratch/reviews/<time>/ of the project or in a folder of mktemp -d with no ' +
-      'project. With repo and head working-tree, and no base or the base HEAD: it writes the blocks of the working ' +
+      'product. With repo and head working-tree, and no base or the base HEAD: it writes the blocks of the working ' +
       'tree diff itself into that folder and answers the runs alone, and it refuses another base, since the blocks ' +
       'take HEAD as the base. The launcher, the model and the effort of a seat come from its row, and a call with ' +
-      'no project has the one row default with the launcher default and the effort max. Before it writes anything, ' +
+      'no product has the one row default with the launcher default and the effort max. Before it writes anything, ' +
       `it refuses a repo, or the worktree of the lane of a call with lane and point, that is no ${REPO_FORM}, a row ` +
       `that the matrix lacks, a model of the call that is no ${MODEL_FORM}, a call whose rows run none of its ` +
       'templates, and a launcher that is no executable file in ' +
