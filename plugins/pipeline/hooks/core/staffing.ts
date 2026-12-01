@@ -209,9 +209,27 @@ export function restaffedState(
   isRetaken: boolean,
 ): { state: State; ended: string[] } {
   const { state: kept, ended } = isRestaffed ? endPrepared(state) : { state, ended: [] }
-  const next: State = { ...kept }
+  const next: State = isRestaffed ? withoutClaimDigests(kept) : { ...kept }
   if (isRetaken) delete next.plan_checked
   return { state: next, ended }
+}
+
+/**
+ * `state` with the plan digest taken off each claim that reads as starting. A claim cut under the staffing before the
+ * change no longer carries the plan check of that staffing, so a release after its start failed ends it, also once
+ * plan_check passed the same text again. The claim stays starting, since its agent may work.
+ */
+function withoutClaimDigests(state: State): State {
+  if (state.dispatches === undefined) return { ...state }
+  const dispatches = Object.fromEntries(
+    Object.entries(state.dispatches).map(([ref, dispatch]) => {
+      if (dispatch.state !== 'starting') return [ref, dispatch]
+      const claim = { ...dispatch }
+      delete claim.plan_digest
+      return [ref, claim]
+    }),
+  )
+  return { ...state, dispatches }
 }
 
 // The estimate and the words leave the model of each run as it was, so they count for no change.

@@ -834,6 +834,27 @@ test('a start of implement/1 that the engine denies after staffing_apply of anot
   expect((await laneState(world, LANE)).tasks[7]?.state).toBe('open')
 })
 
+// staffing_apply of another option and a pass of plan_check on the same text land while the start of implement/1 waits
+// for the engine, which then denies the start. Catches a staffing change that leaves the claim the digest that the pass
+// writes again, so that the release reads the claim as covered and sets it back to prepared on the model of the
+// earlier staffing.
+test('a start of implement/1 that the engine denies after staffing_apply of another option and plan_check of the same text ends the claim, so its prompt is denied and task 7 reads open', async () => {
+  const world = await laneAt('stage: plan\ntasks: {}\n')
+  world.put(`${LANE}/plan.md`, TWO_OPTIONS_PLAN)
+  const ports = world.ports()
+  await propose(ports, PROJECT, CALL, { lane: 12 })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
+  const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(ports, CALL, spawn)).toMatchObject({ ref: '012/07/implement/1', attempt: 1 })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'opus-review' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await releaseStart(ports, '/product', '012/07/implement/1', 1)
+  expect(await decideSpawn(ports, CALL, spawn)).toEqual({ deny: expect.stringContaining('No prepared dispatch') })
+  expect((await laneState(world, LANE)).tasks[7]?.state).toBe('open')
+})
+
 // The owner moved the product repository between the dispatch of implement/1 and its spawn, and the brief that the
 // dispatch cut names the spec, the constraints and the lane folder at /product. Catches a spawn that starts the agent
 // on that brief, which then reads and writes at the old place, also where the prompt names the brief at the new place.
