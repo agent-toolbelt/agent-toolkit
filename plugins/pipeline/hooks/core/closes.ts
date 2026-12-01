@@ -49,7 +49,9 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   const head = textOf(input, 'head')
   const state = await readState(ports, lane)
   checkOpen(lane, state)
-  const check: Check = { at: stamp(await ports.clock.now()), kind, name, result, head, note: textOf(input, 'note') }
+  const at = stamp(await ports.clock.now())
+  const stage = textOf(input, 'stage') ?? state.stage
+  const check: Check = { at, kind, name, result, stage, head, note: textOf(input, 'note') }
 
   const earlier = state.checks ?? []
   await writeState(ports, lane, { ...state, checks: [...earlier, check] })

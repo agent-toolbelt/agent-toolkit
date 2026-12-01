@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { recordCheck } from '../hooks/core/closes'
 import { laneOf, moveStage, openLane, readState } from '../hooks/core/lanes'
 import { findProject, initProject, type Project } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
@@ -9,6 +10,7 @@ import { PROFILE } from './support/profile'
 
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const STAGES = 'stages:\n  - {id: a, skill: s}\n  - {id: b, skill: s, skip: [hotfix]}\n  - {id: c, skill: s}\n'
+const LANE_FOLDER = '/product/pipeline/lanes/012-batch-15-api'
 const API_GIT_DIR = { exitCode: 0, stdout: '/work/shop-api/.git\n', stderr: '' }
 
 /** Scripts `path` as a folder of a worktree of shop-api whose checkout has its top at `top`. */
@@ -164,4 +166,42 @@ test('moveStage in a worktree that tracks pipeline-review/spec.md leaves the fil
   await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })
 
   expect(await ports.files.read('/work/api/pipeline-review/spec.md')).toBe('# Owner edit\n')
+})
+
+/** Lane 012 of the kind plan with the state text `state`, under the stages a, b and c of `STAGES`. */
+function atStage(state: string): World {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  world.put('/plugin/kit/stages.yaml', STAGES)
+  world.put(`${LANE_FOLDER}/lane.yaml`, 'lane: 12\nkind: plan\nworktree: /work/api\n')
+  world.put(`${LANE_FOLDER}/ledger/state.yaml`, state)
+  return world
+}
+
+// Catches a move past a failure that leaves no record of the skip.
+test('moveStage refuses to leave a stage whose newest run of the gate full failed, and moves once a pass follows', async () => {
+  const ports = atStage('stage: a\n').ports()
+  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'fail' })
+  await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })).rejects.toThrow(Refusal)
+  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'pass' })
+  await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })
+  expect((await readState(ports, await laneOf(ports, PROJECT, 12))).stage).toBe('b')
+})
+
+// The seat regular failed its run at b, and its retry for the review point of stage a passed while the lane stood at b.
+// Catches a retry stamped with the stage of the lane, which clears the failure of the seat at b.
+test('a pass of the seat regular recorded with stage a leaves the failed run of regular at b in force for the move to c', async () => {
+  const ports = atStage('stage: b\n').ports()
+  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'seat', name: 'regular', result: 'failed-run' })
+  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'seat', name: 'regular', result: 'pass', stage: 'a' })
+  await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'c' })).rejects.toThrow('seat regular at the stage b')
+})
+
+// The state of lane 012 holds a failed run of the gate full from before a check had a stage.
+// Catches a stage filter that drops a check with no stage, so that the failure goes unseen and the move needs no
+// reason.
+test('moveStage refuses to leave b while a failed run of the gate full with no stage stands', async () => {
+  const state = 'stage: b\nchecks:\n  - {at: 2026-11-17T07:00Z, kind: gate, name: full, result: fail}\n'
+  const ports = atStage(state).ports()
+  await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'c' })).rejects.toThrow('gate full')
 })

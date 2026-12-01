@@ -38,11 +38,13 @@ focus line.
 **Each run of a seat goes on record.** When a seat delivers its complete report, call `mcp__pipeline__check_record` with
 `lane`, `kind: seat`, its `name` from the answer of `mcp__pipeline__seat_commands`, `result: pass` and `head`: at point
 1 the `HEAD` of the worktree at the time of the call of `mcp__pipeline__seat_commands`, and at point 2 the Head line of
-the seat's block, the file that the command of the seat names before its report. The status of the lane names a failed run of a seat until a pass of that seat follows it, so a seat
-that ran well must be on record under the same name. After the pass of a seat the answer says to wait for each other
-seat of the point and then to go on as the skill of the stage orders. With each seat of a point on record the lane goes
-on: at `review-point-1` with the fold inside that stage, and at `branch-review` with the move to the stage `fold` once
-the whole-branch review is in.
+the seat's block, the file that the command of the seat names before its report. The status of the lane names a failed
+run of a seat of the current stage until a pass of that seat follows it, so a seat that ran well must be on record under
+the same name. Until that pass, a move out of the stage needs `reason` on `mcp__pipeline__lane_stage`, and the journal
+marks the move for the owner's eye. After the pass of a seat the answer says to wait for each other seat of the point
+and then to go on as the skill of the stage orders. With each seat of a point on record the lane goes on: at
+`review-point-1` with the fold inside that stage, and at `branch-review` with the move to the stage `fold` once the
+whole-branch review is in.
 
 **A failed seat waits for the owner.** A seat that reports exceeded usage limits, a malfunction, a crash, no verdict,
 or a truncated report goes to `mcp__pipeline__check_record` with `lane`, `kind: seat`, its `name` and
@@ -53,8 +55,10 @@ one and is no third pass. The seats of the other rows stay as they are.
 **The new run** (`pipeline:running-codex-reviews`, "A new run of a failed seat") takes its commands from
 `mcp__pipeline__seat_commands` with each input of the first call (`lane`, `point`, and `effort` and `focus` where it had
 them), `seats` set to the template of the failed seat, `rows` set to the list of its one row, and `launcher` where the
-owner names one for the new run. So the block keeps its focus and the run its effort. The fold waits for its report as it would for the
-first run's.
+owner names one for the new run. So the block keeps its focus and the run its effort. The fold waits for its report as
+it would for the first run's. When the lane left the stage of the point before the new run, as after a move with
+`reason`, record the new run with that stage (`review-point-1` or `branch-review`) as `stage`, so that its result counts
+at the stage of its point.
 
 **The fold.** `pipeline:folding-review-findings` folds the reports of point 1 into `fold.md` in `reviews/point-1/`,
 inside the stage `review-point-1`. The reports of point 2 go with the whole-branch review into `fold.md` in

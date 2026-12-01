@@ -1,5 +1,6 @@
 import { stepAfterCheck } from './closes'
 import {
+  failedCheck,
   isTaskClosed,
   type LaneRef,
   laneOf,
@@ -20,7 +21,7 @@ import { isSettled, KINDS, loadHeads } from './registry'
 import { forTheEye } from './rulings'
 import { textOf } from './schema'
 import { loadStages, type Stage, stageList, stagesOf } from './stages'
-import type { Check, Profile, State } from './types'
+import type { Profile, State } from './types'
 import { print } from './yaml'
 
 type Tasks = State['tasks']
@@ -195,17 +196,9 @@ async function nextStep(ports: Ports, lane: LaneRef, state: State, stage: Stage 
       'then dispatch its next run.'
     )
   }
-  const checks = state.checks ?? []
-  const failed = failedCheck(checks)
+  const failed = failedCheck(state.checks ?? [], state.stage)
   // A session that takes the lane up again never saw the answer of check_record, so the status gives the same step.
   if (failed !== undefined) return stepAfterCheck(ports, lane, state.stage, failed)
   if (stage === undefined) return `Move ${label} to a stage of its kind with lane_stage.`
   return `Follow the skill ${stage.skill} at the stage ${stage.id}.`
-}
-
-// A later run of the same gate, scan or seat stands in for an earlier one, so a fail that a pass followed is done with.
-function failedCheck(checks: readonly Check[]): Check | undefined {
-  const newest = new Map<string, Check>()
-  for (const check of checks) newest.set(`${check.kind}/${check.name}`, check)
-  return [...newest.values()].find(check => check.result !== 'pass')
 }

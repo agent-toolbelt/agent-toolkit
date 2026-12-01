@@ -29,8 +29,9 @@ stages: their order, the skill of each and the kinds that skip one. The module r
 of the order, because a copy would drift from the file, so the paragraphs below go by id in alphabetical order.
 
 `mcp__pipeline__lane_stage` moves the lane and answers the stage, its skill and the new inbox notes. A move past the
-next stage needs `reason` and gets a mark for the owner's eye. Each move deletes the copies of review point 1 from the
-worktree, so no move runs while a seat of point 1 reads them.
+next stage needs `reason`, and so does a move out of a stage whose newest run of a gate, a scan or a seat failed with no
+pass after it. A move with `reason` gets a mark for the owner's eye. Each move deletes the copies of review point 1 from
+the worktree, so no move runs while a seat of point 1 reads them.
 
 **`branch-review`.** `pipeline:running-review-seats` runs the seats of review point 2 over the branch diff of the
 worktree against the lane's base, through `mcp__pipeline__seat_commands` with `point: 2`. The whole-branch review runs
@@ -89,9 +90,10 @@ the new run of a failed seat start no seat, and a review beyond the two points r
 **A failed seat.** A seat that ends without its verdict, through a usage limit, a crash or a report without its closing
 line, goes to `mcp__pipeline__check_record` with `kind: seat`, its `name` from the answer of
 `mcp__pipeline__seat_commands` (such as `regular-default`) and `result: failed-run`, and into the first line of your
-next message to the owner. Follow the answer: the seat runs again when the owner says so. The new run takes the place
-of the failed one and is no third pass. A complete report goes there as `pass` with `head`, and the lane waits for each
-seat of the point.
+next message to the owner. Follow the answer: the seat runs again when the owner says so. The new run takes the place of
+the failed one and is no third pass. A complete report goes there as `pass` with `head`, and the lane waits for each
+seat of the point. To move on from the stage without the new run of the seat, call `mcp__pipeline__lane_stage` with
+`reason`.
 
 **One simplify round.** A lane of the kind `plan` gets one round, at `simplify`, after the review of its last task and
 the minor pass and before `test-gate-scan`, `final-gate` and `branch-review`. So each later read sees the simplified

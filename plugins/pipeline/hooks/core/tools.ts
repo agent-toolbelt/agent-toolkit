@@ -60,12 +60,13 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'check_record',
     description:
-      "Records a run of a gate, a scan or a seat of a lane with its time in the checks of the lane's state and in " +
-      'the journal, and answers the check and the next step: after a pass of a seat the wait for the other seats, ' +
-      'after another pass the stage that follows the current one, after a fail the fix and a new run, after a ' +
-      'failed run of a gate or a scan a new run, and after a failed run of a seat a line to the owner, who says ' +
-      'when the seat runs again. lane_close takes a pass of the gate full with head at the landed commit. Refuses ' +
-      'a lane that closed. It makes no commit, and the next commit of the lane takes the records along.',
+      "Records a run of a gate, a scan or a seat of a lane in the checks of the lane's state, with its time and the " +
+      'stage at which it ran, and in the journal, and answers the check and the next step: after a pass of a seat ' +
+      'the wait for the other seats, after another pass the stage that follows the current one, after a fail the ' +
+      'fix and a new run, after a failed run of a gate or a scan a new run, and after a failed run of a seat a line ' +
+      'to the owner, who says when the seat runs again. status and lane_stage weigh the checks of the current stage ' +
+      'and the checks with no stage. lane_close takes a pass of the gate full with head at the landed commit. ' +
+      'Refuses a lane that closed. It makes no commit, and the next commit of the lane takes the records along.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -84,6 +85,12 @@ export const TOOLS: ToolDef[] = [
         },
         head: { type: 'string', description: 'The commit that the run checked.' },
         note: { type: 'string', description: 'What the run showed, such as the failing test.' },
+        stage: {
+          type: 'string',
+          description:
+            'The stage at which the run ran, such as review-point-1 for a retry of a seat of review point 1 after ' +
+            'the lane moved on. The stage of the lane when left out.',
+        },
       },
       required: ['lane', 'kind', 'name', 'result'],
     },
@@ -276,17 +283,22 @@ export const TOOLS: ToolDef[] = [
     name: 'lane_stage',
     description:
       'Moves a lane to a stage of its kind, adds a journal line and commits the lane. A move to another stage than ' +
-      "the next one needs a reason, and a move with a reason gets a journal line marked for the owner's eye. " +
-      'Each move deletes the copies spec.md and plan.md that seat_commands wrote into pipeline-review/ of the ' +
-      "lane's worktree for review point 1, and the folder when nothing else is in it. In a worktree that tracks a " +
-      'path in that folder it deletes nothing. Refuses a lane that closed. Answers the stage, its skill, the stages ' +
-      'of the kind and the inbox entries that the lane had not seen, each with a journal line.',
+      'the next one needs a reason. So does a move out of a stage whose newest run of a gate, a scan or a seat ' +
+      'failed, among the checks of that stage and the checks with no stage, until a pass of it is on record. A move ' +
+      "with a reason gets a journal line marked for the owner's eye. Each move deletes the copies spec.md and " +
+      "plan.md that seat_commands wrote into pipeline-review/ of the lane's worktree for review point 1, and the " +
+      'folder when nothing else is in it. In a worktree that tracks a path in that folder it deletes nothing. ' +
+      'Refuses a lane that closed. Answers the stage, its skill, the stages of the kind and the inbox entries that ' +
+      'the lane had not seen, each with a journal line.',
     inputSchema: {
       type: 'object',
       properties: {
         lane: LANE,
         to: { type: 'string', description: "The id of a stage of the lane's kind." },
-        reason: { type: 'string', description: 'Why the lane leaves the order of the stages.' },
+        reason: {
+          type: 'string',
+          description: 'Why the lane leaves the order of the stages, or leaves its stage past a failed check.',
+        },
       },
       required: ['lane', 'to'],
     },
@@ -703,10 +715,11 @@ export const TOOLS: ToolDef[] = [
       "tasks by state with the fix round of each open task, what waits for a ruling or for the owner's words, the " +
       "inbox notes that the lane had not seen, its open lane items, its use, the rulings marked for the owner's eye " +
       'under eye and the journal lines marked for it under eye_journal, the next step and the stages of its kind. ' +
-      'The use counts cache writes, input and output: of the role agents on Fable-type models against the Fable ' +
-      'limit, of the role agents on all models, and of the main loop. For a ' +
-      'prep: its state, its scope, its runs that have not ended and its next step. Without lane and prep: the open ' +
-      'lanes with their stages, the preps that are not handed over with their states and next steps, and the ' +
+      'The next step after a failed run of a gate, a scan or a seat comes from the checks of the current stage and ' +
+      'the checks with no stage, the newest run of each. The use counts cache writes, input and output: of the role ' +
+      'agents on Fable-type models against the Fable limit, of the role agents on all models, and of the main loop. ' +
+      'For a prep: its state, its scope, its runs that have not ended and its next step. Without lane and prep: the ' +
+      'open lanes with their stages, the preps that are not handed over with their states and next steps, and the ' +
       'register items that are neither closed nor dropped, by kind. A call of the main loop that names a lane or a ' +
       'prep binds the session to it, and for a lane that has not closed it takes up the new inbox notes, each with a ' +
       'journal line. A role agent gets no inbox notes, which stay for the controller. It makes no commit, and the ' +

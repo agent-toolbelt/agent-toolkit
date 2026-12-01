@@ -1,5 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { recordCheck } from '../hooks/core/closes'
+import { moveStage } from '../hooks/core/lanes'
 import type { Project } from '../hooks/core/project'
 import { statusText } from '../hooks/core/status'
 import { parse } from '../hooks/core/yaml'
@@ -21,6 +22,21 @@ async function laneAtTasks(): Promise<World> {
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
   )
   world.put(`${LANE}/ledger/state.yaml`, 'stage: tasks\ntasks: {}\ndispatches: {}\ninbox_seen: []\n')
+  return world
+}
+
+/** Lane 012 at the stage review-point-1 before tasks, in a product whose git folder takes the lock of a stage move. */
+async function laneAtPointOne(): Promise<World> {
+  const world = new World(Date.parse('2026-11-17T09:00Z'))
+  world.folder('/product/.git')
+  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  await world.store.set('projects', { '/product/.git': '/product' })
+  world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: review-point-1, skill: a}\n  - {id: tasks, skill: b}\n')
+  world.put(
+    `${LANE}/lane.yaml`,
+    'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
+  )
+  world.put(`${LANE}/ledger/state.yaml`, 'stage: review-point-1\ntasks: {}\ndispatches: {}\ninbox_seen: []\n')
   return world
 }
 
@@ -71,6 +87,16 @@ test('status answers the next step that check_record gave for the failed run of 
   const status = parse(await statusText(ports, PROJECT, CALL, { lane: 12 })) as { next: string }
 
   expect(status.next).toBe(recorded.next)
+})
+
+// The seat regular failed its run at review-point-1, and the owner moved the lane to tasks with a reason.
+// Catches a failure of one stage that names the retry for the rest of the lane.
+test('status at tasks gives the step of the stage and not the retry of the seat that failed at review-point-1', async () => {
+  const ports = (await laneAtPointOne()).ports()
+  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'seat', name: 'regular', result: 'failed-run' })
+  await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'tasks', reason: 'The owner runs the seat at point 2.' })
+  const status = parse(await statusText(ports, PROJECT, CALL, { lane: 12 })) as { next: string }
+  expect(status.next).not.toContain('regular')
 })
 
 test('status of lane 12 answers the marked journal line of a start on another model, not the stage line', async () => {

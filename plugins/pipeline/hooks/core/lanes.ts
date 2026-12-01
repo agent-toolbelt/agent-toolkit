@@ -6,7 +6,7 @@ import { appendLine, mustRun, nextId, numberText, readList, readYaml, stamp, wri
 import { Refusal } from './refusal'
 import { checkName, pathOfInput, textOf } from './schema'
 import { loadStages, needsReason, stageList, stagesOf } from './stages'
-import type { InboxEntry, LaneFile, LaneItem, State } from './types'
+import type { Check, InboxEntry, LaneFile, LaneItem, State } from './types'
 import { print, printLine } from './yaml'
 
 /** A lane with its absolute folder and the keys of its `lane.yaml`. */
@@ -212,6 +212,15 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
         "Call again with reason, which the journal marks for the owner's eye.",
       )
     }
+    const failed = failedCheck(state.checks ?? [], state.stage)
+    if (reason === undefined && failed !== undefined) {
+      throw new Refusal(
+        `The newest run of the ${failed.kind} ${failed.name} at the stage ${state.stage} of lane ` +
+          `${numberText(lane.number)} failed.`,
+        'Run it again and record a pass with check_record, or call again with reason, which the journal marks for ' +
+          "the owner's eye.",
+      )
+    }
     // At each move, since seat_commands writes the copies at whatever stage it runs point 1. Inside the work, so a
     // removal that fails keeps the lane at its stage, and the next move tries it again.
     await removeReviewCopies(ports, lane)
@@ -283,6 +292,19 @@ export function checkOpen(
     `The lane ${numberText(lane.number)} closed at ${state.closed.at}, so it takes no more changes.`,
     nextStep,
   )
+}
+
+/**
+ * The first of the newest runs of each gate, scan and seat at `stage` whose result is not a pass. A later run stands in
+ * for an earlier one, so a fail that a pass followed is done with. A check without a stage counts at each stage, so a
+ * failure among the older records of a lane stays in view and a move past it still needs a reason.
+ */
+export function failedCheck(checks: readonly Check[], stage: string): Check | undefined {
+  const newest = new Map<string, Check>()
+  for (const check of checks) {
+    if (check.stage === undefined || check.stage === stage) newest.set(`${check.kind}/${check.name}`, check)
+  }
+  return [...newest.values()].find(check => check.result !== 'pass')
 }
 
 /** The row of the task in the state of the lane, or a refusal when the lane holds no such task. */

@@ -9,6 +9,8 @@ export type Check = {
   /** The commit that the run checked. */
   head?: string
   note?: string
+  /** The stage at which the run ran. A lane on record can hold checks without one. */
+  stage?: string
 }
 
 /** A run of a role agent, by its reference in `dispatches` of a lane's state or of a prep's file. */
