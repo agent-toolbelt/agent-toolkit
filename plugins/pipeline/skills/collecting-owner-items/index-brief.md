@@ -34,8 +34,8 @@ register (read it whole) with the ids it takes, a question the owner settled. Or
 ## The sections of the index
 
 1. The counts. One table: per part, the items by lane, the candidate tasks by lane, the rows of section 2, and the
-   questions by mark (code-only, product by group, and the routing mark). A total row. Count from the files, and say
-   where a part's own totals differ from your count.
+   questions by mark (code-only, product by group, and the owner mark). A total row. Count from the files, and say where
+   a part's own totals differ from your count.
 2. The work by theme. Group every item of every part into themes that a reader of the product would name, between ten
    and twenty of them, for example <three or four themes>. Per theme one table row: the theme, its items (ids), its
    candidate tasks (ids), its lane or lanes, the count of its questions by mark, and what it needs before a task (a
@@ -48,8 +48,8 @@ register (read it whole) with the ids it takes, a question the owner settled. Or
    both rows and name the task that should carry both.
 4. The same thing reached twice. Every pair or group of items from different parts that name one site, one symbol or one
    mechanism, with the ids, the site and a one-line proposal: fold into one item, or keep apart and say why.
-5. The question register. One table row per question, all parts, sorted for the walk: first the questions with the
-   routing mark (entry, then visible, then as built), then the other product questions in the same group order, then the
+5. The question register. One table row per question, all parts, sorted for the walk: first the questions with the owner
+   mark (entry, then visible, then as built), then the other product questions in the same group order, then the
    code-only ones. Columns: a running number, the id, the item, the question in at most twenty words, the default or
    first reading in at most twelve words, the marks. Use the parts' own marks and never change one. Where you believe a
    mark is wrong, say so in a note under the table and leave the mark.

@@ -14,8 +14,8 @@ Write the text below into the folder of the prep as `delegated-rulings-brief.md`
    brief names both heads and the command that lists the files between them.
 4. Put the questions in one order, theme by theme, after the index's themes. Keep questions that hang together next to
    each other: the pairs the index's section 4 names, questions on one site, a question whose answer decides another.
-5. Leave out the questions with the routing mark, which the owner walks, and the questions of a theme the owner cut into
-   a session of its own. Name the second kind in the brief, so the agent does not go looking for them.
+5. Leave out the questions with the owner mark, which the owner walks, and the questions of a theme the owner cut into a
+   session of its own. Name the second kind in the brief, so the agent does not go looking for them.
 6. Call `mcp__pipeline__dispatch` once, and record the file's counts in `notes/status.md` of the prep when it lands.
 
 ## The brief
@@ -42,12 +42,13 @@ Start no subagent.
 ## The delegation
 
 The batch's walk presents open questions to the owner one at a time. The owner delegated a class of them to the
-controller: a question whose answer is a minor edge case outside real routing behavior (a console surface, a record or a
-log row, an attention condition, a metrics label, a doc line, a code-only shape) is ruled under the most-correct rule,
-which reads the code first and adds the right fix where the recorded readings miss it. A question that changes what the
-product selects, prices or refuses, what a client acts on in an API answer, or what the product sends upstream stays
-with the owner. The collectors marked <count> questions that way ("routing"), and the owner walks those. You prepare the
-rulings of the others, and the controller records them.
+controller: a question whose answer is a minor edge case (an attention condition, a code-only shape, a doc line, a
+metrics label, a record or a log row, a surface that an operator reads) is ruled under the most-correct rule, which
+reads the code first and adds the right fix where the recorded readings miss it. One class of question stays with the
+owner: <the product's own definition, the text of `owner_mark` in `pipeline/project.yaml`, where the profile holds it,
+in place of the general one: the owner keeps a question whose answer changes a core decision of the product, or a
+contract that an outside party acts on.> The collectors marked <count> questions that way ("owner"), and the owner walks
+those. You prepare the rulings of the others, and the controller records them.
 
 ## Read first
 
@@ -80,13 +81,15 @@ write one entry:
   where no test passes that gate, say what covers the change.
 - For the owner's eye: "no", or "yes" with one sentence, where the ruling changes something an operator sees or an API
   route answers and the owner may want to reverse it.
-- Escalate: "no", or "YES" with one sentence, where your read of the code shows that the ruling changes what the product
-  selects, prices or refuses, what a client acts on in an API answer, or what the product sends upstream. An escalated
-  question goes back to the owner's walk, so say why in the code's terms.
+- Escalate: "no", or "YES" with one sentence, where your read of the code shows that the ruling falls in the class that
+  stays with the owner: <the product's own definition, the text of `owner_mark` in `pipeline/project.yaml`, where the
+  profile holds it, in place of the general one: the owner keeps a question whose answer changes a core decision of the
+  product, or a contract that an outside party acts on.> An escalated question goes back to the owner's walk, so say why
+  in the code's terms.
 
 Where a question's answer hangs on a question that stays with the owner (the index's section 4 names the pairs, and the
-routing questions are rows <first> to <last> of section 5), do not rule the owner's question. Give your ruling for each
-answer the owner can give.
+questions with the owner mark are rows <first> to <last> of section 5), do not rule the owner's question. Give your
+ruling for each answer the owner can give.
 
 An entry on an invented subject, for the shape and the length:
 

@@ -464,6 +464,13 @@ export const TOOLS: ToolDef[] = [
             'The number of the first lane. Without it a later call keeps the number in project.yaml, and a first ' +
             'call takes 1.',
         },
+        owner_mark: {
+          type: 'string',
+          description:
+            "The product's own definition, in words, of the questions that stay with the owner, which the " +
+            'collectors and the controller of an owner walk read in place of the general one. Without it, or with ' +
+            'a blank text, project.yaml holds no owner_mark.',
+        },
       },
       required: ['product', 'code', 'gates', 'landing', 'seats', 'staffing'],
     },

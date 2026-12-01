@@ -25,16 +25,17 @@ that runs the walk) rules it, records the ruling with its reason through `mcp__p
 record of each answer"), and does not walk it.
 
 **Product.** The answer changes what a client, an operator or a user sees, or how the product behaves: what it prices,
-records, refuses or routes. A product question goes to one of the next two places, and the routing mark decides which.
+records, refuses or sends. A product question goes to one of the next two places, and the owner mark decides which.
 
-**Delegated: the controller rules it for the owner.** A product question without the routing mark. Its answer is a minor
-edge case outside real routing behavior: a console surface, a record or a log row, an attention condition, a metrics
-label, a doc line. The owner delegated this class to the controller, which rules it from a prepared read of the code
-(the section "The delegated rulings") and does not walk it.
+**Delegated: the controller rules it for the owner.** A product question without the owner mark. Its answer is a minor
+edge case: an attention condition, a doc line, a metrics label, a record or a log row, a surface that an operator reads.
+The owner delegated this class to the controller, which rules it from a prepared read of the code (the section "The
+delegated rulings") and does not walk it.
 
-**Routing: the owner rules it.** A product question carries the routing mark when its answer changes what the product
-selects, prices or refuses, what a client acts on in an API answer, or what the product sends upstream. It stays with
-the owner, however small the change looks, and the walk presents it.
+**Owner: the owner rules it.** A product question carries the owner mark when its answer changes a core decision of the
+product, or a contract that an outside party acts on. Where `owner_mark` of `pipeline/project.yaml` holds the product's
+own definition in words, that definition takes the place of this general one. The question stays with the owner, however
+small the change looks, and the walk presents it.
 
 The owner's questions go out in three groups, in this order:
 
@@ -205,9 +206,10 @@ in one list, one line each, so the owner can reverse any of them. The flagged ru
 `mcp__pipeline__status` with the `lane` or the `prep` of the walk, under `eye`. A reversal is recorded like an answer of
 the walk, with the id of the reversed ruling as `revises`. A ruling without the flag is recorded and not shown.
 
-**Escalation.** Where the read shows that a delegated question's ruling changes what the product selects, prices or
-refuses, what a client acts on in an API answer, or what the product sends upstream, the controller does not rule it.
-The question goes back into the owner's walk as an item, with the reason in the code's terms.
+**Escalation.** Where the read shows that the ruling of a delegated question changes a core decision of the product, or
+a contract that an outside party acts on, the controller does not rule it. Where `owner_mark` of `pipeline/project.yaml`
+holds the product's own definition, that definition takes the place of this general one. The question goes back into
+the owner's walk as an item, with the reason in the code's terms.
 
 **A question that hangs on one of the owner's.** The read prepares a ruling for each answer the owner can give. The
 controller records the matching one once the owner has answered.
@@ -219,8 +221,8 @@ of its `rulings.yaml` with the time: `by: owner`, the owner's words as typed in 
 
 `item N (<title>): option K, <meaning>. <Where it lands>.`
 
-An answer outside the options is recorded as "RULED beyond the options". A ruling that changes a running work
-stream's default says "This REVISES <the work stream>'s default <number>".
+An answer outside the options is recorded as "RULED beyond the options". A ruling that changes a running lane's default
+says "This REVISES <the lane>'s default <number>".
 
 An answer to a glance group takes one call per question of the group. Where the item came from a held finding, its
 register item takes the ruling too: `mcp__pipeline__register_set` with its `id`, the ruling as `note`, and the `state`
@@ -235,11 +237,13 @@ the reason in one or two sentences as `reason`, and this `text`:
 A flagged ruling takes `eye: true`, and its `text` ends with "FOR THE OWNER'S EYE: <the change in one sentence>". An
 escalated question takes no ruling of the controller. Its answer is recorded with the walk's answers.
 
-## Telling a running work stream
+## Telling a running lane
 
-Send a ruling to the session that runs the affected work only when the ruling adds to its default, answers a question
-that session asked, or differs from its default. A plain confirmation is recorded and not sent. Landed work takes a
-follow-up task rather than a rework, and the spec is amended where that is worth it.
+Send a ruling to a running lane only when the ruling adds to the lane's default, answers a question that the lane's
+session asked, or differs from its default. A plain confirmation is recorded and not sent. Send it with
+`mcp__pipeline__inbox_send`: the lane's number as `to`, the ruling as `text` and the id that `mcp__pipeline__ruling_add`
+answered for the ruling as `ruling`. Landed work takes a follow-up task rather than a rework, and the spec is amended
+where that is worth it.
 
 ## Common mistakes
 
@@ -247,7 +251,7 @@ follow-up task rather than a rework, and the spec is amended where that is worth
 |---|---|
 | A code-only question walked | Rule it, record the reason, and walk the owner's questions. |
 | A confirmation of landed behavior walked one per message unasked | Put it in its theme's glance group, with "keep as built" as the default. |
-| A confirmation sent to the running work stream | Record it and send nothing. |
+| A confirmation sent to the running lane | Record it and send nothing. |
 | A delegated question walked | Rule it from the prepared read and record it. Flag it where an operator would see the change. |
 | The delegated read run on the profile's floor model | Dispatch it with `delegated-rulings`, which the profile staffs on a Fable-type model. |
 | The delegated questions split over several read agents | One agent prepares every delegated ruling of the walk. |
@@ -256,7 +260,7 @@ follow-up task rather than a rework, and the spec is amended where that is worth
 | A recommendation picked from the readings alone | Read the code first and add the missing most correct option. |
 | A recommended option whose Con leaves a case open | Recommend the option that closes it, or add that option as the last one. |
 | An option that amends the reference recommended as the most correct | Judge correctness against the reference as it stands. List the amendment for the owner, recommend the option that meets the reference. |
-| A routing question ruled by the controller because the change is small | It stays with the owner. Walk it. |
+| A question with the owner mark ruled by the controller because the change is small | It stays with the owner. Walk it. |
 | A Scenario that describes behavior nobody read from the code | Read the path, or leave the Scenario lines out. |
 | Several agents started to draft the walk's items, side by side or by theme | One background agent drafts every item ahead, in the walk's order. Each further agent pays again for the context, the records and the code. |
 | A table of defaults with letters to reply | One item per message, in the shape above. |

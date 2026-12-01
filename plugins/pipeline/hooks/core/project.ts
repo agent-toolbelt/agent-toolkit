@@ -4,7 +4,7 @@ import type { Call, Input, Ports } from './ports'
 import { readYaml, stamp, writeText, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { writeIndex } from './registry'
-import { isMapping, pathOfInput } from './schema'
+import { isMapping, pathOfInput, textOf } from './schema'
 import type { Profile } from './types'
 import { print } from './yaml'
 
@@ -97,6 +97,7 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
     // A file that does not parse is one that this call repairs, and the folders give the next lane once a lane exists.
     const earlier = await readYaml(ports, `${product}/${PROFILE}`).catch(() => undefined)
     const kept = (earlier as { lanes?: { first?: unknown } } | null | undefined)?.lanes?.first
+    const ownerMark = textOf(input, 'owner_mark')
     const profile = checkProfile({
       // The input names no project, so the project takes the folder name of its product repository.
       project: product.slice(product.lastIndexOf('/') + 1),
@@ -106,6 +107,7 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
       landing: input['landing'],
       seats: input['seats'],
       staffing: input['staffing'],
+      ...(ownerMark === undefined ? {} : { owner_mark: ownerMark }),
     })
 
     const gitDirs = [gitDir]

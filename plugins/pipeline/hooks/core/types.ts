@@ -133,6 +133,11 @@ export type Profile = {
     fable_limit: number
     estimates: { author: number; implementer: number; reviewer: number; fix_rate: number }
   }
+  /**
+   * The product's own definition, in words, of the questions that stay with the owner. The collectors and the
+   * controller of an owner walk read it in place of the general definition of the owner mark.
+   */
+  owner_mark?: string
 }
 
 /** The YAML head of the report of a run, which the readers of a report take its status and findings from. */

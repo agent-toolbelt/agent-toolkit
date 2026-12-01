@@ -50,11 +50,18 @@ repositories with their names, paths, default branches, sources and chunks, `gat
 number. A change that the owner names goes into the YAML, and the owner confirms the
 result.
 
+**The owner mark.** In the same message, ask for the optional key `owner_mark`: the product's own definition, in words,
+of the questions that stay with the owner. The collectors of open items and the controller of an owner walk read it in
+place of the general definition, by which the owner keeps a question whose answer changes a core decision of the
+product, or a contract that an outside party acts on. Show the value that `pipeline/project.yaml` holds, if any. Without
+an answer the profile holds no `owner_mark`, and the general definition applies.
+
 ## The call
 
-Call `mcp__pipeline__project_init` with `product`, `code`, `gates`, `landing`, `seats` and `staffing`, and with
-`first_lane` when the owner named one. Without it a first call takes 1 and a later call keeps the number of
-`project.yaml`.
+Call `mcp__pipeline__project_init` with `product`, `code`, `gates`, `landing`, `seats` and `staffing`, with `first_lane`
+when the owner named one, and with `owner_mark` when the confirmed YAML holds one. Without `first_lane` a first call
+takes 1 and a later call keeps the number of `project.yaml`. Without `owner_mark` the call writes a profile with no
+`owner_mark`, so a later call that leaves it out drops the definition that the profile held.
 
 **What it writes.** It writes `pipeline/project.yaml` and the register index, and a stub of `pipeline/constraints.md`
 and the ignore rule for `scratch/` in `pipeline/.gitignore` each only when its file is absent, because the owner edits

@@ -25,3 +25,7 @@ staffing:
   fable_models: ["claude-fable-*"]
   fable_limit: 0
   estimates: {author: 1080000, implementer: 420000, reviewer: 270000, fix_rate: 0.8}
+# The product's own definition, in words, of the questions that stay with the owner, which the collectors and the
+# controller of an owner walk read in place of the general one: the owner keeps a question whose answer changes a core
+# decision of the product, or a contract that an outside party acts on. Without the key the general definition holds.
+# owner_mark: "<the questions that stay with the owner, in words>"

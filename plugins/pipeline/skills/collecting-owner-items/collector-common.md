@@ -92,14 +92,15 @@ sentence, then the readings, the record's default first. Where your read of the 
 the record does not name, add it last and say so. Each question takes these marks:
 
 - "code-only" where a reader of the code can settle it without a product decision, or "product" where the answer changes
-  what a client, an operator or a user sees, or how the product behaves: what it prices, records, refuses or routes.
+  what a client, an operator or a user sees, or how the product behaves: what it prices, records, refuses or sends.
 - For a product question, its group for the walk's order: "entry" for an open point of a register item or a live
   finding, "visible" for a held item whose readings differ on a visible surface or in an API answer, and "as built" for
   a held item whose default is the landed code and whose other reading is a revert or a one-line change. A held item
   that fits both visible and as built is as built.
-- "routing" where the answer changes what the product selects, prices or refuses, what a client acts on in an API
-  answer, or what the product sends upstream. The owner rules those, and the controller rules the rest under the owner's
-  delegation.
+- "owner" for a question that stays with the owner, by this definition: <the product's own definition, the text of
+  `owner_mark` in `pipeline/project.yaml`, where the profile holds it, in place of the general one: the owner keeps a
+  question whose answer changes a core decision of the product, or a contract that an outside party acts on.> The owner
+  rules those, and the controller rules the rest under the owner's delegation.
 
 ## A candidate task
 
@@ -134,6 +135,6 @@ sentences, and say nothing about who or what wrote the text.
 
 At the end, hand in your report with `mcp__pipeline__report_submit`: the status as `status`, and as `text`, under 8
 lines, the path, the head, the item count per lane, the count of rows in section 2, the candidate tasks per lane, and
-the questions split into code-only and product, the product ones by group and by the routing mark. The report lands in
+the questions split into code-only and product, the product ones by group and by the owner mark. The report lands in
 `<prep>/notes/` as `collect-<n>.md`, a file of its own beside your output file.
 ```

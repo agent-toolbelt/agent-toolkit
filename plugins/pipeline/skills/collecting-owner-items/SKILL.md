@@ -85,11 +85,11 @@ in one message, and wait for the last line REPORT COMPLETE in every part file be
 
 `collector-common.md` holds each shape in full. An item is one thing a task can change or one question the owner can
 answer, with four lines: source, lane, ruling, today. A question is one sentence and its readings, the record's default
-first, with its marks: code-only or product, a product question's group (entry, visible or as built), and the routing
-mark that keeps a question with the owner. The `pipeline:presenting-owner-items` skill defines the marks. A candidate
-task is one row in its lane's table, with the tests it needs named under the `conventions:writing-tests` gate. The
-inventory lists what each item touches. The common brief also lists the rulings that stand, so that no question asks a
-ruled one again.
+first, with its marks: code-only or product, a product question's group (entry, visible or as built), and the owner mark
+that keeps a question with the owner. The `pipeline:presenting-owner-items` skill defines the marks. A candidate task is
+one row in its lane's table, with the tests it needs named under the `conventions:writing-tests` gate. The inventory
+lists what each item touches. The common brief also lists the rulings that stand, so that no question asks a ruled one
+again.
 
 ## The index
 
@@ -107,7 +107,7 @@ hotfix, a new item joins). The index gives:
 
 ## The delegated read
 
-Every question without the routing mark goes to the read: the delegated ones, and the code-only ones of the same themes.
+Every question without the owner mark goes to the read: the delegated ones, and the code-only ones of the same themes.
 The read is one dispatch: one read-only agent takes every one of these questions, whatever their count and however
 many themes they span. Each further agent would pay again for the brief, the index, the part files and the code around
 its questions. A theme that the owner cut into a session of its own is not in the read.

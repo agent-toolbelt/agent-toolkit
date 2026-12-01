@@ -146,6 +146,14 @@ test('initProject writes a project.yaml that does not parse again with the first
   expect(((await readYaml(ports, '/product/pipeline/project.yaml')) as { lanes: unknown }).lanes).toEqual({ first: 1 })
 })
 
+// Catches initProject dropping the key, since it builds the profile from a fixed list of inputs.
+test('initProject writes the owner_mark of the call into project.yaml', async () => {
+  const ports = productWorld().ports()
+  const mark = 'A question on prices or on the public API stays with the owner.'
+  await initProject(ports, CALL, { ...INIT, owner_mark: mark })
+  expect(((await readYaml(ports, '/product/pipeline/project.yaml')) as Profile).owner_mark).toBe(mark)
+})
+
 test("initProject leaves the owner's ignore file as it is and writes the constraints stub that is absent", async () => {
   const world = productWorld()
   world.put('/product/pipeline/.gitignore', 'scratch/\nnotes/\n')

@@ -58,6 +58,7 @@ const PROFILE: ShapeOf<Profile> = {
     fable_limit: 'number',
     estimates: { author: 'number', implementer: 'number', reviewer: 'number', fix_rate: 'number' },
   },
+  'owner_mark?': 'string',
 }
 
 const FIX = 'Correct the profile through the skill pipeline:init.'
