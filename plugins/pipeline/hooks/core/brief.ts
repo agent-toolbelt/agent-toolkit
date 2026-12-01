@@ -7,7 +7,7 @@ import { CONSTRAINTS, type Project } from './project'
 import { bullets, numberText } from './records'
 import { Refusal } from './refusal'
 import { isBlocking, newestReview, statusesOf } from './reportform'
-import { loadRulings, type Ruling, rulingLine, rulingsFile } from './rulings'
+import { inForce, loadRulings, type Ruling, rulingLine, rulingsFile } from './rulings'
 import type { Dispatch } from './types'
 
 /** The text of a slot that a run has no value for, so that one template serves each of its purposes. */
@@ -30,16 +30,6 @@ export type BriefNeed = Need & {
   dispatches: Readonly<Record<string, Dispatch>>
   plan?: Plan
   rulings?: readonly Ruling[]
-}
-
-export function inForce(rulings: readonly Ruling[], task: number | undefined): Ruling[] {
-  const revised = new Set(rulings.flatMap(ruling => (ruling.revises === undefined ? [] : [ruling.revises])))
-  return rulings.filter(ruling => !revised.has(ruling.id) && (ruling.task === undefined || ruling.task === task))
-}
-
-/** Whether a ruling for `task` itself is in force, which lets a dropped dependency of the task count as complete. */
-export function hasTaskRuling(rulings: readonly Ruling[], task: number): boolean {
-  return inForce(rulings, task).some(ruling => ruling.task === task)
 }
 
 export function fill(template: string, slots: Readonly<Record<string, string>>): string {

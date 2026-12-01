@@ -1,4 +1,4 @@
-import { type BriefNeed, fill, hasTaskRuling, slotsFor } from './brief'
+import { type BriefNeed, fill, slotsFor } from './brief'
 import {
   hasPlanPass,
   isTaskClosed,
@@ -23,7 +23,7 @@ import { OTHER, ROLE_OF, ROLES, WALK_DRAFT } from './purposes'
 import { numberText, readText, writeText } from './records'
 import { Refusal } from './refusal'
 import { newestDispatch, numberedName, TASK_PURPOSES } from './reportform'
-import { loadRulings, type Ruling, rulingsFile } from './rulings'
+import { hasTaskRuling, loadRulings, type Ruling, rulingsFile } from './rulings'
 import { laneOrPrep, textOf } from './schema'
 import { RECOMMENDED } from './staffing'
 import type { Dispatch, PrepFile, Profile, Role, State } from './types'

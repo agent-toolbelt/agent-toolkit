@@ -40,8 +40,13 @@ author's brief takes the fold file from your message. When the author cannot be 
 The amended plan gets no second pass, because point 2 catches what the fold missed. When the fold changed `plan.md`,
 call `mcp__pipeline__plan_check` again. An edit of `plan.md` after a pass of the check takes that pass back, so
 `mcp__pipeline__dispatch` refuses a task purpose until the check passes on the amended text, and that pass adds the
-tasks that the fold added to the state of the lane and removes the open ones that it dropped. Then call
-`mcp__pipeline__lane_stage` with `to: tasks`, which also deletes the copies that the seats read.
+tasks that the fold added to the state of the lane and removes the open ones that it dropped, unless a dispatch or a
+ruling in force names such a task. Then `mcp__pipeline__plan_check` refuses, and the way out is to keep the entry in the
+plan, or put it back where the fold removed it, and drop the task with `mcp__pipeline__task_close`, `outcome: dropped`
+and the ruling in force for the task. Where a dispatch alone blocks the removal, no such ruling exists yet, so record
+one for the task with `mcp__pipeline__ruling_add` first, since `mcp__pipeline__task_close` refuses a drop without it.
+Once the check passes, call `mcp__pipeline__lane_stage` with `to: tasks`, which also deletes the copies that the seats
+read.
 
 ## The stage `fold`
 

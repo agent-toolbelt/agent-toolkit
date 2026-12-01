@@ -1,4 +1,3 @@
-import { hasTaskRuling, inForce } from './brief'
 import { writeAndCommit } from './commit'
 import { ended, parseRef } from './dispatch'
 import {
@@ -23,7 +22,7 @@ import { Refusal } from './refusal'
 import { changeItem, isTakeable, type ItemChange, itemStates, writeIndex } from './registry'
 import { isDone, newestDispatch, newestReview, reportHeadOf } from './reportform'
 import { fileOpenItems } from './reports'
-import { forTheEye, loadRulings, type Ruling, rulingsFile } from './rulings'
+import { forTheEye, hasTaskRuling, inForce, loadRulings, type Ruling, rulingsFile } from './rulings'
 import { textOf } from './schema'
 import { forgetLane } from './spawn'
 import { loadStages, stagesOf } from './stages'

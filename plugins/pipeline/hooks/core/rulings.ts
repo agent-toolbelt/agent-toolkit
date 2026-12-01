@@ -41,6 +41,16 @@ export function rulingLine(ruling: Ruling): string {
   return `${ruling.id}: ${ruling.text}`
 }
 
+export function inForce(rulings: readonly Ruling[], task: number | undefined): Ruling[] {
+  const revised = new Set(rulings.flatMap(ruling => (ruling.revises === undefined ? [] : [ruling.revises])))
+  return rulings.filter(ruling => !revised.has(ruling.id) && (ruling.task === undefined || ruling.task === task))
+}
+
+/** Whether a ruling for `task` itself is in force, which lets a dropped dependency of the task count as complete. */
+export function hasTaskRuling(rulings: readonly Ruling[], task: number): boolean {
+  return inForce(rulings, task).some(ruling => ruling.task === task)
+}
+
 export function eyeLines(rulings: readonly Ruling[]): string[] {
   return rulings.filter(ruling => ruling.eye === true).map(rulingLine)
 }

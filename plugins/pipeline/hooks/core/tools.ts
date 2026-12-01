@@ -360,13 +360,13 @@ export const TOOLS: ToolDef[] = [
       'register holds neither open nor assigned, a dependency on an unknown task or on the task itself, a chain of ' +
       'dependencies that leads back to its task (the fault names the path), a check that is the full gate, for a ' +
       'task that has not started a detail other than full for an opus implementer or contract for a Fable-type ' +
-      'one, and a task with no entry that the state holds past open, or open with a dispatch or a ruling that names ' +
-      'it. Refuses a lane that closed. Refuses while the staffing is not applied. A check that faults takes back an ' +
-      'earlier pass. On a pass it adds each new task to the state as open, removes each open task that has no ' +
-      'entry, no dispatch and no ruling, records the SHA-256 of the text of plan.md that passed, adds a journal line ' +
-      'with the added and the removed tasks and answers the task table. The pass holds for that text alone, so a ' +
-      'change of plan.md after it needs plan_check again. It makes no commit, and the next commit of the lane takes ' +
-      'the records along.',
+      'one, and a task with no entry that the state holds past open, or open with a dispatch or a ruling in force ' +
+      'that names it. Refuses a lane that closed. Refuses while the staffing is not applied. A check that faults ' +
+      'takes back an earlier pass. On a pass it adds each new task to the state as open, removes each open task ' +
+      'that has no entry, no dispatch and no ruling in force, records the SHA-256 of the text of plan.md that ' +
+      'passed, adds a journal line with the added and the removed tasks and answers the task table. The pass holds ' +
+      'for that text alone, so a change of plan.md after it needs plan_check again. It makes no commit, and the next ' +
+      'commit of the lane takes the records along.',
     inputSchema: {
       type: 'object',
       properties: { lane: LANE },
