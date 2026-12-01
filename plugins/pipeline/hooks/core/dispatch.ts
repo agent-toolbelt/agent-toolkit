@@ -176,8 +176,17 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   if (isTaskPurpose && row !== undefined && isTaskClosed(row.state)) {
     throw new Refusal(`The task ${task} of ${label} is ${row.state}.`, 'Dispatch a run of an open task.')
   }
-  const rulings = purpose === 'implement' ? await loadRulings(ports, rulingsFile(lane)) : undefined
-  // An implement is a task purpose, so its plan passed above and is defined here.
+  const dispatches = state.dispatches ?? {}
+  // A fix round with no implement before it would start the work of the task with none of the checks of an implement.
+  if (purpose === 'fix' && !Object.keys(dispatches).some(ref => isRunOf(ref, task, 'implement'))) {
+    throw new Refusal(
+      `The task ${task} of ${label} has no implement on record, and a fix round follows the implement of its task.`,
+      `Dispatch an implement of task ${task}.`,
+    )
+  }
+  const isWriter = purpose === 'implement' || purpose === 'fix'
+  const rulings = isWriter ? await loadRulings(ports, rulingsFile(lane)) : undefined
+  // An implement and a fix are task purposes, so their plan passed above and is defined here.
   if (rulings !== undefined && plan !== undefined && task !== undefined) {
     checkDependencies(state, plan.blocks, rulings, task)
   }
@@ -185,7 +194,6 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   // With no staffing applied yet, as for the spec and the outline, a run takes the profile's staffing.
   const option = state.staffing === undefined ? { name: RECOMMENDED } : optionOfStaffing(state.staffing)
   const need: Need = { role, purpose, task, taskClass: row?.class }
-  const dispatches = state.dispatches ?? {}
   // A spec depends on the runs of the prep's lanes, whose spec author it resumes where its own lane has none. An
   // outline, a plan and a fold depend only on the count of the prep's rows, and the other runs on nothing of the prep.
   const isAuthorPart = AUTHOR_PARTS.includes(purpose)
@@ -216,7 +224,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
 
   const path = request.brief ?? (await cutBrief(ports, project, lane, { ...need, dispatches, plan, rulings }, run, row))
 
-  const isRunning = row !== undefined && task !== undefined && (purpose === 'implement' || purpose === 'fix')
+  const isRunning = row !== undefined && task !== undefined && isWriter
   const tasks = isRunning
     ? { ...state.tasks, [task]: { ...row, state: 'running' as const, round: run.round ?? row.round } }
     : state.tasks
@@ -289,7 +297,15 @@ async function dispatchesOfLanes(
   return lanes
 }
 
-/** Refuses an implement of `task` while a task it depends on is not complete. A reason does not lift this refusal. */
+function isRunOf(ref: string, task: number | undefined, purpose: string): boolean {
+  const run = parseRef(ref)
+  return run.task === task && run.purpose === purpose
+}
+
+/**
+ * Refuses an implement or a fix of `task` while a task it depends on is not complete. A reason does not lift this
+ * refusal.
+ */
 function checkDependencies(state: State, blocks: Plan['blocks'], rulings: readonly Ruling[], task: number): void {
   const unmet = unmetDependencies(state.tasks, blocks.get(task)?.depends ?? [], hasTaskRuling(rulings, task))
   if (unmet.length === 0) return

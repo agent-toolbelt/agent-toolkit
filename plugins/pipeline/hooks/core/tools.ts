@@ -125,9 +125,9 @@ export const TOOLS: ToolDef[] = [
       'value. A pass of plan_check holds for the text of plan.md that passed and the staffing that it saw, so a ' +
       'change of either after the pass needs plan_check again. Refuses a writer run, which is a run of the role ' +
       'implementer, while another writer run reads as prepared or started in the worktree of the lane, in the lane ' +
-      'or in another open lane with the same worktree, unless the call gives reason. Refuses an implement while a ' +
-      'task that its task depends on is not complete. A dropped one counts as complete with a ruling for the task, ' +
-      'and reason does not lift this refusal. ' +
+      'or in another open lane with the same worktree, unless the call gives reason. Refuses an implement or a fix ' +
+      'while a task that its task depends on is not complete. A dropped one counts as complete with a ruling for ' +
+      'the task, and reason does not lift this refusal. Refuses a fix of a task that has no implement on record. ' +
       'Answers the reference, the action (resume or start), the agent type, the model, the one-line prompt ' +
       'and, for a resume, the agent to resume. The prompt goes to the Agent tool with the agent type and no model.',
     inputSchema: {

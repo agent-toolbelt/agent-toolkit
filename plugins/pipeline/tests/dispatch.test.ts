@@ -479,8 +479,11 @@ test('an implement passes while a writer of a lane in another worktree is prepar
   expect(await dispatchIn(world, { purpose: 'implement', task: 7 })).toMatchObject({ ref: '012/07/implement/1' })
 })
 
-/** Lane 012 after its plan check with task 7 at `state`, task 8 open, and `rulings` as the text of its rulings.yaml. */
-async function withTask7(state: string, rulings: string): Promise<World> {
+/**
+ * Lane 012 after its plan check with task 7 at `state`, task 8 open, `rulings` as the text of its rulings.yaml, and
+ * `dispatches` as the lines of its dispatches.
+ */
+async function withTask7(state: string, rulings: string, dispatches: readonly string[] = []): Promise<World> {
   const world = await laneAt(
     [
       'stage: tasks',
@@ -489,6 +492,7 @@ async function withTask7(state: string, rulings: string): Promise<World> {
       'tasks:',
       `  7: {state: ${state}, class: design, round: 0, commits: []}`,
       '  8: {state: open, class: design, round: 0, commits: []}',
+      ...(dispatches.length === 0 ? [] : ['dispatches:', ...dispatches.map(line => `  ${line}`)]),
       '',
     ].join('\n'),
   )
@@ -506,6 +510,19 @@ test('an implement of task 8 is refused while task 7 is open or dropped with no 
   await expect(dispatchIn(await withTask7('open', NO_RULINGS), { purpose: 'implement', task: 8 })).rejects.toThrow(Refusal)
   await expect(dispatchIn(await withTask7('dropped', NO_RULINGS), { purpose: 'implement', task: 8 })).rejects.toThrow(Refusal)
   expect(await dispatchIn(await withTask7('dropped', RULING_FOR_8), { purpose: 'implement', task: 8 })).toMatchObject({ ref: '012/08/implement/1' })
+})
+
+// Task 8 has its implement on record, as after a plan edit that added its dependency on task 7.
+// Catches a fix that starts task 8 past its open dependency.
+test('a fix of task 8 is refused while task 7 is open', async () => {
+  const implement8 = `012/08/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/08/brief.md, agent: a8}`
+  const world = await withTask7('open', NO_RULINGS, [implement8])
+  await expect(dispatchIn(world, { purpose: 'fix', task: 8 })).rejects.toThrow('depends on tasks 7')
+})
+
+// Catches a fix that stands in for the first implement of a task and so skips the checks of an implement.
+test('a fix of task 7 with no implement of the task on record is refused', async () => {
+  await expect(dispatchIn(await laneAt(CHECKED_7), { purpose: 'fix', task: 7 })).rejects.toThrow('no implement')
 })
 
 const FIRST_BRIEF = 'Sort the orders by a stable key.\n'
