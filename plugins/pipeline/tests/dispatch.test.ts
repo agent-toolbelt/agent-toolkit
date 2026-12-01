@@ -3,6 +3,7 @@ import { fill } from '../hooks/core/brief'
 import { dispatch } from '../hooks/core/dispatch'
 import { laneOf, readState } from '../hooks/core/lanes'
 import { checkPlan } from '../hooks/core/plan'
+import type { Ports } from '../hooks/core/ports'
 import type { Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
 import { submitReport } from '../hooks/core/reports'
@@ -625,6 +626,38 @@ test("the dispatch and the spawn of a prep's run wait for the lock that a lane o
 
   const prep = parse(await world.files.read(`${PREP}/prep.yaml`)) as PrepFile
   expect(prep.dispatches?.['batch-15/-/collect/1']?.state).toBe('prepared')
+})
+
+const OTHER_COLLECT =
+  'prep: batch-15\nstate: collect\nscope: []\nlanes: []\nnext: null\n' +
+  'dispatches: {batch-15/-/collect/1: {state: prepared, role: reader, model: opus, brief: /product/other.md}}\n'
+
+// Catches a reference taken before the lock, which gives both sessions collect/1, so that one record replaces the other.
+test('a dispatch of the prep batch-15 takes collect/2 when another session recorded collect/1 before the lock', async () => {
+  const world = await laneAt('stage: open\ntasks: {}\n')
+  world.put(`${PREP}/prep.yaml`, 'prep: batch-15\nstate: collect\nscope: []\nlanes: []\nnext: null\n')
+  world.put(`${PREP}/brief-collect.md`, 'Collect the open items of the register.\n')
+  // The first mkdir of the call takes the lock, and another session records its dispatch while this call waits for it.
+  let isRaced = false
+  const racing: Ports = {
+    ...world.ports(),
+    host: {
+      run: async (argv, cwd) => {
+        if (!isRaced && argv[0] === 'mkdir') {
+          isRaced = true
+          world.put(`${PREP}/prep.yaml`, OTHER_COLLECT)
+        }
+        return world.host.run(argv, cwd)
+      },
+    },
+  }
+
+  const collect = { prep: 'batch-15', purpose: 'collect', brief: `${PREP}/brief-collect.md` }
+  expect(parse(await dispatch(racing, PROJECT, CALL, collect))).toMatchObject({ ref: 'batch-15/-/collect/2' })
+  expect(Object.keys((parse(await world.files.read(`${PREP}/prep.yaml`)) as PrepFile).dispatches ?? {})).toEqual([
+    'batch-15/-/collect/1',
+    'batch-15/-/collect/2',
+  ])
 })
 
 const ON_LANE = { lane: 12, purpose: 'walk-draft', brief: `${PREP}/brief-walk.md` }

@@ -4,7 +4,7 @@ import type { Call, Input, Ports } from './ports'
 import { boundOf, type Project } from './project'
 import { nameStamp, numberText, stamp, writeText } from './records'
 import { Refusal } from './refusal'
-import { textOf } from './schema'
+import { neededText, textOf } from './schema'
 import type { InboxEntry } from './types'
 import { print, printLine } from './yaml'
 
@@ -20,6 +20,7 @@ export async function sendInbox(ports: Ports, project: Project, call: Call, inpu
   }
   const sender = 'lane' in from ? numberText(from.lane) : from.prep
   const label = 'lane' in from ? `lane ${sender}` : `prep ${sender}`
+  const text = neededText(input, 'text', 'A note')
   const ruling = textOf(input, 'ruling')
 
   return writeAndCommit(ports, project.gitDir, project.product, async ports => {
@@ -31,7 +32,7 @@ export async function sendInbox(ports: Ports, project: Project, call: Call, inpu
     let name = `${base}${NOTE}`
     for (let n = 2; names.includes(name); n += 1) name = `${base}-${n}${NOTE}`
 
-    const entry: InboxEntry = { at, from, ...(ruling === undefined ? {} : { ruling }), text: input['text'] as string }
+    const entry: InboxEntry = { at, from, ...(ruling === undefined ? {} : { ruling }), text }
     await writeText(ports, `${folder}/${name}`, `${printLine(entry)}\n`)
     return {
       // The note alone, as a file that no other writer touches. The other files of the lane belong to the lane's own

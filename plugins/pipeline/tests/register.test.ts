@@ -1,7 +1,10 @@
 import { expect, test } from 'claude-code/testing'
+import { sendInbox } from '../hooks/core/inbox'
+import type { Call } from '../hooks/core/ports'
 import { bind, initProject, type Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
 import { addItem, loadHeads, putItem, setItem } from '../hooks/core/registry'
+import { addRuling } from '../hooks/core/rulings'
 import { TOOLS } from '../hooks/core/tools'
 import type { Profile } from '../hooks/core/types'
 import { World } from './support/fakes'
@@ -143,6 +146,52 @@ test('register_add of the main loop records the lane that its session is bound t
 
   const [head] = await loadHeads(ports, PROJECT)
   expect(head?.origin.lane).toBe(12)
+})
+
+// The run of a1 is of lane 12 in the project /other, and the run of a2 of lane 12 in this project.
+// Catches the lane of another project recorded as the origin.
+test('register_add of a role agent records the lane of its run only when the run is of this project', async () => {
+  const world = new World(Date.parse('2026-11-17T02:00Z'))
+  world.folder('/product/.git')
+  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  const ports = world.ports()
+  await initProject(ports, CALL, { ...PROFILE, product: '/product' })
+  await world.store.set('run/a1', { product: '/other', ref: '012/07/implement/1' })
+  await world.store.set('run/a2', { product: '/product', ref: '012/07/implement/1' })
+  const registerAdd = async (call: Call): Promise<string | undefined> =>
+    TOOLS.find(tool => tool.name === 'register_add')?.run(ports, call, {
+      kind: 'idea',
+      title: 'Cache the price table',
+      body: 'Each request reads it again.',
+      origin: 'agent',
+    })
+
+  await registerAdd({ ...CALL, agentId: 'a1' })
+  await registerAdd({ ...CALL, agentId: 'a2' })
+
+  expect((await loadHeads(ports, PROJECT)).map(head => head.origin.lane)).toEqual([null, 12])
+})
+
+// Catches a blank ruling that stands in for an approving review at task_close, and blank items and notes.
+test('register_add, register_set, ruling_add and inbox_send refuse a text of spaces and a line break', async () => {
+  const world = new World(Date.parse('2026-11-17T02:00Z'))
+  world.folder('/product/.git')
+  world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\n')
+  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: tasks\ntasks: {}\n')
+  const ports = world.ports()
+  // The binding gives the note of inbox_send its sender, so that the call reaches the check of its text.
+  await bind(ports, CALL, PROJECT, { lane: 11 })
+  const blank = ' \n '
+  const item = { kind: 'defect', title: 'Totals round twice', body: 'They differ.', origin: 'controller' }
+  await putItem(ports, PROJECT, CALL, item, null)
+
+  await expect(addItem(ports, PROJECT, CALL, { ...item, title: blank }, null)).rejects.toBeInstanceOf(Refusal)
+  await expect(addItem(ports, PROJECT, CALL, { ...item, body: blank }, null)).rejects.toBeInstanceOf(Refusal)
+  await expect(setItem(ports, PROJECT, CALL, { id: 'R-0001', note: blank })).rejects.toBeInstanceOf(Refusal)
+  const ruling = { lane: 12, by: 'controller', text: blank, reason: 'r' }
+  await expect(addRuling(ports, PROJECT, CALL, ruling)).rejects.toBeInstanceOf(Refusal)
+  await expect(sendInbox(ports, PROJECT, CALL, { to: 12, text: blank })).rejects.toBeInstanceOf(Refusal)
+  expect(await loadHeads(ports, PROJECT)).toHaveLength(1)
 })
 
 test('addItem whose commit fails puts the register back, so the next call takes the same id', async () => {

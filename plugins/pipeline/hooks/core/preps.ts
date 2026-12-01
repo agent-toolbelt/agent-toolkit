@@ -92,7 +92,8 @@ export async function setPrep(ports: Ports, project: Project, call: Call, input:
   const state = input['state'] as PrepFile['state'] | undefined
   const scope = input['scope'] === undefined ? undefined : idsOf(input['scope'])
   const rows = input['lanes'] === undefined ? undefined : rowsOf(input['lanes'])
-  const next = textOf(input, 'next')
+  // The schema takes next as a string alone, so a blank next is the one way for a call to clear the step.
+  const next = input['next'] === undefined ? undefined : (textOf(input, 'next') ?? null)
 
   return writeAndCommit(ports, project.gitDir, project.product, async ports => {
     const earlier = await loadPrep(ports, project, name)
@@ -108,7 +109,7 @@ export async function setPrep(ports: Ports, project: Project, call: Call, input:
       state: state ?? earlier?.state ?? 'collect',
       scope: scope ?? before,
       lanes: rows === undefined ? (earlier?.lanes ?? []) : rows.map(row => ({ ...row, lane: numberOf(row) })),
-      next: next ?? earlier?.next ?? null,
+      next: next === undefined ? (earlier?.next ?? null) : next,
     }
     await writeYaml(ports, `${project.product}/${prepFile(name)}`, prep)
     return {
@@ -175,7 +176,9 @@ async function moveScope(
     const head = heads.get(id)
     // An item that a lane closed or that another target took over since it entered keeps its state.
     if (head?.state !== 'assigned' || head.target.prep !== name) continue
-    const input = { id, note: `left the scope of ${name}`, state: 'open', target: { prep: null } }
+    // An item that a lane holds stays assigned, so that it does not read as open while the lane works on it.
+    const state = head.target.lane === null ? 'open' : head.state
+    const input = { id, note: `left the scope of ${name}`, state, target: { prep: null } }
     paths.push(...(await changeItem(ports, project, call, input)).paths)
   }
   if (paths.length > 0) paths.push(await writeIndex(ports, project))

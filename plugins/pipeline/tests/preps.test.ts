@@ -3,8 +3,8 @@ import { setPrep } from '../hooks/core/preps'
 import type { Project } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
-import { putItem, setItem } from '../hooks/core/registry'
-import type { Profile } from '../hooks/core/types'
+import { loadHeads, putItem, setItem } from '../hooks/core/registry'
+import type { PrepFile, Profile } from '../hooks/core/types'
 import { World } from './support/fakes'
 
 const PROJECT: Project = {
@@ -71,4 +71,38 @@ test('setPrep keeps a closed item of its scope and refuses a closed item that en
 
   const prep = (await readYaml(ports, '/product/pipeline/preps/batch-15/prep.yaml')) as { scope: string[] }
   expect(prep.scope).toEqual(['R-0001', 'R-0002'])
+})
+
+// Catches a next step that no call can clear.
+test('setPrep clears next with a text of spaces and keeps it when the call leaves next out', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  const ports = world.ports()
+  const prepNext = async (): Promise<string | null> =>
+    ((await readYaml(ports, '/product/pipeline/preps/batch-15/prep.yaml')) as PrepFile).next
+
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', next: 'Collect the open items.' })
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', state: 'index' })
+  expect(await prepNext()).toBe('Collect the open items.')
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', next: '  ' })
+  expect(await prepNext()).toBe(null)
+})
+
+// R-0001 and R-0002 are in the scope of batch-15, and lane 12 took R-0001 up.
+// Catches an item that leaves a scope and reads as open while a lane holds it.
+test('setPrep keeps R-0001 assigned to lane 12 when it leaves the scope, and opens R-0002, which no lane holds', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  const ports = world.ports()
+  const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' }
+  await putItem(ports, PROJECT, CALL, { ...item, title: 'Totals round twice' }, null)
+  await putItem(ports, PROJECT, CALL, { ...item, title: 'The tax line is blank' }, null)
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: ['R-0001', 'R-0002'] })
+
+  await setItem(ports, PROJECT, CALL, { id: 'R-0001', note: 'taken up by lane 012', target: { lane: 12 } })
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: [] })
+  expect((await loadHeads(ports, PROJECT)).map(head => [head.state, head.target])).toEqual([
+    ['assigned', { prep: null, lane: 12 }],
+    ['open', { prep: null, lane: null }],
+  ])
 })

@@ -16,7 +16,7 @@ import {
 import { ESCALATION, modelFor, type Need, rank } from './models'
 import { type Option, optionOfStaffing, planOf, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
-import { changePrep, checkPrepName, loadPrep, prepOf } from './preps'
+import { changePrep, checkPrepName, loadPrep } from './preps'
 import { bind, type Project } from './project'
 import { OTHER, ROLE_OF, ROLES, WALK_DRAFT } from './purposes'
 import { numberText, readText, writeText } from './records'
@@ -334,16 +334,27 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
     )
   }
 
-  // Only the session bound to the prep dispatches its runs, so the count of its dispatches can stay outside the lock.
-  const dispatches = (await prepOf(ports, project, name)).dispatches ?? {}
   const need: Need = { role: request.role, purpose: request.purpose }
   const { isFresh, sessionModel } = request
-  const run = prepare(project.profile, { name: RECOMMENDED }, dispatches, name, need, undefined, isFresh, sessionModel)
-  await changePrep(ports, project, name, file => ({
-    ...file,
-    dispatches: added(file.dispatches ?? {}, run, request.role, path),
-  }))
-  return answerOf(run, request.role, path)
+  let answer = ''
+  // Two sessions can dispatch runs of one prep, so the count of its dispatches and the record of the new one share the
+  // lock, and the two cannot take the same reference.
+  await changePrep(ports, project, name, file => {
+    const dispatches = file.dispatches ?? {}
+    const run = prepare(
+      project.profile,
+      { name: RECOMMENDED },
+      dispatches,
+      name,
+      need,
+      undefined,
+      isFresh,
+      sessionModel,
+    )
+    answer = answerOf(run, request.role, path)
+    return { ...file, dispatches: added(dispatches, run, request.role, path) }
+  })
+  return answer
 }
 
 /**

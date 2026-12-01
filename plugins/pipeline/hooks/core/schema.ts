@@ -64,6 +64,13 @@ export function textOf(input: Input, name: string): string | undefined {
   return isText(value) ? value : undefined
 }
 
+/** A text of the input that the record needs, or a refusal for one that is absent or blank, which `what` names. */
+export function neededText(input: Input, name: string, what: string): string {
+  const text = textOf(input, name)
+  if (text === undefined) throw new Refusal(`${what} needs a text that is not blank.`, `Call again with ${name}.`)
+  return text
+}
+
 export function isText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== ''
 }

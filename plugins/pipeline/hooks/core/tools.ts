@@ -33,12 +33,13 @@ function inProject(operation: Operation): ToolDef['run'] {
 
 /**
  * The binding is the main loop's, which can look at another lane than the one that a role agent works in, so a role
- * agent's lane comes from its dispatch alone, and a run of a prep has none.
+ * agent's lane comes from its dispatch alone, and a run of a prep has none. The store holds the runs of each project,
+ * and the lane number of a run of another project names a lane there.
  */
 async function laneOfCall(ports: Ports, project: Project, call: Call): Promise<number | null> {
   if (call.agentId !== undefined) {
     const run = await runOf(ports, call.agentId)
-    return run === undefined ? null : (parseRef(run.ref).lane ?? null)
+    return run === undefined || run.product !== project.product ? null : (parseRef(run.ref).lane ?? null)
   }
   const bound = await boundOf(ports, call, project)
   return bound !== undefined && 'lane' in bound ? bound.lane : null
@@ -173,7 +174,7 @@ export const TOOLS: ToolDef[] = [
       'Leaves a note in the inbox of a lane of the project as ledger/inbox/<time>-<sender>.yaml and commits the ' +
       'file. The sender is the lane or the prep that the session is bound to. The lane gets the note in the answer ' +
       'of the next of three calls of its main loop: lane_stage, status with the lane, or task_close. That call adds ' +
-      'the journal line of the note. Refuses a lane that closed. Answers the path of the note.',
+      'the journal line of the note. Refuses a blank text and a lane that closed. Answers the path of the note.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -340,9 +341,10 @@ export const TOOLS: ToolDef[] = [
     name: 'prep_set',
     description:
       'Starts a prep at the state that the call gives, or at collect without one, or changes it. Writes ' +
-      'pipeline/preps/<name>/prep.yaml with the fields that the call gives. Each id that enters the scope becomes ' +
-      'assigned to the prep in the register, and each id that leaves it becomes open again. Commits the folder of ' +
-      'the prep with the changed register files and answers the prep.',
+      'pipeline/preps/<name>/prep.yaml with the fields that the call gives, and a blank next clears the next step. ' +
+      'Each id that enters the scope becomes assigned to the prep in the register. Each id that leaves it becomes ' +
+      'open again, except one that a lane holds, which stays assigned to that lane. Commits the folder of the prep ' +
+      'with the changed register files and answers the prep.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -473,7 +475,8 @@ export const TOOLS: ToolDef[] = [
     description:
       'Adds an item to the register of the project, for a point that the current work does not take up. Writes ' +
       'pipeline/register/items/<id>.md with the head and the body, writes the index pipeline/register/INDEX.md ' +
-      'again, commits both and answers the id. The item is open, or assigned when target names a prep or a lane.',
+      'again, commits both and answers the id. The item is open, or assigned when target names a prep or a lane. ' +
+      'Refuses a blank body and a blank title.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -502,9 +505,9 @@ export const TOOLS: ToolDef[] = [
     name: 'register_set',
     description:
       'Changes a register item. Adds a history line with the time, the state and the note, and sets the state and ' +
-      "the target that the call gives. A key of target replaces the item's value, and null clears it. Refuses " +
-      "closed without a lane in the target and a commit, and dropped without the owner's words. Writes the index " +
-      'again, commits the item and the index and answers the head.',
+      "the target that the call gives. A key of target replaces the item's value, and null clears it. Refuses a " +
+      "blank note, closed without a lane in the target and a commit, and dropped without the owner's words. Writes " +
+      'the index again, commits the item and the index and answers the head.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -569,11 +572,11 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'ruling_add',
     description:
-      'Records a ruling of a lane or of a prep as a line of its rulings.yaml and answers the id. Refuses an ' +
-      "owner's ruling without the owner's words as typed and a controller's ruling without its reason. A ruling " +
-      "for a task records the task's current round, which the fix ladder reads. For a lane it adds a journal line. " +
-      'Refuses a lane that closed. It makes no commit, and the next commit of the folder of the lane or of the prep ' +
-      'takes the ruling along.',
+      'Records a ruling of a lane or of a prep as a line of its rulings.yaml and answers the id. Refuses a blank ' +
+      "text, a controller's ruling without its reason and an owner's ruling without the owner's words as typed. A " +
+      "ruling for a task records the task's current round, which the fix ladder reads. For a lane it adds a journal " +
+      'line. Refuses a lane that closed. It makes no commit, and the next commit of the folder of the lane or of the ' +
+      'prep takes the ruling along.',
     inputSchema: {
       type: 'object',
       properties: {

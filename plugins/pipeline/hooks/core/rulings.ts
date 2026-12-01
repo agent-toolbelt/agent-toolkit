@@ -5,7 +5,7 @@ import { prepFolder, prepOf } from './preps'
 import type { Project } from './project'
 import { appendLine, nextId, numberText, readList, stamp } from './records'
 import { Refusal } from './refusal'
-import { laneOrPrep, textOf } from './schema'
+import { laneOrPrep, neededText, textOf } from './schema'
 import type { State } from './types'
 import { print } from './yaml'
 
@@ -82,6 +82,7 @@ export async function addRuling(ports: Ports, project: Project, call: Call, inpu
       state = await readState(ports, lane)
       checkOpen(lane, state)
     }
+    const text = neededText(input, 'text', 'A ruling')
     const rulings = await loadRulings(ports, home.file)
     if (revises !== undefined && !rulings.some(ruling => ruling.id === revises)) {
       throw new Refusal(
@@ -97,7 +98,7 @@ export async function addRuling(ports: Ports, project: Project, call: Call, inpu
       at: stamp(await ports.clock.now()),
       by,
       ...(task === undefined ? {} : { task }),
-      text: input['text'] as string,
+      text,
       ...(reason === undefined ? {} : { reason }),
       ...(words === undefined ? {} : { words }),
       ...(input['eye'] === true ? { eye: true } : {}),

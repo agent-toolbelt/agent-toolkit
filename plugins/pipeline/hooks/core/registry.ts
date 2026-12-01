@@ -3,7 +3,7 @@ import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { joinHead, nextId, numberText, readText, splitHead, stamp, writeText } from './records'
 import { Refusal } from './refusal'
-import { textOf } from './schema'
+import { neededText, textOf } from './schema'
 import type { ItemHead } from './types'
 import { print } from './yaml'
 
@@ -61,6 +61,8 @@ export async function putItem(
       'Call again without words.',
     )
   }
+  const title = neededText(input, 'title', 'The title of an item')
+  const body = neededText(input, 'body', 'The body of an item')
   const target = targetOf(input['target'], { prep: null, lane: null })
 
   const id = nextId(await ports.files.list(`${project.product}/${ITEMS}`), 'R-', 4, 1)
@@ -68,13 +70,12 @@ export async function putItem(
     id,
     kind: input['kind'] as ItemHead['kind'],
     state: target.prep === null && target.lane === null ? 'open' : 'assigned',
-    title: input['title'] as string,
+    title,
     origin: { by, at: stamp(await ports.clock.now()), lane, words: words ?? null },
     target,
     history: [],
   }
-  const body = (input['body'] as string).trimEnd()
-  return saveItem(ports, project, head, `\n${body}\n`)
+  return saveItem(ports, project, head, `\n${body.trimEnd()}\n`)
 }
 
 /**
@@ -84,6 +85,7 @@ export async function putItem(
 export async function changeItem(ports: Ports, project: Project, call: Call, input: Input): Promise<Change> {
   const id = input['id'] as string
   const { head, body } = await itemOf(ports, project, id)
+  const note = neededText(input, 'note', `The note of a change of ${id}`)
   const state = (input['state'] as ItemHead['state'] | undefined) ?? head.state
   const target = targetOf(input['target'], head.target)
   const commit = textOf(input, 'commit')
@@ -99,7 +101,7 @@ export async function changeItem(ports: Ports, project: Project, call: Call, inp
     throw new Refusal(`A drop of ${id} needs the owner's words as typed.`, 'Ask the owner, then call again with words.')
   }
 
-  const line: Line = { at: stamp(await ports.clock.now()), state, note: input['note'] as string }
+  const line: Line = { at: stamp(await ports.clock.now()), state, note }
   if (commit !== undefined) line.commit = commit
   if (words !== undefined) line.words = words
   const changed: ItemHead = { ...head, state, target, history: [...head.history, line] }
