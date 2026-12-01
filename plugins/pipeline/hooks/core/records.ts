@@ -5,6 +5,8 @@ const FENCE = '---\n'
 
 // Relative to the product repository, as writeAndCommit takes it.
 export const LANES = 'pipeline/lanes'
+/** The folder of notes, relative to the folder of a lane or a prep. */
+export const NOTES = 'notes'
 /** The state file of a lane, relative to the folder of the lane. */
 export const STATE = 'ledger/state.yaml'
 
@@ -51,6 +53,13 @@ export async function mustRun(ports: Ports, argv: readonly string[], what: strin
   const ran = await ports.host.run(argv)
   if (ran.exitCode !== 0) throw new Error(`${what} failed: ${ran.stderr.trim()}`)
   return ran
+}
+
+/** The line that `git rev-parse` prints for the checkout at `path`, or undefined where git fails or prints nothing. */
+export async function revParse(ports: Ports, path: string, args: readonly string[]): Promise<string | undefined> {
+  const ran = await ports.host.run(['git', '-C', path, 'rev-parse', ...args])
+  const line = ran.stdout.trim()
+  return ran.exitCode === 0 && line !== '' ? line : undefined
 }
 
 // The move replaces the file in one step, so a reader never meets a record that is half written.
@@ -137,4 +146,12 @@ export function numberText(number: number): string {
 export function numberOfLane(name: string): number | undefined {
   const digits = /^(\d+)-/.exec(name)?.[1]
   return digits === undefined ? undefined : Number(digits)
+}
+
+export function kitOf(ports: Ports): string {
+  return `${ports.pluginRoot}/kit`
+}
+
+export function hasDotSegment(path: string): boolean {
+  return path.split('/').some(segment => segment === '.' || segment === '..')
 }

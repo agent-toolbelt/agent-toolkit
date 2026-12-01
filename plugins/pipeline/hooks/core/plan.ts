@@ -6,7 +6,7 @@ import { ROLES } from './purposes'
 import { bullets, digestOf, numberText, readText } from './records'
 import { Refusal } from './refusal'
 import { isTakeable, itemStates } from './registry'
-import { inForce, loadRulings, rulingsFile } from './rulings'
+import { loadRulings, rulingsFile, taskRuling } from './rulings'
 import { isMapping } from './schema'
 import type { Profile, Role, State } from './types'
 import { parse, print } from './yaml'
@@ -167,7 +167,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
     if (plan.entries.has(id)) continue
     const held = state.tasks[id]?.state
     const ref = Object.keys(state.dispatches ?? {}).find(key => key.split('/')[1] === taskText(id))
-    const ruling = inForce(rulings, id).find(entry => entry.task === id)
+    const ruling = taskRuling(rulings, id)
     if (held !== 'open') {
       faults.push(`Task ${id}: the state holds it as ${held}, and the plan has no entry for it.`)
     } else if (ref !== undefined) {

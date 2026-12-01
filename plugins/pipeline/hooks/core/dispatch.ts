@@ -17,10 +17,10 @@ import {
 import { ESCALATION, INHERIT, modelFor, type Need, startFloorFault } from './models'
 import { type Option, optionOfStaffing, type Plan, RECOMMENDED, readPlan, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
-import { changePrep, checkPrepName, loadPrep, prepFolder } from './preps'
+import { changePrep, checkPrepName, loadPrep, prepPath } from './preps'
 import { bind, type Project } from './project'
 import { OTHER, ROLE_OF, ROLES, WALK_DRAFT } from './purposes'
-import { numberText, readText, writeText } from './records'
+import { kitOf, numberText, readText, writeText } from './records'
 import { Refusal } from './refusal'
 import { newestDispatch, numberedName, TASK_PURPOSES } from './reportform'
 import { hasTaskRuling, loadRulings, type Ruling, rulingsFile } from './rulings'
@@ -33,6 +33,8 @@ import { print } from './yaml'
 // the lane's plan author and never the spec author that the lanes share.
 const AUTHOR_RESUMES = ['fold', 'outline', 'plan']
 const AUTHOR_PARTS = [...AUTHOR_RESUMES, 'spec']
+/** The purposes of the runs that write the work of a task. */
+const WRITER_PURPOSES = ['fix', 'implement']
 /** The kit's brief template of each purpose of a lane run that the module cuts with no template of the call. */
 const LANE_TEMPLATES: Readonly<Record<string, string>> = {
   'final-review': 'brief-reviewer.md',
@@ -47,7 +49,7 @@ const LANE_TEMPLATES: Readonly<Record<string, string>> = {
   'simplify-angle': 'brief-simplify-angle.md',
   spec: 'brief-author.md',
   'test-gate-scan': 'brief-reviewer.md',
-  'walk-draft': 'brief-walk-draft.md',
+  [WALK_DRAFT]: 'brief-walk-draft.md',
   wave: 'brief-implementer.md',
 }
 /** The kit's brief template of each purpose of a prep run that the module cuts with no template of the call. */
@@ -55,7 +57,7 @@ const PREP_TEMPLATES: Readonly<Record<string, string>> = {
   collect: 'brief-collect.md',
   'delegated-rulings': 'brief-delegated-rulings.md',
   index: 'brief-index.md',
-  'walk-draft': 'brief-walk-draft.md',
+  [WALK_DRAFT]: 'brief-walk-draft.md',
 }
 /** The kit's template of the common brief, which each collector of a prep reads before the brief of its part. */
 const COMMON_TEMPLATE = 'brief-collect-common.md'
@@ -69,20 +71,20 @@ export const RUN = 'run/'
 /** The newest dispatch of an agent: the product repository of its project and the reference. */
 type Run = { product: string; ref: string }
 type Task = State['tasks'][number]
+/** The template that a cut fills: the template file of the call, or else the kit's template of the purpose. */
+type Template = { template: string; isKit: boolean }
 /**
- * `brief` is a filled file of the call, and `template` a template file of the call. `slots` holds the values of the call
- * that no record holds. `isMainLoopModel` tells that the run takes the model of the main loop.
+ * `source` holds a filled file of the call as `brief`, or the template of the cut. `slots` holds the values of the call
+ * that no record holds.
  */
 type Request = {
   purpose: string
   role: Role
   task?: number
-  brief?: string
-  template?: string
+  source: { brief: string } | Template
   slots: Record<string, string>
   isFresh: boolean
   reason?: string
-  isMainLoopModel: boolean
 }
 /** `agent` names the agent that a resume continues. */
 type Prepared = { ref: string; model: string; agent?: string; round?: number }
@@ -152,11 +154,14 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
   }
   await checkFile(ports, 'brief', brief)
   await checkFile(ports, 'template', template)
+  const source =
+    brief === undefined
+      ? { template: template ?? `${kitOf(ports)}/${templates[purpose]}`, isKit: template === undefined }
+      : { brief }
   const isFresh = input['fresh'] === true
-  const isMainLoopModel = purpose === WALK_DRAFT
-  if (isMainLoopModel) await mainLoopModel(ports, project.profile)
+  if (purpose === WALK_DRAFT) await mainLoopModel(ports, project.profile)
   const reason = textOf(input, 'reason')
-  const request: Request = { purpose, role, task, brief, template, slots, isFresh, reason, isMainLoopModel }
+  const request: Request = { purpose, role, task, source, slots, isFresh, reason }
 
   if ('lane' in holder) {
     const lane = await laneOf(ports, project, holder.lane)
@@ -186,13 +191,14 @@ async function checkFile(ports: Ports, name: string, path: string | undefined): 
 }
 
 /**
- * The model of the main loop, read at each dispatch, since the owner can switch it between two dispatches. The read
- * serves this early refusal alone: the text is the model as /model shows it, which can be a label that the engine does
- * not take, so a walk-draft records INHERIT and starts on the parent's model that the engine names at the spawn.
+ * Refuses a model of the main loop below the floor, read at each dispatch, since the owner can switch it between two
+ * dispatches. The read serves this early refusal alone: the text is the model as /model shows it, which can be a label
+ * that the engine does not take, so a walk-draft records INHERIT and starts on the parent's model that the engine names
+ * at the spawn.
  */
-async function mainLoopModel(ports: Ports, profile: Profile): Promise<string> {
+async function mainLoopModel(ports: Ports, profile: Profile): Promise<void> {
   const model = await ports.session.model()
-  if (startFloorFault(model, profile) === undefined) return model
+  if (startFloorFault(model, profile) === undefined) return
   const { floor } = profile.staffing
   throw new Refusal(
     `The model of the main loop ${model} ranks below the floor ${floor} of the profile, and a walk-draft runs on ` +
@@ -240,7 +246,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
       )
     }
   }
-  const isWriter = purpose === 'implement' || purpose === 'fix'
+  const isWriter = WRITER_PURPOSES.includes(purpose)
   const rulings = isWriter ? await loadRulings(ports, rulingsFile(lane)) : undefined
   // An implement and a fix are task purposes, so their plan passed above and is defined here.
   if (rulings !== undefined && plan !== undefined && task !== undefined) {
@@ -263,7 +269,6 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
     need,
     row,
     request.isFresh,
-    request.isMainLoopModel,
     prep !== undefined,
     prepLanes,
   )
@@ -279,7 +284,9 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   }
 
   const briefNeed = { ...need, dispatches, plan, rulings }
-  const path = request.brief ?? (await cutBrief(ports, project, lane, request, briefNeed, run, row))
+  const { source } = request
+  const path =
+    'brief' in source ? source.brief : await cutBrief(ports, project, lane, request, source, briefNeed, run, row)
 
   const isRunning = row !== undefined && task !== undefined && isWriter
   const tasks = isRunning
@@ -312,23 +319,26 @@ async function cutBrief(
   project: Project,
   lane: LaneRef,
   request: Request,
+  source: Template,
   need: BriefNeed,
   run: Prepared,
   row: Task | undefined,
 ): Promise<string> {
   const { purpose, task } = need
+  const { n } = parseRef(run.ref)
   const path =
     purpose === 'implement' && task !== undefined
-      ? `${taskFolder(lane, task)}/${numberedName('brief', parseRef(run.ref).n)}`
+      ? `${taskFolder(lane, task)}/${numberedName('brief', n)}`
       : `${lane.folder}/${BRIEFS}/${briefName(run)}`
   const records = await slotsFor(ports, project, lane, {
     ...need,
     round: run.round,
     ref: run.ref,
+    n,
     commits: row?.commits ?? [],
     given: request.slots,
   })
-  const text = await templateOf(ports, request, LANE_TEMPLATES)
+  const text = await readTemplate(ports, source.template)
   await writeText(ports, path, fill(text, withCallSlots(records, request.slots)))
   return path
 }
@@ -343,19 +353,21 @@ async function cutPrepBrief(
   ports: Ports,
   project: Project,
   name: string,
+  scope: readonly string[],
   request: Request,
+  source: Template,
   run: Prepared,
 ): Promise<{ path: string; common?: string }> {
-  const path = `${project.product}/${prepFolder(name)}/${PREP_BRIEFS}/${briefName(run)}`
-  const records = await prepSlotsFor(ports, project, name, { purpose: request.purpose, ref: run.ref })
+  const path = `${prepPath(project, name)}/${PREP_BRIEFS}/${briefName(run)}`
+  const need = { purpose: request.purpose, ref: run.ref, n: parseRef(run.ref).n }
+  const records = await prepSlotsFor(ports, project, name, scope, need)
   const slots = withCallSlots(records, request.slots)
   const common = commonBriefOf(project, name)
-  const isFirstCollect =
-    request.purpose === 'collect' && request.template === undefined && !(await ports.files.exists(common))
+  const isFirstCollect = request.purpose === 'collect' && source.isKit && !(await ports.files.exists(common))
   const commonText = isFirstCollect
-    ? fill(await readTemplate(ports, `${ports.pluginRoot}/kit/${COMMON_TEMPLATE}`), slots)
+    ? fill(await readTemplate(ports, `${kitOf(ports)}/${COMMON_TEMPLATE}`), slots)
     : undefined
-  const text = fill(await templateOf(ports, request, PREP_TEMPLATES), slots)
+  const text = fill(await readTemplate(ports, source.template), slots)
   if (commonText !== undefined) await writeText(ports, common, commonText)
   await writeText(ports, path, text)
   return commonText === undefined ? { path } : { path, common }
@@ -397,7 +409,8 @@ function isRunOf(ref: string, task: number | undefined, purpose: string): boolea
 }
 
 function isWriterOf(ref: string, task: number | undefined): boolean {
-  return isRunOf(ref, task, 'implement') || isRunOf(ref, task, 'fix')
+  const run = parseRef(ref)
+  return run.task === task && WRITER_PURPOSES.includes(run.purpose)
 }
 
 /**
@@ -480,7 +493,7 @@ export function endPrepared(state: State): { state: State; ended: string[] } {
   for (const ref of refs) {
     const { task, purpose, n } = parseRef(ref)
     const row = task === undefined ? undefined : tasks[task]
-    if (task === undefined || row === undefined || !isWriterOf(ref, task)) continue
+    if (task === undefined || row === undefined || !WRITER_PURPOSES.includes(purpose)) continue
     let given = purpose === 'fix' && n === row.round ? { ...row, state: 'fixes' as const, round: row.round - 1 } : row
     const isStarted = Object.entries(dispatches).some(
       ([key, dispatch]) => isWriterOf(key, task) && dispatch.started_at !== undefined,
@@ -498,25 +511,18 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
   }
 
   const need: Need = { role: request.role, purpose: request.purpose }
-  const { isFresh, isMainLoopModel } = request
+  const { isFresh, source } = request
   let answer = ''
   // Two sessions can dispatch runs of one prep, so the count of its dispatches and the record of the new one share the
   // lock, and the two cannot take the same reference. The cut needs the reference and comes before the record, so a
   // refused cut records no run.
   await changePrep(ports, project, name, async file => {
     const dispatches = file.dispatches ?? {}
-    const run = prepare(
-      project.profile,
-      { name: RECOMMENDED },
-      dispatches,
-      name,
-      need,
-      undefined,
-      isFresh,
-      isMainLoopModel,
-    )
+    const run = prepare(project.profile, { name: RECOMMENDED }, dispatches, name, need, undefined, isFresh)
     const { path, common } =
-      request.brief === undefined ? await cutPrepBrief(ports, project, name, request, run) : { path: request.brief }
+      'brief' in source
+        ? { path: source.brief }
+        : await cutPrepBrief(ports, project, name, file.scope ?? [], request, source, run)
     answer = answerOf(run, request.role, path, common)
     return { ...file, dispatches: added(dispatches, run, request.role, path) }
   })
@@ -524,9 +530,8 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
 }
 
 /**
- * `isMainLoopModel` gives the run the model of the main loop in place of the staffing. `isShared` tells that the lane's
- * prep lists more than one row in `lanes`, and `prepLanes` holds the dispatches of the prep's lanes for a spec of such
- * a lane.
+ * `isShared` tells that the lane's prep lists more than one row in `lanes`, and `prepLanes` holds the dispatches of the
+ * prep's lanes for a spec of such a lane.
  */
 function prepare(
   profile: Profile,
@@ -536,7 +541,6 @@ function prepare(
   need: Need,
   row: Task | undefined,
   isFresh: boolean,
-  isMainLoopModel: boolean,
   isShared = false,
   prepLanes: ReadonlyArray<Readonly<Record<string, Dispatch>>> = [],
 ): Prepared {
@@ -547,7 +551,7 @@ function prepare(
   const n = round ?? Object.keys(dispatches).filter(ref => ref.startsWith(headOf(scope, task, purpose))).length + 1
   const ref = refOf(scope, task, purpose, n)
   if (round !== undefined) checkRereview(dispatches[ref], task, round)
-  const model = isMainLoopModel ? INHERIT : modelFor(profile, option, { ...need, round })
+  const model = purpose === WALK_DRAFT ? INHERIT : modelFor(profile, option, { ...need, round })
   if (purpose === 'spec' && isShared) {
     const isSpec = (key: string, dispatch: Dispatch): boolean =>
       dispatch.role === 'author' && parseRef(key).purpose === 'spec'
@@ -707,11 +711,6 @@ function agentOf(run: Prepared): { agent?: string } {
   return run.agent === undefined ? {} : { agent: run.agent }
 }
 
-/** The template of the call, or else the kit's template of the purpose in `kit`. */
-async function templateOf(ports: Ports, request: Request, kit: Readonly<Record<string, string>>): Promise<string> {
-  return readTemplate(ports, request.template ?? `${ports.pluginRoot}/kit/${kit[request.purpose]}`)
-}
-
 async function readTemplate(ports: Ports, path: string): Promise<string> {
   const text = await readText(ports, path)
   if (text === undefined) throw new Error(`The brief template ${path} is no file.`)
@@ -730,7 +729,7 @@ function answerOf(run: Prepared, role: Role, brief: string, common?: string): st
     agent_type: `pipeline:${role}`,
     model: run.model,
     prompt: `Dispatch ${run.ref}. Read your brief at ${brief} and follow it.`,
-    ...agentOf(run),
-    ...(common === undefined ? {} : { common }),
+    agent: run.agent,
+    common,
   })
 }

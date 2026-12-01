@@ -15,7 +15,7 @@ import { limitTokens } from './models'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
 import { bind, boundOf, type Project, projectIn } from './project'
-import { numberText } from './records'
+import { numberText, revParse } from './records'
 import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
 import { eyeLines, forTheEye, loadRulings, prepRulingsFile } from './rulings'
@@ -91,7 +91,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     lane: lane.number,
     name: lane.file.name,
     stage: state.stage,
-    head: await headOf(ports, lane.file.worktree),
+    head: (await revParse(ports, lane.file.worktree, ['--short', 'HEAD'])) ?? null,
     closed: state.closed,
     tasks: tasksByState(state.tasks),
     fix_rounds: fixRounds(state.tasks),
@@ -171,12 +171,6 @@ async function projectStatus(ports: Ports, project: Project): Promise<string> {
     if (items.length > 0) register[kind] = items.map(head => `${head.id} ${head.state}: ${head.title}`)
   }
   return print({ lanes, preps, register })
-}
-
-async function headOf(ports: Ports, worktree: string): Promise<string | null> {
-  const ran = await ports.host.run(['git', '-C', worktree, 'rev-parse', '--short', 'HEAD'])
-  const head = ran.stdout.trim()
-  return ran.exitCode === 0 && head !== '' ? head : null
 }
 
 function tasksByState(tasks: Tasks): Record<string, number[]> {

@@ -2,14 +2,14 @@ import { type LaneRef, readLaneItems } from './lanes'
 import type { Need } from './models'
 import { type Plan, planOf } from './plan'
 import type { Ports } from './ports'
-import { loadPrep, prepFolder } from './preps'
+import { loadPrep, prepPath } from './preps'
 import { CONSTRAINTS, type Project } from './project'
-import { bullets, numberText, readText } from './records'
+import { bullets, hasDotSegment, kitOf, NOTES, numberText, readText, revParse } from './records'
 import { Refusal } from './refusal'
 import { loadHeads } from './registry'
 import { isBlocking, newestReview, statusesOf } from './reportform'
 import { inForce, loadRulings, type Ruling, rulingLine, rulingsFile } from './rulings'
-import { NAME } from './schema'
+import { NAME, trimSlashes } from './schema'
 import type { Dispatch } from './types'
 
 /** The text of a slot that a run has no value for, so that one template serves each of its purposes. */
@@ -86,18 +86,21 @@ export async function slotsFor(
   ports: Ports,
   project: Project,
   lane: LaneRef,
-  need: BriefNeed & { ref: string; commits: readonly string[]; given: Readonly<Record<string, string>> },
+  need: BriefNeed & { ref: string; n: number; commits: readonly string[]; given: Readonly<Record<string, string>> },
 ): Promise<Record<string, string>> {
   const { purpose, task } = need
   const { base, worktree } = lane.file
-  const log = await logOf(ports, lane)
-  const rulings = inForce(need.rulings ?? (await loadRulings(ports, rulingsFile(lane))), task)
+  const [log, recorded, { branch, head }] = await allInOrder([
+    logOf(ports, lane),
+    need.rulings ?? loadRulings(ports, rulingsFile(lane)),
+    checkoutOf(ports, worktree, lane.file.branch),
+  ])
+  const rulings = inForce(recorded, task)
   const rubric = RUBRICS[purpose]
   const range = `${base}..HEAD`
-  const { branch, head } = await checkoutOf(ports, worktree, lane.file.branch)
   const code = bullets([`${lane.file.code}: the worktree ${worktree} on the branch ${branch} at ${head}`])
   const slots: Record<string, string> = {
-    ...sharedSlots(ports, project, lane.folder, { purpose, ref: need.ref }, code),
+    ...sharedSlots(ports, project, lane.folder, { purpose, ref: need.ref, n: need.n }, code),
     base,
     branch,
     checks: NONE,
@@ -111,7 +114,7 @@ export async function slotsFor(
     lane: numberText(lane.number),
     range,
     round: need.round === undefined ? NONE : String(need.round),
-    rubric: rubric === undefined ? NONE : `${ports.pluginRoot}/kit/${rubric}`,
+    rubric: rubric === undefined ? NONE : `${kitOf(ports)}/${rubric}`,
     rulings: listOf(rulings.map(rulingLine)),
     spec: `${lane.folder}/spec.md`,
     task: NONE,
@@ -151,44 +154,51 @@ export async function prepSlotsFor(
   ports: Ports,
   project: Project,
   prep: string,
-  need: { purpose: string; ref: string },
+  scope: readonly string[],
+  need: { purpose: string; ref: string; n: number },
 ): Promise<Record<string, string>> {
-  const lines: string[] = []
-  for (const { name, path } of project.profile.code) {
-    const { branch, head } = await checkoutOf(ports, path)
-    lines.push(`${name}: the checkout ${path} on the branch ${branch} at ${head}`)
-  }
-  const folder = `${project.product}/${prepFolder(prep)}`
+  const lines = await allInOrder(
+    project.profile.code.map(async ({ name, path }) => {
+      const { branch, head } = await checkoutOf(ports, path)
+      return `${name}: the checkout ${path} on the branch ${branch} at ${head}`
+    }),
+  )
+  const folder = prepPath(project, prep)
+  const [partFiles, requests] = await allInOrder([
+    partFilesOf(ports, `${folder}/${NOTES}`),
+    requestsOf(ports, project, scope),
+  ])
   return {
     ...sharedSlots(ports, project, folder, need, listOf(lines)),
     common: commonBriefOf(project, prep),
-    part_files: await partFilesOf(ports, `${folder}/notes`),
+    part_files: partFiles,
     prep,
-    requests: await requestsOf(ports, project, prep),
+    requests,
   }
 }
 
 /** One line per output file of a collector part in `notes`, in the order of the names, with its count of line breaks. */
 async function partFilesOf(ports: Ports, notes: string): Promise<string> {
-  const lines: string[] = []
-  for (const name of (await ports.files.list(notes)).filter(entry => PART_FILE.test(entry))) {
-    const path = `${notes}/${name}`
-    lines.push(`${path}: ${(await ports.files.read(path)).split('\n').length - 1} lines`)
-  }
+  const names = (await ports.files.list(notes)).filter(entry => PART_FILE.test(entry))
+  const lines = await allInOrder(
+    names.map(async name => {
+      const path = `${notes}/${name}`
+      return `${path}: ${(await ports.files.read(path)).split('\n').length - 1} lines`
+    }),
+  )
   return listOf(lines)
 }
 
 /** The common brief of a prep's collectors, which the first collect cuts from the kit and each part brief names. */
 export function commonBriefOf(project: Project, prep: string): string {
-  return `${project.product}/${prepFolder(prep)}/collector-common.md`
+  return `${prepPath(project, prep)}/collector-common.md`
 }
 
 /**
  * One line per register item of the prep's scope that the owner raised, in the order of the scope. An item of another
  * origin holds no words of the owner, and a brief quotes these lines as the owner's.
  */
-async function requestsOf(ports: Ports, project: Project, prep: string): Promise<string> {
-  const scope = (await loadPrep(ports, project, prep))?.scope ?? []
+async function requestsOf(ports: Ports, project: Project, scope: readonly string[]): Promise<string> {
   const heads = new Map((await loadHeads(ports, project)).map(head => [head.id, head]))
   const lines = scope.flatMap(id => {
     const origin = heads.get(id)?.origin
@@ -202,15 +212,15 @@ function sharedSlots(
   ports: Ports,
   project: Project,
   folder: string,
-  need: { purpose: string; ref: string },
+  need: { purpose: string; ref: string; n: number },
   code: string,
 ): Record<string, string> {
   return {
     code,
     folder,
-    kit: `${ports.pluginRoot}/kit`,
-    n: need.ref.slice(need.ref.lastIndexOf('/') + 1),
-    notes: `${folder}/notes`,
+    kit: kitOf(ports),
+    n: String(need.n),
+    notes: `${folder}/${NOTES}`,
     owner_mark: project.profile.owner_mark ?? GENERAL_OWNER_MARK,
     product: project.product,
     purpose: need.purpose,
@@ -229,16 +239,25 @@ async function checkoutOf(
   path: string,
   branch?: string | null,
 ): Promise<{ branch: string; head: string }> {
-  return {
-    branch: branch ?? (await revParse(ports, path, ['--abbrev-ref', 'HEAD'])),
-    head: await revParse(ports, path, ['HEAD']),
-  }
+  const [read, head] = await allInOrder([
+    branch ?? revParse(ports, path, ['--abbrev-ref', 'HEAD']),
+    revParse(ports, path, ['HEAD']),
+  ])
+  return { branch: read ?? NONE, head: head ?? NONE }
 }
 
-async function revParse(ports: Ports, path: string, args: readonly string[]): Promise<string> {
-  const ran = await ports.host.run(['git', '-C', path, 'rev-parse', ...args])
-  const line = ran.stdout.trim()
-  return ran.exitCode === 0 && line !== '' ? line : NONE
+/**
+ * Awaits reads that the caller started at once, since none depends on another, and answers their values in order. The
+ * fault that surfaces is the one of the first read in that order that faults, whichever fails first in time, as with
+ * the reads in turn.
+ */
+async function allInOrder<T extends readonly unknown[] | []>(
+  reads: T,
+): Promise<{ -readonly [K in keyof T]: Awaited<T[K]> }> {
+  for (const read of await Promise.allSettled(reads)) {
+    if (read.status === 'rejected') throw read.reason
+  }
+  return Promise.all(reads)
 }
 
 function listOf(lines: readonly string[]): string {
@@ -246,18 +265,24 @@ function listOf(lines: readonly string[]): string {
 }
 
 async function logOf(ports: Ports, lane: LaneRef): Promise<Commit[]> {
-  const { base, worktree } = lane.file
-  const ran = await ports.host.run(['git', '-C', worktree, 'log', '--format=%H %s', `${base}..HEAD`])
+  const { base } = lane.file
+  const log = await laneGit(ports, lane, ['log', '--format=%H %s', `${base}..HEAD`], `log from the base ${base}`)
+  return log
+    .split('\n')
+    .filter(line => line !== '')
+    .map(line => ({ hash: line.slice(0, line.indexOf(' ')), subject: line.slice(line.indexOf(' ') + 1) }))
+}
+
+async function laneGit(ports: Ports, lane: LaneRef, args: readonly string[], what: string): Promise<string> {
+  const { worktree } = lane.file
+  const ran = await ports.host.run(['git', '-C', worktree, ...args])
   if (ran.exitCode !== 0) {
     throw new Refusal(
-      `The worktree ${worktree} gives no log from the base ${base} (${ran.stderr.trim()}).`,
+      `The worktree ${worktree} gives no ${what} (${ran.stderr.trim()}).`,
       'Check the worktree and the base in lane.yaml of the lane, then call again.',
     )
   }
   return ran.stdout
-    .split('\n')
-    .filter(line => line !== '')
-    .map(line => ({ hash: line.slice(0, line.indexOf(' ')), subject: line.slice(line.indexOf(' ') + 1) }))
 }
 
 // The order comes from the log, since a report can list the commits of its task in any order.
@@ -272,7 +297,7 @@ async function handoverOf(ports: Ports, project: Project, lane: LaneRef): Promis
   const name = lane.file.prep
   const prep = name ? await loadPrep(ports, project, name) : undefined
   const row = prep?.lanes.find(entry => entry.lane === lane.number)
-  return name && row !== undefined ? `${project.product}/${prepFolder(name)}/${row.handover}` : undefined
+  return name && row !== undefined ? `${prepPath(project, name)}/${row.handover}` : undefined
 }
 
 async function itemsOf(ports: Ports, lane: LaneRef): Promise<string> {
@@ -311,26 +336,19 @@ async function angleSlotsOf(
     throw new Refusal('A simplify-angle needs the slots chunk and angle.', 'Call again with chunk and angle in slots.')
   }
   checkChunk(project, lane, chunk)
-  const angles = `${ports.pluginRoot}/kit/angles`
+  const angles = `${kitOf(ports)}/angles`
   // The name check keeps the path of the angle inside the folder of the angles.
   const text = NAME.test(angle) ? await readText(ports, `${angles}/${angle}.md`) : undefined
   if (text === undefined) {
     throw new Refusal(`The kit has no angle ${angle}.`, `Call again with the name of a file of ${angles}, without .md.`)
   }
 
-  const { base, worktree } = lane.file
-  const range = `${base}..${head}`
+  const range = `${lane.file.base}..${head}`
   // A literal pathspec keeps a folder such as src/[id] from matching as a glob, and -z keeps the bytes of a path that
   // git would quote.
   const diff = ['--literal-pathspecs', 'diff', '--name-only', '-z', '--diff-filter=d', range, '--', chunk]
-  const ran = await ports.host.run(['git', '-C', worktree, ...diff])
-  if (ran.exitCode !== 0) {
-    throw new Refusal(
-      `The worktree ${worktree} gives no diff of the range ${range} (${ran.stderr.trim()}).`,
-      'Check the worktree and the base in lane.yaml of the lane, then call again.',
-    )
-  }
-  const files = ran.stdout.split('\0').filter(path => path !== '')
+  const changed = await laneGit(ports, lane, diff, `diff of the range ${range}`)
+  const files = changed.split('\0').filter(path => path !== '')
   if (files.length === 0) {
     throw new Refusal(
       `The range ${range} changed no file of the chunk ${chunk} that the head holds.`,
@@ -347,8 +365,8 @@ async function angleSlotsOf(
  * with a leading `./`, since nothing in the profile refuses those forms.
  */
 function checkChunk(project: Project, lane: LaneRef, chunk: string): void {
-  const path = chunk.replace(/\/+$/, '')
-  if (path.split('/').some(segment => segment === '.' || segment === '..')) {
+  const path = trimSlashes(chunk)
+  if (hasDotSegment(path)) {
     throw new Refusal(
       `The chunk ${chunk} holds a . or .. segment.`,
       'Call again with the path of the chunk from the top of the worktree.',
@@ -357,7 +375,7 @@ function checkChunk(project: Project, lane: LaneRef, chunk: string): void {
   const { chunks = [], sources = [] } = project.profile.code.find(code => code.name === lane.file.code) ?? {}
   const folders = chunks.length > 0 ? chunks : sources
   const isInside = folders.some(folder => {
-    const top = folder.replace(/^(\.\/+)+/, '').replace(/\/+$/, '')
+    const top = trimSlashes(folder.replace(/^(\.\/+)+/, ''))
     return top === '' || top === '.' || path === top || path.startsWith(`${top}/`)
   })
   if (!isInside) {

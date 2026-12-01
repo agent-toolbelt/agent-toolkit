@@ -13,9 +13,9 @@ import {
 } from './lanes'
 import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
-import { changePrep, prepFolder, prepOf } from './preps'
+import { changePrep, prepOf, prepPath } from './preps'
 import type { Project } from './project'
-import { nextId, numberText, stamp, writeText } from './records'
+import { NOTES, nextId, numberText, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { type NewItem, putItem } from './registry'
 import { isBlocking, isDone, reportName, reportText, statusesOf, TASK_PURPOSES } from './reportform'
@@ -34,7 +34,6 @@ const REVIEW_FOLDERS: Readonly<Record<string, string>> = {
   'test-gate-scan': 'reviews/test-gate',
 }
 const REVIEWS = 'reviews'
-const NOTES = 'notes'
 
 type TaskState = State['tasks'][number]['state']
 /** A lane item before it has its id. */
@@ -188,7 +187,7 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
 async function prepReport(ports: Ports, project: Project, call: Call, name: string, report: Report): Promise<string> {
   const { ref } = report
   const { purpose, n } = parseRef(ref)
-  const path = `${project.product}/${prepFolder(name)}/${NOTES}/${reportName(purpose, n)}`
+  const path = `${prepPath(project, name)}/${NOTES}/${reportName(purpose, n)}`
   const dispatch = openDispatch((await prepOf(ports, project, name)).dispatches?.[ref], ref)
   await writeText(ports, path, await reportOf(ports, call, dispatch, report))
   await changePrep(ports, project, name, file => ({

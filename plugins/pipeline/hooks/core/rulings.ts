@@ -1,7 +1,7 @@
 import { journal, type LaneRef, laneOf, openState, readJournal, taskRow, writeState } from './lanes'
 import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
-import { prepFolder, prepOf } from './preps'
+import { prepOf, prepPath } from './preps'
 import type { Project } from './project'
 import { appendLine, nextId, numberText, readList, stamp } from './records'
 import { Refusal } from './refusal'
@@ -34,7 +34,7 @@ export function rulingsFile(lane: LaneRef): string {
 }
 
 export function prepRulingsFile(project: Project, name: string): string {
-  return `${project.product}/${prepFolder(name)}/rulings.yaml`
+  return `${prepPath(project, name)}/rulings.yaml`
 }
 
 export function rulingLine(ruling: Ruling): string {
@@ -48,7 +48,11 @@ export function inForce(rulings: readonly Ruling[], task: number | undefined): R
 
 /** Whether a ruling for `task` itself is in force, which lets a dropped dependency of the task count as complete. */
 export function hasTaskRuling(rulings: readonly Ruling[], task: number): boolean {
-  return inForce(rulings, task).some(ruling => ruling.task === task)
+  return taskRuling(rulings, task) !== undefined
+}
+
+export function taskRuling(rulings: readonly Ruling[], task: number): Ruling | undefined {
+  return inForce(rulings, task).find(ruling => ruling.task === task)
 }
 
 export function eyeLines(rulings: readonly Ruling[]): string[] {

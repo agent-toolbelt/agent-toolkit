@@ -1,6 +1,6 @@
 import { withLock } from './lock'
 import type { Ports } from './ports'
-import { mustRun, writeText } from './records'
+import { hasDotSegment, mustRun, writeText } from './records'
 
 /** What the work of `writeAndCommit` answers: the paths to commit, relative to the repository, and the subject. */
 export type Written<T> = { paths: readonly string[]; subject: string; answer: T }
@@ -30,7 +30,7 @@ async function commitSteps(
   // With no path, `git commit --` would commit the whole index.
   if (paths.length === 0) return
   // An absolute path or a `.` or `..` segment can name the whole repository and so what another party staged.
-  const wide = paths.find(path => path.startsWith('/') || path.split('/').some(part => part === '.' || part === '..'))
+  const wide = paths.find(path => path.startsWith('/') || hasDotSegment(path))
   if (wide !== undefined) throw new Error(`The commit path ${wide} is absolute or holds a segment . or ..`)
   await git(ports, repo, ['add', '--', ...paths])
   onStaged()

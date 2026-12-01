@@ -1,11 +1,11 @@
 import type { Ports } from './ports'
-import { readYaml } from './records'
+import { kitOf, readYaml } from './records'
 
 /** A stage of `kit/stages.yaml`. A lane of a kind that `skip` names leaves the stage out. */
 export type Stage = { id: string; skill: string; skip?: string[] }
 
 export async function loadStages(ports: Ports): Promise<Stage[]> {
-  const path = `${ports.pluginRoot}/kit/stages.yaml`
+  const path = `${kitOf(ports)}/stages.yaml`
   const stages = ((await readYaml(ports, path)) as { stages?: unknown } | null | undefined)?.stages
   if (!Array.isArray(stages) || !stages.every(isStage)) throw new Error(`The file ${path} holds no list of stages.`)
   return stages

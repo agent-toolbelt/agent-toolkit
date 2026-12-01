@@ -255,17 +255,18 @@ function faultIn(value: unknown, shape: Shape, path: string): string | undefined
 
   if (!isMapping(value)) return `${where} is no mapping.`
   const pathTo = (key: string): string => (path === '' ? key : `${path}.${key}`)
+  const bare = (key: string): string => (key.endsWith(MAYBE) ? key.slice(0, -MAYBE.length) : key)
   const each = shape[EACH]
   if (each === undefined) {
     // A misspelt key leaves the key that it meant at its value with no message, so a seat row with the key modle runs
     // on the model of its launcher.
-    const known = Object.keys(shape).map(key => (key.endsWith(MAYBE) ? key.slice(0, -MAYBE.length) : key))
+    const known = Object.keys(shape).map(bare)
     const unknown = Object.keys(value).find(key => !known.includes(key))
     if (unknown !== undefined) return `The profile holds the key ${pathTo(unknown)}, which a profile does not know.`
   }
   for (const key of each === undefined ? Object.keys(shape) : Object.keys(value)) {
     const canLack = each === undefined && key.endsWith(MAYBE)
-    const name = canLack ? key.slice(0, -MAYBE.length) : key
+    const name = canLack ? bare(key) : key
     const at = pathTo(name)
     if (!Object.hasOwn(value, name)) {
       if (canLack) continue

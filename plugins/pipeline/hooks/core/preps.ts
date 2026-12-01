@@ -29,8 +29,13 @@ const INPUTS = new Set(['lanes', 'lanes_remove', 'name', 'next', 'scope_add', 's
 const PREPS = 'pipeline/preps'
 
 /** The folder of a prep, relative to the product repository. */
-export function prepFolder(name: string): string {
+function prepFolder(name: string): string {
   return `${PREPS}/${name}`
+}
+
+/** The folder of a prep under the product repository of `project`. */
+export function prepPath(project: Project, name: string): string {
+  return `${project.product}/${prepFolder(name)}`
 }
 
 function prepFile(name: string): string {
