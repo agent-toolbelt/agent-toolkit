@@ -1,7 +1,7 @@
 import { endPrepared } from './dispatch'
 import { journal, type LaneRef, laneOf, lanesOf, openState, readState, writeState } from './lanes'
 import { floorFault, isFable, limitTokens, modelFor, type Need } from './models'
-import { implementerOf, type Option, type Outline, planOf, RECOMMENDED } from './plan'
+import { implementerOf, type Option, optionOfStaffing, type Outline, planOf, RECOMMENDED } from './plan'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { ROLE_OF } from './purposes'
@@ -229,6 +229,31 @@ async function estimator(
   const means = await meansOf(ports, project)
   const chunks = project.profile.code.find(code => code.name === lane.file.code)?.chunks.length ?? 0
   return option => fableEstimate(project.profile, means, outline, option, lane.file.kind, chunks)
+}
+
+/**
+ * The staffing of a lane under the profile of `project`, for a change of the profile. The owner's words on record
+ * approved the option under the profile before, so an applied option whose estimate is now above the fable_limit goes
+ * to waiting without them, and the owner reads the new estimate before the words come again. Where plan.md is missing
+ * or its outline does not read, the staffing keeps the estimate on record and waits as well, since no estimate shows
+ * the option under the limit, and staffing_propose estimates it again once the outline reads.
+ */
+export async function staffingUnder(
+  ports: Ports,
+  project: Project,
+  lane: LaneRef,
+  staffing: Staffing,
+): Promise<Staffing> {
+  if (staffing.state === 'waiting') return staffing
+  const { outline } = await planOf(ports, lane).catch(() => ({ outline: undefined }))
+  let { estimate } = staffing
+  if (outline !== undefined) {
+    estimate = (await estimator(ports, project, lane, outline))(optionOfStaffing(staffing))
+    if (estimate <= project.profile.staffing.fable_limit) return staffing
+  }
+  const held: Staffing = { ...staffing, state: 'waiting', estimate }
+  delete held.words
+  return held
 }
 
 async function meansOf(ports: Ports, project: Project): Promise<Record<Role, number>> {

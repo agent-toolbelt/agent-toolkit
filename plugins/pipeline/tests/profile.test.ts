@@ -325,6 +325,38 @@ test('profile_set takes back the pass of open lane 012 for a new implementer mod
   expect(committed).toEqual([['pipeline/project.yaml'], ['pipeline/project.yaml', 'pipeline/lanes/012-batch-15-api']])
 })
 
+const FENCE = '`'.repeat(3)
+
+// Catches a lane that keeps its applied staffing after a change of the profile puts its Fable estimate above the
+// fable_limit, so its runs spend on Fable-type models with no words of the owner, and a hold of a lane whose estimate
+// stays under the limit.
+test('profile_set holds the applied staffing of open lane 012 for the reviewer claude-fable-5-2, which puts its estimate above the fable_limit 0, and keeps it for the final-review on opus', async () => {
+  const world = await setUp({ ...SET_UP, code: [API, WEB] })
+  withLanes(world)
+  const lane = `${LANES}/012-batch-15-api`
+  world.put(`${lane}/ledger/state.yaml`, 'stage: tasks\ntasks: {}\nstaffing: {state: applied, option: recommended, estimate: 0}\n')
+  world.put(
+    `${lane}/plan.md`,
+    [
+      `${FENCE}yaml`,
+      'outline:',
+      '  tasks:',
+      '    - {id: 7, title: Stable sort key for the order list, class: design}',
+      '  options:',
+      '    - {name: recommended}',
+      FENCE,
+      '',
+    ].join('\n'),
+  )
+  const staffingOf = async (): Promise<State['staffing']> =>
+    (parse(await world.files.read(`${lane}/ledger/state.yaml`)) as State).staffing
+  await setProfile(world.ports(), CALL, { staffing: { purposes: { 'final-review': 'opus' } } })
+  expect(await staffingOf()).toMatchObject({ state: 'applied', estimate: 0 })
+  const answer = parse(await setProfile(world.ports(), CALL, { staffing: { roles: { reviewer: 'claude-fable-5-2' } } }))
+  expect(answer).toMatchObject({ staffing: [12] })
+  expect(await staffingOf()).toMatchObject({ state: 'waiting', option: 'recommended', estimate: 6 })
+})
+
 // Catches a patch tool that loads the profile through its own check, and so cannot repair a hand edit that fails it,
 // and the key project, which no input of the call can give back.
 test('profile_set repairs a profile whose fable_limit reads .nan and whose key project is gone with the fable_limit 0', async () => {

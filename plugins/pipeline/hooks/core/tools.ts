@@ -508,13 +508,18 @@ export const TOOLS: ToolDef[] = [
       'pass of plan_check of each open lane that holds one, since plan_check reads both. A change under staffing ' +
       'also ends each prepared run of a task purpose of each open lane, whether or not the lane holds a pass: a ' +
       'task whose implement and fix runs never started goes back to open, a fix round that never started gives its ' +
-      'round back, and the controller dispatches the ended runs again after the next pass of plan_check. Each lane ' +
-      'that it changes gets a journal line, which names the ended runs under ended. Commits project.yaml with the ' +
-      'folder of each such lane, and a call that changes nothing writes and commits nothing. Then it maps the ' +
-      'product repository and each code repository to the project, also for a call that changes nothing, and drops ' +
-      'the entry of a code repository that the profile no longer names. Answers the changed paths under changed, ' +
-      'such as staffing.roles.reviewer or code.web, the lanes whose pass it took back under plan_check and the ' +
-      'ended runs under ended. The skill pipeline:init calls it.',
+      'round back, and the controller dispatches the ended runs again after the next pass of plan_check. With such a ' +
+      'change it estimates the applied staffing option of each open lane again under the changed profile. A lane ' +
+      'whose estimate is now above staffing.fable_limit, or whose plan has no outline that reads, goes back to the ' +
+      "staffing state waiting without the owner's words, since those words approved the option under the earlier " +
+      "profile, and dispatch and the spawn refuse each run of the lane until staffing_apply gets the owner's words. " +
+      'Each lane that it changes gets a journal line, which names the ended runs under ended and, for a lane that it ' +
+      'set to waiting, has the event staffing with the option and the estimate. Commits project.yaml with the folder ' +
+      'of each such lane, and a call that changes nothing writes and commits nothing. Then it maps the product ' +
+      'repository and each code repository to the project, also for a call that changes nothing, and drops the entry ' +
+      'of a code repository that the profile no longer names. Answers the changed paths under changed, such as ' +
+      'staffing.roles.reviewer or code.web, the lanes whose pass it took back under plan_check, the ended runs under ' +
+      'ended and the lanes that it set to waiting under staffing. The skill pipeline:init calls it.',
     inputSchema: {
       type: 'object',
       properties: {
