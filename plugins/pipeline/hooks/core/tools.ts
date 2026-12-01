@@ -117,8 +117,9 @@ export const TOOLS: ToolDef[] = [
       "prep that hands over more than one lane, a spec resumes the agent of the lane's newest spec run or, where the " +
       "lane has none, of the newest spec run of the prep's lanes, the first outline starts the lane's plan author, " +
       'and fold, outline and plan resume the newest of those three ' +
-      'runs. A walk-draft runs on the model of the main loop, which the dispatch reads at each call, and is refused ' +
-      'while that model ranks below the floor of the profile. ' +
+      'runs. A walk-draft runs on the model of the main loop: the dispatch records the model inherit, and the spawn ' +
+      'starts the run on the model of the main loop as the engine names it. The dispatch and the spawn each refuse ' +
+      'a walk-draft while that model ranks below the floor of the profile, and a model of no known family passes. ' +
       'Refuses a lane that closed. Refuses while the staffing of the lane waits, a task purpose before ' +
       'plan_check passed or for a complete or dropped task, and a template slot that the cut leaves without a ' +
       'value. A pass of plan_check holds for the text of plan.md that passed and the staffing that it saw, so a ' +

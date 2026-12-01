@@ -113,9 +113,9 @@ the context, the records and the code, and the owner pays for each of those read
 filled brief as `brief`, and the prompt of the answer goes to the Agent tool with the agent type of the answer and no
 model. The brief names the items in the walk's order with their source records, the shape of "The item", the one file in
 the folder of the lane or the prep that the drafts go into, and `conventions:writing-prose` for the drafts. The agent
-runs on the controller's own model, since the owner reads its recommendation as the controller's: the module staffs
-`walk-draft` on the model of the main loop, which it reads at the dispatch, and refuses one below the floor of the
-profile. The agent hands in its report with `mcp__pipeline__report_submit`.
+runs on the controller's own model, since the owner reads its recommendation as the controller's: the module starts
+`walk-draft` on the model of the main loop as the engine names it at the spawn, and refuses one below the floor of the
+profile at the dispatch and at the spawn. The agent hands in its report with `mcp__pipeline__report_submit`.
 
 **Most correct, defined.** The most correct option is the one under which the product behaves as its reference says
 (the spec, the documented contract, the system the product mirrors) in every scenario the read found, the contrived

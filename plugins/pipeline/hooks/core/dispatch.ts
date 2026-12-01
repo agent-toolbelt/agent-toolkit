@@ -14,7 +14,7 @@ import {
   taskText,
   writeState,
 } from './lanes'
-import { ESCALATION, floorFault, modelFor, type Need, rank } from './models'
+import { ESCALATION, floorFault, INHERIT, modelFor, type Need, rank } from './models'
 import { type Option, optionOfStaffing, type Plan, readPlan, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { changePrep, checkPrepName, loadPrep } from './preps'
@@ -124,7 +124,8 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
     throw new Refusal(`The brief ${brief} is no file at an absolute path.`, 'Call again with the path of the file.')
   }
   const isFresh = input['fresh'] === true
-  const sessionModel = purpose === WALK_DRAFT ? await mainLoopModel(ports, project.profile) : undefined
+  if (purpose === WALK_DRAFT) await mainLoopModel(ports, project.profile)
+  const sessionModel = purpose === WALK_DRAFT ? INHERIT : undefined
   const request: Request = { purpose, role, task, brief, isFresh, reason: textOf(input, 'reason'), sessionModel }
 
   const holder = laneOrPrep(input, 'dispatch')
@@ -141,7 +142,9 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
 
 /**
  * The model of the main loop, read at each dispatch, since the owner can switch it between two dispatches. The model is
- * the owner's choice, so only one that ranks below the floor is refused, and one that `rank` cannot place passes.
+ * the owner's choice, so only one that ranks below the floor is refused, and one that `rank` cannot place passes. The
+ * read serves this early refusal alone: the text is the model as /model shows it, which can be a label that the engine
+ * does not take, so a walk-draft records INHERIT and starts on the parent's model that the engine names at the spawn.
  */
 async function mainLoopModel(ports: Ports, profile: Profile): Promise<string> {
   const model = await ports.session.model()

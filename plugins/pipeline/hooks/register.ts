@@ -264,6 +264,7 @@ export const register: Register = on => {
         subagentType: e.subagentType,
         prompt: e.prompt,
         resumeAgentId: e.resume?.agentId,
+        parentModel: e.parentModel,
       })
       if ('deny' in decision) return { deny: decision.deny }
 

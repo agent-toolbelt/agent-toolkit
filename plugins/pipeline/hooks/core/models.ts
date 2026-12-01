@@ -16,6 +16,11 @@ export const MODEL_FORM = 'single word of digits, letters and the marks . _ : / 
 const ROW_KEYS: ReadonlyArray<keyof SeatRow> = ['effort', 'launcher', 'model', 'name', 'templates']
 /** The fix round that starts an agent on the escalation model, where the other rounds resume the implementer. */
 export const ESCALATION = 3
+/**
+ * The model that a dispatch records for a run on the model of the main loop: the engine's word for the model of the
+ * parent of a spawn, which the spawn hook replaces with the parent's model that the engine names.
+ */
+export const INHERIT = 'inherit'
 
 /** A run that needs a model. `round` is the round of a fix. */
 export type Need = { role: Role; purpose: string; taskClass?: string; task?: number; round?: number }

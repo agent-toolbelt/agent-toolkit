@@ -1,11 +1,12 @@
 import { parseRef, RUN, runOf, staffingWaits } from './dispatch'
 import { type LaneRef, laneOf, openState, readState, writeState } from './lanes'
+import { floorFault, INHERIT, rank } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep, prepOf } from './preps'
 import { findProject, type Project } from './project'
 import { stampToSecond } from './records'
 import { Refusal } from './refusal'
-import type { Dispatch } from './types'
+import type { Dispatch, Profile } from './types'
 
 export type SpawnDecision = { deny: string } | { ref: string; model?: string }
 
@@ -33,14 +34,17 @@ export async function forgetLane(ports: Ports, product: string, lane: number): P
   }
 }
 
-/** The answer names no model for a resume, since its agent keeps its model. */
+/**
+ * The answer names no model for a resume, since its agent keeps its model. `parentModel` is the model of the parent as
+ * the engine names it, which a start of a dispatch on INHERIT runs on.
+ */
 export async function decideSpawn(
   ports: Ports,
   call: Call,
-  e: { subagentType: string; prompt: string; resumeAgentId?: string },
+  e: { subagentType: string; prompt: string; resumeAgentId?: string; parentModel: string },
 ): Promise<SpawnDecision> {
   try {
-    return await decide(ports, call, e.subagentType.slice(PREFIX.length), e.prompt, e.resumeAgentId)
+    return await decide(ports, call, e.subagentType.slice(PREFIX.length), e.prompt, e.resumeAgentId, e.parentModel)
   } catch (error) {
     if (error instanceof Refusal) return { deny: error.message }
     throw error
@@ -53,6 +57,7 @@ async function decide(
   role: string,
   prompt: string,
   resumeAgentId: string | undefined,
+  parentModel: string,
 ): Promise<SpawnDecision> {
   const ref = refOf(prompt)
   if (ref === undefined) {
@@ -61,7 +66,8 @@ async function decide(
       'Call dispatch, and pass the prompt of its answer to the Agent tool as it stands.',
     )
   }
-  const { record, isWaiting } = await recordOf(ports, await findProject(ports, call.cwd), ref)
+  const project = await findProject(ports, call.cwd)
+  const { record, isWaiting } = await recordOf(ports, project, ref)
   if (record?.state !== 'prepared') {
     throw new Refusal(`No prepared dispatch has the reference ${ref}.`, 'Call dispatch for the run, then spawn it.')
   }
@@ -80,7 +86,24 @@ async function decide(
       'Follow the action of the answer of dispatch, or call dispatch again with fresh.',
     )
   }
-  return record.agent === undefined ? { ref, model: record.model } : { ref }
+  if (record.agent !== undefined) return { ref }
+  if (record.model !== INHERIT) return { ref, model: record.model }
+  return { ref, model: heldToFloor(parentModel, project.profile, ref) }
+}
+
+/**
+ * The parent's model for the start of `ref`, held to the floor as the dispatch holds the model of the main loop. The
+ * model is the owner's choice, so only one that ranks below the floor is refused, and one that `rank` cannot place
+ * passes.
+ */
+function heldToFloor(parentModel: string, profile: Profile, ref: string): string {
+  const fault = rank(parentModel, profile) === undefined ? undefined : floorFault(parentModel, profile)
+  if (fault === undefined) return parentModel
+  const { floor } = profile.staffing
+  throw new Refusal(
+    `The main loop runs on ${parentModel}, which ${fault}, and the dispatch ${ref} runs on the model of the main loop.`,
+    `Switch the main loop to a model at or above the floor ${floor}, then spawn ${ref} again with the same prompt.`,
+  )
 }
 
 async function holderOf(ports: Ports, project: Project, ref: string): Promise<{ lane: LaneRef } | { prep: string }> {

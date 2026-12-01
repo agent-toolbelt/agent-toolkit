@@ -315,6 +315,84 @@ test('a start whose record fails on a held lock keeps the started agent and tell
   ])
 })
 
+const WALK_BRIEF = `${LANE}/scratch/brief-walk.md`
+const WALK_DISPATCH = { tool: 'mcp__pipeline__dispatch', lane: 12, purpose: 'walk-draft', brief: WALK_BRIEF } as const
+const WALK_DRAFT: AgentSpawnInput = {
+  ...IMPLEMENT,
+  tool_use_id: 'toolu_walk',
+  prompt: 'Dispatch 012/-/walk-draft/1. Read your brief and follow it.',
+  description: 'Draft the walk',
+  subagentType: 'pipeline:reader',
+}
+
+/**
+ * Lane 012 of `laneWith`, with the brief of a walk and a main loop that /model shows as the label Opus 5.5, which
+ * passes the floor check of the dispatch since no family ranks it.
+ */
+async function walkWorld(): Promise<World> {
+  const world = await laneWith('applied')
+  world.sessionModel = 'Opus 5.5'
+  world.put(WALK_BRIEF, 'Draft the items of the walk behind the first one.\n')
+  return world
+}
+
+// Catches a walk-draft that reaches the engine on the text of /model, which the engine does not take as a model.
+test('a walk-draft dispatched under the label Opus 5.5 starts on the parent model claude-opus-5-5', async ($, on) => {
+  const world = await walkWorld()
+  let model: string | undefined
+  on('agent.spawn', (_, e) => {
+    model = e.model
+    return { model: 'claude-opus-5-5', agentId: 'w1' }
+  })
+  beneath(on, world)
+  await $.session.start(START)
+
+  await $.tool.call(WALK_DISPATCH)
+  await $.agent.spawn({ ...WALK_DRAFT, parentModel: 'claude-opus-5-5' })
+
+  expect(model).toBe('claude-opus-5-5')
+})
+
+// The floor of PROFILE is opus. Catches a spawn that holds the parent's model to no floor, so a walk-draft whose
+// dispatch could not rank the label of /model runs below the floor.
+test('a walk-draft under the parent model claude-sonnet-4-6 is denied below the floor opus and starts no agent', async (
+  $,
+  on,
+) => {
+  const world = await walkWorld()
+  let isStarted = false
+  on('agent.spawn', () => {
+    isStarted = true
+    return { model: 'claude-sonnet-4-6', agentId: 'w1' }
+  })
+  beneath(on, world)
+  await $.session.start(START)
+
+  await $.tool.call(WALK_DISPATCH)
+  const answer = await $.agent.spawn({ ...WALK_DRAFT, parentModel: 'claude-sonnet-4-6' })
+
+  expect(answer.deny).toContain('claude-sonnet-4-6, which ranks below the floor opus')
+  expect(isStarted).toBe(false)
+})
+
+// The owner chose the model of the main loop, so the floor holds back only a model that it ranks. Catches a spawn
+// that refuses a model of no known family, as a check by floorFault alone does.
+test('a walk-draft under the parent model gpt-6.2-sol, which no family ranks, starts on that model', async ($, on) => {
+  const world = await walkWorld()
+  let model: string | undefined
+  on('agent.spawn', (_, e) => {
+    model = e.model
+    return { model: 'gpt-6.2-sol', agentId: 'w1' }
+  })
+  beneath(on, world)
+  await $.session.start(START)
+
+  await $.tool.call(WALK_DISPATCH)
+  await $.agent.spawn({ ...WALK_DRAFT, parentModel: 'gpt-6.2-sol' })
+
+  expect(model).toBe('gpt-6.2-sol')
+})
+
 const TURN_OF_A1: TurnCompleteInput = {
   answer: 'Done.',
   durationMs: 1000,

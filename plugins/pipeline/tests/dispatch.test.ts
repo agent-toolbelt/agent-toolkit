@@ -586,11 +586,12 @@ const FIX_2 = 'Dispatch 012/07/fix/2. Read your brief and follow it.'
 
 test('a spawn of a dispatch is denied for the agent type of another role and passes for its own', async () => {
   const ports = (await laneAt(PREPARED)).ports()
+  const spawn = { prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
 
-  expect(await decideSpawn(ports, CALL, { subagentType: 'pipeline:reviewer', prompt: IMPLEMENT })).toEqual({
+  expect(await decideSpawn(ports, CALL, { ...spawn, subagentType: 'pipeline:reviewer' })).toEqual({
     deny: expect.stringContaining('is a run of the role implementer'),
   })
-  expect(await decideSpawn(ports, CALL, { subagentType: 'pipeline:implementer', prompt: IMPLEMENT })).toEqual({
+  expect(await decideSpawn(ports, CALL, { ...spawn, subagentType: 'pipeline:implementer' })).toEqual({
     ref: '012/07/implement/1',
     model: 'opus',
   })
@@ -598,7 +599,7 @@ test('a spawn of a dispatch is denied for the agent type of another role and pas
 
 test('a resume of a dispatch is denied for an agent other than the one it names and passes for that one', async () => {
   const ports = (await laneAt(PREPARED)).ports()
-  const spawn = { subagentType: 'pipeline:implementer', prompt: FIX_2 }
+  const spawn = { subagentType: 'pipeline:implementer', prompt: FIX_2, parentModel: 'claude-opus-5-5' }
 
   expect(await decideSpawn(ports, CALL, { ...spawn, resumeAgentId: 'a2' })).toEqual({
     deny: expect.stringContaining('prepared a resume of the agent a1'),
@@ -676,7 +677,7 @@ async function walkAt(): Promise<World> {
 test('a walk-draft of lane 012 and of the prep batch-15 runs on the model of the main loop and not on the model of the reader', async () => {
   const world = await walkAt()
   world.sessionModel = 'claude-opus-5-5[1m]'
-  const staffed = { agent_type: 'pipeline:reader', model: 'claude-opus-5-5[1m]' }
+  const staffed = { agent_type: 'pipeline:reader', model: 'inherit' }
   expect(parse(await dispatch(world.ports(), PROJECT, CALL, ON_LANE))).toMatchObject(staffed)
   expect(parse(await dispatch(world.ports(), PROJECT, CALL, ON_PREP))).toMatchObject(staffed)
 })

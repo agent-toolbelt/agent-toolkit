@@ -88,7 +88,8 @@ test('each lane writer refuses lane 012, which closed, and leaves its records as
   await expect(apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })).rejects.toThrow(refused)
   await expect(sendInbox(ports, PROJECT, CALL, { to: 12, text: 'Rebase first.' })).rejects.toThrow(refused)
   await expect(submitReport(ports, PROJECT, CALL, { ref: '012/-/read/1', status: 'done', text: 'Done.' })).rejects.toThrow(refused)
-  expect(await decideSpawn(ports, CALL, { subagentType: 'pipeline:reader', prompt: READ })).toEqual({
+  const spawn = { subagentType: 'pipeline:reader', prompt: READ, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(ports, CALL, spawn)).toEqual({
     deny: expect.stringContaining(refused),
   })
   await recordSpawn(ports, CALL, '012/-/read/1', 'r1', 'opus')
