@@ -216,6 +216,16 @@ test('a pass of the seat regular recorded with stage a leaves the failed run of 
   await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'c' })).rejects.toThrow('seat regular at the stage b')
 })
 
+// The scan of stage b passes late, while lane 012 stands at c. Catches a late pass that tells the controller to move
+// on or to close the lane from a stage whose own check has not run.
+test('check_record of a scan pass with stage b while lane 012 stands at c answers neither a move nor a close', async () => {
+  const ports = atStage('stage: c\n').ports()
+  const check = { lane: 12, kind: 'scan', name: 'test-gate', result: 'pass', stage: 'b' }
+  const { next } = parse(await recordCheck(ports, PROJECT, CALL, check)) as { next: string }
+  expect(next).not.toContain('lane_stage')
+  expect(next).not.toContain('lane_close')
+})
+
 // Lane 012 is a hotfix lane, whose kind skips the stage b of the kit. Catches a stage checked against the stages of the
 // kit and not of the kind, or not at all, which records a failed gate that counts at no stage of the lane.
 test('check_record refuses a failed gate full under the stage b, which a hotfix lane skips, and records nothing', async () => {

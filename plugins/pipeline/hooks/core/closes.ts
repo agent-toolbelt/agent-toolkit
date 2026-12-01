@@ -191,10 +191,18 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   })
 }
 
-/** The next step after `check`, a run of the lane at `stage`. */
+/** The next step after `check`, a run of the lane while it stands at `stage`. */
 export async function stepAfterCheck(ports: Ports, lane: LaneRef, stage: string, check: Check): Promise<string> {
   const label = `lane ${numberText(lane.number)}`
   const { name } = check
+  // A pass of an earlier stage that comes in late says nothing of the checks of the current stage, so it moves the lane
+  // nowhere. A failure orders no move, so it keeps its step.
+  if (check.result === 'pass' && check.stage !== undefined && check.stage !== stage) {
+    return (
+      `The pass of ${name} counts at its stage ${check.stage}, and ${label} stands at ${stage}, so go on as the ` +
+      `skill of the stage ${stage} orders.`
+    )
+  }
   if (check.result === 'pass' && check.kind === 'seat') {
     return `Wait for each other seat of the review point, then go on as the skill of the stage ${stage} orders.`
   }

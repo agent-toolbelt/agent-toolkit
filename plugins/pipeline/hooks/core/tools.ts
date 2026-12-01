@@ -60,7 +60,8 @@ export const TOOLS: ToolDef[] = [
     name: 'check_record',
     description:
       "Records a run of a gate, a scan or a seat of a lane in the checks of the lane's state, with its time and the " +
-      'stage at which it ran, and in the journal, and answers the check and the next step: after a pass of a seat ' +
+      'stage at which it ran, and in the journal, and answers the check and the next step: after a pass at a stage ' +
+      "other than the lane's the skill of the lane's stage, which the pass moves nowhere, after a pass of a seat " +
       'the wait for the other seats, after another pass the stage that follows the current one, after a fail the ' +
       'fix and a new run, after a failed run of a gate or a scan a new run, and after a failed run of a seat a line ' +
       'to the owner, who says when the seat runs again. status and lane_stage weigh the checks of the current ' +
