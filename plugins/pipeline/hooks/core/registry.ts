@@ -167,7 +167,8 @@ export async function setItem(ports: Ports, project: Project, call: Call, input:
     const item = await itemOf(ports, project, named)
     const { id, paths, head } = await applyChange(ports, project, named, item, changeOf(input, named))
     const index = await writeIndex(ports, project)
-    return { paths: [...paths, index], subject: `Change register item ${id}`, answer: print(head) }
+    const answer = print({ id, state: head.state, target: head.target })
+    return { paths: [...paths, index], subject: `Change register item ${id}`, answer }
   })
 }
 

@@ -39,8 +39,8 @@ const NOTES = 'notes'
 type TaskState = State['tasks'][number]['state']
 /** A lane item before it has its id. */
 type Point = Omit<LaneItem, 'id'>
-/** The fields of a lane item that a call of `item_set` gives. */
-type Fields = { task?: number; title?: string; site?: string; state?: LaneItem['state']; note?: string }
+/** The fields of a lane item that a call of `item_set` gives. A null clears the key. */
+type Fields = { task?: number | null; title?: string; site?: string; state?: LaneItem['state']; note?: string | null }
 /** A report whose input passed its checks, before the module knows its dispatch. */
 type Report = {
   ref: string
@@ -90,16 +90,17 @@ export async function setLaneItem(ports: Ports, project: Project, call: Call, in
   const state = input['state'] as LaneItem['state'] | undefined
   const id = textOf(input, 'id')
   const fields: Fields = {
-    task: input['task'] as number | undefined,
+    task: input['task'] as number | null | undefined,
     title: textOf(input, 'title'),
     site: textOf(input, 'site'),
     state,
-    note: textOf(input, 'note'),
+    // textOf answers undefined for null, which would keep the note that the null clears.
+    note: input['note'] === null ? null : textOf(input, 'note'),
   }
   const item =
     id === undefined ? await newItem(ports, project, lane, fields) : await changedItem(ports, lane, id, fields)
   await journal(ports, lane, { event: 'item', id: item.id, state: item.state })
-  return print(item)
+  return print({ id: item.id, state: item.state })
 }
 
 /**
@@ -255,7 +256,14 @@ async function newItem(ports: Ports, project: Project, lane: LaneRef, fields: Fi
   if (title === undefined || site === undefined) {
     throw new Refusal('A new lane item needs title and site.', 'Call again with both, or with the id of an item.')
   }
-  const point: Point = { task, source: CONTROLLER, title, site, state: state ?? 'open', note }
+  const point: Point = {
+    task: task ?? undefined,
+    source: CONTROLLER,
+    title,
+    site,
+    state: state ?? 'open',
+    note: note ?? undefined,
+  }
   const [item] = await addItems(ports, project, lane, [point])
   if (item === undefined) throw new Error(`The lane item ${title} was not added.`)
   return item
@@ -272,12 +280,14 @@ async function changedItem(ports: Ports, lane: LaneRef, id: string, fields: Fiel
   }
   const item: LaneItem = {
     ...earlier,
-    task: fields.task ?? earlier.task,
     title: fields.title ?? earlier.title,
     site: fields.site ?? earlier.site,
     state: fields.state ?? earlier.state,
-    note: fields.note ?? earlier.note,
   }
+  if (fields.task === null) delete item.task
+  else if (fields.task !== undefined) item.task = fields.task
+  if (fields.note === null) delete item.note
+  else if (fields.note !== undefined) item.note = fields.note
   await writeLaneItems(ports, lane, items.map(entry => (entry.id === id ? item : entry)))
   return item
 }

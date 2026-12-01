@@ -7,6 +7,7 @@ import { addItem, loadHeads, putItem, setItem } from '../hooks/core/registry'
 import { addRuling } from '../hooks/core/rulings'
 import { TOOLS } from '../hooks/core/tools'
 import type { Profile } from '../hooks/core/types'
+import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { PROFILE } from './support/profile'
 
@@ -87,6 +88,26 @@ test("setItem refuses a drop without the owner's words and drops the item with t
 
   const [head] = await loadHeads(ports, PROJECT)
   expect(head).toMatchObject({ state: 'dropped' })
+})
+
+// Catches an answer that prints the head with its history, which grows with each change of the item.
+test('register_set answers the id, the state and the target of R-0001 and not its history', async () => {
+  const world = new World(Date.parse('2026-11-17T02:00Z'))
+  world.folder('/product/.git')
+  const ports = world.ports()
+  const item = {
+    kind: 'defect',
+    title: 'Totals round twice',
+    body: 'The invoice differs.',
+    origin: 'controller',
+  } as const
+  await putItem(ports, PROJECT, item, null)
+  const answer = await setItem(ports, PROJECT, CALL, {
+    id: 'R-0001',
+    note: 'Taken up by lane 012',
+    target: { lane: 12 },
+  })
+  expect(parse(answer)).toEqual({ id: 'R-0001', state: 'open', target: { prep: null, lane: 12 } })
 })
 
 test('the register index lists the open item and leaves the closed and the dropped one out of the table', async () => {

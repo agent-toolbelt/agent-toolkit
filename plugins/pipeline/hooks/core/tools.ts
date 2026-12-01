@@ -195,9 +195,9 @@ export const TOOLS: ToolDef[] = [
     description:
       'Adds a lane item to ledger/open-items.yaml of a lane, or changes the item that id names. A new item needs ' +
       'title and site, takes the next M- id and is open unless state says otherwise. A change sets the fields that ' +
-      'the call gives and keeps the others. Adds a journal line and answers the item. It makes no commit, and the ' +
-      'next commit of the lane takes the records along. lane_close files each item that is still open as a residual ' +
-      'of the register. Refuses a lane that closed.',
+      'the call gives and keeps the others, and null in task or note clears it. Adds a journal line and answers the ' +
+      'id and the state of the item. It makes no commit, and the next commit of the lane takes the records along. ' +
+      'lane_close files each item that is still open as a residual of the register. Refuses a lane that closed.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -205,9 +205,9 @@ export const TOOLS: ToolDef[] = [
         id: { type: 'string', description: 'The id of the item to change, as M-03. Without it the call adds an item.' },
         title: { type: 'string', description: 'One line on the point.' },
         site: { type: 'string', description: 'Where the point is, by symbol, as orders::sort_key.' },
-        task: { type: 'integer', description: 'The task of the lane that the point belongs to.' },
+        task: { type: ['integer', 'null'], description: 'The task of the lane that the point belongs to.' },
         state: { type: 'string', enum: [...ITEM_STATES] },
-        note: { type: 'string', description: 'Why the item changes, such as the reason of a decline.' },
+        note: { type: ['string', 'null'], description: 'Why the item changes, such as the reason of a decline.' },
       },
       required: ['lane'],
     },
@@ -520,7 +520,7 @@ export const TOOLS: ToolDef[] = [
       'Changes a register item. Adds a history line with the time, the state and the note, and sets the state and ' +
       "the target that the call gives. A key of target replaces the item's value, and null clears it. Refuses a " +
       "blank note, closed without a lane in the target and a commit, and dropped without the owner's words. Writes " +
-      'the index again, commits the item and the index and answers the head.',
+      'the index again, commits the item and the index and answers the id, the state and the target.',
     inputSchema: {
       type: 'object',
       properties: {

@@ -3,7 +3,7 @@ import { closeLane, closeTask } from '../hooks/core/closes'
 import type { Project } from '../hooks/core/project'
 import { splitHead } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
-import { submitReport } from '../hooks/core/reports'
+import { setLaneItem, submitReport } from '../hooks/core/reports'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
@@ -458,4 +458,20 @@ test('a refused close of lane 012, which closed already, clears its run keys and
   expect(refused).toBeInstanceOf(Refusal)
   expect((refused as Refusal).reason).toContain('9f1c2d3e4b5a')
   expect(await world.store.keys()).toEqual(['run/b1'])
+})
+
+// Catches a change that reads null as no change and keeps the task and the note that the call clears, and an answer
+// that prints the whole item, which the controller sent itself.
+test('item_set with task null and note null clears both on M-01, keeps its title and answers its id and state', async () => {
+  const world = laneAt('stage: tasks\ntasks: {}\n')
+  world.put(
+    `${LANE}/ledger/open-items.yaml`,
+    '- {id: M-01, task: 7, source: controller, title: Name the sort key, site: orders::sort_key, state: open, ' +
+      'note: Ask the owner}\n',
+  )
+  const answer = await setLaneItem(world.ports(), PROJECT, CALL, { lane: 12, id: 'M-01', task: null, note: null })
+  expect(parse(await world.files.read(`${LANE}/ledger/open-items.yaml`))).toEqual([
+    { id: 'M-01', source: 'controller', title: 'Name the sort key', site: 'orders::sort_key', state: 'open' },
+  ])
+  expect(parse(answer)).toEqual({ id: 'M-01', state: 'open' })
 })

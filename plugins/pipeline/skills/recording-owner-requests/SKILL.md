@@ -40,7 +40,7 @@ Each of the two tools writes the item and the index and commits both, so the rec
 ## Answer
 
 Answer the owner in one line with the id and the target, as `R-0412, target: none`. The tool answers the id for a new
-item and the head of the item for a note.
+item and the id, the state and the target for a note.
 
 ## What stays out
 

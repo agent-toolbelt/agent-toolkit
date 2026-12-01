@@ -18,12 +18,13 @@ export function isMapping(value: unknown): value is Record<string, unknown> {
 }
 
 export const TYPES: Record<
-  'array' | 'boolean' | 'integer' | 'number' | 'object' | 'string',
+  'array' | 'boolean' | 'integer' | 'null' | 'number' | 'object' | 'string',
   (value: unknown) => boolean
 > = {
   array: value => Array.isArray(value),
   boolean: value => typeof value === 'boolean',
   integer: value => Number.isInteger(value),
+  null: value => value === null,
   number: value => typeof value === 'number',
   object: isMapping,
   string: value => typeof value === 'string',
@@ -41,16 +42,24 @@ export function faultOf(schema: Record<string, unknown>, input: Input): string |
     if (property === undefined || value === undefined) continue
 
     const type = property['type']
+    const types = type === undefined ? [] : Array.isArray(type) ? (type as unknown[]) : [type]
     if (type !== undefined) {
-      const isType =
-        typeof type === 'string' && Object.hasOwn(TYPES, type) ? TYPES[type as keyof typeof TYPES] : undefined
+      const checks = types.map(entry =>
+        typeof entry === 'string' && Object.hasOwn(TYPES, entry) ? TYPES[entry as keyof typeof TYPES] : undefined,
+      )
       // A type outside the table is a mistake in a tool's schema, so it fails loudly and passes no input unchecked.
-      if (isType === undefined) throw new Error(`The schema of the field ${name} has the unknown type ${String(type)}.`)
-      if (!isType(value)) return `The field ${name} is not of the type ${type}.`
+      if (checks.length === 0 || checks.includes(undefined)) {
+        throw new Error(`The schema of the field ${name} has the unknown type ${String(type)}.`)
+      }
+      if (!checks.some(isType => isType?.(value))) {
+        return `The field ${name} is not of the type ${types.join(' or ')}.`
+      }
     }
 
     const allowed = property['enum']
-    if (Array.isArray(allowed) && !allowed.includes(value)) {
+    // A null that the types admit clears the key, so it needs no place among the values of the enum.
+    const isClearing = value === null && types.includes('null')
+    if (Array.isArray(allowed) && !isClearing && !allowed.includes(value)) {
       return `The field ${name} is none of ${allowed.map(String).join(', ')}.`
     }
   }
