@@ -10,7 +10,8 @@ Count as simplification findings:
 - Copy-paste with slight variation: two or more blocks that differ in one or two values and want one function with
   a parameter, or one match arm.
 - Dead code: unused functions, fields, variants, parameters, imports, feature gates, or branches that cannot be
-  reached. Confirm with `codegraph explore` or grep that nothing calls them, tests included.
+  reached. Confirm that nothing calls them, tests included, with a code graph, an LSP server or a similar code
+  intelligence tool of the session, or grep.
 - Deep nesting that an early return, a `let ... else`, a `?`, a guard clause, or an iterator chain flattens.
 - Over-general abstraction with one user: a trait with one impl, a generic with one instantiation, a config knob
   with one value in the tree, a builder for a struct built once.

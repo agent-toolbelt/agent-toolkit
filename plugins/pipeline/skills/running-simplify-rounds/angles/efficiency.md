@@ -1,15 +1,15 @@
 # Angle: efficiency
 
 Flag wasted work in your chunk. Read the project's documentation or its CLAUDE.md for the hot paths before you
-start: for a request proxy they are the request and response handling, the routing selection, the storage writes and
-the queries a console polls, and a console re-renders on every poll.
+start: in a service they are the queries that each request runs, the request and response handling and the storage
+writes, and in a user interface they are the fetches and the renders that repeat on every update or poll.
 
 Count as efficiency findings:
 
 - Blocking work on startup or on a hot path: a synchronous file or network call inside an async handler, a large
   clone where a borrow or an `Arc` serves, a `collect` that an iterator avoids, a `String` built where `&str`
   suffices, an allocation per event in a stream.
-- In a console: a derived array rebuilt per render and passed down without `useMemo`, a derived value computed in
+- In a user interface: a derived array rebuilt per render and passed down without `useMemo`, a derived value computed in
   render that belongs in the fold, a list re-sorted on every render, an effect that refetches without a dependency
   change.
 - Independent operations run sequentially where a `join` or a batch is available and the order carries no meaning.

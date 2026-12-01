@@ -24,13 +24,13 @@ fold and the fix wave.
 
 ## The reviewers
 
-- Four angles, one file each under `angles/` beside this skill: `reuse.md`, `simplification.md`, `efficiency.md`
-  and `altitude.md`. The angle file tells the reviewer what counts and what does not.
+- Four angles, one file each under `angles/` beside this skill: `altitude.md`, `efficiency.md`, `reuse.md` and
+  `simplification.md`. The angle file tells the reviewer what counts and what does not.
 - Each reviewer runs on the model that the profile staffs for `simplify-angle`, at or above the floor of opus,
   read-only in the lane's worktree, with no build, no test and no subagent. It reads its chunk's changed files in full,
-  compares against the rest of the tree with `codegraph explore`, and hands in its report through
-  `mcp__pipeline__report_submit`. The report lands in the lane as `reviews/simplify/simplify-angle-<n>.md`, where n is
-  the last part of the reference of its dispatch.
+  compares against the rest of the tree with a code graph, an LSP server or a similar code intelligence tool of the
+  session, or grep, and hands in its report through `mcp__pipeline__report_submit`. The report lands in the lane as
+  `reviews/simplify/simplify-angle-<n>.md`, where n is the last part of the reference of its dispatch.
 - Each reviewer starts through `mcp__pipeline__dispatch` with `lane`, `purpose: simplify-angle` and `brief`, the
   absolute path of its filled brief under `scratch/briefs/` of the lane, because the kit has no template for the
   purpose. Pass the prompt of the answer to the Agent tool with the agent type of the answer and no model. The brief is
@@ -48,7 +48,7 @@ You are one review agent of a code-quality round over the branch <branch> of <re
 <worktree> at <head>. Your working directory is that worktree. Treat it as read-only: do not edit, create or delete
 any file inside it. Your only output is the report that you hand in through mcp__pipeline__report_submit.
 
-Quality only. Flag reuse, simplification, efficiency and altitude issues as your angle defines them. Do not hunt for
+Quality only. Flag altitude, efficiency, reuse and simplification issues as your angle defines them. Do not hunt for
 correctness bugs, security issues or style nits (formatting, naming, comment wording): other reviews hold those.
 Every finding names a concrete, mechanical fix that keeps the observable behavior identical, or carries the
 `behavior-change` flag when it cannot.
@@ -56,9 +56,9 @@ Every finding names a concrete, mechanical fix that keeps the observable behavio
 Read your chunk's files in full, top to bottom: a finding depends on seeing the whole file. The range
 <base>..<head> is what the branch changed, and `git diff <base>..<head> -- <file>` shows the hunks. A finding sits on
 a line the range added or rewrote, or on a line the range's code now duplicates elsewhere in the tree. Before you
-claim that a helper exists or that nothing calls a function, look it up with `codegraph explore` from the worktree
-and name the file and the symbol, or state that the search came back empty. Call git as `/usr/bin/git -C <worktree>`,
-one command per call.
+claim that a helper exists or that nothing calls a function, look it up from the worktree with a code graph, an LSP
+server or a similar code intelligence tool of the session, or grep. Name the file and the symbol, or state that the
+search came back empty. Call git as `git -C <worktree>`, one command per call.
 
 Project conventions that bear on a fix: comments explain why, never what. Lists without a semantic order are
 alphabetical. Production code carries no mock-specific override. Behavior that a comment justifies with a reason that
