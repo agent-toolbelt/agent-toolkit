@@ -1,7 +1,6 @@
-import { type LaneRef, taskFolder } from './lanes'
 import type { Ports } from './ports'
 import { bullets, joinHead, readText, splitHead } from './records'
-import type { Finding, ReportHead } from './types'
+import type { Dispatch, Finding, ReportHead } from './types'
 
 type Status = ReportHead['status']
 
@@ -11,12 +10,13 @@ const STATUSES: readonly Status[] = ['blocked', 'done', 'done-with-concerns', 'n
 const DONE: readonly Status[] = ['done', 'done-with-concerns']
 /** Each status that a report can hand in. */
 export const REPORT_STATUSES: readonly Status[] = [...VERDICTS, ...STATUSES].sort()
-// A fix and a rereview take the round as the number of their reference.
+// A fix and a rereview take the round as the number of their reference. The first implement and review keep the names
+// with no number, which the lanes on record use.
 const TASK_REPORTS: Readonly<Record<string, (n: number) => string>> = {
   fix: n => `fix-${n}.md`,
-  implement: () => 'report.md',
+  implement: n => (n === 1 ? 'report.md' : `report-${n}.md`),
   rereview: n => `rereview-${n}.md`,
-  review: () => 'review.md',
+  review: n => (n === 1 ? 'review.md' : `review-${n}.md`),
 }
 /** The purposes of a run of a task, whose report lands in the folder of the task. */
 export const TASK_PURPOSES: readonly string[] = Object.keys(TASK_REPORTS).sort()
@@ -51,13 +51,22 @@ export async function reportHeadOf(ports: Ports, path: string): Promise<ReportHe
   return text === undefined ? undefined : (splitHead(text).head as ReportHead)
 }
 
-// A rereview follows the review and each fix round, so the rereview of the highest round is the newest verdict.
-export async function newestReview(ports: Ports, lane: LaneRef, task: number): Promise<ReportHead | undefined> {
-  const folder = taskFolder(lane, task)
-  const names = await ports.files.list(folder)
-  const rounds = names.flatMap(name => /^rereview-(\d+)\.md$/.exec(name)?.[1] ?? []).map(Number)
-  const review = reportName('review', 1)
-  const newest =
-    rounds.length > 0 ? reportName('rereview', Math.max(...rounds)) : names.includes(review) ? review : undefined
-  return newest === undefined ? undefined : reportHeadOf(ports, `${folder}/${newest}`)
+/**
+ * The head of the report of the review or rereview of `task` that was dispatched last and has a report. Each dispatch
+ * goes to the end of the map, so the last match is the newest.
+ */
+export async function newestReview(
+  ports: Ports,
+  dispatches: Readonly<Record<string, Dispatch>>,
+  task: number,
+): Promise<ReportHead | undefined> {
+  // The reference is split here, since `parseRef` lives in dispatch.ts, which imports this module.
+  const isVerdict = (ref: string): boolean => {
+    const [, of, purpose] = ref.split('/')
+    return Number(of) === task && VERDICT_PURPOSES.includes(purpose ?? '')
+  }
+  const report = Object.entries(dispatches)
+    .reverse()
+    .find(([ref, dispatch]) => dispatch.report !== undefined && isVerdict(ref))?.[1].report
+  return report === undefined ? undefined : reportHeadOf(ports, report)
 }

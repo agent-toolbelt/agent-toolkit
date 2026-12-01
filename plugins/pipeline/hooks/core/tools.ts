@@ -94,13 +94,17 @@ export const TOOLS: ToolDef[] = [
     name: 'dispatch',
     description:
       'Prepares the run of a role agent of a lane or a prep, which is the one way to start one. Cuts the brief from ' +
-      "the kit's template of the purpose into tasks/NN/brief.md for implement and into scratch/briefs/ of the lane " +
-      'for each other purpose, or takes the filled brief file of the call. Records the dispatch as prepared with its ' +
+      "the kit's template of the purpose into tasks/NN/brief.md for the first implement of a task, into " +
+      'tasks/NN/brief-<n>.md for implement/<n> from n 2 on, and into scratch/briefs/ of the lane for each other ' +
+      'purpose, or takes the filled brief file of the call. Records the dispatch as prepared with its ' +
       'role, model and brief, sets the task of an implement or a fix to running, adds a journal line for a lane and ' +
       'binds the session to the lane or the prep. It makes no commit, and the next commit of the folder of the lane ' +
       'or the prep takes the records along. A fix takes the next round: rounds 1 and 2 resume the ' +
       "task's implementer, round 3 starts on the escalation model of the profile, and a later round needs a ruling " +
-      'for the task after the round before and resumes the implementer. fold, outline and plan resume the agent of ' +
+      'for the task after the round before and resumes the implementer. A rereview takes the round of the task, and ' +
+      'is refused before the first fix round, while the rereview of the round is prepared or started, and once that ' +
+      'rereview has its report on record. A rereview whose run ended with no report takes the round again and ' +
+      'leaves the agent of that run no dispatch to report to. fold, outline and plan resume the agent of ' +
       "the lane's newest author run. In a lane of a prep that hands over more than one lane, a spec resumes the " +
       "agent of the lane's newest spec run or, where the lane has none, of the newest spec run of the prep's lanes, " +
       "the first outline starts the lane's plan author, and fold, outline and plan resume the newest of those three " +
@@ -483,8 +487,10 @@ export const TOOLS: ToolDef[] = [
     description:
       'Hands in the report of a run. A role agent calls it once at the end of its run, and the module finds the ' +
       'dispatch by the agent. Writes the report with a YAML head into the folder of the task, into reviews/ of the ' +
-      'lane or into notes/ of the prep, and answers its path. A review and a rereview take approved or needs-fixes, ' +
-      'and needs-fixes needs a critical or important finding. Each other run takes blocked, done, ' +
+      'lane or into notes/ of the prep, and answers its path. In the folder of a task, the first implement and ' +
+      'review write report.md and review.md, a repeated run of either writes report-<n>.md or review-<n>.md, and a ' +
+      'fix and a rereview write fix-<round>.md and rereview-<round>.md. A review and a rereview take approved or ' +
+      'needs-fixes, and needs-fixes needs a critical or important finding. Each other run takes blocked, done, ' +
       'done-with-concerns or needs-ruling. Each minor finding becomes a lane item. Marks the dispatch ended, records ' +
       "the commits on the task and sets the task's state: review after a done report of an implementer, fixes after " +
       'needs-fixes, approved after approved, and waiting after blocked or needs-ruling. A report on a task that is ' +
@@ -705,12 +711,13 @@ export const TOOLS: ToolDef[] = [
     name: 'task_close',
     description:
       'Closes a task of a lane as complete or dropped, adds a journal line and commits the lane. Refuses a lane ' +
-      'that closed, and a task that is complete or dropped. A close as ' +
-      "complete needs a done report of the task's implementer, an approving newest review and each commit of the " +
-      'task below the HEAD of the worktree, and a ruling for the task stands in for the approving review. A drop ' +
-      "needs such a ruling. A close by a ruling gets a journal line marked for the owner's eye. Answers the inbox " +
-      'entries that the lane had not seen, each with a journal line, and the next task: the lowest open one whose ' +
-      'dependencies are complete.',
+      'that closed, and a task that is complete or dropped. A close as complete reads the report of the newest ' +
+      'implement run of the task that has one, which needs the status done or done-with-concerns, and the verdict ' +
+      'of the review or rereview of the task dispatched last, which needs to be approved. It also needs each commit ' +
+      'of the task below the HEAD of the worktree, and a ruling for the task stands in for the approving verdict. A ' +
+      "drop needs such a ruling. A close by a ruling gets a journal line marked for the owner's eye. Answers the " +
+      'inbox entries that the lane had not seen, each with a journal line, and the next task: the lowest open one ' +
+      'whose dependencies are complete.',
     inputSchema: {
       type: 'object',
       properties: {

@@ -5,6 +5,7 @@ import { laneOf, readState } from '../hooks/core/lanes'
 import { checkPlan } from '../hooks/core/plan'
 import type { Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
+import { submitReport } from '../hooks/core/reports'
 import { addRuling } from '../hooks/core/rulings'
 import { decideSpawn, recordSpawn } from '../hooks/core/spawn'
 import { apply, propose } from '../hooks/core/staffing'
@@ -113,6 +114,7 @@ const AFTER_ROUND_1 = [
   'tasks: {7: {state: fixes, class: design, round: 1, commits: []}}',
   'dispatches:',
   `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1}`,
+  `  012/07/review/1: {state: ended, role: reviewer, model: opus, brief: ${LANE}/r.md, report: ${LANE}/tasks/07/review.md}`,
   '',
 ].join('\n')
 
@@ -379,6 +381,68 @@ test('a fresh fix takes its round again while the resume of the round has not st
     ref: '012/07/fix/2',
     action: 'start',
   })
+})
+
+const FIRST_BRIEF = 'Sort the orders by a stable key.\n'
+const FIRST_REPORT = '---\nref: 012/07/implement/1\nstatus: needs-ruling\n---\n\nThe sort key needs a ruling.\n'
+const WAITING = [
+  'stage: tasks',
+  'plan_checked: true',
+  'tasks: {7: {state: waiting, class: design, round: 0, commits: []}}',
+  'dispatches:',
+  `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, ` +
+    `report: ${LANE}/tasks/07/report.md}`,
+  '',
+].join('\n')
+
+// Task 7 waits after implement/1 handed in needs-ruling. FIRST_BRIEF and FIRST_REPORT are the texts of its files.
+// Catches a second run that writes over the evidence of the first.
+test('a second implement of task 7 writes brief-2.md and report-2.md and leaves the files of the first run', async () => {
+  const world = await laneAt(WAITING)
+  world.put(`${LANE}/tasks/07/brief.md`, FIRST_BRIEF)
+  world.put(`${LANE}/tasks/07/report.md`, FIRST_REPORT)
+  expect(await dispatchIn(world, { purpose: 'implement', task: 7 })).toMatchObject({ ref: '012/07/implement/2' })
+  expect(await world.files.exists(`${LANE}/tasks/07/brief-2.md`)).toBe(true)
+  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/implement/2', status: 'done', text: 'Task 7 is done.' })
+  expect(await world.files.read(`${LANE}/tasks/07/report-2.md`)).toContain('Task 7 is done.')
+  expect(await world.files.read(`${LANE}/tasks/07/brief.md`)).toBe(FIRST_BRIEF)
+  expect(await world.files.read(`${LANE}/tasks/07/report.md`)).toBe(FIRST_REPORT)
+})
+
+/** Task 7 at review before its first fix round. */
+const ROUND_0 = 'stage: tasks\nplan_checked: true\ntasks: {7: {state: review, class: design, round: 0, commits: []}}\n'
+
+/** Task 7 after fix round 1, whose rereview by the agent v1 is at `state`, with `report` on record when given. */
+const round1Rereview = (state: string, report?: string): string =>
+  [
+    'stage: tasks',
+    'plan_checked: true',
+    'tasks: {7: {state: fixes, class: design, round: 1, commits: []}}',
+    'dispatches:',
+    `  012/07/rereview/1: {state: ${state}, role: reviewer, model: opus, brief: ${LANE}/r.md, agent: v1` +
+      `${report === undefined ? '' : `, report: ${report}`}}`,
+    '',
+  ].join('\n')
+
+// Catches rereview/0 before a fix round, a second rereview that shares the reference of a live one, and a re-dispatch
+// that drops the report of a round on record.
+test('a rereview of task 7 is refused before a fix round, while the rereview of its round is prepared or started, and after that rereview has a report', async () => {
+  const rereview = { purpose: 'rereview', task: 7 }
+  await expect(dispatchIn(await laneAt(ROUND_0), rereview)).rejects.toThrow('has had none')
+  await expect(dispatchIn(await laneAt(round1Rereview('prepared')), rereview)).rejects.toThrow('is prepared')
+  await expect(dispatchIn(await laneAt(round1Rereview('started')), rereview)).rejects.toThrow('is started')
+  await expect(dispatchIn(await laneAt(round1Rereview('ended', `${LANE}/tasks/07/rereview-1.md`)), rereview)).rejects.toThrow('has its report on record')
+})
+
+// The rereview of round 1 by the agent v1 ended with its turn and no report.
+// Catches a late report of v1 that lands as the verdict of the retry.
+test('a rereview of round 1 of task 7 retakes the round after the run of v1 ended with no report, and v1 then has no dispatch', async () => {
+  const world = await laneAt(round1Rereview('ended'))
+  world.put('/plugin/kit/brief-reviewer.md', 'Dispatch {{ref}}.\n')
+  await world.store.set('run/v1', { product: '/product', ref: '012/07/rereview/1' })
+  expect(await dispatchIn(world, { purpose: 'rereview', task: 7 })).toMatchObject({ ref: '012/07/rereview/1' })
+  const late = { status: 'approved', text: 'Approved.' }
+  await expect(submitReport(world.ports(), PROJECT, { ...CALL, agentId: 'v1' }, late)).rejects.toThrow('names the agent v1')
 })
 
 // A prepared start of the implementer of task 7, and a prepared resume of the agent a1 for its fix round 2.

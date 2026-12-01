@@ -1,4 +1,4 @@
-import { type LaneRef, readLaneItems } from './lanes'
+import { type LaneRef, readLaneItems, readState } from './lanes'
 import type { Need } from './models'
 import { planOf } from './plan'
 import type { Ports } from './ports'
@@ -145,7 +145,8 @@ async function itemsOf(ports: Ports, lane: LaneRef): Promise<string> {
 }
 
 async function findingsOf(ports: Ports, lane: LaneRef, task: number): Promise<string> {
-  const findings = (await newestReview(ports, lane, task))?.findings ?? []
+  const dispatches = (await readState(ports, lane)).dispatches ?? {}
+  const findings = (await newestReview(ports, dispatches, task))?.findings ?? []
   if (!Array.isArray(findings)) {
     throw new Error(`The newest review of task ${task} of lane ${numberText(lane.number)} holds no list of findings.`)
   }

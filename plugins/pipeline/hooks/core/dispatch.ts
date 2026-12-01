@@ -45,6 +45,8 @@ const TEMPLATES: Readonly<Record<string, string>> = {
 }
 /** The folder of the cut briefs of a lane, which `pipeline/.gitignore` keeps out of the commits of the lane. */
 const BRIEFS = 'scratch/briefs'
+/** The prefix of the store key that `runOf` of spawn.ts reads, written out here since spawn.ts imports this module. */
+const RUN = 'run/'
 
 type Task = State['tasks'][number]
 type Request = { purpose: string; role: Role; task?: number; brief?: string; isFresh: boolean }
@@ -161,7 +163,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   if (path === undefined) {
     path =
       purpose === 'implement' && task !== undefined
-        ? `${taskFolder(lane, task)}/brief.md`
+        ? `${taskFolder(lane, task)}/${implementBrief(parseRef(run.ref).n)}`
         : `${lane.folder}/${BRIEFS}/${run.ref.replaceAll('/', '-')}.md`
     const slots = await slotsFor(ports, project, lane, {
       ...need,
@@ -177,6 +179,9 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
     ? { ...state.tasks, [task]: { ...row, state: 'running' as const, round: run.round ?? row.round } }
     : state.tasks
   await writeState(ports, lane, { ...state, tasks, dispatches: added(dispatches, run, role, path) })
+  // A late report of the agent of a retaken run would otherwise land as the report of the retry.
+  const earlier = dispatches[run.ref]?.agent
+  if (earlier !== undefined) await forgetRun(ports, project.product, earlier, run.ref)
   const line = { event: 'dispatch', ref: run.ref, action: actionOf(run), model: run.model, ...agentOf(run) }
   await journal(ports, lane, line)
   return answerOf(run, role, path)
@@ -251,6 +256,7 @@ function prepare(
   if (purpose === 'fix' && row !== undefined) return fixRound(profile, option, dispatches, scope, need, row, isFresh)
 
   const round = purpose === 'rereview' ? row?.round : undefined
+  if (round !== undefined) checkRereview(dispatches, scope, task, round)
   const n = round ?? Object.keys(dispatches).filter(ref => ref.startsWith(headOf(scope, task, purpose))).length + 1
   const ref = refOf(scope, task, purpose, n)
   const model = modelFor(profile, option, { ...need, round })
@@ -266,6 +272,37 @@ function prepare(
   const isAuthor = (key: string, dispatch: Dispatch): boolean =>
     isShared ? AUTHOR_RESUMES.includes(parseRef(key).purpose) : dispatch.role === 'author'
   return continuing(ref, newestStarted(dispatches, isAuthor), isFresh, model)
+}
+
+/**
+ * Refuses a rereview before the first fix round, and one whose round holds a run that is prepared or started or that
+ * has its report on record. A rereview whose run ended with no report passes, and its dispatch takes the round again.
+ */
+function checkRereview(
+  dispatches: Readonly<Record<string, Dispatch>>,
+  scope: string,
+  task: number | undefined,
+  round: number,
+): void {
+  if (round < 1) {
+    throw new Refusal(
+      `A rereview follows a fix round, and task ${task} has had none.`,
+      'Dispatch a review, or a fix round first.',
+    )
+  }
+  const earlier = dispatches[refOf(scope, task, 'rereview', round)]
+  if (earlier?.report !== undefined) {
+    throw new Refusal(
+      `The rereview of round ${round} of task ${task} has its report on record.`,
+      'Dispatch the next fix round, or close the task.',
+    )
+  }
+  if (earlier !== undefined && earlier.state !== 'ended') {
+    throw new Refusal(
+      `The rereview of round ${round} of task ${task} is ${earlier.state}, and a second one would share its reference.`,
+      'Wait for its report. Once the run ended with no report, call again.',
+    )
+  }
 }
 
 function fixRound(
@@ -345,6 +382,18 @@ function added(
   delete next[run.ref]
   next[run.ref] = { state: 'prepared', role, model: run.model, brief, ...agentOf(run) }
   return next
+}
+
+/** Deletes the store key of `agent` when it still names the dispatch `ref` of the project. */
+async function forgetRun(ports: Ports, product: string, agent: string, ref: string): Promise<void> {
+  const key = `${RUN}${agent}`
+  const run = (await ports.store.get(key)) as { product?: unknown; ref?: unknown } | null | undefined
+  if (run?.product === product && run.ref === ref) await ports.store.delete(key)
+}
+
+/** The brief of `implement/<n>` in the folder of its task. The first run keeps the name that lanes on record use. */
+function implementBrief(n: number): string {
+  return n === 1 ? 'brief.md' : `brief-${n}.md`
 }
 
 function agentOf(run: Prepared): { agent?: string } {

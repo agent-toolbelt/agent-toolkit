@@ -10,7 +10,6 @@ import {
   pathOf,
   readState,
   takeNew,
-  taskFolder,
   taskIds,
   taskRow,
   writeState,
@@ -21,7 +20,7 @@ import type { Project } from './project'
 import { numberText, stamp } from './records'
 import { Refusal } from './refusal'
 import { changeItem, isTakeable, itemStates, writeIndex } from './registry'
-import { isDone, newestReview, reportHeadOf, reportName } from './reportform'
+import { isDone, newestReview, reportHeadOf } from './reportform'
 import { fileOpenItems } from './reports'
 import { forTheEye, loadRulings, type Ruling, rulingsFile } from './rulings'
 import { textOf } from './schema'
@@ -240,9 +239,9 @@ async function rulingOf(
 }
 
 /**
- * Refuses a complete close of a task with no done report of its implementer, with a commit that the worktree lacks, or
- * whose newest review does not approve it while `ruling` is undefined. Answers whether the ruling stood in for that
- * review.
+ * Refuses a complete close of a task with no done report from the newest implement run that handed one in, with a
+ * commit that the worktree lacks, or whose review or rereview dispatched last does not approve it while `ruling` is
+ * undefined. Answers whether the ruling stood in for that review.
  */
 async function checkCompleteClose(
   ports: Ports,
@@ -252,13 +251,13 @@ async function checkCompleteClose(
   ruling: Ruling | undefined,
 ): Promise<boolean> {
   const label = `task ${task} of lane ${numberText(lane.number)}`
-  if (!(await hasDoneReport(ports, lane, state, task))) {
+  if (!(await hasDoneReport(ports, state, task))) {
     throw new Refusal(
       `The ${label} has no report of its implementer with the status done or done-with-concerns.`,
       'Dispatch the implementer of the task, or drop the task with a ruling.',
     )
   }
-  const review = await newestReview(ports, lane, task)
+  const review = await newestReview(ports, state.dispatches ?? {}, task)
   const isApproved = review?.status === 'approved'
   if (!isApproved && ruling === undefined) {
     throw new Refusal(
@@ -277,15 +276,16 @@ async function checkCompleteClose(
   return !isApproved
 }
 
-// The dispatches of the task's implementer name its reports: the first run's and those of the fix rounds.
-async function hasDoneReport(ports: Ports, lane: LaneRef, state: State, task: number): Promise<boolean> {
-  for (const [ref, dispatch] of Object.entries(state.dispatches ?? {})) {
+// The implement run with the highest number that handed in a report speaks for the task, so a done first run does not
+// outlast a later run that handed in blocked.
+async function hasDoneReport(ports: Ports, state: State, task: number): Promise<boolean> {
+  let newest: { n: number; report: string } | undefined
+  for (const [ref, { report }] of Object.entries(state.dispatches ?? {})) {
     const { task: of, purpose, n } = parseRef(ref)
-    if (of !== task || dispatch.role !== 'implementer') continue
-    const head = await reportHeadOf(ports, `${taskFolder(lane, task)}/${reportName(purpose, n)}`)
-    if (isDone(head?.status)) return true
+    if (of !== task || purpose !== 'implement' || report === undefined) continue
+    if (newest === undefined || n > newest.n) newest = { n, report }
   }
-  return false
+  return newest !== undefined && isDone((await reportHeadOf(ports, newest.report))?.status)
 }
 
 async function missingCommit(ports: Ports, lane: LaneRef, commits: readonly string[]): Promise<string | undefined> {
