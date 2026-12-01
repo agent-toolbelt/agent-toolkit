@@ -129,8 +129,8 @@ export async function takeNew(ports: Ports, lane: LaneRef): Promise<InboxEntry[]
 
 /** The file names of the notes in the lane's inbox that `seen` lacks, in the order that they arrived. */
 export async function unseenNotes(ports: Ports, lane: LaneRef, seen: readonly string[]): Promise<string[]> {
-  // A write that failed before its mv leaves `<name>.yaml.tmp` beside the notes. The stems sort a name before its
-  // `-2`, which a listing of the full names puts first.
+  // A write that failed before its mv leaves `<name>.yaml.<process>.tmp` beside the notes. The stems sort a name before
+  // its `-2`, which a listing of the full names puts first.
   const stems = (await ports.files.list(`${lane.folder}/${INBOX}`))
     .filter(name => name.endsWith(NOTE))
     .map(name => name.slice(0, -NOTE.length))

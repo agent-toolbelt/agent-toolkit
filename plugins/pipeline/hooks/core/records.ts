@@ -62,9 +62,10 @@ export async function revParse(ports: Ports, path: string, args: readonly string
   return ran.exitCode === 0 && line !== '' ? line : undefined
 }
 
-// The move replaces the file in one step, so a reader never meets a record that is half written.
+// The move replaces the file in one step, so a reader never meets a record that is half written. Each process has its
+// own temporary file, since two processes can write one record at once.
 export async function writeText(ports: Ports, path: string, text: string): Promise<void> {
-  const temporary = `${path}.tmp`
+  const temporary = `${path}.${ports.process}.tmp`
   await ports.files.write(temporary, text)
   await mustRun(ports, ['mv', temporary, path], `mv ${temporary} ${path}`)
 }

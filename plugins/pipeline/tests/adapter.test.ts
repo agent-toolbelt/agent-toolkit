@@ -232,7 +232,10 @@ test("a start on a model of another rank than the staffed one is marked for the 
 test('a start whose mark of another model fails keeps the started agent and tells the controller', async ($, on) => {
   const world = await laneWith('applied')
   on('agent.spawn', () => ({ model: 'claude-fable-5-2', agentId: 'a2' }))
-  on('fs.write', { path: `${LANE}/ledger/journal.yaml.tmp` }, () => ({ deny: 'EACCES: permission denied' }))
+  // The temporary file carries the token of the process, which the module makes at random.
+  on('fs.write', { path: new RegExp(`^${LANE}/ledger/journal\\.yaml\\..+\\.tmp$`) }, () => ({
+    deny: 'EACCES: permission denied',
+  }))
   const session = mock.session(on)
   beneath(on, world)
 

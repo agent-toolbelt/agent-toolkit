@@ -1,5 +1,6 @@
 import { expect, test } from 'claude-code/testing'
-import { appendLine, readYaml, writeYaml } from '../hooks/core/records'
+import type { Ports } from '../hooks/core/ports'
+import { appendLine, readYaml, writeText, writeYaml } from '../hooks/core/records'
 import { World } from './support/fakes'
 
 const JOURNAL = '/product/pipeline/lanes/012-api/ledger/journal.yaml'
@@ -49,4 +50,23 @@ test('readYaml keeps a date written by hand as its text', async () => {
   world.put('/product/pipeline/lanes/012-api/plan.yaml', 'due: 2026-11-16\n')
 
   expect(await readYaml(world.ports(), '/product/pipeline/lanes/012-api/plan.yaml')).toEqual({ due: '2026-11-16' })
+})
+
+// Two processes write one state at once, and the mv of the first runs after the whole write of the second. Catches a
+// fixed temporary path, which the second write fills and moves away, so the mv of the first finds no file.
+test('writeText of process-1 lands its text after process-2 wrote the same record between its write and its mv', async () => {
+  const world = new World()
+  const path = '/product/pipeline/lanes/012-api/ledger/state.yaml'
+  const second = { ...world.ports(), process: 'process-2' }
+  const first: Ports = {
+    ...world.ports(),
+    host: {
+      run: async (argv, cwd) => {
+        if (argv[0] === 'mv') await writeText(second, path, 'stage: b\n')
+        return world.host.run(argv, cwd)
+      },
+    },
+  }
+  await writeText(first, path, 'stage: a\n')
+  expect(await world.files.read(path)).toBe('stage: a\n')
 })

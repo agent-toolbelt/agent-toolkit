@@ -17,6 +17,9 @@ import { statusLine, statusLineOf } from './core/status'
 import { TOOLS, type ToolDef } from './core/tools'
 import { recordTurn, type Turn } from './core/usage'
 
+// The module loads once per process, so a /clear keeps the token and a new process gets another.
+const PROCESS = crypto.randomUUID()
+
 const RESERVED = new Set(['agentId', 'consent', 'requestMeta', 'tool', 'tool_use_id'])
 
 type Started = Exclude<AgentSpawnResult, { deny: string }>
@@ -83,6 +86,7 @@ function portsOf($: EngineInterface): Ports {
         return { exitCode: ran.exitCode, stdout: ran.stdout, stderr: ran.stderr }
       },
     },
+    process: PROCESS,
     session: { model: () => $.session.model() },
     store: {
       get: key => $.store.get(key),

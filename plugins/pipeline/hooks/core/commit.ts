@@ -1,4 +1,4 @@
-import { withLock } from './lock'
+import { isHeld, type Locked, lostText, withLock } from './lock'
 import type { Ports } from './ports'
 import { hasDotSegment, mustRun, writeText } from './records'
 
@@ -41,20 +41,22 @@ async function commitSteps(
 /**
  * Runs `work` under the lock and commits the paths that it answers. When the work or the commit fails, each file that
  * the work wrote gets its earlier text back, a file or a folder that it made is removed and the paths leave the index,
- * so that a retry finds the records as they were. Only the writes through the ports that `work` gets are put back.
+ * so that a retry finds the records as they were. Only the writes through the ports that `work` gets are put back. A
+ * call whose lock went to another call during the work commits nothing and puts nothing back.
  */
 export async function writeAndCommit<T>(
   ports: Ports,
   gitDir: string,
   repo: string,
-  work: (ports: Ports) => Promise<Written<T>>,
+  work: (ports: Locked) => Promise<Written<T>>,
 ): Promise<T> {
-  return withLock(ports, gitDir, async () => {
+  return withLock(ports, gitDir, async locked => {
     const earlier = new Map<string, string | undefined>()
     const made: string[] = []
     let staged: readonly string[] = []
     try {
-      const written = await work(recording(ports, earlier, made))
+      const written = await work(recording(locked, earlier, made))
+      if (!(await isHeld(locked))) throw new Error(lostText(locked.lock.path))
       // No step follows the commit in this block, since a step that failed after it would take back records that the
       // commit holds. A failed git add stages nothing, so the paths need a reset only once it passed.
       await commitSteps(ports, repo, written.paths, written.subject, () => {
@@ -62,6 +64,9 @@ export async function writeAndCommit<T>(
       })
       return written.answer
     } catch (failure) {
+      // Once the lock went to another call, the files and the index belong to that call, so a put-back would write over
+      // its writes and a reset would take its paths out of the index.
+      if (!(await isHeld(locked))) throw new Error(lostTouched(locked.lock.path, [...earlier.keys(), ...made]))
       const faults = await putBack(ports, repo, staged, earlier, made)
       if (faults.length > 0) throw new Error([messageOf(failure), ...faults].join(' '))
       throw failure
@@ -72,7 +77,7 @@ export async function writeAndCommit<T>(
 // A record reaches its path through a temporary file that mv moves (records.ts), so the files that a work changes are
 // the ones that it writes and the targets of its mv calls. A write makes the folders that its path lacks, and an empty
 // folder left behind would count as a lane in the numbers of the next one.
-function recording(ports: Ports, earlier: Map<string, string | undefined>, made: string[]): Ports {
+function recording(ports: Locked, earlier: Map<string, string | undefined>, made: string[]): Locked {
   const remember = async (path: string): Promise<void> => {
     if (earlier.has(path)) return
     earlier.set(path, (await ports.files.exists(path)) ? await ports.files.read(path) : undefined)
@@ -137,6 +142,11 @@ async function putBack(
     })
   }
   return faults
+}
+
+function lostTouched(lock: string, touched: readonly string[]): string {
+  if (touched.length === 0) return lostText(lock)
+  return `${lostText(lock)} This call left the paths that its work touched as they are: ${touched.join(', ')}.`
 }
 
 function parentOf(path: string): string {

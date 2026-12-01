@@ -7,8 +7,23 @@ export const STALE_MS = 120_000
 export const WAIT_MS = 6_000
 export const POLL_MS = 250
 
-/** A second `mkdir` would wait for the first, so `work` calls no function that takes the lock. */
-export async function withLock<T>(ports: Ports, gitDir: string, work: () => Promise<T>): Promise<T> {
+/** The lock folder that a call holds, and the id that the call wrote into its file `owner`. */
+export type Hold = { path: string; id: string }
+/** The ports of a call that holds the product lock. Only `withLock` makes one. */
+export type Locked = Ports & { readonly lock: Hold }
+
+// The token alone is the same for each call of a process, so the count tells two locks of one process apart.
+let taken = 0
+
+/**
+ * Runs `work` under the product lock, the folder `<gitDir>/pipeline.lock`, whose file `owner` names the call that holds
+ * it. A second `mkdir` would wait for the first, so `work` calls no function that takes the lock.
+ *
+ * The takeover by age leaves a window: a holder whose process stays suspended for more than STALE_MS between its last
+ * check of the owner file and its commit, or its write of a state, still writes once another call took the lock over,
+ * since the module has no sign that a holder lives other than the age of its folder.
+ */
+export async function withLock<T>(ports: Ports, gitDir: string, work: (locked: Locked) => Promise<T>): Promise<T> {
   const lock = `${gitDir}/pipeline.lock`
   const deadline = (await ports.clock.now()) + WAIT_MS
 
@@ -33,12 +48,37 @@ export async function withLock<T>(ports: Ports, gitDir: string, work: () => Prom
     await ports.clock.sleep(POLL_MS)
   }
 
+  const locked: Locked = { ...ports, lock: { path: lock, id: `${ports.process}.${++taken}` } }
   try {
-    return await work()
-  } finally {
-    // A release that fails leaves the folder to the takeover after STALE_MS, so the answer of work stands.
-    await ports.host.run(['rmdir', lock])
+    await ports.files.write(`${lock}/owner`, locked.lock.id)
+  } catch (error) {
+    await removeLock(ports, lock)
+    throw error
   }
+
+  try {
+    const answer = await work(locked)
+    if (!(await isHeld(locked))) throw new Error(lostText(lock))
+    return answer
+  } finally {
+    // A release that fails leaves the folder to the takeover after STALE_MS, so the answer of work stands. A lock that
+    // went to another call is that call's to release.
+    if (await isHeld(locked)) await removeLock(ports, lock)
+  }
+}
+
+/** Whether the owner file of the lock still holds the id of `locked`, false where it is gone or cannot be read. */
+export async function isHeld(locked: Locked): Promise<boolean> {
+  const id = await locked.files.read(`${locked.lock.path}/owner`).catch(() => undefined)
+  return id === locked.lock.id
+}
+
+/** The text of the fault of a call whose lock another call took over while the call held it. */
+export function lostText(lock: string): string {
+  return (
+    `The lock ${lock} went to another call while this call held it, ` +
+    'so the records may hold the writes of both calls.'
+  )
 }
 
 /**
@@ -61,14 +101,18 @@ async function takeOver(ports: Ports, lock: string): Promise<boolean> {
     return false
   }
   try {
-    // Another call may have released the lock and made it again since the first read of its age.
-    return (
-      isStale(await modifiedOf(ports, lock), await ports.clock.now()) &&
-      (await ports.host.run(['rmdir', lock])).exitCode === 0
-    )
+    // Another call may have released the lock and made it again since the first read of its age. A call that ended
+    // inside its work left its owner file in the folder, and rmdir fails on a folder that holds a file.
+    return isStale(await modifiedOf(ports, lock), await ports.clock.now()) && (await removeLock(ports, lock))
   } finally {
     await ports.host.run(['rmdir', guard])
   }
+}
+
+/** True when rmdir removed the lock folder. */
+async function removeLock(ports: Ports, lock: string): Promise<boolean> {
+  await ports.host.run(['rm', '-f', `${lock}/owner`])
+  return (await ports.host.run(['rmdir', lock])).exitCode === 0
 }
 
 // A folder that is gone by now was removed after the failed mkdir, so a failed read of its age is no fault.

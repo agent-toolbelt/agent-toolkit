@@ -31,7 +31,16 @@ export interface Store {
   keys(): Promise<string[]>
 }
 
-export type Ports = { clock: Clock; files: Files; host: Host; session: Session; store: Store; pluginRoot: string }
+export type Ports = {
+  clock: Clock
+  files: Files
+  host: Host
+  /** The token of the process, which a lease of a lane names and which the temporary file of a write carries. */
+  process: string
+  session: Session
+  store: Store
+  pluginRoot: string
+}
 
 export type Call = { sessionId: string; cwd: string; agentId?: string }
 

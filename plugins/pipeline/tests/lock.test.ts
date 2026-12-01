@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { writeAndCommit } from '../hooks/core/commit'
-import { withLock } from '../hooks/core/lock'
+import { type Locked, withLock } from '../hooks/core/lock'
+import { writeText } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import { World } from './support/fakes'
 
@@ -30,10 +31,58 @@ test('withLock releases the lock when the commit of its work fails', async () =>
   expect(await ports.files.exists(LOCK)).toBe(false)
 })
 
+// Another call took the lock over while this call held it. Catches a release by path, which removes the lock of the
+// call that took it over, so that a third call takes it while the second still writes.
+test('withLock leaves a lock that another call took over during its work and fails with the lock named', async () => {
+  const world = new World(1_000_000)
+  world.folder(GIT_DIR)
+  const outcome = withLock(world.ports(), GIT_DIR, async () => {
+    world.put(`${LOCK}/owner`, 'process-2.1')
+  })
+  await expect(outcome).rejects.toThrow(LOCK)
+  expect(await world.files.read(`${LOCK}/owner`)).toBe('process-2.1')
+})
+
+// Another call took the lock over during the work and wrote the register index itself. Catches a commit after the lock
+// went to that call, and a put-back that writes the earlier index over the write of the call that holds the lock.
+test('writeAndCommit whose lock another call took over during its work commits nothing and leaves the index that call wrote', async () => {
+  const world = new World(1_000_000)
+  world.folder(GIT_DIR)
+  world.put('/product/pipeline/register/INDEX.md', '# Register\n')
+  world.script(['git', '-C', '/product', '--literal-pathspecs', 'status'], {
+    exitCode: 0,
+    stdout: 'M  pipeline/register/INDEX.md\n',
+    stderr: '',
+  })
+  const committed: string[][] = []
+  world.script(['git', '-C', '/product', '--literal-pathspecs', 'commit'], argv => {
+    committed.push([...argv])
+    return { exitCode: 0, stdout: '', stderr: '' }
+  })
+  const work = async (locked: Locked) => {
+    await writeText(locked, '/product/pipeline/register/INDEX.md', '# Register\n\n- R-0001\n')
+    world.put(`${LOCK}/owner`, 'process-2.1')
+    world.put('/product/pipeline/register/INDEX.md', '# Register\n\n- R-0002\n')
+    return { paths: ['pipeline/register/INDEX.md'], subject: 'Add register item R-0001', answer: undefined }
+  }
+  await expect(writeAndCommit(world.ports(), GIT_DIR, '/product', work)).rejects.toThrow(LOCK)
+  expect(committed).toEqual([])
+  expect(await world.files.read('/product/pipeline/register/INDEX.md')).toBe('# Register\n\n- R-0002\n')
+})
+
 test('withLock takes over a lock folder of 121 seconds and runs its work', async () => {
   const world = new World(1_000_000)
   world.folder(LOCK, 879_000)
 
+  expect(await withLock(world.ports(), GIT_DIR, async () => 'ran')).toBe('ran')
+})
+
+// A call that ended inside its work leaves the lock folder with its owner file. Catches a takeover that removes the
+// folder with rmdir alone, which fails on a folder that holds a file, so each later call waits for the lock in vain.
+test('withLock takes over a lock folder of 121 seconds that holds the owner file of a call that ended', async () => {
+  const world = new World(1_000_000)
+  world.put(`${LOCK}/owner`, 'process-2.1', 879_000)
+  world.folder(LOCK, 879_000)
   expect(await withLock(world.ports(), GIT_DIR, async () => 'ran')).toBe('ran')
 })
 

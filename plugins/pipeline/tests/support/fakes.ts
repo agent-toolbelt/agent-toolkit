@@ -26,6 +26,7 @@ export class World {
   cwd = '/'
   sessionId = 'session-1'
   sessionModel = 'opus'
+  process = 'process-1'
   status: string | undefined
 
   readonly clock: Clock
@@ -86,8 +87,8 @@ export class World {
 
   /** The ports over this world, as the adapter builds them over `$`. */
   ports(pluginRoot = '/plugin'): Ports {
-    const { clock, files, host, session, store } = this
-    return { clock, files, host, session, store, pluginRoot }
+    const { clock, files, host, process, session, store } = this
+    return { clock, files, host, process, session, store, pluginRoot }
   }
 
   /** Puts a file with its missing folders, as written at `modified`. */
