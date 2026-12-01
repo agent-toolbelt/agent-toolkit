@@ -529,14 +529,14 @@ function prepare(
     // The lane's own spec author comes first, so that a second spec of a lane, for an unfinished or long spec, reaches
     // the author who wrote that spec, also behind a fresh spec author of a later lane.
     const author = newestStarted(dispatches, isSpec) ?? newestOverLanes(prepLanes, isSpec)
-    return continuing(ref, author, isFresh, model)
+    return continuing(profile, ref, author, isFresh, model)
   }
   // In a lane on its own a second spec, for an unfinished or long spec, goes back to the one author of the lane, which
   // read the context of the spec already. The first spec finds no author run and starts one.
   if (!AUTHOR_PARTS.includes(purpose)) return { ref, model, round }
   const isAuthor = (key: string, dispatch: Dispatch): boolean =>
     isShared ? AUTHOR_RESUMES.includes(parseRef(key).purpose) : dispatch.role === 'author'
-  return continuing(ref, newestStarted(dispatches, isAuthor), isFresh, model)
+  return continuing(profile, ref, newestStarted(dispatches, isAuthor), isFresh, model)
 }
 
 /**
@@ -591,12 +591,24 @@ function fixRound(
     dispatches,
     (key, dispatch) => dispatch.role === 'implementer' && parseRef(key).task === task,
   )
-  return { ...continuing(ref, implementer, isFresh, model), round }
+  return { ...continuing(profile, ref, implementer, isFresh, model), round }
 }
 
-function continuing(ref: string, last: Dispatch | undefined, isFresh: boolean, model: string): Prepared {
+/**
+ * A fresh run takes the model of `last`, or `model`, the model of the staffing, where the model of `last` ranks below
+ * the floor, as after the floor rose. The spawn would refuse the model of `last`, and each fresh dispatch would record
+ * it again.
+ */
+function continuing(
+  profile: Profile,
+  ref: string,
+  last: Dispatch | undefined,
+  isFresh: boolean,
+  model: string,
+): Prepared {
   if (last === undefined) return { ref, model }
-  return isFresh ? { ref, model: last.model } : { ref, model: last.model, agent: last.agent }
+  if (!isFresh) return { ref, model: last.model, agent: last.agent }
+  return { ref, model: startFloorFault(last.model, profile) === undefined ? last.model : model }
 }
 
 function isStarted(dispatch: Dispatch): boolean {

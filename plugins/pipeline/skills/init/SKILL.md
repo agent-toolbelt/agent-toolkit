@@ -93,8 +93,9 @@ alone, in the forms of its description. When a tool answered that the session ha
 holds a profile already, call it with `product` alone, which changes nothing and maps the product repository and its
 code repositories again.
 
-**Its answer.** It names the changed keys under `changed`, and under `plan_check` the lanes whose pass it took back.
-Those lanes run `mcp__pipeline__plan_check` again.
+**Its answer.** It names the changed keys under `changed`, under `plan_check` the lanes whose pass it took back, and
+under `ended` the prepared task runs that a change under `staffing` ended. Those lanes run `mcp__pipeline__plan_check`
+again, and you dispatch the ended runs again once their lane passes it.
 
 **Its refusals.** It refuses what `mcp__pipeline__project_init` refuses in a profile, an input that it does not take, a
 key that the profile does not know, `null` for a key that cannot be empty or that the profile lacks, a remove of a name

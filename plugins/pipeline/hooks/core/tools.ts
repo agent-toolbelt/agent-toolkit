@@ -216,9 +216,10 @@ export const TOOLS: ToolDef[] = [
         fresh: {
           type: 'boolean',
           description:
-            'Starts a new agent on the same model where the dispatch would resume one that cannot be resumed, for ' +
-            'the spec of a lane that shares little context with the other lanes of its prep, and for the spec of a ' +
-            'lane that runs in another session than the other lanes of its prep. A fix ' +
+            'Starts a new agent where the dispatch would resume one that cannot be resumed, for the spec of a lane ' +
+            'that shares little context with the other lanes of its prep, and for the spec of a lane that runs in ' +
+            'another session than the other lanes of its prep. The new agent runs on the model of the agent that it ' +
+            'replaces, or on the model of the staffing where that model ranks below the floor of the profile. A fix ' +
             'with fresh takes its round again while the dispatch of that round has not started.',
         },
         reason: {

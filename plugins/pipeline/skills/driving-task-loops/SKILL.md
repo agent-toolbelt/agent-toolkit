@@ -86,8 +86,9 @@ close the task or start the next round, as after the review.
    with the id of the ruling as `ruling`, or it gets one more round, and each later round needs a ruling after the one
    before.
 
-When an agent cannot be resumed, make the same call with `fresh: true`. It starts a new agent on the same model and
-takes the round again while the dispatch of that round has not started.
+When an agent cannot be resumed, make the same call with `fresh: true`. It starts a new agent on the same model, or on
+the model of the staffing where that model ranks below the floor of the profile, and takes the round again while the
+dispatch of that round has not started.
 
 ## Stopped tasks
 

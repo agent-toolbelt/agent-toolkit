@@ -45,7 +45,8 @@ has a lane at a stage past `spec`. A fresh spec that starts earlier becomes the 
 other session's next first `spec` dispatch of a lane would resume it.
 
 When an author cannot be resumed, make the same call with `fresh: true`. It starts a new author on the model of the old
-one, and you pass its prompt to the Agent tool.
+one, or on the model of the staffing where that model ranks below the floor of the profile, and you pass its prompt to
+the Agent tool.
 
 ## Questions and decisions
 

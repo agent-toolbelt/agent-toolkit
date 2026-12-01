@@ -97,8 +97,7 @@ async function decide(
   }
   if (record.agent !== undefined) return { ref }
   if (record.model === INHERIT) return { ref, model: heldToFloor(parentModel, project.profile, ref) }
-  // The floor can rise between the dispatch and the spawn, and a fresh dispatch records the model that the engine
-  // started the earlier agent on, which no check of the profile saw.
+  // The floor can rise between the dispatch and the spawn.
   if (startFloorFault(record.model, project.profile) !== undefined) {
     throw new Refusal(
       `The dispatch ${ref} runs on ${record.model}, which ranks below the floor ${project.profile.staffing.floor} of ` +

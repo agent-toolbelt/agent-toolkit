@@ -434,6 +434,29 @@ test('a fresh fix takes its round again while the resume of the round has not st
   expect(state.dispatches['012/07/fix/1']).toEqual({ state: 'ended', role: 'implementer', model: 'opus', brief: `${LANE}/fix-1.md`, agent: 'a1' })
 })
 
+/** Task 7 after fix round 1 with its report, whose implementer a1 ran on claude-sonnet-5. */
+const SONNET_FIX_1 = [
+  'stage: tasks',
+  `plan_checked: ${PLAN_SHA}`,
+  'tasks: {7: {state: running, class: design, round: 1, commits: []}}',
+  'dispatches:',
+  `  012/07/implement/1: {state: ended, role: implementer, model: claude-sonnet-5, brief: ${LANE}/tasks/07/brief.md, ` +
+    'agent: a1}',
+  `  012/07/fix/1: {state: ended, role: implementer, model: claude-sonnet-5, brief: ${LANE}/fix-1.md, agent: a1, ` +
+    `report: ${LANE}/tasks/07/fix-1.md}`,
+  '',
+].join('\n')
+
+// The floor of PROFILE is opus, and a1 started before the floor rose above its model. Catches a fresh fix that records
+// the model of a1 again, which the spawn refuses, so that each fresh dispatch of the round records it once more. The
+// fresh spec test above holds the other side: an earlier model at or above the floor stays.
+test('a fresh fix of task 7 whose implementer ran on claude-sonnet-5 below the floor opus starts on the staffed model opus', async () => {
+  const world = await laneAt(SONNET_FIX_1)
+  await dispatchIn(world, { purpose: 'fix', task: 7, fresh: true })
+  const spawn = { subagentType: 'pipeline:implementer', prompt: FIX_2, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ ref: '012/07/fix/2', model: 'opus' })
+})
+
 const WEB = '/product/pipeline/lanes/013-batch-15-web'
 
 /**
