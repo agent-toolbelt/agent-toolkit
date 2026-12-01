@@ -178,7 +178,7 @@ async function moveScope(
 ): Promise<string[]> {
   const heads = new Map((await loadHeads(ports, project)).map(head => [head.id, head]))
   const entering = after.filter(id => !before.includes(id))
-  // An item of the scope can close, so a call that repeats the scope checks the ids that enter it alone.
+  // An item of the scope can close, so an id that scope_add names and the scope holds already gets no check.
   for (const id of entering) {
     const state = heads.get(id)?.state
     if (!isTakeable(state)) {
