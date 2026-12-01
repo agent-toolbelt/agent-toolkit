@@ -176,6 +176,28 @@ test('closeTask refuses task 7 whose fix/1 was dispatched after the approval of 
   await expect(closeAfter([['implement/1', 'done'], ['review/1', 'approved'], ['fix/1', 'done']])).rejects.toThrow('dispatched before')
 })
 
+// review/2 of task 7 asks for fixes, and the approval of review/1, which review/2 followed, comes in after it.
+// Catches a late approval of an older review that replaces the newer verdict in the task state.
+test('a late approval of review/1 of task 7 after the needs-fixes of review/2 leaves task 7 at fixes', async () => {
+  const world = laneAt(
+    [
+      'stage: tasks',
+      'tasks: {7: {state: review, class: design, round: 0, commits: []}}',
+      'dispatches:',
+      `  012/07/review/1: {state: started, role: reviewer, model: opus, brief: ${LANE}/r.md, agent: r1}`,
+      `  012/07/review/2: {state: started, role: reviewer, model: opus, brief: ${LANE}/r.md, agent: r2}`,
+      '',
+    ].join('\n'),
+  )
+  const ports = world.ports()
+  const finding = { severity: 'important', title: 'Unstable sort', site: 'orders::sort_key', fix: 'Sort by id too' }
+  await submitReport(ports, PROJECT, CALL, { ref: '012/07/review/2', status: 'needs-fixes', text: 'One.', findings: [finding] })
+  await submitReport(ports, PROJECT, CALL, { ref: '012/07/review/1', status: 'approved', text: 'Approved.' })
+
+  const state = parse(await world.files.read(`${LANE}/ledger/state.yaml`)) as { tasks: Record<number, { state: string }> }
+  expect(state.tasks[7]?.state).toBe('fixes')
+})
+
 const RULINGS: Readonly<Record<string, string>> = {
   'K-001': '- {id: K-001, at: 2026-11-17T08:00Z, by: controller, task: 7, text: Drop task 7, reason: a}\n',
   'K-002': '- {id: K-002, at: 2026-11-17T08:10Z, by: controller, task: 8, text: Export without task 7, reason: b}\n',

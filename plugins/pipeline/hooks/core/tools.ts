@@ -545,10 +545,11 @@ export const TOOLS: ToolDef[] = [
       'needs-fixes, and needs-fixes needs a critical or important finding. Each other run takes blocked, done, ' +
       'done-with-concerns or needs-ruling. Each minor finding becomes a lane item. Marks the dispatch ended, records ' +
       "the commits on the task and sets the task's state: review after a done report of an implementer, fixes after " +
-      'needs-fixes, approved after approved, and waiting after blocked or needs-ruling. A report on a task that is ' +
-      'complete or dropped leaves the task as it is, its commits included, and its journal line names the commits ' +
-      'of the report. Refuses a lane that closed. Refuses a report for a dispatch whose report is on record, and ' +
-      'takes the first report of a run that ended with its turn. It makes no commit.',
+      'needs-fixes, approved after approved, and waiting after blocked or needs-ruling. A report of a run that a ' +
+      "later dispatch of its task followed records its commits and leaves the task's state to that later run. A " +
+      'report on a task that is complete or dropped leaves the task as it is, its commits included, and its journal ' +
+      'line names the commits of the report. Refuses a lane that closed. Refuses a report for a dispatch whose ' +
+      'report is on record, and takes the first report of a run that ended with its turn. It makes no commit.',
     inputSchema: {
       type: 'object',
       properties: {

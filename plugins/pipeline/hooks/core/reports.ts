@@ -154,6 +154,10 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
   // A report that comes in after the close of its task leaves the row as the close wrote it, so the task neither
   // reopens nor gains a commit that its close did not see. The journal line keeps those commits.
   const isLate = row !== undefined && isTaskClosed(row.state)
+  // The state of a task follows its run dispatched last, so the report of a run that a later dispatch of the task
+  // followed adds its commits and leaves the state to the later run.
+  const refs = Object.keys(state.dispatches ?? {})
+  const isFollowed = refs.slice(refs.indexOf(ref) + 1).some(key => parseRef(key).task === task)
   const tasks =
     task === undefined || row === undefined || isLate
       ? state.tasks
@@ -161,7 +165,7 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
           ...state.tasks,
           [task]: {
             ...row,
-            state: taskStateAfter(dispatch.role, status) ?? row.state,
+            state: isFollowed ? row.state : (taskStateAfter(dispatch.role, status) ?? row.state),
             commits: [...new Set([...row.commits, ...commits])],
           },
         }
