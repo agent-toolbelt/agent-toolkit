@@ -1,7 +1,6 @@
 import { writeAndCommit } from './commit'
-import { endPrepared } from './dispatch'
 import { journal, type LaneRef, lanesOf, pathOf, readState, writeState } from './lanes'
-import { checkProfile } from './models'
+import { checkProfile, rowFields } from './models'
 import { addRemove, changedPaths, mergeMapping, type Named, namesOf, patchRows } from './patch'
 import type { Call, Input, Ports } from './ports'
 import {
@@ -16,12 +15,11 @@ import {
 } from './project'
 import { numberText, writeYaml } from './records'
 import { Refusal } from './refusal'
-import { isMapping, textOf } from './schema'
-import { staffingUnder } from './staffing'
-import type { State } from './types'
+import { checkInputNames, clearableTextOf } from './schema'
+import { endedOf, restaffedState, staffingUnder } from './staffing'
 import { print } from './yaml'
 
-const INPUTS = new Set([
+const INPUTS = [
   'code',
   'code_remove',
   'first_lane',
@@ -32,7 +30,7 @@ const INPUTS = new Set([
   'seats',
   'seats_remove',
   'staffing',
-])
+]
 const CODE: Named = { what: 'the code repositories of the profile', input: 'code' }
 const SEATS: Named = { what: 'the seat matrix of the profile', input: 'seats' }
 const FABLE_MODELS: Named = { what: 'the Fable-type model patterns of the profile', input: 'staffing.fable_models' }
@@ -43,7 +41,7 @@ const HELD = 'the profile changed, and the estimate is above the fable_limit'
 const SUBJECT = 'Change the pipeline profile'
 
 export async function setProfile(ports: Ports, call: Call, input: Input): Promise<string> {
-  checkInputs(input)
+  checkInputNames(input, 'profile_set', INPUTS, ', where first_lane sets lanes.first')
   // The product of the call wins over the folder of the session, so a call can map a product whose entries the store
   // lost.
   const named = input['product'] === undefined ? { product: await productOf(ports, call.cwd) } : input
@@ -84,19 +82,7 @@ export async function setProfile(ports: Ports, call: Call, input: Input): Promis
   await mapRepositories(ports, product, gitDirs)
   const passes = rechecked.length === 0 ? {} : { plan_check: rechecked.map(lane => lane.number) }
   const waits = held.length === 0 ? {} : { staffing: held.map(lane => lane.number) }
-  return print({ changed, ...passes, ...(ended.length === 0 ? {} : { ended }), ...waits })
-}
-
-// The adapter checks the keys that the schema names and lets each other key through.
-function checkInputs(input: Input): void {
-  const unknown = Object.keys(input).find(key => !INPUTS.has(key))
-  if (unknown !== undefined) {
-    throw new Refusal(
-      `profile_set takes no input ${unknown}.`,
-      'Call again with the inputs code, code_remove, first_lane, gates, landing, owner_mark, product, seats, ' +
-        'seats_remove and staffing alone, where first_lane sets lanes.first.',
-    )
-  }
+  return print({ changed, ...passes, ...endedOf(ended), ...waits })
 }
 
 /** The profile on record with the keys of the call applied, for checkProfile to check. */
@@ -110,32 +96,33 @@ function patched(
   // No input gives the name back, so a profile that lost it takes the name that project_init gives.
   const profile: Record<string, unknown> = { project: projectNameOf(product), ...before }
   if (input['first_lane'] !== undefined) {
-    profile['lanes'] = mergeMapping(mappingOf(before['lanes']), { first: input['first_lane'] }, 'lanes')
+    profile['lanes'] = mergeMapping(before['lanes'], { first: input['first_lane'] }, 'lanes')
   }
   // A key that the call leaves out stays as it stands, so a value that fails the check stays for the check to name.
   if (input['code'] !== undefined || codeRemove.length > 0) {
-    profile['code'] = patchRows(rowsOf(before['code']), input['code'], codeRemove, CODE, [
-      'branch',
-      'chunks',
-      'path',
-      'sources',
-    ])
+    const required = rowFields('code').filter(field => field !== 'name').sort()
+    profile['code'] = patchRows(listOf<{ name: string }>(before['code']), input['code'], codeRemove, CODE, required)
   }
   if (input['seats'] !== undefined || seatsRemove.length > 0) {
-    profile['seats'] = patchRows(rowsOf(before['seats']), input['seats'], seatsRemove, SEATS, ['effort', 'launcher'])
+    const required = rowFields('seats').filter(field => field !== 'name').sort()
+    profile['seats'] = patchRows(
+      listOf<{ name: string }>(before['seats']),
+      input['seats'],
+      seatsRemove,
+      SEATS,
+      required,
+    )
   }
   for (const key of ['gates', 'landing']) {
     const patch = input[key]
-    if (patch !== undefined) profile[key] = mergeMapping(mappingOf(before[key]), patch as Record<string, unknown>, key)
+    if (patch !== undefined) profile[key] = mergeMapping(before[key], patch as Record<string, unknown>, key)
   }
   if (input['staffing'] !== undefined) {
     profile['staffing'] = staffingOf(before['staffing'], input['staffing'] as Record<string, unknown>)
   }
-  if (input['owner_mark'] !== undefined) {
-    const mark = textOf(input, 'owner_mark')
-    if (mark === undefined) delete profile['owner_mark']
-    else profile['owner_mark'] = mark
-  }
+  const mark = clearableTextOf(input, 'owner_mark')
+  if (mark === null) delete profile['owner_mark']
+  else if (mark !== undefined) profile['owner_mark'] = mark
   return profile
 }
 
@@ -150,18 +137,14 @@ function staffingOf(before: unknown, patch: Record<string, unknown>): Record<str
   }
   const add = namesOf(fable_models_add, 'staffing.fable_models_add')
   const remove = namesOf(fable_models_remove, 'staffing.fable_models_remove')
-  const staffing = mergeMapping(mappingOf(before), rest, 'staffing')
+  const staffing = mergeMapping(before, rest, 'staffing')
   if (add.length === 0 && remove.length === 0) return staffing
-  const patterns = Array.isArray(staffing['fable_models']) ? (staffing['fable_models'] as string[]) : []
+  const patterns = listOf<string>(staffing['fable_models'])
   return { ...staffing, fable_models: addRemove(patterns, add, remove, FABLE_MODELS) }
 }
 
-function mappingOf(value: unknown): Record<string, unknown> {
-  return isMapping(value) ? value : {}
-}
-
-function rowsOf(value: unknown): Array<{ name: string }> {
-  return Array.isArray(value) ? (value as Array<{ name: string }>) : []
+function listOf<T>(value: unknown): T[] {
+  return Array.isArray(value) ? (value as T[]) : []
 }
 
 // An open lane finds its code repository in the profile by its name. A lane whose state does not read may still be
@@ -191,11 +174,11 @@ function touches(path: string, key: string): boolean {
  * Changes the state of each open lane that the change of the profile reaches, with one journal line per lane, and
  * answers the lanes that it wrote. With `isReread` it takes back the pass of plan_check of each lane that holds one,
  * since plan_check held each task to the detail of its implementer under the staffing and checked the tasks against the
- * full gate of the profile that it read. With `isRestaffed` it ends the prepared task runs of each lane, whether or not
- * the lane holds a pass, as staffing_apply does for another option. It also estimates the applied option of each lane
- * again under the changed profile, and a lane whose estimate is now above the fable_limit waits for the owner's words,
- * since the words on record approved the option under the earlier profile. A change of gates.full reaches no brief and
- * no model, so it ends no run.
+ * full gate of the profile that it read. With `isRestaffed` it ends the prepared task runs of each lane, as
+ * staffing_apply does for another option. It also estimates the applied option of each lane again under the changed
+ * profile, and a lane whose estimate is now above the fable_limit waits for the owner's words, since the words on
+ * record approved the option under the earlier profile. A change of gates.full reaches no brief and no model, so it
+ * ends no run.
  */
 async function changeOpenLanes(
   ports: Ports,
@@ -208,27 +191,25 @@ async function changeOpenLanes(
   const ended: string[] = []
   const held: LaneRef[] = []
   const written: LaneRef[] = []
+  const staffingOfLane = staffingUnder(ports, project)
   for (const lane of lanes) {
     const state = await readState(ports, lane).catch(() => undefined)
     if (state === undefined || state.closed !== undefined) continue
     const isTaken = isReread && state.plan_checked !== undefined
-    const end = isRestaffed ? endPrepared(state) : { state, ended: [] }
+    const end = restaffedState(state, isRestaffed, isTaken)
     const applied = isRestaffed && state.staffing?.state === 'applied' ? state.staffing : undefined
-    const staffing = applied === undefined ? undefined : await staffingUnder(ports, project, lane, applied)
+    const staffing = applied === undefined ? undefined : await staffingOfLane(lane, applied)
     const isHeld = staffing?.state === 'waiting'
     if (!isTaken && end.ended.length === 0 && !isHeld) continue
-    const next: State = { ...end.state }
-    if (isTaken) delete next.plan_checked
-    if (isHeld) next.staffing = staffing
-    await writeState(ports, lane, next)
+    if (isHeld) end.state.staffing = staffing
+    await writeState(ports, lane, end.state)
     // The line of a hold takes the event of the lines of staffing_propose and staffing_apply, so a reader of the
     // journal finds each change of the staffing under one event.
     const line: Record<string, unknown> = isHeld
       ? { event: 'staffing', state: 'waiting', option: staffing.option, estimate: staffing.estimate, reason: HELD }
       : { event: 'profile' }
     if (isTaken) line['plan_check'] = RECHECK
-    if (end.ended.length > 0) line['ended'] = end.ended
-    await journal(ports, lane, line)
+    await journal(ports, lane, { ...line, ...endedOf(end.ended) })
     if (isTaken) rechecked.push(lane)
     if (isHeld) held.push(lane)
     ended.push(...end.ended)

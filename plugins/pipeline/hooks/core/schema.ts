@@ -67,10 +67,32 @@ export function faultOf(schema: Record<string, unknown>, input: Input): string |
   return undefined
 }
 
+/**
+ * Refuses the first key of the input outside `names`, since the adapter checks the keys that the schema names and lets
+ * each other key through. `note` ends the next step of the refusal.
+ */
+export function checkInputNames(input: Input, tool: string, names: readonly string[], note = ''): void {
+  const unknown = Object.keys(input).find(key => !names.includes(key))
+  if (unknown !== undefined) {
+    throw new Refusal(
+      `${tool} takes no input ${unknown}.`,
+      `Call again with the inputs ${names.slice(0, -1).join(', ')} and ${names.at(-1)} alone${note}.`,
+    )
+  }
+}
+
 /** A text of the input, or undefined for one that is absent or blank, so each tool treats a blank text as absent. */
 export function textOf(input: Input, name: string): string | undefined {
   const value = input[name]
   return isText(value) ? value : undefined
+}
+
+/**
+ * A text of the input that a call can clear: undefined for an absent key, null for a null or a blank text, which
+ * clears the key on record, and the text otherwise.
+ */
+export function clearableTextOf(input: Input, name: string): string | null | undefined {
+  return input[name] === undefined ? undefined : (textOf(input, name) ?? null)
 }
 
 /** A text of the input that the record needs, or a refusal for one that is absent or blank, which `what` names. */

@@ -6,7 +6,7 @@ import type { Project } from './project'
 import { LANES, numberOfLane, readYaml, STATE, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { changeItem, isTakeable, type ItemChange, loadHeads, writeIndex } from './registry'
-import { checkName, isMapping, isText, NAME, textOf } from './schema'
+import { checkInputNames, checkName, clearableTextOf, isMapping, isText, NAME } from './schema'
 import type { PrepFile } from './types'
 import { print } from './yaml'
 
@@ -23,7 +23,7 @@ export const PREP_STATES: ReadonlyArray<PrepFile['state']> = [
 // A new row of a patch can leave the lane out.
 type Row = { name: string; handover: string; lane?: number | null }
 
-const INPUTS = new Set(['lanes', 'lanes_remove', 'name', 'next', 'scope_add', 'scope_remove', 'state'])
+const INPUTS = ['lanes', 'lanes_remove', 'name', 'next', 'scope_add', 'scope_remove', 'state']
 
 // Relative to the product repository, as writeAndCommit takes it.
 const PREPS = 'pipeline/preps'
@@ -102,7 +102,7 @@ export async function setPrep(ports: Ports, project: Project, call: Call, input:
   const state = input['state'] as PrepFile['state'] | undefined
   const add = namesOf(input['scope_add'], 'scope_add')
   const remove = namesOf(input['scope_remove'], 'scope_remove')
-  const next = input['next'] === undefined ? undefined : (textOf(input, 'next') ?? null)
+  const next = clearableTextOf(input, 'next')
 
   return writeAndCommit(ports, project.gitDir, project.product, async ports => {
     const earlier = await loadPrep(ports, project, name)
@@ -129,7 +129,6 @@ export async function setPrep(ports: Ports, project: Project, call: Call, input:
   })
 }
 
-// The adapter checks the keys that the schema names and lets each other key through.
 function checkInputs(input: Input, name: string): void {
   if (input['scope'] !== undefined) {
     throw new Refusal(
@@ -137,13 +136,7 @@ function checkInputs(input: Input, name: string): void {
       'Call again with scope_add and scope_remove.',
     )
   }
-  const unknown = Object.keys(input).find(key => !INPUTS.has(key))
-  if (unknown !== undefined) {
-    throw new Refusal(
-      `prep_set takes no input ${unknown}.`,
-      'Call again with the inputs lanes, lanes_remove, name, next, scope_add, scope_remove and state alone.',
-    )
-  }
+  checkInputNames(input, 'prep_set', INPUTS)
 }
 
 // The dispatches and the usage grow with each run of the prep, so the answer leaves them out.

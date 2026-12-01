@@ -70,6 +70,11 @@ const PROFILE: ShapeOf<Profile> = {
 
 const FIX = 'Correct the profile through the skill pipeline:init.'
 
+/** The fields that a new row of the list `list` of the profile needs, in the order of the shape. */
+export function rowFields(list: 'code' | 'seats'): string[] {
+  return Object.keys(PROFILE[list][0]).filter(key => !key.endsWith(MAYBE))
+}
+
 /**
  * The tokens of a use in the unit of the Fable limit of the profile, so that the use of a lane, its Fable use and the
  * staffing estimate compare with one another.

@@ -78,12 +78,7 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
   const line: Record<string, unknown> = { event: 'staffing', state: verdict, option: RECOMMENDED, estimate: ours }
   if (verdict === 'applied') line['eye'] = true
   const staffing = recordOf(recommended, verdict, ours)
-  const { recheck, before, ended } = await restaff(ports, lane, staffing, line)
-  // The owner may have applied another option with words, which this write takes the place of.
-  const replaced =
-    before?.state === 'applied' && !sameStaffing(before, staffing)
-      ? { option: before.option, words: before.words }
-      : undefined
+  const { recheck, replaced, ended } = await restaff(ports, lane, staffing, line)
   return print({
     options: outline.options.map(option => ({
       option: option.name,
@@ -93,7 +88,8 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
     })),
     limit,
     state: verdict,
-    replaced,
+    // The owner may have applied another option with words, which this write takes the place of.
+    replaced: replaced === undefined ? undefined : { option: replaced.option, words: replaced.words },
     ...(recheck ? { plan_check: RECHECK } : {}),
     ...endedOf(ended),
   })
@@ -145,7 +141,7 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
   })
 }
 
-function endedOf(ended: readonly string[]): { ended?: readonly string[] } {
+export function endedOf(ended: readonly string[]): { ended?: readonly string[] } {
   return ended.length === 0 ? {} : { ended }
 }
 
@@ -167,27 +163,38 @@ function checkFloor(profile: Profile, option: Option): void {
   }
 }
 
-/**
- * The detail of each entry follows the staffing, so a plan checked under another staffing needs the check again. Each
- * prepared task run ends as well, also where no pass is on record, since a pass that a failed plan_check took back
- * comes back with the next pass of the same text, and the run would then start on the model of the old staffing.
- */
+/** The detail of each entry follows the staffing, so a plan checked under another staffing needs the check again. */
 async function restaff(
   ports: Ports,
   lane: LaneRef,
   staffing: Staffing,
   line: Record<string, unknown>,
-): Promise<{ recheck: boolean; before: State['staffing']; ended: string[] }> {
+): Promise<{ recheck: boolean; replaced: Staffing | undefined; ended: string[] }> {
   const state = await readState(ports, lane)
   const isChanged = !sameStaffing(state.staffing, staffing)
   const recheck = state.plan_checked !== undefined && isChanged
-  const { state: kept, ended } = isChanged ? endPrepared(state) : { state, ended: [] }
-  const next: State = { ...kept, staffing }
-  if (recheck) delete next.plan_checked
-  await writeState(ports, lane, next)
+  const { state: kept, ended } = restaffedState(state, isChanged, recheck)
+  await writeState(ports, lane, { ...kept, staffing })
   const named = { ...line, ...endedOf(ended) }
   await journal(ports, lane, recheck ? { ...named, plan_check: RECHECK } : named)
-  return { recheck, before: state.staffing, ended }
+  return { recheck, replaced: isChanged && state.staffing?.state === 'applied' ? state.staffing : undefined, ended }
+}
+
+/**
+ * A copy of the state of a lane, with its prepared task runs ended when `isRestaffed` and its pass of plan_check taken
+ * back when `isRetaken`. The prepared task runs end also where no pass is on record, since a pass that a failed
+ * plan_check took back comes back with the next pass of the same text, and the run would then start on the model of
+ * the old staffing.
+ */
+export function restaffedState(
+  state: State,
+  isRestaffed: boolean,
+  isRetaken: boolean,
+): { state: State; ended: string[] } {
+  const { state: kept, ended } = isRestaffed ? endPrepared(state) : { state, ended: [] }
+  const next: State = { ...kept }
+  if (isRetaken) delete next.plan_checked
+  return { state: next, ended }
 }
 
 // The estimate and the words leave the model of each run as it was, so they count for no change.
@@ -225,35 +232,39 @@ async function estimator(
   project: Project,
   lane: LaneRef,
   outline: Outline,
+  means = meansOf(ports, project),
 ): Promise<(option: Option) => number> {
-  const means = await meansOf(ports, project)
+  const roleMeans = await means
   const chunks = project.profile.code.find(code => code.name === lane.file.code)?.chunks.length ?? 0
-  return option => fableEstimate(project.profile, means, outline, option, lane.file.kind, chunks)
+  return option => fableEstimate(project.profile, roleMeans, outline, option, lane.file.kind, chunks)
 }
 
 /**
- * The staffing of a lane under the profile of `project`, for a change of the profile. The owner's words on record
- * approved the option under the profile before, so an applied option whose estimate is now above the fable_limit goes
- * to waiting without them, and the owner reads the new estimate before the words come again. Where plan.md is missing
- * or its outline does not read, the staffing keeps the estimate on record and waits as well, since no estimate shows
- * the option under the limit, and staffing_propose estimates it again once the outline reads.
+ * A function that answers the applied staffing of a lane under the profile of `project`, for a change of the profile.
+ * The owner's words on record approved the option under the profile before, so an applied option whose estimate is now
+ * above the fable_limit goes to waiting without them, and the owner reads the new estimate before the words come again.
+ * Where plan.md is missing or its outline does not read, the staffing keeps the estimate on record and waits as well,
+ * since no estimate shows the option under the limit, and staffing_propose estimates it again once the outline reads.
+ * The function computes the mean use of each role over the closed lanes once, at its first estimate, since a change of
+ * the profile writes no closed lane.
  */
-export async function staffingUnder(
+export function staffingUnder(
   ports: Ports,
   project: Project,
-  lane: LaneRef,
-  staffing: Staffing,
-): Promise<Staffing> {
-  if (staffing.state === 'waiting') return staffing
-  const { outline } = await planOf(ports, lane).catch(() => ({ outline: undefined }))
-  let { estimate } = staffing
-  if (outline !== undefined) {
-    estimate = (await estimator(ports, project, lane, outline))(optionOfStaffing(staffing))
-    if (estimate <= project.profile.staffing.fable_limit) return staffing
+): (lane: LaneRef, staffing: Staffing) => Promise<Staffing> {
+  let means: Promise<Record<Role, number>> | undefined
+  return async (lane, staffing) => {
+    const { outline } = await planOf(ports, lane).catch(() => ({ outline: undefined }))
+    let { estimate } = staffing
+    if (outline !== undefined) {
+      means ??= meansOf(ports, project)
+      estimate = (await estimator(ports, project, lane, outline, means))(optionOfStaffing(staffing))
+      if (estimate <= project.profile.staffing.fable_limit) return staffing
+    }
+    const held: Staffing = { ...staffing, state: 'waiting', estimate }
+    delete held.words
+    return held
   }
-  const held: Staffing = { ...staffing, state: 'waiting', estimate }
-  delete held.words
-  return held
 }
 
 async function meansOf(ports: Ports, project: Project): Promise<Record<Role, number>> {

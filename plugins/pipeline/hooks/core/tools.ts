@@ -2,7 +2,7 @@ import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, OUTCOMES, recordCheck
 import { dispatch, parseRef, runOf } from './dispatch'
 import { sendInbox } from './inbox'
 import { LANE_KINDS, moveStage, openLane } from './lanes'
-import { EFFORTS, MODEL_FORM, TEMPLATES } from './models'
+import { EFFORTS, MODEL_FORM, rowFields, TEMPLATES } from './models'
 import { checkPlan } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { PREP_STATES, setPrep } from './preps'
@@ -587,7 +587,7 @@ export const TOOLS: ToolDef[] = [
         code: {
           type: 'array',
           description: 'One entry per code repository.',
-          items: { type: 'object', properties: CODE_ROW, required: ['name', 'path', 'branch', 'sources', 'chunks'] },
+          items: { type: 'object', properties: CODE_ROW, required: rowFields('code') },
         },
         gates: {
           type: 'object',
@@ -604,7 +604,7 @@ export const TOOLS: ToolDef[] = [
           description:
             'The seat matrix, one row per launcher, model and effort. Each template of each row is one seat of a ' +
             'review point.',
-          items: { type: 'object', properties: SEAT_ROW, required: ['name', 'launcher', 'effort'] },
+          items: { type: 'object', properties: SEAT_ROW, required: rowFields('seats') },
         },
         staffing: { type: 'object', description: 'The staffing block, in the form of kit/project.yaml of the plugin.' },
         first_lane: {

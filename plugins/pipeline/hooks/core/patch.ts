@@ -31,17 +31,18 @@ export function addRemove(
 
 /**
  * A new mapping with each key of `patch` set on `base`, a mapping merged into the mapping that it meets, and a key of
- * `null` removed. `at` is the path of `base` in the record, which a refusal names.
+ * `null` removed. A `base` that is no mapping counts as empty. `at` is the path of `base` in the record, which a
+ * refusal names.
  */
 export function mergeMapping(
-  base: Readonly<Record<string, unknown>>,
+  base: unknown,
   patch: Readonly<Record<string, unknown>>,
   at: string,
 ): Record<string, unknown> {
   // A Map keeps a key such as __proto__ as data, which an assignment to an object would take as its prototype.
-  const merged = new Map(Object.entries(base))
+  const merged = new Map(Object.entries(isMapping(base) ? base : {}))
   for (const [key, value] of Object.entries(patch)) {
-    const path = at === '' ? key : `${at}.${key}`
+    const path = pathTo(at, key)
     if (value === null) {
       // A misspelt key would vanish in the merge, and the call would read as done with nothing changed.
       if (!merged.has(key)) {
@@ -52,13 +53,16 @@ export function mergeMapping(
       }
       merged.delete(key)
     } else if (isMapping(value)) {
-      const met = merged.get(key)
-      merged.set(key, mergeMapping(isMapping(met) ? met : {}, value, path))
+      merged.set(key, mergeMapping(merged.get(key), value, path))
     } else {
       merged.set(key, value)
     }
   }
   return Object.fromEntries(merged)
+}
+
+function pathTo(at: string, key: string): string {
+  return at === '' ? key : `${at}.${key}`
 }
 
 /**
@@ -106,45 +110,47 @@ export function changedPaths(before: unknown, after: unknown): string[] {
 }
 
 function pathsUnder(at: string, before: unknown, after: unknown): string[] {
-  const pathOf = (key: string): string => (at === '' ? key : `${at}.${key}`)
   if (isMapping(before) && isMapping(after)) {
     const keys = new Set([...Object.keys(before), ...Object.keys(after)])
-    return [...keys].flatMap(key => pathsUnder(pathOf(key), before[key], after[key]))
+    return [...keys].flatMap(key => pathsUnder(pathTo(at, key), before[key], after[key]))
   }
   const rowsBefore = rowsByName(before)
   const rowsAfter = rowsByName(after)
   if (rowsBefore !== undefined && rowsAfter !== undefined) {
     const names = new Set([...rowsBefore.keys(), ...rowsAfter.keys()])
-    return [...names].flatMap(name => pathsUnder(pathOf(name), rowsBefore.get(name), rowsAfter.get(name)))
+    return [...names].flatMap(name => pathsUnder(pathTo(at, name), rowsBefore.get(name), rowsAfter.get(name)))
   }
   return JSON.stringify(before) === JSON.stringify(after) ? [] : [at]
 }
 
+function isNamedRows(value: unknown): value is PatchRow[] {
+  return Array.isArray(value) && value.every(row => isMapping(row) && isText(row['name']))
+}
+
 // A list whose names repeat goes by its text, since a row of a repeated name could not be told from the other.
 function rowsByName(value: unknown): Map<string, Record<string, unknown>> | undefined {
-  if (!Array.isArray(value) || !value.every(row => isMapping(row) && isText(row['name']))) return undefined
-  const rows = new Map((value as PatchRow[]).map(row => [row.name, row]))
+  if (!isNamedRows(value)) return undefined
+  const rows = new Map(value.map(row => [row.name, row]))
   return rows.size === value.length ? rows : undefined
 }
 
 function patchRowsOf(patch: unknown, named: Named): PatchRow[] {
   if (patch === undefined) return []
-  if (!Array.isArray(patch) || !patch.every(row => isMapping(row) && isText(row['name']))) {
+  if (!isNamedRows(patch)) {
     throw new Refusal(
       `The input ${named.input} takes a list of rows with a name each, and the call gives ${JSON.stringify(patch)}.`,
       `Call again with a name in each row of ${named.input}.`,
     )
   }
-  const rows = patch as PatchRow[]
   // A later call finds a row by its name, so a list holds one row of each name.
-  const repeated = rows.find((row, at) => rows.findIndex(other => other.name === row.name) !== at)
+  const repeated = patch.find((row, at) => patch.findIndex(other => other.name === row.name) !== at)
   if (repeated !== undefined) {
     throw new Refusal(
       `The input ${named.input} gives two rows of ${repeated.name}.`,
       `Call again with one row of ${repeated.name}.`,
     )
   }
-  return rows
+  return patch
 }
 
 // addRemove and patchRows share it, so a remove of an entry that the list lacks is refused the same way in both.
