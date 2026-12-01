@@ -2,6 +2,7 @@ import { type BriefNeed, commonBriefOf, fill, prepSlotsFor, slotsFor, withCallSl
 import {
   ended,
   hasPlanPass,
+  hasStarted,
   isTaskClosed,
   isWriterOf,
   journal,
@@ -215,10 +216,15 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
     throw new Refusal(`The task ${task} of ${label} is ${row.state}.`, 'Dispatch a run of an open task.')
   }
   const dispatches = state.dispatches ?? {}
-  // A fix round with no implement before it would start the work of the task with none of the checks of an implement.
-  if (purpose === 'fix' && !Object.keys(dispatches).some(ref => isRunOf(ref, task, 'implement'))) {
+  // A fix round with no implement before it would start the work of the task with none of the checks of an implement,
+  // and an implement that ended before it started did none of that work.
+  const hasImplement = Object.entries(dispatches).some(
+    ([ref, run]) => isRunOf(ref, task, 'implement') && (run.state !== 'ended' || hasStarted(run)),
+  )
+  if (purpose === 'fix' && !hasImplement) {
     throw new Refusal(
-      `The task ${task} of ${label} has no implement on record, and a fix round follows the implement of its task.`,
+      `The task ${task} of ${label} has no implement on record that started or waits to start, and a fix round ` +
+        'follows the implement of its task.',
       `Dispatch an implement of task ${task}.`,
     )
   }

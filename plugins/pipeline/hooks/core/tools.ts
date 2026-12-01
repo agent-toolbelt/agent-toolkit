@@ -212,8 +212,9 @@ export const TOOLS: ToolDef[] = [
       'implementer, while another writer run reads as prepared or started in the worktree of the lane, in the lane ' +
       'or in another open lane with the same worktree, unless the call gives reason. Refuses an implement or a fix ' +
       'while a task that its task depends on is not complete. A dropped one counts as complete with a ruling for ' +
-      'the task, and reason does not lift this refusal. Refuses a fix of a task that has no implement on record, ' +
-      'and a review or a rereview of a task while the newest implement or fix of the task has no report. ' +
+      'the task, and reason does not lift this refusal. Refuses a fix of a task that has no implement on record ' +
+      'that started or waits to start, since an implement that ended before it started did none of the work, and ' +
+      'a review or a rereview of a task while the newest implement or fix of the task has no report. ' +
       'Answers the reference, the action (resume or start), the agent type, the model, the one-line prompt, for a ' +
       'resume the agent to resume, and for a collect that wrote collector-common.md its path as common. The prompt ' +
       'goes to the Agent tool with the agent type and no model.',

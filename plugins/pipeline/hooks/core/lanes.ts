@@ -451,6 +451,14 @@ export function isWriterOf(ref: string, task: number | undefined): boolean {
   return run.task === task && WRITER_PURPOSES.includes(run.purpose)
 }
 
+/**
+ * Whether a run started. When the record of a start fails, the controller hands in the report of the run with
+ * report_submit and its ref, so a run with a report and no started_at started as well.
+ */
+export function hasStarted(dispatch: Dispatch): boolean {
+  return dispatch.started_at !== undefined || dispatch.report !== undefined
+}
+
 // An ended run keeps its run key, so that a late report of its agent still lands as the first report of the run.
 export function ended(
   dispatches: Readonly<Record<string, Dispatch>>,
@@ -494,7 +502,7 @@ export function endPrepared(state: State, digest?: string): { state: State; ende
     if (task === undefined || row === undefined || !WRITER_PURPOSES.includes(purpose)) continue
     let given = purpose === 'fix' && n === row.round ? { ...row, state: 'fixes' as const, round: row.round - 1 } : row
     const hasStartedWriter = Object.entries(dispatches).some(
-      ([key, dispatch]) => isWriterOf(key, task) && dispatch.started_at !== undefined,
+      ([key, dispatch]) => isWriterOf(key, task) && hasStarted(dispatch),
     )
     if (!hasStartedWriter) given = { ...given, state: 'open' }
     tasks[task] = given

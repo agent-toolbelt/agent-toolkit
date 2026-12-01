@@ -182,6 +182,30 @@ test('staffing_apply of fable-on-7 ends the prepared runs of tasks 7 and 8 of la
   expect(state.tasks[8]).toEqual({ state: 'fixes', class: 'design', round: 1, commits: [] })
 })
 
+// The start record of implement/1 of task 7 failed, and the controller handed in its report with report_submit and its
+// ref, so the run has a report and no started_at. Its fix/1 of round 1 is prepared.
+const REPORTED_UNRECORDED = [
+  'stage: tasks',
+  'tasks:',
+  '  7: {state: running, class: design, round: 1, commits: []}',
+  'staffing: {state: applied, option: recommended}',
+  'dispatches:',
+  `  014/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANES}/014-batch-15-api/b7.md, ` +
+    `report: ${LANES}/014-batch-15-api/tasks/07/report.md}`,
+  `  014/07/fix/1: {state: prepared, role: implementer, model: opus, brief: ${LANES}/014-batch-15-api/f7.md}`,
+  '',
+].join('\n')
+
+// Catches a check of started_at alone, which reads the implement/1 that ran as never started and sends task 7 back to
+// open, where plan_check overwrites its class and next_task names it again.
+test('staffing_apply of fable-on-7 ends fix/1 of task 7, whose implement/1 has a report and no started_at, and sets task 7 to fixes at round 0', async () => {
+  const world = worldWithPlan([RECOMMENDED, FABLE_ON_7], REPORTED_UNRECORDED)
+  const project = projectWith(2_000_000, 100_000)
+  await apply(world.ports(), project, CALL, { lane: 14, option: 'fable-on-7' })
+  const state = await readState(world.ports(), await laneOf(world.ports(), project, 14))
+  expect(state.tasks[7]).toEqual({ state: 'fixes', class: 'design', round: 0, commits: [] })
+})
+
 test('staffing_propose refuses an option on a model below the floor or of no known family', async () => {
   const unknown = '{name: other-on-7, tasks: {7: {implementer: gpt-6}}}'
   const project = projectWith(2_000_000, 100_000)

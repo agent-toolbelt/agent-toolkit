@@ -133,7 +133,8 @@ const AFTER_ROUND_1 = [
   `plan_checked: ${PLAN_SHA}`,
   'tasks: {7: {state: fixes, class: design, round: 1, commits: []}}',
   'dispatches:',
-  `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1}`,
+  `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1, ` +
+    'started_at: 2026-11-17T08:00:00Z}',
   `  012/07/review/1: {state: ended, role: reviewer, model: opus, brief: ${LANE}/r.md, report: ${LANE}/tasks/07/review.md}`,
   '',
 ].join('\n')
@@ -412,7 +413,8 @@ const afterFix1 = (state: string, report?: string): string =>
     `plan_checked: ${PLAN_SHA}`,
     'tasks: {7: {state: running, class: design, round: 1, commits: []}}',
     'dispatches:',
-    `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1}`,
+    `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1, ` +
+      'started_at: 2026-11-17T08:00:00Z}',
     `  012/07/fix/1: {state: ${state}, role: implementer, model: opus, brief: ${LANE}/fix-1.md, agent: a1` +
       `${report === undefined ? '' : `, report: ${report}`}}`,
     '',
@@ -441,7 +443,7 @@ const SONNET_FIX_1 = [
   'tasks: {7: {state: running, class: design, round: 1, commits: []}}',
   'dispatches:',
   `  012/07/implement/1: {state: ended, role: implementer, model: claude-sonnet-5, brief: ${LANE}/tasks/07/brief.md, ` +
-    'agent: a1}',
+    'agent: a1, started_at: 2026-11-17T08:00:00Z}',
   `  012/07/fix/1: {state: ended, role: implementer, model: claude-sonnet-5, brief: ${LANE}/fix-1.md, agent: a1, ` +
     `report: ${LANE}/tasks/07/fix-1.md}`,
   '',
@@ -539,7 +541,9 @@ test('an implement of task 8 is refused while task 7 is open or dropped with no 
 // Task 8 has its implement on record, as after a plan edit that added its dependency on task 7.
 // Catches a fix that starts task 8 past its open dependency.
 test('a fix of task 8 is refused while task 7 is open', async () => {
-  const implement8 = `012/08/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/08/brief.md, agent: a8}`
+  const implement8 =
+    `012/08/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/08/brief.md, agent: a8, ` +
+    'started_at: 2026-11-17T08:00:00Z}'
   const world = await withTask7('open', NO_RULINGS, [implement8])
   await expect(dispatchIn(world, { purpose: 'fix', task: 8 })).rejects.toThrow('depends on tasks 7')
 })
@@ -547,6 +551,26 @@ test('a fix of task 8 is refused while task 7 is open', async () => {
 // Catches a fix that stands in for the first implement of a task and so skips the checks of an implement.
 test('a fix of task 7 with no implement of the task on record is refused', async () => {
   await expect(dispatchIn(await laneAt(CHECKED_7), { purpose: 'fix', task: 7 })).rejects.toThrow('no implement')
+})
+
+/** CHECKED_PLAN with a second option, whose deviation for task 7 makes staffing_apply of it a change of the staffing. */
+const TWO_OPTIONS_PLAN = CHECKED_PLAN.replace(
+  '    - {name: recommended}',
+  '    - {name: recommended}\n    - {name: opus-review, tasks: {7: {reviewer: opus}}}',
+)
+
+// Catches a fix guard that counts the implement/1 that staffing_apply ended before it started, so that the fix starts
+// a new agent on the work of task 7 with none of the checks of an implement.
+test('a fix of task 7 is refused after staffing_apply ended its prepared implement/1 and plan_check passed again', async () => {
+  const world = await laneAt('stage: plan\ntasks: {}\n')
+  world.put(`${LANE}/plan.md`, TWO_OPTIONS_PLAN)
+  const ports = world.ports()
+  await propose(ports, PROJECT, CALL, { lane: 12 })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'opus-review' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await expect(dispatchIn(world, { purpose: 'fix', task: 7 })).rejects.toThrow('no implement')
 })
 
 const FIRST_BRIEF = 'Sort the orders by a stable key.\n'
