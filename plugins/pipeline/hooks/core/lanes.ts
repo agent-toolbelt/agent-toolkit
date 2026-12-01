@@ -243,14 +243,17 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
     // removal that fails keeps the lane at its stage, and the next move tries it again.
     await removeReviewCopies(ports, lane)
     await writeState(ports, lane, { ...state, stage: to })
+    // One reason lifts both refusals, so the line and the answer name the failed check that it passed, which a reason
+    // for a skip would otherwise hide.
+    const passed = failed === undefined ? {} : { failed_check: { kind: failed.kind, name: failed.name } }
     const line: Record<string, unknown> = { event: 'stage', from: state.stage, to }
-    if (reason !== undefined) Object.assign(line, { reason, eye: true })
+    if (reason !== undefined) Object.assign(line, { reason, eye: true }, passed)
     await journal(ports, lane, line)
     const inbox = await takeNew(ports, lane)
     return {
       paths: [pathOf(lane)],
       subject: `Move lane ${numberText(lane.number)} to ${to}`,
-      answer: print({ stage: to, skill: stage.skill, stages: stageList(stages), inbox }),
+      answer: print({ stage: to, skill: stage.skill, stages: stageList(stages), inbox, ...passed }),
     }
   })
 }

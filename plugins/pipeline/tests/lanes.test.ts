@@ -5,6 +5,7 @@ import { findProject, initProject, type Project } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import type { Profile } from '../hooks/core/types'
+import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { PROFILE } from './support/profile'
 
@@ -186,6 +187,22 @@ test('moveStage refuses to leave a stage whose newest run of the gate full faile
   await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'pass' })
   await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })
   expect((await readState(ports, await laneOf(ports, PROJECT, 12))).stage).toBe('b')
+})
+
+// Catches a move whose reason passes a failed check and leaves the check out of the line for the owner's eye and out
+// of the answer, so neither the owner nor the controller learns that a check failed.
+test('moveStage with a reason past the failed gate full names the gate on its journal line and in its answer', async () => {
+  const ports = atStage('stage: a\n').ports()
+  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'fail' })
+
+  const answer = await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b', reason: 'The owner takes the gate later.' })
+
+  const failedCheck = { kind: 'gate', name: 'full' }
+  expect(parse(answer)).toMatchObject({ stage: 'b', failed_check: failedCheck })
+  expect(await readYaml(ports, `${LANE_FOLDER}/ledger/journal.yaml`)).toMatchObject([
+    { event: 'check' },
+    { event: 'stage', from: 'a', to: 'b', eye: true, failed_check: failedCheck },
+  ])
 })
 
 // The seat regular failed its run at b, and its retry for the review point of stage a passed while the lane stood at b.
