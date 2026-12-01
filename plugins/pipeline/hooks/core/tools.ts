@@ -920,21 +920,23 @@ export const TOOLS: ToolDef[] = [
       'seat reviews the revision of the other seats. With lane and point 1, at any stage: commits the lane folder ' +
       'in the product repository, refuses when that commit lacks spec.md or plan.md of the lane, as where an ignore ' +
       'rule kept one out, writes the blocks of a document target into reviews/point-1/ and answers the runs alone. ' +
-      "The blocks name the lane's worktree as the repository, the checkout of the records as the product, the " +
-      'commit and the paths of spec.md and plan.md in it, so that each seat reads the documents as that commit ' +
-      'holds them. Once a seat check of the stage review-point-1 is on record they keep the Commit of the earlier ' +
-      'blocks, so that a new run of a failed seat reads the documents of the other seats. With repo, base and head: ' +
-      'the commands of point 2 for that range, in pipeline/scratch/reviews/<time>/ of the project or in a folder of ' +
-      'mktemp -d with no product. With repo and head working-tree, and no base or the base HEAD: it writes the ' +
-      'blocks of the working tree diff itself into that folder and answers the runs alone, and it refuses another ' +
-      'base, since the blocks take HEAD as the base. The launcher, the model and the effort of a seat come from its ' +
-      'row, and a call with no product has the one row default with the launcher default and the effort max. Before ' +
-      'it writes anything, it refuses a repo, or the worktree of the lane of a call with lane and point, or at ' +
-      `point 1 the checkout of the records, that is no ${REPO_FORM}, a row that the matrix lacks, a model of the ` +
-      `call that is no ${MODEL_FORM}, a call whose rows run none of its templates, and a launcher that is no ` +
-      'executable file in ~/.claude/seat-launchers/, with a line that names it and the launchers that are ' +
-      'installed. At point 2 and for a range or a working tree it makes no commit. The blocks of point 1 follow its ' +
-      'commit, and the next commit of the lane takes them along, as it takes the files of point 2.' +
+      "The blocks name the lane's worktree as the repository, the commit and the paths of spec.md and plan.md in " +
+      'it, so that each seat reads the documents as that commit holds them. They name the checkout of the records ' +
+      'as the product, or the worktree where it shares the git folder of the product repository, so that the seat ' +
+      'gets no folder that holds the other worktrees of that repository. Once a seat check of the stage ' +
+      'review-point-1 is on record they keep the Commit of the earlier blocks, so that a new run of a failed seat ' +
+      'reads the documents of the other seats. With repo, base and head: the commands of point 2 for that range, in ' +
+      'pipeline/scratch/reviews/<time>/ of the project or in a folder of mktemp -d with no product. With repo and ' +
+      'head working-tree, and no base or the base HEAD: it writes the blocks of the working tree diff itself into ' +
+      'that folder and answers the runs alone, and it refuses another base, since the blocks take HEAD as the base. ' +
+      'The launcher, the model and the effort of a seat come from its row, and a call with no product has the one ' +
+      'row default with the launcher default and the effort max. Before it writes anything, it refuses a repo, or ' +
+      'the worktree of the lane of a call with lane and point, or at point 1 the checkout of the records, that is ' +
+      `no ${REPO_FORM}, a row that the matrix lacks, a model of the call that is no ${MODEL_FORM}, a call whose ` +
+      'rows run none of its templates, and a launcher that is no executable file in ~/.claude/seat-launchers/, with ' +
+      'a line that names it and the launchers that are installed. At point 2 and for a range or a working tree it ' +
+      'makes no commit. The blocks of point 1 follow its commit, and the next commit of the lane takes them along, ' +
+      'as it takes the files of point 2.' +
       HELD,
     inputSchema: {
       type: 'object',

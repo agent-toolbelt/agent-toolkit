@@ -43,6 +43,11 @@ async function laneAtPointOne(seats: SeatRow[] = ONE_ROW, head: Script = headIs(
     stderr: '',
   })
   world.script(['git', '-C', WORKTREE, 'rev-parse'], { exitCode: 0, stdout: 'd8da15bc7e\n', stderr: '' })
+  world.script(['git', '-C', WORKTREE, 'rev-parse', '--path-format=absolute', '--git-common-dir'], {
+    exitCode: 0,
+    stdout: '/work/shop-api/.git\n',
+    stderr: '',
+  })
   world.put('/product/pipeline/project.yaml', print({ ...BASE, code: CODE, seats }))
   world.put(`${LANE}/lane.yaml`, `lane: 12\nname: batch-15-api\nkind: plan\nbase: 7652c3e\nworktree: ${WORKTREE}\n`)
   world.put(`${LANE}/ledger/state.yaml`, 'stage: b\ntasks: {}\n')
@@ -71,6 +76,25 @@ test('seat_commands at point 1 commits lane 012 and writes blocks of its spec an
     ]),
   )
   expect(await world.files.list(WORKTREE)).toEqual([])
+})
+
+// Product and code share one repository, so the worktree of lane 012 lies inside the main checkout /product. Catches a
+// block that names /product as the product, which run-seat.sh adds as a folder of the seat with the uncommitted and
+// ignored files of each worktree in it.
+test('seat_commands at point 1 names the worktree of lane 012 as the product while it shares the git folder of /product', async () => {
+  const shared = '/product/.claude/worktrees/batch-15-api'
+  const world = await laneAtPointOne()
+  const code = [{ name: 'api', path: '.', branch: 'main', sources: ['src'], chunks: [] }]
+  world.put('/product/pipeline/project.yaml', print({ ...BASE, code, seats: ONE_ROW }))
+  world.put(`${LANE}/lane.yaml`, `lane: 12\nname: batch-15-api\nkind: plan\nbase: 7652c3e\nworktree: ${shared}\n`)
+  world.script(['git', '-C', shared, 'rev-parse'], { exitCode: 0, stdout: 'd8da15bc7e\n', stderr: '' })
+  world.script(['git', '-C', shared, 'rev-parse', '--path-format=absolute', '--git-common-dir'], {
+    exitCode: 0,
+    stdout: '/product/.git\n',
+    stderr: '',
+  })
+  await seatCommands(world.ports(), CALL, { lane: 12, point: 1 })
+  expect((await world.files.read(REGULAR_BLOCK)).split('\n')).toContain(`Product: ${shared}`)
 })
 
 // A seat of point 1 failed, and the lane folder moved on to a later commit. Catches a new run of the seat that reads

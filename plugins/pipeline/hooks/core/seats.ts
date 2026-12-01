@@ -1,4 +1,4 @@
-import { withRecords, writeAndCommit } from './commit'
+import { gitDirOf, withRecords, writeAndCommit } from './commit'
 import { laneOf, type LaneRef, openState, pathOf, PLAN, writeState } from './lanes'
 import { leased } from './lease'
 import type { Locked } from './lock'
@@ -246,13 +246,18 @@ async function pointOne(
           `Lift what keeps ${name} out of the commit, as git check-ignore -v names an ignore rule, then call again.`,
         )
       }
+      const { worktree } = lane.file
+      // A worktree that shares the git folder of the product repository reads the commit with git show itself. The main
+      // checkout would go to the seat as a second folder, and with it the uncommitted and ignored files of each
+      // worktree inside it.
+      const product = (await gitDirOf(locked, worktree)) === project.gitDir ? worktree : project.product
       const lines = [
-        `Repository: ${lane.file.worktree}`,
+        `Repository: ${worktree}`,
         `Target: the spec and the plan of lane ${numberText(lane.number)} at a commit of the product repository`,
-        `Product: ${project.product}`,
+        `Product: ${product}`,
         `Commit: ${commit}`,
         `Documents: ${documents.join(' ')}`,
-        `Head: ${await headOf(locked, lane.file.worktree)}`,
+        `Head: ${await headOf(locked, worktree)}`,
       ]
       await writeBlocks(locked, folder, 'point1', lines, setup.focus)
       return answer(setup, runCommands(locked, setup, folder, 'point1'))

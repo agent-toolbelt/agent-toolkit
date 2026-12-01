@@ -72,6 +72,10 @@ of its `.claude/settings.json` and `.claude/settings.local.json` and the skills,
 Where the product repository of a block differs from its repository, the runner passes it with a second `--add-dir`.
 The CLI starts in the folder of the report below the product repository, and `dontAsk` denies
 `git -C <product> show <commit>:<path>` on a path outside the working directories, although the allow rule names it.
+Where the worktree of a lane shares the git folder of the product repository, as in a project whose product and code
+live in one repository, `mcp__pipeline__seat_commands` names the worktree on the `Product: ` line. The worktree reads
+the commit from the shared objects, and the main checkout, which holds the uncommitted and ignored files of each
+worktree inside it, gets no `--add-dir`.
 
 ## The exit codes
 
