@@ -145,10 +145,10 @@ The owner cuts over all sessions at once, in these steps:
 4. Clear `~/.claude/CLAUDE.md` at the same time. The instruction file of `conventions` takes its place in each session.
    Text that holds for one machine alone stays in the global file, because the bundled file holds no such text. That
    covers the sections "Code Intelligence" and "CodeGraph" and a line such as an import of a local note.
-5. Remove the copies in `~/.claude` that the plugins now hold. Nine of the ten skill folders of the list below and the
-   seat runner differ from their versions in the plugins, so a session that loads a copy reads the older text. The other
-   two copies, `~/.claude/output-styles/asd-ste100.md` and `~/.claude/skills/showing-plannotator-reviews/`, equal their
-   versions in the plugins and fall behind at the next change of a plugin.
+5. Remove the copies in `~/.claude` that the plugins now hold. The ten skill folders of the list below and the seat
+   runner differ from their versions in the plugins, so a session that loads a copy reads the older text. The output
+   style copy, `~/.claude/output-styles/asd-ste100.md`, equals its version in the plugins and falls behind at the next
+   change of a plugin.
 
 ```
 ~/.claude/output-styles/asd-ste100.md
