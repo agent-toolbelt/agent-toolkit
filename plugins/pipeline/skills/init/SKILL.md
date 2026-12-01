@@ -106,8 +106,10 @@ again once their lane passes it. A change of `gates.full` makes `mcp__pipeline__
 
 **Its refusals.** It refuses what `mcp__pipeline__project_init` refuses in a profile, an input that it does not take, a
 key that the profile does not know, `null` for a key that cannot be empty or that the profile lacks, a remove of a name
-that the profile lacks, and the removal of a code repository that an open lane names. `mcp__pipeline__profile_set` has
-no input for a key at the top of `project.yaml` that the profile does not know, so remove such a key by hand.
+that the profile lacks, the removal of a code repository that an open lane names, and a change under `staffing` or of
+`gates.full` while the state of a lane does not read. For that last refusal, repair `ledger/state.yaml` of the lane that
+it names by hand, then call again. `mcp__pipeline__profile_set` has no input for a key at the top of `project.yaml` that
+the profile does not know, so remove such a key by hand.
 
 ## Stops
 

@@ -178,7 +178,9 @@ function touches(path: string, key: string): boolean {
  * staffing_apply does for another option. It also estimates the applied option of each lane again under the changed
  * profile, and a lane whose estimate is now above the fable_limit waits for the owner's words, since the words on
  * record approved the option under the earlier profile. A change of gates.full reaches no brief and no model, so it
- * ends no run.
+ * ends no run. Such a change refuses a lane whose state does not read, since a skipped lane would keep the pass and the
+ * runs that the change takes back. Under the lock that profile_set holds, no session is opening that lane, so the fault
+ * lies in the file.
  */
 async function changeOpenLanes(
   ports: Ports,
@@ -191,10 +193,19 @@ async function changeOpenLanes(
   const ended: string[] = []
   const held: LaneRef[] = []
   const written: LaneRef[] = []
+  if (!isReread && !isRestaffed) return { rechecked, ended, held, written }
+  const reach = isRestaffed ? 'the pass of plan_check, the prepared runs and the staffing' : 'the pass of plan_check'
   const staffingOfLane = staffingUnder(ports, project)
   for (const lane of lanes) {
-    const state = await readState(ports, lane).catch(() => undefined)
-    if (state === undefined || state.closed !== undefined) continue
+    const state = await readState(ports, lane).catch((error: unknown) => {
+      const fault = (error instanceof Error ? error.message : String(error)).split('\n')[0]
+      throw new Refusal(
+        `The state ledger/state.yaml of lane ${numberText(lane.number)} does not read (${fault}), and the change ` +
+          `reaches ${reach} of each open lane.`,
+        'Repair ledger/state.yaml of the lane by hand, then call profile_set again. The call changed nothing.',
+      )
+    })
+    if (state.closed !== undefined) continue
     const isTaken = isReread && state.plan_checked !== undefined
     const end = restaffedState(state, isRestaffed, isTaken)
     const applied = isRestaffed && state.staffing?.state === 'applied' ? state.staffing : undefined

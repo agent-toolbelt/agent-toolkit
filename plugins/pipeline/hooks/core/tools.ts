@@ -523,8 +523,9 @@ export const TOOLS: ToolDef[] = [
       'change the Fable-type model patterns by entry. The result passes the full profile check of project_init. ' +
       'Refuses an input that the tool does not take, staffing.fable_models, a key that the profile does not know, ' +
       'null for a key that cannot be empty or that the profile lacks, a remove of a name that the profile lacks, a ' +
-      'name that the call both gives and removes, and the removal of a code repository that an open lane names. It ' +
-      'reads a profile that fails the check as it stands, so a call can repair it, and a profile without project ' +
+      'name that the call both gives and removes, the removal of a code repository that an open lane names, and a ' +
+      'change under staffing or of gates.full while the state of a lane does not read, since such a change reaches ' +
+      'each open lane. It reads a profile that fails the check as it stands, so a call can repair it, and a profile without project ' +
       'takes the folder name of the product repository. A change under staffing or of gates.full takes back the ' +
       'pass of plan_check of each open lane that holds one, since plan_check reads both. A change under staffing ' +
       'also ends each prepared run of a task purpose of each open lane, whether or not the lane holds a pass: a ' +

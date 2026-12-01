@@ -344,6 +344,18 @@ test('profile_set holds the applied staffing of open lane 012 for the reviewer c
   expect(await staffingOf()).toMatchObject({ state: 'waiting', option: 'recommended', estimate: 6 })
 })
 
+// The flow mapping of task 7 in the state of lane 012 never closes, as after a hand edit gone wrong. Catches a change of
+// gates.full that skips the lane and commits, so that its pass of plan_check under make gate holds again once the file
+// reads, and a refusal of a change that reaches no lane.
+test('profile_set refuses gates.full make gate-all while the state of open lane 012 does not parse, keeps make gate, and takes landing.push', async () => {
+  const world = await setUp({ ...SET_UP, code: [API, WEB] })
+  withLanes(world)
+  world.put(`${LANES}/012-batch-15-api/ledger/state.yaml`, `stage: tasks\nplan_checked: ${SHA}\ntasks: {7: {state: open\n`)
+  await expect(setProfile(world.ports(), CALL, { gates: { full: 'make gate-all' } })).rejects.toThrow('lane 012')
+  expect((await profileOf(world)).gates.full).toBe('make gate')
+  expect(parse(await setProfile(world.ports(), CALL, { landing: { push: 'never' } }))).toEqual({ changed: ['landing.push'] })
+})
+
 // Catches a patch tool that loads the profile through its own check, and so cannot repair a hand edit that fails it,
 // and the key project, which no input of the call can give back.
 test('profile_set repairs a profile whose fable_limit reads .nan and whose key project is gone with the fable_limit 0', async () => {
