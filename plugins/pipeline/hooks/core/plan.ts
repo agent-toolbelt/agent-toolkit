@@ -6,6 +6,7 @@ import { ROLES } from './purposes'
 import { bullets, digestOf, numberText, readText } from './records'
 import { Refusal } from './refusal'
 import { isTakeable, itemStates } from './registry'
+import { loadRulings, rulingsFile } from './rulings'
 import { isMapping } from './schema'
 import type { Profile, Role, State } from './types'
 import { parse, print } from './yaml'
@@ -156,17 +157,22 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
     }
   }
   // A task that the plan no longer holds would stay open for next_task to name, so a pass removes it. A task that ran
-  // or got a dispatch has records that name it, so its entry has to stay. The entries decide here, so a task whose
-  // block is broken gets the faults of its block alone.
+  // or got a dispatch or a ruling has records that name it, so its entry has to stay: a ruling matches its task by the
+  // id alone and would hold for a later task of the same id. The entries decide here, so a task whose block is broken
+  // gets the faults of its block alone.
+  const rulings = await loadRulings(ports, rulingsFile(lane))
   const removed: number[] = []
   for (const id of taskIds(state.tasks)) {
     if (plan.entries.has(id)) continue
     const held = state.tasks[id]?.state
     const ref = Object.keys(state.dispatches ?? {}).find(key => key.split('/')[1] === taskText(id))
+    const ruling = rulings.find(entry => entry.task === id)
     if (held !== 'open') {
       faults.push(`Task ${id}: the state holds it as ${held}, and the plan has no entry for it.`)
     } else if (ref !== undefined) {
       faults.push(`Task ${id}: the dispatch ${ref} names it, and the plan has no entry for it.`)
+    } else if (ruling !== undefined) {
+      faults.push(`Task ${id}: the ruling ${ruling.id} names it, and the plan has no entry for it.`)
     } else {
       removed.push(id)
     }

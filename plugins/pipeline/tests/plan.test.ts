@@ -186,16 +186,19 @@ test('checkPlan refuses a task 0, a task that depends on itself and two tasks th
 })
 
 // The plan holds task 7 alone. Catches a fold that leaves a stale open task for next_task, one that loses a task that
-// ran or got a dispatch, a dispatch match that misses the padded 09 of a reference, and an unrelated dispatch that
-// blocks a removal.
-test('checkPlan removes an open task that the plan no longer holds and refuses a running one or an open one with a dispatch', async () => {
+// ran or got a dispatch, a dispatch match that misses the padded 09 of a reference, an unrelated dispatch that blocks
+// a removal, and a removal that leaves a ruling of task 9 behind to drop a later task 9.
+test('checkPlan removes an open task that the plan no longer holds and refuses a running one or an open one with a dispatch or a ruling', async () => {
   const stale = worldWith({ detail: 'full', delivers: '[R-0002]', tasks: `{7: ${row('open')}, 9: ${row('open')}}`, dispatches: `{012/-/spec/1: ${RUN}}` })
   const ran = worldWith({ detail: 'full', delivers: '[R-0002]', tasks: `{7: ${row('open')}, 8: ${row('running')}}` })
   const named = worldWith({ detail: 'full', delivers: '[R-0002]', tasks: `{7: ${row('open')}, 9: ${row('open')}}`, dispatches: `{012/09/other/1: ${RUN}}` })
+  const ruled = worldWith({ detail: 'full', delivers: '[R-0002]', tasks: `{7: ${row('open')}, 9: ${row('open')}}` })
+  ruled.put(`${LANE}/ledger/rulings.yaml`, '- {id: K-001, at: 2026-11-17T07:00Z, by: controller, task: 9, text: Drop it, reason: a}\n')
   await checkPlan(stale.ports(), PROJECT, CALL, { lane: 12 })
   expect(Object.keys((await readState(stale.ports(), await laneOf(stale.ports(), PROJECT, 12))).tasks)).toEqual(['7'])
   await expect(checkPlan(ran.ports(), PROJECT, CALL, { lane: 12 })).rejects.toThrow('Task 8:')
   await expect(checkPlan(named.ports(), PROJECT, CALL, { lane: 12 })).rejects.toThrow('Task 9:')
+  await expect(checkPlan(ruled.ports(), PROJECT, CALL, { lane: 12 })).rejects.toThrow('Task 9:')
 })
 
 const BROKEN_8 = ['### Task 8: Sort', '', `${FENCE}yaml`, 'task: 8', 'class: design', FENCE, ''].join('\n')
