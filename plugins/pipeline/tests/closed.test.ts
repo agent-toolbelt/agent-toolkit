@@ -19,8 +19,8 @@ const PROJECT: Project = { product: '/product', gitDir: '/product/.git', profile
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const STATE = `${LANE}/ledger/state.yaml`
-const READ = 'Dispatch 012/-/read/1. Read your brief and follow it.'
-const IMPLEMENT_7 = 'Dispatch 012/07/implement/1. Read your brief and follow it.'
+const READ = 'Dispatch 012/-/read/1. Read your brief at /product/brief.md and follow it.'
+const IMPLEMENT_7 = `Dispatch 012/07/implement/1. Read your brief at ${LANE}/tasks/07/brief.md and follow it.`
 
 /** Task 7 at `task7` with its commit, after the reports of its implementer and its reviewer. */
 const reviewedState = (task7: string): string =>

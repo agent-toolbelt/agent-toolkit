@@ -54,6 +54,10 @@ back to `open`, and a fix round that never started gives its round back. Dispatc
 pass of `mcp__pipeline__plan_check`. An ended run no longer counts as the writer of the worktree, so its new dispatch
 needs no `reason` for it.
 
+A new dispatch of an ended run can take its reference again, so spawn the prompt of the new answer. The spawn refuses a
+prompt whose first line differs from the one of the dispatch on record, as the first line of the ended run's prompt
+does, since it names the brief of that run.
+
 **One writer.** One implementer works in the worktree at a time, and reviewers and readers can run beside it, because a
 commit of one agent can sweep the change of another. `mcp__pipeline__dispatch` refuses a run of the purpose `fix`,
 `implement`, `minor-pass` or `wave`, or of `other` with the role implementer, while another such run is prepared or

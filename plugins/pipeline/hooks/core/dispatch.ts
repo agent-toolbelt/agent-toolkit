@@ -664,6 +664,14 @@ function actionOf(run: Prepared): 'resume' | 'start' {
   return run.agent === undefined ? 'start' : 'resume'
 }
 
+/**
+ * The first line of the prompt of a run, which the spawn holds to the record of the dispatch. A dispatch can take a
+ * reference again with another brief, so the line names the brief beside the reference.
+ */
+export function promptOf(ref: string, brief: string): string {
+  return `Dispatch ${ref}. Read your brief at ${brief} and follow it.`
+}
+
 /** `common` is the path of the common brief of the collectors, for the dispatch that wrote it. */
 function answerOf(run: Prepared, role: Role, brief: string, common?: string): string {
   return print({
@@ -671,7 +679,7 @@ function answerOf(run: Prepared, role: Role, brief: string, common?: string): st
     action: actionOf(run),
     agent_type: `pipeline:${role}`,
     model: run.model,
-    prompt: `Dispatch ${run.ref}. Read your brief at ${brief} and follow it.`,
+    prompt: promptOf(run.ref, brief),
     agent: run.agent,
     common,
   })

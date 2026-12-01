@@ -49,7 +49,7 @@ async function laneWith(staffing: 'applied' | 'waiting'): Promise<World> {
 
 const IMPLEMENT: AgentSpawnInput = {
   tool_use_id: 'toolu_implement',
-  prompt: 'Dispatch 012/07/implement/1. Read your brief and follow it.',
+  prompt: `Dispatch 012/07/implement/1. Read your brief at ${LANE}/tasks/07/brief.md and follow it.`,
   description: 'Implement task 7',
   subagentType: 'pipeline:implementer',
   provider: { plugin: 'pipeline', tier: 'user' },
@@ -211,7 +211,7 @@ test("a start on a model of another rank than the staffed one is marked for the 
   await $.agent.spawn({
     ...IMPLEMENT,
     tool_use_id: 'toolu_review',
-    prompt: 'Dispatch 012/07/review/1. Read your brief and follow it.',
+    prompt: `Dispatch 012/07/review/1. Read your brief at ${LANE}/scratch/briefs/review-1.md and follow it.`,
     subagentType: 'pipeline:reviewer',
   })
 
@@ -239,7 +239,7 @@ test('a start whose mark of another model fails keeps the started agent and tell
   const answer = await $.agent.spawn({
     ...IMPLEMENT,
     tool_use_id: 'toolu_review',
-    prompt: 'Dispatch 012/07/review/1. Read your brief and follow it.',
+    prompt: `Dispatch 012/07/review/1. Read your brief at ${LANE}/scratch/briefs/review-1.md and follow it.`,
     subagentType: 'pipeline:reviewer',
   })
 
@@ -274,7 +274,7 @@ test('a start on another model whose lane closed after the record of the start g
   await $.agent.spawn({
     ...IMPLEMENT,
     tool_use_id: 'toolu_review',
-    prompt: 'Dispatch 012/07/review/1. Read your brief and follow it.',
+    prompt: `Dispatch 012/07/review/1. Read your brief at ${LANE}/scratch/briefs/review-1.md and follow it.`,
     subagentType: 'pipeline:reviewer',
   })
 
@@ -305,7 +305,7 @@ test('a start whose record fails on a held lock keeps the started agent and tell
 
   const answer = await $.agent.spawn({
     ...IMPLEMENT,
-    prompt: 'Dispatch batch-15/-/collect/1. Read your brief and follow it.',
+    prompt: `Dispatch batch-15/-/collect/1. Read your brief at ${PREP}/brief-collect.md and follow it.`,
     subagentType: 'pipeline:reader',
   })
 
@@ -325,7 +325,7 @@ const WALK_DISPATCH = { tool: 'mcp__pipeline__dispatch', lane: 12, purpose: 'wal
 const WALK_DRAFT: AgentSpawnInput = {
   ...IMPLEMENT,
   tool_use_id: 'toolu_walk',
-  prompt: 'Dispatch 012/-/walk-draft/1. Read your brief and follow it.',
+  prompt: `Dispatch 012/-/walk-draft/1. Read your brief at ${WALK_BRIEF} and follow it.`,
   description: 'Draft the walk',
   subagentType: 'pipeline:reader',
 }

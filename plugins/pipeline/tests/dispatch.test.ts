@@ -454,8 +454,8 @@ const SONNET_FIX_1 = [
 // fresh spec test above holds the other side: an earlier model at or above the floor stays.
 test('a fresh fix of task 7 whose implementer ran on claude-sonnet-5 below the floor opus starts on the staffed model opus', async () => {
   const world = await laneAt(SONNET_FIX_1)
-  await dispatchIn(world, { purpose: 'fix', task: 7, fresh: true })
-  const spawn = { subagentType: 'pipeline:implementer', prompt: FIX_2, parentModel: 'claude-opus-5-5' }
+  const { prompt } = await dispatchIn(world, { purpose: 'fix', task: 7, fresh: true })
+  const spawn = { subagentType: 'pipeline:implementer', prompt: String(prompt), parentModel: 'claude-opus-5-5' }
   expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ ref: '012/07/fix/2', model: 'opus' })
 })
 
@@ -685,8 +685,8 @@ const PREPARED = [
     `plan_digest: ${PLAN_SHA}}`,
   '',
 ].join('\n')
-const IMPLEMENT = 'Dispatch 012/07/implement/1. Read your brief and follow it.'
-const FIX_2 = 'Dispatch 012/07/fix/2. Read your brief and follow it.'
+const IMPLEMENT = `Dispatch 012/07/implement/1. Read your brief at ${LANE}/tasks/07/brief.md and follow it.`
+const FIX_2 = `Dispatch 012/07/fix/2. Read your brief at ${LANE}/fix-2.md and follow it.`
 
 test('a spawn of a dispatch is denied for the agent type of another role and passes for its own', async () => {
   const ports = (await laneAt(PREPARED)).ports()
@@ -756,6 +756,31 @@ test('a pass of plan_check of the same text keeps the prepared fix/1 of task 7, 
   expect(parse(await checkPlan(ports, PROJECT, CALL, { lane: 12 }))).toMatchObject({ ended: ['012/07/fix/1'] })
   expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'plan-check', ended: ['012/07/fix/1'] })
   expect(await dispatchIn(world, { purpose: 'fix', task: 7 })).toMatchObject({ ref: '012/07/fix/1' })
+})
+
+// Catches a spawn that reads the reference of the prompt alone, so that the prompt of the fix/1 that staffing_apply
+// ended resumes a1 on fix-a.md after fix/1 was dispatched again with fix-b.md.
+test('the spawn of the prompt of an ended fix/1 of task 7 with the brief fix-a.md is denied once fix/1 is dispatched again with fix-b.md, whose prompt passes', async () => {
+  const world = await laneAt(FIXES_7)
+  world.put(`${LANE}/plan.md`, TWO_OPTIONS_PLAN)
+  world.put(`${LANE}/fix-a.md`, 'Make the sort key stable.\n')
+  world.put(`${LANE}/fix-b.md`, 'Make the sort key stable and keep the CSV export.\n')
+  const ports = world.ports()
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  const first = await dispatchIn(world, { purpose: 'fix', task: 7, brief: `${LANE}/fix-a.md` })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'opus-review' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  const second = await dispatchIn(world, { purpose: 'fix', task: 7, brief: `${LANE}/fix-b.md` })
+  const spawn = (prompt: unknown): Promise<unknown> =>
+    decideSpawn(ports, CALL, {
+      subagentType: 'pipeline:implementer',
+      prompt: String(prompt),
+      resumeAgentId: 'a1',
+      parentModel: 'claude-opus-5-5',
+    })
+
+  expect(await spawn(first.prompt)).toEqual({ deny: expect.stringContaining(`names the brief ${LANE}/fix-b.md`) })
+  expect(await spawn(second.prompt)).toEqual({ ref: '012/07/fix/1' })
 })
 
 test('a resume of a dispatch is denied for an agent other than the one it names and passes for that one', async () => {
@@ -830,7 +855,7 @@ test('the spawn of a read of prep batch-15 prepared on claude-sonnet-5 is denied
     'prep: batch-15\nstate: collect\nscope: []\nlanes: []\nnext: null\n' +
       `dispatches: {batch-15/-/read/1: {state: prepared, role: reader, model: claude-sonnet-5, brief: ${PREP}/r.md}}\n`,
   )
-  const prompt = 'Dispatch batch-15/-/read/1. Read your brief and follow it.'
+  const prompt = `Dispatch batch-15/-/read/1. Read your brief at ${PREP}/r.md and follow it.`
   const spawn = { subagentType: 'pipeline:reader', prompt, parentModel: 'claude-opus-5-5' }
   expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ deny: expect.stringContaining('floor opus') })
 })

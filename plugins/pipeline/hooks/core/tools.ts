@@ -217,7 +217,9 @@ export const TOOLS: ToolDef[] = [
       'a review or a rereview of a task while the newest implement or fix of the task has no report. ' +
       'Answers the reference, the action (resume or start), the agent type, the model, the one-line prompt, for a ' +
       'resume the agent to resume, and for a collect that wrote collector-common.md its path as common. The prompt ' +
-      'goes to the Agent tool with the agent type and no model.',
+      'goes to the Agent tool with the agent type and no model. Its first line names the reference and the brief, ' +
+      'and the spawn refuses a prompt whose first line is not the one of the dispatch on record for that ' +
+      'reference, such as the prompt of an earlier dispatch that a later dispatch of the same reference replaced.',
     inputSchema: {
       type: 'object',
       properties: {

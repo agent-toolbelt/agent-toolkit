@@ -1,4 +1,4 @@
-import { RUN, runOf, staffingWaits } from './dispatch'
+import { promptOf, RUN, runOf, staffingWaits } from './dispatch'
 import { hasPlanPass, type LaneRef, laneOf, openState, PLAN, parseRef, readState, writeState } from './lanes'
 import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
@@ -76,6 +76,15 @@ async function decide(
     throw new Refusal(
       `The dispatch ${ref} is a run of the role ${record.role}, and the call spawns ${PREFIX}${role}.`,
       `Spawn the agent type ${PREFIX}${record.role}.`,
+    )
+  }
+  // After a give-back the next dispatch takes the same reference and can name another brief, and the prompt of the
+  // earlier answer would send the agent to the brief of the ended run.
+  if (prompt.split('\n', 1)[0] !== promptOf(ref, record.brief)) {
+    throw new Refusal(
+      `The first line of the prompt differs from the one of the dispatch ${ref} on record, which names the brief ` +
+        `${record.brief}, as the prompt of an earlier dispatch of the same reference does.`,
+      `Spawn the prompt of the newest answer of dispatch for ${ref}, with its first line as it stands.`,
     )
   }
   if (isWaiting) throw staffingWaits(`the lane of ${ref}`)
