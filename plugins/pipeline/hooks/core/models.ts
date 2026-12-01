@@ -14,7 +14,6 @@ export const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]*$/
 /** `MODEL` in words, for a refusal or a tool description. */
 export const MODEL_FORM =
   'single word that starts with a digit or a letter and holds digits, letters and the marks . _ : / @ [ ] - alone'
-const ROW_KEYS: ReadonlyArray<keyof SeatRow> = ['effort', 'launcher', 'model', 'name', 'templates']
 /** The fix round that starts an agent on the escalation model, where the other rounds resume the implementer. */
 export const ESCALATION = 3
 /**
@@ -188,11 +187,6 @@ function checkSeats(rows: readonly SeatRow[]): void {
   for (const row of rows) {
     const { name, launcher, effort, model, templates } = row
     const label = `The seat row ${name}`
-    // A misspelt key would leave the model or the templates of the row at their default with no message.
-    const unknown = Object.keys(row).find(key => !ROW_KEYS.some(known => known === key))
-    if (unknown !== undefined) {
-      throw new Refusal(`${label} holds the key ${unknown}, and a row holds the keys ${ROW_KEYS.join(', ')}.`, FIX)
-    }
     if (!NAME.test(name)) {
       throw new Refusal(
         `The name ${name} of a seat row holds a character other than a lowercase letter, a digit or a hyphen, and ` +
@@ -250,11 +244,19 @@ function faultIn(value: unknown, shape: Shape, path: string): string | undefined
   }
 
   if (!isMapping(value)) return `${where} is no mapping.`
+  const pathTo = (key: string): string => (path === '' ? key : `${path}.${key}`)
   const each = shape[EACH]
+  if (each === undefined) {
+    // A misspelt key leaves the key that it meant at its value with no message, so a seat row with the key modle runs
+    // on the model of its launcher.
+    const known = Object.keys(shape).map(key => (key.endsWith(MAYBE) ? key.slice(0, -MAYBE.length) : key))
+    const unknown = Object.keys(value).find(key => !known.includes(key))
+    if (unknown !== undefined) return `The profile holds the key ${pathTo(unknown)}, which a profile does not know.`
+  }
   for (const key of each === undefined ? Object.keys(shape) : Object.keys(value)) {
     const canLack = each === undefined && key.endsWith(MAYBE)
     const name = canLack ? key.slice(0, -MAYBE.length) : key
-    const at = path === '' ? name : `${path}.${name}`
+    const at = pathTo(name)
     if (!Object.hasOwn(value, name)) {
       if (canLack) continue
       return `The profile lacks the key ${at}.`

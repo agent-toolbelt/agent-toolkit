@@ -1,7 +1,7 @@
 import { gitDirOf, writeAndCommit } from './commit'
 import type { Call, Input, Ports } from './ports'
 import { linkLane } from './preps'
-import { bind, type Project } from './project'
+import { bind, PROFILE_PATH, type Project } from './project'
 import {
   appendLine,
   digestOf,
@@ -21,7 +21,7 @@ import {
   writeYaml,
 } from './records'
 import { Refusal } from './refusal'
-import { checkName, pathOfInput, textOf } from './schema'
+import { checkName, isMapping, pathOfInput, textOf } from './schema'
 import { loadStages, needsReason, type Stage, stageList, stagesOf } from './stages'
 import type { Check, InboxEntry, LaneFile, LaneItem, State } from './types'
 import { print } from './yaml'
@@ -182,6 +182,16 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
   const prep = textOf(input, 'prep')
 
   const lane = await writeAndCommit(ports, project.gitDir, project.product, async ports => {
+    // A profile_set of another session can remove or move the code repository while this call waits for the lock.
+    const profile = await readYaml(ports, `${project.product}/${PROFILE_PATH}`)
+    const codes = isMapping(profile) && Array.isArray(profile['code']) ? (profile['code'] as unknown[]) : []
+    if (!codes.some(entry => isMapping(entry) && entry['name'] === code.name && entry['path'] === code.path)) {
+      throw new Refusal(
+        `The profile names no code repository ${code.name} at ${code.path} now, since it changed while the lane ` +
+          'opened.',
+        'Call lane_open again, which reads the profile anew.',
+      )
+    }
     const number = nextId(await ports.files.list(`${project.product}/${LANES}`), '', 3, project.profile.lanes.first)
     // Before the lane's files, so a prep that refuses the link leaves no folder of the lane behind.
     const linked = prep === undefined ? [] : await linkLane(ports, project, prep, name, Number(number))

@@ -1,0 +1,189 @@
+import { writeAndCommit } from './commit'
+import { journal, type LaneRef, lanesOf, pathOf, readState, writeState } from './lanes'
+import { checkProfile } from './models'
+import { addRemove, changedPaths, mergeMapping, type Named, namesOf, patchRows } from './patch'
+import type { Call, Input, Ports } from './ports'
+import {
+  codeGitDirs,
+  mapRepositories,
+  PROFILE_PATH,
+  productOf,
+  productRepository,
+  projectNameOf,
+  recordedProfile,
+} from './project'
+import { numberText, writeYaml } from './records'
+import { Refusal } from './refusal'
+import { isMapping, textOf } from './schema'
+import { print } from './yaml'
+
+const INPUTS = new Set([
+  'code',
+  'code_remove',
+  'first_lane',
+  'gates',
+  'landing',
+  'owner_mark',
+  'product',
+  'seats',
+  'seats_remove',
+  'staffing',
+])
+const CODE: Named = { what: 'the code repositories of the profile', input: 'code' }
+const SEATS: Named = { what: 'the seat matrix of the profile', input: 'seats' }
+const FABLE_MODELS: Named = { what: 'the Fable-type model patterns of the profile', input: 'staffing.fable_models' }
+/** The keys of the profile that plan_check reads, so a change of one takes back a pass that it gave before. */
+const PLAN_CHECK_READS = ['gates.full', 'staffing']
+const RECHECK = 'run it again, since the profile changed after it passed'
+const SUBJECT = 'Change the pipeline profile'
+
+export async function setProfile(ports: Ports, call: Call, input: Input): Promise<string> {
+  checkInputs(input)
+  // The product of the call wins over the folder of the session, so a call can map a product whose entries the store
+  // lost.
+  const named = input['product'] === undefined ? { product: await productOf(ports, call.cwd) } : input
+  const { product, gitDir } = await productRepository(ports, named, 'profile_set')
+  const codeRemove = namesOf(input['code_remove'], 'code_remove')
+  const seatsRemove = namesOf(input['seats_remove'], 'seats_remove')
+
+  const { changed, rechecked, gitDirs } = await writeAndCommit(ports, gitDir, product, async ports => {
+    const before = await recordedProfile(ports, product)
+    if (before === undefined) {
+      throw new Refusal(
+        `The product repository ${product} holds no profile in ${PROFILE_PATH}.`,
+        'Set the project up with project_init through the skill pipeline:init.',
+      )
+    }
+    // The profile on record goes in with no check, so a call can repair a hand edit that fails the check.
+    const profile = checkProfile(patched(before, input, product, codeRemove, seatsRemove))
+    const lanes = await lanesOf(ports, { product, gitDir, profile })
+    await checkOpenLanes(ports, lanes, codeRemove)
+    const gitDirs = [gitDir, ...(await codeGitDirs(ports, profile, 'profile_set'))]
+    const changed = changedPaths(before, profile)
+    if (changed.length === 0) return { paths: [], subject: SUBJECT, answer: { changed, rechecked: [], gitDirs } }
+    await writeYaml(ports, `${product}/${PROFILE_PATH}`, profile)
+
+    const rechecked = changed.some(isReadByPlanCheck) ? await takeBackPasses(ports, lanes) : []
+
+    // With the folders of the lanes, so a checkout of the commit holds no pass that its profile took back.
+    const paths = [PROFILE_PATH, ...rechecked.map(pathOf)]
+    return { paths, subject: SUBJECT, answer: { changed, rechecked, gitDirs } }
+  })
+
+  await mapRepositories(ports, product, gitDirs)
+  const passes = rechecked.length === 0 ? {} : { plan_check: rechecked.map(lane => lane.number) }
+  return print({ changed, ...passes })
+}
+
+// The adapter checks the keys that the schema names and lets each other key through.
+function checkInputs(input: Input): void {
+  const unknown = Object.keys(input).find(key => !INPUTS.has(key))
+  if (unknown !== undefined) {
+    throw new Refusal(
+      `profile_set takes no input ${unknown}.`,
+      'Call again with the inputs code, code_remove, first_lane, gates, landing, owner_mark, product, seats, ' +
+        'seats_remove and staffing alone, where first_lane sets lanes.first.',
+    )
+  }
+}
+
+/** The profile on record with the keys of the call applied, for checkProfile to check. */
+function patched(
+  before: Record<string, unknown>,
+  input: Input,
+  product: string,
+  codeRemove: readonly string[],
+  seatsRemove: readonly string[],
+): Record<string, unknown> {
+  // No input gives the name back, so a profile that lost it takes the name that project_init gives.
+  const profile: Record<string, unknown> = { project: projectNameOf(product), ...before }
+  if (input['first_lane'] !== undefined) {
+    profile['lanes'] = mergeMapping(mappingOf(before['lanes']), { first: input['first_lane'] }, 'lanes')
+  }
+  // A key that the call leaves out stays as it stands, so a value that fails the check stays for the check to name.
+  if (input['code'] !== undefined || codeRemove.length > 0) {
+    profile['code'] = patchRows(rowsOf(before['code']), input['code'], codeRemove, CODE, [
+      'branch',
+      'chunks',
+      'path',
+      'sources',
+    ])
+  }
+  if (input['seats'] !== undefined || seatsRemove.length > 0) {
+    profile['seats'] = patchRows(rowsOf(before['seats']), input['seats'], seatsRemove, SEATS, ['effort', 'launcher'])
+  }
+  for (const key of ['gates', 'landing']) {
+    const patch = input[key]
+    if (patch !== undefined) profile[key] = mergeMapping(mappingOf(before[key]), patch as Record<string, unknown>, key)
+  }
+  if (input['staffing'] !== undefined) {
+    profile['staffing'] = staffingOf(before['staffing'], input['staffing'] as Record<string, unknown>)
+  }
+  if (input['owner_mark'] !== undefined) {
+    const mark = textOf(input, 'owner_mark')
+    if (mark === undefined) delete profile['owner_mark']
+    else profile['owner_mark'] = mark
+  }
+  return profile
+}
+
+function staffingOf(before: unknown, patch: Record<string, unknown>): Record<string, unknown> {
+  const { fable_models, fable_models_add, fable_models_remove, ...rest } = patch
+  if (fable_models !== undefined) {
+    throw new Refusal(
+      'The input staffing.fable_models would replace the whole list of the Fable-type model patterns, and ' +
+        'profile_set changes it by entry.',
+      'Call again with staffing.fable_models_add and staffing.fable_models_remove.',
+    )
+  }
+  const add = namesOf(fable_models_add, 'staffing.fable_models_add')
+  const remove = namesOf(fable_models_remove, 'staffing.fable_models_remove')
+  const staffing = mergeMapping(mappingOf(before), rest, 'staffing')
+  if (add.length === 0 && remove.length === 0) return staffing
+  const patterns = Array.isArray(staffing['fable_models']) ? (staffing['fable_models'] as string[]) : []
+  return { ...staffing, fable_models: addRemove(patterns, add, remove, FABLE_MODELS) }
+}
+
+function mappingOf(value: unknown): Record<string, unknown> {
+  return isMapping(value) ? value : {}
+}
+
+function rowsOf(value: unknown): Array<{ name: string }> {
+  return Array.isArray(value) ? (value as Array<{ name: string }>) : []
+}
+
+// An open lane finds its code repository in the profile by its name. A lane whose state does not read may still be
+// open.
+async function checkOpenLanes(ports: Ports, lanes: readonly LaneRef[], codeRemove: readonly string[]): Promise<void> {
+  for (const lane of lanes) {
+    if (!codeRemove.includes(lane.file.code)) continue
+    const state = await readState(ports, lane).catch(() => undefined)
+    if (state?.closed !== undefined) continue
+    throw new Refusal(
+      `The open lane ${numberText(lane.number)} names the code repository ${lane.file.code}, so the profile keeps it.`,
+      `Close the lane first, or call again without ${lane.file.code} in code_remove.`,
+    )
+  }
+}
+
+// A changed path can lie under a key that plan_check reads, or above it when the record held no mapping there.
+function isReadByPlanCheck(path: string): boolean {
+  return PLAN_CHECK_READS.some(key => `${path}.`.startsWith(`${key}.`) || `${key}.`.startsWith(`${path}.`))
+}
+
+/**
+ * Takes back the pass of plan_check of each open lane that holds one, since plan_check held each task to the detail of
+ * its implementer under the staffing and checked the tasks against the full gate of the profile that it read.
+ */
+async function takeBackPasses(ports: Ports, lanes: readonly LaneRef[]): Promise<LaneRef[]> {
+  const taken: LaneRef[] = []
+  for (const lane of lanes) {
+    const state = await readState(ports, lane).catch(() => undefined)
+    if (state === undefined || state.closed !== undefined || state.plan_checked === undefined) continue
+    const { plan_checked, ...rest } = state
+    await writeState(ports, lane, rest)
+    await journal(ports, lane, { event: 'profile', plan_check: RECHECK })
+    taken.push(lane)
+  }
+  return taken
+}

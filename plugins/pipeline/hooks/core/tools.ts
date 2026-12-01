@@ -6,6 +6,7 @@ import { EFFORTS, MODEL_FORM, TEMPLATES } from './models'
 import { checkPlan } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { PREP_STATES, setPrep } from './preps'
+import { setProfile } from './profile'
 import { boundOf, findProject, initProject, type Project } from './project'
 import { PURPOSES, ROLES } from './purposes'
 import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
@@ -45,6 +46,36 @@ async function laneOfCall(ports: Ports, project: Project, call: Call): Promise<n
 
 const LANE = { type: 'integer', description: 'The number of the lane.' }
 const STRINGS = { type: 'array', items: { type: 'string' } }
+
+/** The fields of a row of code in project_init and profile_set. */
+const CODE_ROW = {
+  name: { type: 'string' },
+  path: { type: 'string', description: 'The absolute path.' },
+  branch: { type: 'string', description: 'The default branch.' },
+  sources: { ...STRINGS, description: 'The source folders.' },
+  chunks: { ...STRINGS, description: 'The folders that a simplify round reviews as one chunk each.' },
+}
+
+/** The fields of a row of seats in project_init and profile_set. */
+const SEAT_ROW = {
+  name: {
+    type: 'string',
+    description:
+      'The name of the row, of lowercase letters, digits and hyphens. It goes into the name and the report file of ' +
+      'each seat of the row.',
+  },
+  launcher: { type: 'string', description: 'The name of a seat launcher, a file in ~/.claude/seat-launchers/.' },
+  effort: { type: 'string', enum: [...EFFORTS] },
+  model: {
+    type: 'string',
+    description: 'The model that goes to the launcher as --model. Without it the launcher sets its own.',
+  },
+  templates: {
+    type: 'array',
+    items: { type: 'string', enum: [...TEMPLATES] },
+    description: 'The templates that the row runs. Without it each of them.',
+  },
+}
 
 const TARGET = {
   type: 'object',
@@ -401,13 +432,85 @@ export const TOOLS: ToolDef[] = [
     run: inProject(setPrep),
   },
   {
+    name: 'profile_set',
+    description:
+      'Changes the profile pipeline/project.yaml of a project by the keys that the call gives. product, the ' +
+      'absolute path of the product repository, wins over the folder of the session, so a call can reach a product ' +
+      'that the store does not map. A key that the call leaves out keeps its value, and gates, landing and staffing ' +
+      'change key by key. code and seats take rows by name: a row of a name on record changes the fields that it ' +
+      'gives, a list field that it gives (chunks, sources, templates) replaces that list, and a row of a new name ' +
+      'follows the rows on record and needs the fields that project_init needs. code_remove and seats_remove take ' +
+      'names. null clears a key that can be empty, as owner_mark, the model or the templates of a seat row, or an ' +
+      'entry of staffing.classes or staffing.purposes. staffing.fable_models_add and staffing.fable_models_remove ' +
+      'change the Fable-type model patterns by entry. The result passes the full profile check of project_init. ' +
+      'Refuses an input that the tool does not take, staffing.fable_models, a key that the profile does not know, ' +
+      'null for a key that cannot be empty or that the profile lacks, a remove of a name that the profile lacks, a ' +
+      'name that the call both gives and removes, and the removal of a code repository that an open lane names. It ' +
+      'reads a profile that fails the check as it stands, so a call can repair it, and a profile without project ' +
+      'takes the folder name of the product repository. A change under staffing or of gates.full takes back the ' +
+      'pass of plan_check of each open lane that holds one, with a journal line, since plan_check reads both. ' +
+      'Commits project.yaml with the folder of each such lane, and a call that changes nothing writes and commits ' +
+      'nothing. Then it maps the product repository and each code repository to the project, also for a call that ' +
+      'changes nothing, and drops the entry of a code repository that the profile no longer names. Answers the ' +
+      'changed paths under changed, such as staffing.roles.reviewer or code.web, and the lanes whose pass it took ' +
+      'back under plan_check. The skill pipeline:init calls it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        product: {
+          type: 'string',
+          description:
+            'The absolute path of the product repository, which holds the records. Without it the product of the ' +
+            'folder of the session.',
+        },
+        code: {
+          type: 'array',
+          description: 'Code repositories as rows by name.',
+          items: { type: 'object', properties: CODE_ROW, required: ['name'] },
+        },
+        code_remove: { ...STRINGS, description: 'The names of the code repositories that leave the profile.' },
+        gates: { type: 'object', description: 'The keys of gates that change, as full.' },
+        landing: { type: 'object', description: 'The keys of landing that change, as merge or push.' },
+        seats: {
+          type: 'array',
+          description: 'Rows of the seat matrix by name.',
+          items: {
+            type: 'object',
+            properties: {
+              ...SEAT_ROW,
+              model: { ...SEAT_ROW.model, type: ['string', 'null'] },
+              templates: { ...SEAT_ROW.templates, type: ['array', 'null'] },
+            },
+            required: ['name'],
+          },
+        },
+        seats_remove: { ...STRINGS, description: 'The names of the rows of the seat matrix that leave it.' },
+        staffing: {
+          type: 'object',
+          description:
+            'The keys of the staffing block that change, in the form of kit/project.yaml of the plugin, with ' +
+            'fable_models_add and fable_models_remove in place of fable_models.',
+        },
+        first_lane: { type: 'integer', minimum: 1, description: 'The number of the first lane, as lanes.first.' },
+        owner_mark: {
+          type: ['string', 'null'],
+          description:
+            "The product's own definition, in words, of the questions that stay with the owner. null or a blank " +
+            'text clears it.',
+        },
+      },
+    },
+    isForRoleAgents: false,
+    run: setProfile,
+  },
+  {
     name: 'project_init',
     description:
       'Sets up the records of a project under pipeline/ of its product repository: project.yaml from the input, a ' +
       'stub of constraints.md, a .gitignore with the rule for scratch/ and the register index. It leaves ' +
-      'constraints.md or the .gitignore that exists as it is, since the owner edits them. Commits what it wrote, ' +
-      'maps the product repository and each code repository to the project, and answers the paths. The skill ' +
-      'pipeline:init calls it.',
+      'constraints.md or the .gitignore that exists as it is, since the owner edits them. Refuses a product whose ' +
+      'pipeline/project.yaml holds a profile, which profile_set changes. Commits what it wrote, maps the product ' +
+      'repository and each code repository to the project, and answers the paths. The skill pipeline:init calls it.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -418,17 +521,7 @@ export const TOOLS: ToolDef[] = [
         code: {
           type: 'array',
           description: 'One entry per code repository.',
-          items: {
-            type: 'object',
-            properties: {
-              name: { type: 'string' },
-              path: { type: 'string', description: 'The absolute path.' },
-              branch: { type: 'string', description: 'The default branch.' },
-              sources: { ...STRINGS, description: 'The source folders.' },
-              chunks: { ...STRINGS, description: 'The folders that a simplify round reviews as one chunk each.' },
-            },
-            required: ['name', 'path', 'branch', 'sources', 'chunks'],
-          },
+          items: { type: 'object', properties: CODE_ROW, required: ['name', 'path', 'branch', 'sources', 'chunks'] },
         },
         gates: {
           type: 'object',
@@ -445,40 +538,13 @@ export const TOOLS: ToolDef[] = [
           description:
             'The seat matrix, one row per launcher, model and effort. Each template of each row is one seat of a ' +
             'review point.',
-          items: {
-            type: 'object',
-            properties: {
-              name: {
-                type: 'string',
-                description:
-                  'The name of the row, of lowercase letters, digits and hyphens. It goes into the name and the ' +
-                  'report file of each seat of the row.',
-              },
-              launcher: {
-                type: 'string',
-                description: 'The name of a seat launcher, a file in ~/.claude/seat-launchers/.',
-              },
-              effort: { type: 'string', enum: [...EFFORTS] },
-              model: {
-                type: 'string',
-                description: 'The model that goes to the launcher as --model. Without it the launcher sets its own.',
-              },
-              templates: {
-                type: 'array',
-                items: { type: 'string', enum: [...TEMPLATES] },
-                description: 'The templates that the row runs. Without it each of them.',
-              },
-            },
-            required: ['name', 'launcher', 'effort'],
-          },
+          items: { type: 'object', properties: SEAT_ROW, required: ['name', 'launcher', 'effort'] },
         },
         staffing: { type: 'object', description: 'The staffing block, in the form of kit/project.yaml of the plugin.' },
         first_lane: {
           type: 'integer',
           minimum: 1,
-          description:
-            'The number of the first lane. Without it a later call keeps the number in project.yaml, and a first ' +
-            'call takes 1.',
+          description: 'The number of the first lane. Without it the call takes 1.',
         },
         owner_mark: {
           type: 'string',

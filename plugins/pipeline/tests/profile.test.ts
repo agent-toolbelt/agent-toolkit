@@ -1,10 +1,11 @@
 import { expect, test } from 'claude-code/testing'
 import { checkProfile } from '../hooks/core/models'
+import { setProfile } from '../hooks/core/profile'
 import { bind, boundOf, initProject, type Project, projectIn } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
-import type { Profile } from '../hooks/core/types'
-import { print } from '../hooks/core/yaml'
+import type { Profile, State } from '../hooks/core/types'
+import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { PROFILE } from './support/profile'
 
@@ -117,6 +118,38 @@ function productWorld(): World {
   return world
 }
 
+const SHA = '82eb01fc4987ae796eaf5fe66aa2f227c955ab54981bf945922e6e509a3a0d9f'
+const WEB = { ...API, name: 'web', path: '/work/shop-web' }
+const SET_UP: Profile = { ...PROFILE, code: [API], owner_mark: 'A question on prices stays with the owner.' }
+const LANES = '/product/pipeline/lanes'
+
+/** The product with `profile` in project.yaml, mapped for a session in /product, and the checkouts of api and web. */
+async function setUp(profile: unknown = SET_UP): Promise<World> {
+  const world = productWorld()
+  await world.store.set('projects', { '/product/.git': '/product' })
+  world.put('/product/pipeline/project.yaml', print(profile))
+  world.script(['git', '-C', '/work/shop-api', 'rev-parse'], { exitCode: 0, stdout: '/work/shop-api/.git\n', stderr: '' })
+  world.script(['git', '-C', '/work/shop-web', 'rev-parse'], { exitCode: 0, stdout: '/work/shop-web/.git\n', stderr: '' })
+  return world
+}
+
+async function profileOf(world: World): Promise<Profile> {
+  return (await readYaml(world.ports(), '/product/pipeline/project.yaml')) as Profile
+}
+
+/** Lane 012 on api, open, and lane 011 on web, closed, each with a pass of plan_check. */
+function withLanes(world: World): void {
+  const laneFile = (number: number, name: string, code: string): string =>
+    `lane: ${number}\nname: ${name}\nkind: plan\nprep: null\ncode: ${code}\nbase: 7652c3e\nworktree: /work/shop-${code}\n`
+  world.put(`${LANES}/011-batch-15-web/lane.yaml`, laneFile(11, 'batch-15-web', 'web'))
+  world.put(
+    `${LANES}/011-batch-15-web/ledger/state.yaml`,
+    `stage: close-out\nplan_checked: ${SHA}\ntasks: {}\nclosed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T07:00Z}\n`,
+  )
+  world.put(`${LANES}/012-batch-15-api/lane.yaml`, laneFile(12, 'batch-15-api', 'api'))
+  world.put(`${LANES}/012-batch-15-api/ledger/state.yaml`, `stage: tasks\nplan_checked: ${SHA}\ntasks: {}\n`)
+}
+
 test('initProject leaves none of its files behind when its commit fails', async () => {
   const world = productWorld()
   world.script([...GIT, 'commit'], { exitCode: 1, stdout: '', stderr: 'error: gpg failed to sign the data\n' })
@@ -201,4 +234,124 @@ test('boundOf answers no binding for a call in another project and the lane for 
 
   expect(await boundOf(ports, CALL, project('/other'))).toBeUndefined()
   expect(await boundOf(ports, CALL, project('/product'))).toEqual({ lane: 12 })
+})
+
+// Catches a patch that replaces the map roles whole and loses the other roles, and an answer that echoes the profile.
+test('profile_set with the reviewer claude-fable-5-2 keeps the other roles and answers the one key that changed', async () => {
+  const world = await setUp()
+  const answer = parse(await setProfile(world.ports(), CALL, { staffing: { roles: { reviewer: 'claude-fable-5-2' } } }))
+  expect((await profileOf(world)).staffing.roles).toEqual({
+    author: 'opus',
+    implementer: 'opus',
+    reader: 'opus',
+    reviewer: 'claude-fable-5-2',
+  })
+  expect(answer).toEqual({ changed: ['staffing.roles.reviewer'] })
+})
+
+// Review Focus 1. Catches a null that the patch writes into a key that cannot be empty, and one that leaves the
+// owner_mark in place.
+test('profile_set refuses staffing.floor null and leaves project.yaml as it was, and clears owner_mark with null', async () => {
+  const world = await setUp()
+  const before = await world.files.read('/product/pipeline/project.yaml')
+  await expect(setProfile(world.ports(), CALL, { staffing: { floor: null } })).rejects.toThrow('staffing.floor')
+  expect(await world.files.read('/product/pipeline/project.yaml')).toBe(before)
+  await setProfile(world.ports(), CALL, { owner_mark: null })
+  expect(await profileOf(world)).not.toHaveProperty('owner_mark')
+})
+
+// Review Focus 1. Catches a misspelt key that the patch writes beside the key it meant or drops in the merge with no
+// word, an input in the shape of project.yaml that the call would pass over, and a whole list in place of the add and
+// remove forms, which would replace the patterns.
+test('profile_set refuses the key staffing.flor with a value and with null, the input lanes and the whole list staffing.fable_models, and leaves project.yaml as it was', async () => {
+  const world = await setUp()
+  const before = await world.files.read('/product/pipeline/project.yaml')
+  await expect(setProfile(world.ports(), CALL, { staffing: { flor: 'opus' } })).rejects.toThrow('staffing.flor')
+  await expect(setProfile(world.ports(), CALL, { staffing: { flor: null } })).rejects.toThrow('staffing.flor')
+  await expect(setProfile(world.ports(), CALL, { lanes: { first: 20 } })).rejects.toThrow('first_lane')
+  await expect(setProfile(world.ports(), CALL, { staffing: { fable_models: ['claude-fable-6-*'] } })).rejects.toThrow('fable_models_add')
+  expect(await world.files.read('/product/pipeline/project.yaml')).toBe(before)
+})
+
+// Catches a profile_set that takes fable_models_add and fable_models_remove and writes the patterns as they were,
+// which checkProfile passes.
+test('profile_set with fable_models_add claude-fable-6-* and fable_models_remove claude-fable-* writes the one pattern claude-fable-6-*', async () => {
+  const world = await setUp()
+  const staffing = { fable_models_add: ['claude-fable-6-*'], fable_models_remove: ['claude-fable-*'] }
+  await setProfile(world.ports(), CALL, { staffing })
+  expect((await profileOf(world)).staffing.fable_models).toEqual(['claude-fable-6-*'])
+})
+
+// Catches a code repository that the patch adds and whose sessions find no project, since the map lacks its git folder.
+test('profile_set adds the code repository web after api and maps its git folder to the product', async () => {
+  const world = await setUp()
+  await setProfile(world.ports(), CALL, { code: [WEB] })
+  expect((await profileOf(world)).code.map(code => code.name)).toEqual(['api', 'web'])
+  expect(await world.store.get('projects')).toMatchObject({ '/work/shop-web/.git': '/product' })
+})
+
+// Review Focus 5. Catches a removal that leaves the open lane 012 with a code repository that the profile no longer
+// names, a removed repository whose sessions still reach the product through the map, and a prune of the map that
+// takes the entry of another product along.
+test('profile_set refuses code_remove of api, which open lane 012 names, and removes web, which closed lane 011 names, with its map entry', async () => {
+  const world = await setUp({ ...SET_UP, code: [API, WEB] })
+  withLanes(world)
+  const mapped = { '/product/.git': '/product', '/work/shop-api/.git': '/product', '/work/other/.git': '/other' }
+  await world.store.set('projects', { ...mapped, '/work/shop-web/.git': '/product' })
+  await expect(setProfile(world.ports(), CALL, { code_remove: ['api'] })).rejects.toThrow('012')
+  await setProfile(world.ports(), CALL, { code_remove: ['web'] })
+  expect((await profileOf(world)).code.map(code => code.name)).toEqual(['api'])
+  expect(await world.store.get('projects')).toEqual(mapped)
+})
+
+// Catches a staffing change that leaves the pass under which plan_check held each entry to the detail of its
+// implementer, a take-back in a closed lane, one for a key that plan_check does not read, and a commit of project.yaml
+// alone, whose checkout holds the pass that the profile in it took back.
+test('profile_set takes back the pass of open lane 012 for a new implementer model and commits its folder, keeps that of lane 011, and keeps both for landing.push', async () => {
+  const world = await setUp({ ...SET_UP, code: [API, WEB] })
+  withLanes(world)
+  const committed: string[][] = []
+  world.script([...GIT, 'commit'], argv => {
+    committed.push(argv.slice(argv.indexOf('--') + 1))
+    return { exitCode: 0, stdout: '', stderr: '' }
+  })
+  const passOf = async (folder: string): Promise<string | undefined> =>
+    (parse(await world.files.read(`${LANES}/${folder}/ledger/state.yaml`)) as State).plan_checked
+  expect(parse(await setProfile(world.ports(), CALL, { landing: { push: 'never' } }))).toEqual({ changed: ['landing.push'] })
+  expect(await passOf('012-batch-15-api')).toBe(SHA)
+  const answer = parse(await setProfile(world.ports(), CALL, { staffing: { roles: { implementer: 'claude-fable-5-2' } } }))
+  expect(answer).toEqual({ changed: ['staffing.roles.implementer'], plan_check: [12] })
+  expect(await passOf('012-batch-15-api')).toBeUndefined()
+  expect(await passOf('011-batch-15-web')).toBe(SHA)
+  expect(committed).toEqual([['pipeline/project.yaml'], ['pipeline/project.yaml', 'pipeline/lanes/012-batch-15-api']])
+})
+
+// Catches a patch tool that loads the profile through its own check, and so cannot repair a hand edit that fails it,
+// and the key project, which no input of the call can give back.
+test('profile_set repairs a profile whose fable_limit reads .nan and whose key project is gone with the fable_limit 0', async () => {
+  const broken: Record<string, unknown> = { ...SET_UP, staffing: { ...SET_UP.staffing, fable_limit: Number.NaN } }
+  delete broken['project']
+  const world = await setUp(broken)
+  await setProfile(world.ports(), CALL, { staffing: { fable_limit: 0 } })
+  const repaired = await profileOf(world)
+  expect(repaired.staffing.fable_limit).toBe(0)
+  expect(repaired.project).toBe('product')
+})
+
+// Catches a product whose map entries are gone, which project_init refuses since it holds a profile, and which
+// profile_set cannot find from the folder of the session.
+test('profile_set with product /product and no other key maps the product and api for a session in /work, which the store does not map', async () => {
+  const world = await setUp()
+  await world.store.set('projects', {})
+  const answer = parse(await setProfile(world.ports(), { ...CALL, cwd: '/work' }, { product: '/product' }))
+  expect(answer).toEqual({ changed: [] })
+  expect(await world.store.get('projects')).toEqual({ '/product/.git': '/product', '/work/shop-api/.git': '/product' })
+})
+
+// Catches a second project_init that writes the whole profile of its input over the profile on record.
+test('project_init refuses a product whose project.yaml holds a profile, names profile_set and leaves the file as it was', async () => {
+  const world = await setUp()
+  const before = await world.files.read('/product/pipeline/project.yaml')
+  await expect(initProject(world.ports(), CALL, INIT)).rejects.toThrow('profile_set')
+  expect(await world.files.read('/product/pipeline/project.yaml')).toBe(before)
 })

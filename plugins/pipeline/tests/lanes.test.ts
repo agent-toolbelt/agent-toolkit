@@ -5,7 +5,7 @@ import { findProject, initProject, type Project } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import type { Profile } from '../hooks/core/types'
-import { parse } from '../hooks/core/yaml'
+import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { PROFILE } from './support/profile'
 
@@ -70,6 +70,7 @@ async function laneWorld(stages: string): Promise<World> {
   world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
   world.script(['git', '-C', '/work/shop-api', 'rev-parse'], API_GIT_DIR)
   checkout(world, WORKTREE)
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, code: CODE, lanes: { first: 12 } }))
   await world.ports().store.set('projects', { '/product/.git': '/product' })
   return world
 }
@@ -114,6 +115,16 @@ test('openLane whose commit fails leaves no folder of the lane, so the retry tak
   await openLane(ports, project, CALL, input)
 
   expect(await ports.files.list('/product/pipeline/lanes')).toEqual(['012-batch-15-api'])
+})
+
+// Review Focus 5. project.yaml lost api after the call read the profile, as a profile_set of another session removes it
+// while the lane waits for the lock. Catches a lane that opens on a code repository that the profile no longer names.
+test('openLane refuses the code repository api that project.yaml no longer names when the lane takes the lock', async () => {
+  const world = await laneWorld(STAGES)
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, code: [], lanes: { first: 12 } }))
+  const ports = world.ports()
+  await expect(openLane(ports, LANE_PROJECT, CALL, LANE)).rejects.toThrow('api')
+  expect(await ports.files.list('/product/pipeline/lanes')).toEqual([])
 })
 
 test('moveStage lets a plan lane skip b only with its reason on record and moves a hotfix lane past b', async () => {

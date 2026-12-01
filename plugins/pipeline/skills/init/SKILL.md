@@ -6,9 +6,10 @@ description: Use when the owner sets a project up for the plugin `pipeline`, whe
 # Setting a project up
 
 A project keeps its records under `pipeline/` of its product repository, and its code lives in one or more code
-repositories. This skill writes the profile `pipeline/project.yaml` through `mcp__pipeline__project_init`, which also
-maps each repository to the project, so a tool called in any of them finds the records. The cadence and your rules are
-in `pipeline:running-lanes`.
+repositories. This skill writes the first profile `pipeline/project.yaml` through `mcp__pipeline__project_init`, which
+also maps each repository to the project, so a tool called in any of them finds the records.
+`mcp__pipeline__profile_set` changes the profile and maps the repositories again. The cadence and your rules are in
+`pipeline:running-lanes`.
 
 ## What you read first
 
@@ -18,8 +19,11 @@ of its full gate from its documents: the README, the contributing guide, the ins
 its source folders and the folders that a simplify round can review as one chunk each.
 
 **The profile template.** `kit/project.yaml` in the folder of this plugin, two levels above the folder of this skill,
-holds the start values and says what the keys of a repository take. When the product repository already holds
-`pipeline/project.yaml`, its values are the start values instead, because the owner set them before.
+holds the start values and says what the keys of a repository take.
+
+**A profile on record.** When the product repository holds `pipeline/project.yaml` already, the project is set up. A
+change of its profile goes through the section "A change of the profile" below, and so does a session in which a tool
+answered that the session has no project.
 
 ## The two questions
 
@@ -46,46 +50,59 @@ Fable use wait for the owner's words, because the owner then rules on the staffi
 
 Show the rest of the profile once, as the YAML that the call will hold, and ask for one confirmation: the code
 repositories with their names, paths, default branches, sources and chunks, `gates.full`, `landing`, the seat matrix
-`seats` with one row per launcher, model and effort of the review seats, the `staffing` block, the first lane number
-and the `owner_mark` of the start values, if they hold one. A change that the owner names goes into the YAML, and the
-owner confirms the result.
+`seats` with one row per launcher, model and effort of the review seats, the `staffing` block and the first lane number.
+A change that the owner names goes into the YAML, and the owner confirms the result.
 
 **The owner mark.** In the same message, ask for the optional key `owner_mark`: the product's own definition, in words,
 of the questions that stay with the owner. The collectors of open items and the controller of an owner walk read it in
 place of the general definition, by which the owner keeps a question whose answer changes a core decision of the
-product, or a contract that an outside party acts on. An `owner_mark` of an existing `pipeline/project.yaml` is a start
-value like the others, so it stays in the confirmed YAML unless the owner changes it or clears it. The profile holds no
-`owner_mark` only when the owner clears it, or when the start values hold none and the owner gives none. Then the
-general definition applies.
+product, or a contract that an outside party acts on. When the owner gives none, the profile holds no `owner_mark`, and
+the general definition applies.
 
 ## The call
 
 Call `mcp__pipeline__project_init` with `product`, `code`, `gates`, `landing`, `seats` and `staffing`, with `first_lane`
-when the owner named one, and with `owner_mark` when the confirmed YAML holds one. Without `first_lane` a first call
-takes 1 and a later call keeps the number of `project.yaml`. Without `owner_mark` the call writes a profile with no
-`owner_mark`, so a later call that leaves it out drops the definition that the profile held.
+when the owner named one, and with `owner_mark` when the confirmed YAML holds one. Without `first_lane` the call
+takes 1.
 
 **What it writes.** It writes `pipeline/project.yaml` and the register index, and a stub of `pipeline/constraints.md`
 and the ignore rule for `scratch/` in `pipeline/.gitignore` each only when its file is absent, because the owner edits
 those two files. It commits what it wrote in the product repository and answers the paths. Tell the owner that
 `constraints.md` holds the project's permanent rules for its implementers and reviewers, because each brief names it.
 
-**What it refuses.** It refuses a product path or a code path that is no absolute path or is in no git repository, and a
-profile with a missing key, a value of the wrong type, a role or a purpose that the plugin does not know, a seat matrix
-with no row, a seat row with a key or a template that the plugin does not know, with a name that another row has or
-that is no word of lowercase letters, digits and hyphens, with a launcher that is no plain file name, with an effort
-other than `max` or `xhigh` or with a model that is no single word, a model below the floor or of no known family, two
-code repositories of one name, a `fable_limit` or an estimate below zero or no finite number, such as `.nan` or `.inf`,
-or a first lane below 1. The refusal names the path, the key, the model or the name. Correct a value that you read from
-the repository yourself, and take a value that the owner gave back to the owner. Then call again.
+**What it refuses.** It refuses a product repository whose `pipeline/project.yaml` holds a profile, a product path or a
+code path that is no absolute path or is in no git repository, and a profile with a missing key, a key that the plugin
+does not know, a value of the wrong type, a role or a purpose that the plugin does not know, a seat matrix with no row,
+a seat row with a template that the plugin does not know, with a name that another row has or that is no word of
+lowercase letters, digits and hyphens, with a launcher that is no plain file name, with an effort other than `max` or
+`xhigh` or with a model that is no single word, a model below the floor or of no known family, two code repositories of
+one name, a `fable_limit` or an estimate below zero or no finite number, such as `.nan` or `.inf`, or a first lane
+below 1. The refusal names the path, the key, the model or the name. Correct a value that you read from the repository
+yourself, and take a value that the owner gave back to the owner. Then call again.
 
 **No remote and no push.** The skill creates no remote and pushes nothing, because a push leaves the machine and waits
 for the owner's word for that act.
 
-After the call, call the tool again that answered that the session has no project.
+After the call of either tool, call the tool again that answered that the session has no project.
+
+## A change of the profile
+
+Show the owner the keys that change as YAML, with the path of the product repository, and ask for one confirmation.
+Then call `mcp__pipeline__profile_set` with `product`, the absolute path of that product repository, and those keys
+alone, in the forms of its description. When a tool answered that the session has no project and the product repository
+holds a profile already, call it with `product` alone, which changes nothing and maps the product repository and its
+code repositories again.
+
+**Its answer.** It names the changed keys under `changed`, and under `plan_check` the lanes whose pass it took back.
+Those lanes run `mcp__pipeline__plan_check` again.
+
+**Its refusals.** It refuses what `mcp__pipeline__project_init` refuses in a profile, an input that it does not take, a
+key that the profile does not know, `null` for a key that cannot be empty or that the profile lacks, a remove of a name
+that the profile lacks, and the removal of a code repository that an open lane names.
 
 ## Stops
 
-- After the answer of `mcp__pipeline__project_init`, once the call that sent you here ran again.
+- After the answer of `mcp__pipeline__project_init` or `mcp__pipeline__profile_set`, once the call that sent you here
+  ran again.
 - At each of the two questions and at the confirmation, each the whole final message of a turn.
 - When the product repository is the code repository and the owner did not confirm that.

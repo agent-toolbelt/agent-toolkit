@@ -20,7 +20,7 @@ const SESSION_KEEP_MS = 30 * 86_400_000
 const INIT = 'Set the project up with the skill pipeline:init.'
 
 // Relative to the product repository, as writeAndCommit takes them.
-const PROFILE = 'pipeline/project.yaml'
+export const PROFILE_PATH = 'pipeline/project.yaml'
 export const CONSTRAINTS = 'pipeline/constraints.md'
 const IGNORE = 'pipeline/.gitignore'
 
@@ -34,7 +34,7 @@ async function projectsOf(ports: Ports): Promise<Record<string, unknown>> {
   return isMapping(projects) ? projects : {}
 }
 
-async function productOf(ports: Ports, cwd: string): Promise<string> {
+export async function productOf(ports: Ports, cwd: string): Promise<string> {
   const gitDir = await gitDirOf(ports, cwd)
   if (gitDir === undefined) throw new Refusal(`The working directory ${cwd} is in no git repository.`, INIT)
   const product = (await projectsOf(ports))[gitDir]
@@ -51,8 +51,8 @@ async function projectAt(ports: Ports, product: string): Promise<Project> {
   if (gitDir === undefined) {
     throw new Refusal(`The product path ${product} of the project is in no git repository.`, INIT)
   }
-  const raw = await readYaml(ports, `${product}/${PROFILE}`)
-  if (raw === undefined) throw new Refusal(`The product repository ${product} has no ${PROFILE}.`, INIT)
+  const raw = await readYaml(ports, `${product}/${PROFILE_PATH}`)
+  if (raw === undefined) throw new Refusal(`The product repository ${product} has no ${PROFILE_PATH}.`, INIT)
   return { product, gitDir, profile: checkProfile(raw) }
 }
 
@@ -76,32 +76,90 @@ export async function projectIn(ports: Ports, cwd: string): Promise<Project | un
   }
 }
 
-export async function initProject(ports: Ports, call: Call, input: Input): Promise<string> {
+/** The product repository that `input` names, with its git folder, or a refusal whose next step calls `tool` again. */
+export async function productRepository(
+  ports: Ports,
+  input: Input,
+  tool: string,
+): Promise<{ product: string; gitDir: string }> {
   const product = pathOfInput(input, 'product')
   // The map keeps the path for sessions in other directories, and git -C '' takes the directory of the call.
   if (!product.startsWith('/')) {
     throw new Refusal(
       `The product path ${String(input['product'])} is no absolute path below the root.`,
-      'Call project_init again with the absolute path of the product repository.',
+      `Call ${tool} again with the absolute path of the product repository.`,
     )
   }
   const gitDir = await gitDirOf(ports, product)
   if (gitDir === undefined) {
     throw new Refusal(
       `The product path ${product} is in no git repository.`,
-      'Call project_init again with the path of a git repository as product.',
+      `Call ${tool} again with the path of a git repository as product.`,
     )
   }
+  return { product, gitDir }
+}
+
+/**
+ * The profile in project.yaml of `product` as it stands, with no check, or undefined for a file that is absent, does
+ * not parse or holds no mapping.
+ */
+export async function recordedProfile(ports: Ports, product: string): Promise<Record<string, unknown> | undefined> {
+  const raw = await readYaml(ports, `${product}/${PROFILE_PATH}`).catch(() => undefined)
+  return isMapping(raw) ? raw : undefined
+}
+
+/** The name of a project, which no input gives: the folder name of its product repository. */
+export function projectNameOf(product: string): string {
+  return product.slice(product.lastIndexOf('/') + 1)
+}
+
+/** The git folder of each code repository of `profile`, or a refusal whose next step calls `tool` again. */
+export async function codeGitDirs(ports: Ports, profile: Profile, tool: string): Promise<string[]> {
+  const gitDirs: string[] = []
+  for (const { name, path } of profile.code) {
+    const gitDir = path.startsWith('/') ? await gitDirOf(ports, path) : undefined
+    if (gitDir === undefined) {
+      throw new Refusal(
+        `The path ${path} of the code repository ${name} is no absolute path in a git repository.`,
+        `Call ${tool} again with the absolute path of a git repository for each code repository.`,
+      )
+    }
+    gitDirs.push(gitDir)
+  }
+  return gitDirs
+}
+
+/**
+ * Maps each of `gitDirs` to `product` and drops each other entry of the product, so a session in a code repository
+ * that the profile no longer names finds no project. The entries of other products stay.
+ */
+export async function mapRepositories(ports: Ports, product: string, gitDirs: readonly string[]): Promise<void> {
+  const projects = await projectsOf(ports)
+  for (const [dir, mapped] of Object.entries(projects)) {
+    if (mapped === product && !gitDirs.includes(dir)) delete projects[dir]
+  }
+  for (const dir of gitDirs) projects[dir] = product
+  await ports.store.set(PROJECTS, projects)
+}
+
+export async function initProject(ports: Ports, call: Call, input: Input): Promise<string> {
+  const { product, gitDir } = await productRepository(ports, input, 'project_init')
 
   const { gitDirs, index } = await writeAndCommit(ports, gitDir, product, async ports => {
-    // A file that does not parse is one that this call repairs, and the folders give the next lane once a lane exists.
-    const earlier = await readYaml(ports, `${product}/${PROFILE}`).catch(() => undefined)
-    const kept = (earlier as { lanes?: { first?: unknown } } | null | undefined)?.lanes?.first
+    // A file that does not parse is one that this call repairs. A profile on record would lose each key that the input
+    // leaves out, so it changes through profile_set.
+    if ((await recordedProfile(ports, product)) !== undefined) {
+      throw new Refusal(
+        `The product repository ${product} holds a profile in ${PROFILE_PATH} already.`,
+        'Change it with profile_set, which takes the keys that change, or call profile_set with product alone to ' +
+          'map its repositories again.',
+      )
+    }
     const ownerMark = textOf(input, 'owner_mark')
     const profile = checkProfile({
-      // The input names no project, so the project takes the folder name of its product repository.
-      project: product.slice(product.lastIndexOf('/') + 1),
-      lanes: { first: input['first_lane'] ?? (Number.isInteger(kept) ? kept : 1) },
+      project: projectNameOf(product),
+      lanes: { first: input['first_lane'] ?? 1 },
       code: input['code'],
       gates: input['gates'],
       landing: input['landing'],
@@ -109,21 +167,10 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
       staffing: input['staffing'],
       ...(ownerMark === undefined ? {} : { owner_mark: ownerMark }),
     })
+    const gitDirs = [gitDir, ...(await codeGitDirs(ports, profile, 'project_init'))]
 
-    const gitDirs = [gitDir]
-    for (const { name, path } of profile.code) {
-      const codeGitDir = path.startsWith('/') ? await gitDirOf(ports, path) : undefined
-      if (codeGitDir === undefined) {
-        throw new Refusal(
-          `The path ${path} of the code repository ${name} is no absolute path in a git repository.`,
-          'Call project_init again with the absolute path of a git repository for each code repository.',
-        )
-      }
-      gitDirs.push(codeGitDir)
-    }
-
-    await writeYaml(ports, `${product}/${PROFILE}`, profile)
-    const written = [PROFILE]
+    await writeYaml(ports, `${product}/${PROFILE_PATH}`, profile)
+    const written = [PROFILE_PATH]
     // The owner edits these two files, so a later call leaves them as they are.
     for (const [path, text] of [
       [CONSTRAINTS, CONSTRAINTS_STUB],
@@ -138,10 +185,8 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
     return { paths: [...written, index], subject: 'Set up the pipeline records', answer: { gitDirs, index } }
   })
 
-  const projects = await projectsOf(ports)
-  for (const dir of gitDirs) projects[dir] = product
-  await ports.store.set(PROJECTS, projects)
-  return print({ paths: [PROFILE, CONSTRAINTS, IGNORE, index].map(path => `${product}/${path}`) })
+  await mapRepositories(ports, product, gitDirs)
+  return print({ paths: [PROFILE_PATH, CONSTRAINTS, IGNORE, index].map(path => `${product}/${path}`) })
 }
 
 export async function bind(ports: Ports, call: Call, project: Project, scope: Scope): Promise<void> {
