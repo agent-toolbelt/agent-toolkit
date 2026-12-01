@@ -19,7 +19,7 @@ denies each call that would otherwise ask for permission. The allow list of the 
 
 - `Bash(git -C <repository> <subcommand> *)` for `blame`, `cat-file`, `diff`, `log`, `ls-files`, `merge-base`,
   `rev-parse`, `show` and `status`, with `<repository>` the literal path of the first `Repository: ` line of the block.
-- `Bash(<command> *)` for `cat`, `grep`, `head`, `ls`, `rg`, `tail` and `wc`.
+- `Bash(<command> *)` for `cat`, `grep`, `head`, `ls`, `tail` and `wc`.
 - `Glob`, `Grep` and `Read`.
 
 The templates tell a seat to run each git command as `git -C <repository path> ...`, the form that these rules match.
@@ -29,8 +29,9 @@ no folder.
 
 None of the listed subcommands runs a program that an option names. `git grep` stays off the list, because its
 `--open-files-in-pager` option (`-O`) runs a program, and git accepts that option abbreviated or inside a cluster of
-short options, in forms that no deny rule matches. A seat searches the tree with the `Grep` tool, `grep` or `rg`, and
-reads a file at a revision with `git show <rev>:<path>`.
+short options, in forms that no deny rule matches. `rg` stays off the list as well, because its `--pre` and
+`--hostname-bin` options run a program. A seat searches the tree with the `Grep` tool or `grep`, and reads a file at a
+revision with `git show <rev>:<path>`.
 
 The deny list holds the rules for a push and for the options of the listed subcommands that write a file, start a
 program or set a configuration value: `Bash(git * --ext-diff*)`, `Bash(git * --open-files-in-pager*)`,

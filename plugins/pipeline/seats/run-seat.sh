@@ -55,7 +55,8 @@ allowed=()
 for sub in blame cat-file diff log ls-files merge-base rev-parse show status; do
   allowed+=("Bash(git -C $repo $sub *)")
 done
-for command in cat grep head ls rg tail wc; do
+# rg stays off the list, because its --pre and --hostname-bin options run a program.
+for command in cat grep head ls tail wc; do
   allowed+=("Bash($command *)")
 done
 allowed+=(Glob Grep Read)
