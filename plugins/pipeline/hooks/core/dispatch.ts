@@ -1,4 +1,4 @@
-import { type BriefNeed, fill, prepSlotsFor, slotsFor, withCallSlots } from './brief'
+import { type BriefNeed, commonBriefOf, fill, prepSlotsFor, slotsFor, withCallSlots } from './brief'
 import {
   hasPlanPass,
   isTaskClosed,
@@ -50,7 +50,9 @@ const LANE_TEMPLATES: Readonly<Record<string, string>> = {
   wave: 'brief-implementer.md',
 }
 /** The kit's brief template of each purpose of a prep run that the module cuts with no template of the call. */
-const PREP_TEMPLATES: Readonly<Record<string, string>> = {}
+const PREP_TEMPLATES: Readonly<Record<string, string>> = { collect: 'brief-collect.md' }
+/** The kit's template of the common brief, which each collector of a prep reads before the brief of its part. */
+const COMMON_TEMPLATE = 'brief-collect-common.md'
 /** The folder of the cut briefs of a lane, which `pipeline/.gitignore` keeps out of the commits of the lane. */
 const BRIEFS = 'scratch/briefs'
 /** The folder of the cut briefs of a prep, which the next prep_set commits with the folder of the prep. */
@@ -325,18 +327,32 @@ async function cutBrief(
   return path
 }
 
+/**
+ * Cuts the brief of a run of the prep and answers its path. The first collect cut from the kit also cuts the common
+ * brief of the collectors and answers its path as `common`. It fills both templates before it writes either file, so a
+ * slot that one of them lacks refuses the call with no file written, and the retry writes the common values of its own
+ * call. A later collect leaves the common brief as it is, since the parts that run already read it.
+ */
 async function cutPrepBrief(
   ports: Ports,
   project: Project,
   name: string,
   request: Request,
   run: Prepared,
-): Promise<string> {
+): Promise<{ path: string; common?: string }> {
   const path = `${project.product}/${prepFolder(name)}/${PREP_BRIEFS}/${briefName(run)}`
   const records = await prepSlotsFor(ports, project, name, { purpose: request.purpose, ref: run.ref })
-  const text = await templateOf(ports, request, PREP_TEMPLATES)
-  await writeText(ports, path, fill(text, withCallSlots(records, request.slots)))
-  return path
+  const slots = withCallSlots(records, request.slots)
+  const common = commonBriefOf(project, name)
+  const isFirstCollect =
+    request.purpose === 'collect' && request.template === undefined && !(await ports.files.exists(common))
+  const commonText = isFirstCollect
+    ? fill(await readTemplate(ports, `${ports.pluginRoot}/kit/${COMMON_TEMPLATE}`), slots)
+    : undefined
+  const text = fill(await templateOf(ports, request, PREP_TEMPLATES), slots)
+  if (commonText !== undefined) await writeText(ports, common, commonText)
+  await writeText(ports, path, text)
+  return commonText === undefined ? { path } : { path, common }
 }
 
 function briefName(run: Prepared): string {
@@ -493,8 +509,9 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
       isFresh,
       isMainLoopModel,
     )
-    const path = request.brief ?? (await cutPrepBrief(ports, project, name, request, run))
-    answer = answerOf(run, request.role, path)
+    const { path, common } =
+      request.brief === undefined ? await cutPrepBrief(ports, project, name, request, run) : { path: request.brief }
+    answer = answerOf(run, request.role, path, common)
     return { ...file, dispatches: added(dispatches, run, request.role, path) }
   })
   return answer
@@ -686,7 +703,10 @@ function agentOf(run: Prepared): { agent?: string } {
 
 /** The template of the call, or else the kit's template of the purpose in `kit`. */
 async function templateOf(ports: Ports, request: Request, kit: Readonly<Record<string, string>>): Promise<string> {
-  const path = request.template ?? `${ports.pluginRoot}/kit/${kit[request.purpose]}`
+  return readTemplate(ports, request.template ?? `${ports.pluginRoot}/kit/${kit[request.purpose]}`)
+}
+
+async function readTemplate(ports: Ports, path: string): Promise<string> {
   const text = await readText(ports, path)
   if (text === undefined) throw new Error(`The brief template ${path} is no file.`)
   return text
@@ -696,7 +716,8 @@ function actionOf(run: Prepared): 'resume' | 'start' {
   return run.agent === undefined ? 'start' : 'resume'
 }
 
-function answerOf(run: Prepared, role: Role, brief: string): string {
+/** `common` is the path of the common brief of the collectors, for the dispatch that wrote it. */
+function answerOf(run: Prepared, role: Role, brief: string, common?: string): string {
   return print({
     ref: run.ref,
     action: actionOf(run),
@@ -704,5 +725,6 @@ function answerOf(run: Prepared, role: Role, brief: string): string {
     model: run.model,
     prompt: `Dispatch ${run.ref}. Read your brief at ${brief} and follow it.`,
     ...agentOf(run),
+    ...(common === undefined ? {} : { common }),
   })
 }

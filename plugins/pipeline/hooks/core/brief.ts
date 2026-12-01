@@ -6,6 +6,7 @@ import { loadPrep, prepFolder } from './preps'
 import { CONSTRAINTS, type Project } from './project'
 import { bullets, numberText, readText } from './records'
 import { Refusal } from './refusal'
+import { loadHeads } from './registry'
 import { isBlocking, newestReview, statusesOf } from './reportform'
 import { inForce, loadRulings, type Ruling, rulingLine, rulingsFile } from './rulings'
 import { NAME } from './schema'
@@ -139,7 +140,8 @@ export async function slotsFor(
 /**
  * The slots of a brief for a run of the prep. `code` holds one line per code repository of the profile with the branch
  * and the head that its checkout holds, since a reader of the prep reads the files of the checkout, whatever branch the
- * profile names as its default.
+ * profile names as its default. `common` is the path of the common brief of the collectors, and `requests` holds the
+ * owner's words of the prep's scope.
  */
 export async function prepSlotsFor(
   ports: Ports,
@@ -153,7 +155,31 @@ export async function prepSlotsFor(
     lines.push(`${name}: the checkout ${path} on the branch ${branch} at ${head}`)
   }
   const folder = `${project.product}/${prepFolder(prep)}`
-  return { ...sharedSlots(ports, project, folder, need, listOf(lines)), prep }
+  return {
+    ...sharedSlots(ports, project, folder, need, listOf(lines)),
+    common: commonBriefOf(project, prep),
+    prep,
+    requests: await requestsOf(ports, project, prep),
+  }
+}
+
+/** The common brief of a prep's collectors, which the first collect cuts from the kit and each part brief names. */
+export function commonBriefOf(project: Project, prep: string): string {
+  return `${project.product}/${prepFolder(prep)}/collector-common.md`
+}
+
+/**
+ * One line per register item of the prep's scope that the owner raised, in the order of the scope. An item of another
+ * origin holds no words of the owner, and a brief quotes these lines as the owner's.
+ */
+async function requestsOf(ports: Ports, project: Project, prep: string): Promise<string> {
+  const scope = (await loadPrep(ports, project, prep))?.scope ?? []
+  const heads = new Map((await loadHeads(ports, project)).map(head => [head.id, head]))
+  const lines = scope.flatMap(id => {
+    const origin = heads.get(id)?.origin
+    return origin?.by === 'owner' ? [`${id} (${origin.at.slice(0, 10)}): "${origin.words}"`] : []
+  })
+  return listOf(lines)
 }
 
 /** The slots that a run of a lane and a run of a prep share. `folder` is the folder of the lane or the prep. */

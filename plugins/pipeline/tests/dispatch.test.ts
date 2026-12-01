@@ -825,6 +825,55 @@ test('dispatch refuses the call slot worktree, which the records fill, and slots
   await expect(dispatchIn(world, brief)).rejects.toThrow('reads no template and no slots')
 })
 
+// Catches a common brief cut again at each collect, which refuses the second part for want of the common slots or
+// writes over the text that the first part reads, and a first collect that writes the common brief before its part
+// brief fails for a missing slot, so the retry keeps the common values of the refused call.
+test('a first collect of prep batch-15 without the slot letter writes nothing, the retry writes collector-common.md, and the second collect keeps it and cuts a part brief that names it', async () => {
+  const world = await prepAt()
+  world.put('/plugin/kit/brief-collect-common.md', 'Batch {{prep}}: {{batch}}\n')
+  world.put('/plugin/kit/brief-collect.md', 'Read {{common}}. Part {{letter}}.\n')
+  const collect = (slots: Record<string, string>): Promise<string> =>
+    dispatch(world.ports(), WITH_CODE, CALL, { prep: 'batch-15', purpose: 'collect', slots })
+  await expect(collect({ batch: 'The residuals of lane 11.' })).rejects.toThrow('{{letter}}')
+  expect(await world.files.exists(`${PREP}/collector-common.md`)).toBe(false)
+  await collect({ batch: 'The residuals of lane 012.', letter: 'a' })
+  await collect({ letter: 'b' })
+  expect(await world.files.read(`${PREP}/collector-common.md`)).toBe('Batch batch-15: The residuals of lane 012.\n')
+  expect(await world.files.read(`${PREP}/briefs/batch-15---collect-2.md`)).toBe(`Read ${PREP}/collector-common.md. Part b.\n`)
+})
+
+/** The text of a register item of the kind request with the origin `by` and, for the owner, the words `words`. */
+function requestText(id: string, by: string, at: string, words: string | null): string {
+  const said = words === null ? 'null' : words
+  return [
+    '---',
+    `id: ${id}`,
+    'kind: request',
+    'state: assigned',
+    'title: Collect the open items',
+    `origin: {by: ${by}, at: ${at}, lane: null, words: ${said}}`,
+    'target: {prep: batch-15, lane: null}',
+    'history: []',
+    '---',
+    '',
+    'The request.',
+    '',
+  ].join('\n')
+}
+
+// Catches words of another origin that reach the brief of every collector as the owner's.
+test('the requests slot of prep batch-15 holds the words of R-0001, which the owner raised, and leaves out R-0002 of the controller', async () => {
+  const world = await prepAt()
+  world.put(`${PREP}/prep.yaml`, 'prep: batch-15\nstate: collect\nscope: [R-0001, R-0002]\nlanes: []\nnext: null\n')
+  world.put('/product/pipeline/register/items/R-0001.md', requestText('R-0001', 'owner', '2026-11-30T09:00Z', 'Collect the residuals of lane 012'))
+  world.put('/product/pipeline/register/items/R-0002.md', requestText('R-0002', 'controller', '2026-11-30T09:10Z', null))
+  world.put(READ_TEMPLATE, '{{requests}}\n')
+  await dispatch(world.ports(), WITH_CODE, CALL, { prep: 'batch-15', purpose: 'read', template: READ_TEMPLATE })
+  expect(await world.files.read(`${PREP}/briefs/batch-15---read-1.md`)).toBe(
+    '- R-0001 (2026-11-30): "Collect the residuals of lane 012"\n',
+  )
+})
+
 const CHUNKED: Project = { ...PROJECT, profile: { ...PROFILE, code: [{ ...API, chunks: ['src/billing', 'src/orders'] }] } }
 const DIFF = ['git', '-C', '/work/shop-api', '--literal-pathspecs', 'diff', '--name-only', '-z', '--diff-filter=d']
 

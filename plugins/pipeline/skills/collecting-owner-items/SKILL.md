@@ -42,19 +42,60 @@ read of stage 5, the state is `walk`. The hand-over ends with its call, which se
 
 ## The briefs
 
-Four templates sit beside this file. Write each into the folder of the prep with every `<placeholder>` filled, and
-dispatch from the filled file: call `mcp__pipeline__dispatch` with `prep`, the purpose of the table and the filled
-file's absolute path as `brief`, then pass the prompt of the answer to the Agent tool with the agent type of the answer
-and no model. A brief with a placeholder left in it is not dispatched. Each agent hands in its report with
-`mcp__pipeline__report_submit`, and the report lands in `notes/` of the prep as `<purpose>-<n>.md`, with the number of
-its reference.
+The module cuts the two briefs of a collector from the kit of the plugin. The templates of the index and of the
+delegated read sit beside this file.
 
 | Template | Who reads it | Purpose | Model |
 |---|---|---|---|
-| `collector-common.md` | Every collector, first | `collect`, read from the part brief | The profile's model for `collect` |
-| `collector-part.md` | One collector per part, second | `collect`, as `brief` | The profile's model for `collect` |
-| `index-brief.md` | The index agent | `index` | The profile's model for `index` |
-| `delegated-rulings-brief.md` | The one agent of the delegated read | `delegated-rulings` | A Fable-type model, which the profile staffs for `delegated-rulings` |
+| `kit/brief-collect-common.md` | Every collector, first | `collect`, cut once into `collector-common.md` of the prep | The profile's model for `collect` |
+| `kit/brief-collect.md` | One collector per part, second | `collect` | The profile's model for `collect` |
+| `index-brief.md` | The index agent | `index`, as `brief` | The profile's model for `index` |
+| `delegated-rulings-brief.md` | The one agent of the delegated read | `delegated-rulings`, as `brief` | A Fable-type model, which the profile staffs for `delegated-rulings` |
+
+A `collect` is a call of `mcp__pipeline__dispatch` with `prep`, `purpose: collect` and `slots`, the values of the call
+slots below. The module fills the other slots from the records and cuts the part brief into `briefs/` of the prep. The
+first `collect` of the prep also cuts the common brief into `collector-common.md` of the prep, so it needs the slots of
+both templates, and its answer names that file as `common`. Each later `collect` gives the slots of its part, and the
+module leaves `collector-common.md` as it is. A correction of the common brief after the first dispatch is a hand edit
+of `collector-common.md`.
+
+The call slots of `kit/brief-collect-common.md`:
+
+- `batch`: what the batch collects, in two or three sentences.
+- `earlier`: the absolute path of `rulings.yaml` of the batch before, or `none` for the first batch.
+- `ground`: one `- ` line per other checkout, worktree or branch that a part may read, with its head and who works in
+  it, or `none`.
+- `growing`: the records that other sessions add to while the collectors read. Add nothing to them during the
+  collection, or tell the part what moved.
+- `lanes`: one `- ` line per lane, with its name, its task prefix of one capital letter and the files that it owns.
+- `overlap`: each branch in flight that lands before or beside the batch, with the command that lists its files, or
+  the words that no branch is in flight.
+- `parts`: one `- ` line per part, with its letter and its sources in one line.
+- `standing`: one `- ` line per ruling that stands, with its date, or `none`: the owner's standing rules and the
+  rulings of earlier batches that close a class of question. The template holds the ruling on production code that
+  only tests reach.
+
+The call slots of `kit/brief-collect.md`:
+
+- `extra`: the section that the part adds to the common shape, with its number and name, or `none`.
+- `letter`: the one lowercase letter of the part.
+- `method`: the walk in a fixed order that the sources need, as the section "The parts" describes it, or `none`.
+- `order`: for a part whose rows are mostly records, the order of its checks (the later records before the tree) and
+  why, or `none`.
+- `prefixes`: the task prefix of each lane with the letter of the part.
+- `sources`: the numbered sources of the part (the section "The parts").
+
+The module fills the other slots of both templates from the records, among them `code` with the branch and the head of
+each checkout, `common` with the path of `collector-common.md`, and `requests` with the owner's words of each register
+item of the prep's scope that the owner raised.
+
+The index and the delegated read start from their template beside this file. Write it into the folder of the prep with
+every `<placeholder>` filled, and call `mcp__pipeline__dispatch` with `prep`, the purpose of the table and the filled
+file's absolute path as `brief`. A brief with a placeholder left in it is not dispatched.
+
+Pass the prompt of each answer of `mcp__pipeline__dispatch` to the Agent tool with the agent type of the answer and no
+model. Each agent hands in its report with `mcp__pipeline__report_submit`, and the report lands in `notes/` of the prep
+as `<purpose>-<n>.md`, with the number of its reference.
 
 Every other mechanical read of a run (an inventory, a count, a list of places) is a dispatch of the purpose `read` on
 the profile's model for it. The kit has no template for it, so the controller writes its brief: what to read, the head
@@ -83,18 +124,65 @@ letter for a candidate task. No two parts collide that way, and the index keeps 
 
 A part reads its records and then checks every row against the tree at a head it names. It lists an item only where the
 tree still shows it and no ruling closed it. Every other row takes one line under "Closed, assigned or out", with the
-commit, the ruling's place or the part that owns it. Call `mcp__pipeline__dispatch` once per part, start every collector
-in one message, and wait for the last line REPORT COMPLETE in every part file before the index starts.
+commit, the ruling's place or the part that owns it. Call `mcp__pipeline__dispatch` once per part, the first call with
+the slots of both templates and each other call after its answer. Then start every collector in one message, and wait
+for the last line REPORT COMPLETE in every part file before the index starts.
+
+Before you write `sources`, read the size and the sections of each source yourself, so the brief can say which sections
+hold questions, which a standing ruling settles, which the work's own later steps took and which belong to another part.
+Name a range in a record that grows by the heading and the date of its first entry. A line number beside it is a hint,
+and the brief says at which length of the file it held. Name the rows that you already know: an entry that needs a
+second record read with it, a row that another part lists, a ruling that binds the part. Each source names its file,
+its size and the range that is the part's, and then, by section or by kind of row:
+
+- The rows that are questions: every row is a question with the row's readings, checked at the head.
+- The rows that a standing ruling settles: each is a task with no question where the tree still holds the code.
+- The rows that the work's own later steps took: the records that confirm it, an item only where the tree still shows
+  the row, and one line in section 2 for the rest.
+- The rows of another part, with its letter.
+- The closed rows: nothing to list.
+
+What each kind of source needs in `sources` and `method`:
+
+**The changes the last batch ruled that did not land.** The brief orders a walk: one table row per candidate task of the
+last batch, with its items, the spec task that carries it and how it closed (the closing line in the `ledger/` folder of
+its lane and its commit, "as a record", "half" or "in no spec"). Every ruled change that the table shows open becomes an
+item: a task in no spec, a task closed as a record whose ruling still orders a change, a half that waits for its other
+half, a step that a spec routed to the owner or to a later vehicle and nobody took, and a ruling that names a later
+vehicle. A ruled change takes no question, and its item quotes the ruling. A change whose ruling waited on evidence that
+now exists takes a question with the new evidence.
+
+**The live findings that no item holds.** The brief names the notes and their dates. Each finding that was never filed
+is checked at the head and listed as an item with a question for the owner. A finding filed since belongs to the part
+that reads the register.
+
+**The older open owner items.** Most of these rows are records, and a later walk, batch or piece of work settled most of
+what they held open, so the brief orders the search of the later records first. Each open item ends in one of four
+places: a later record settled it (section 2, with the record), the tree still lacks a small change (an item with its
+question), it is a brainstorm or a feature (one row in a table at the end of section 2, with the item's words), or it
+waits for the owner's own hand (a register in a section of its own, with the step, its source, its state and a due date
+where one exists).
+
+**The open items of the register.** Every open item of `pipeline/register/INDEX.md` outside the kind `residual` gets one
+row: an item, or a line in section 2 that says where it went. An item the last batch took belongs to the part that walks
+that batch. A feature item (a brainstorm, a piece of work of its own, a later step of the owner's) goes into a table in
+section 2 with its id, its date and where it is meant to land, so the owner can pull it into the batch. The batch's own
+item takes no row.
+
+**The residual items of landed work.** The brief names the register items of the kind `residual` from each lane that
+landed since the last collection, says whether a walk ever read them, and sorts them as the kinds of row above. It
+names the review reports in the task folders `tasks/NN/` and in `reviews/` of the lane whose minor findings no fix took.
+Where a lane's work changed the other lane's tree too, it says which part keeps such a row and under which lane.
 
 ## The shapes
 
-`collector-common.md` holds each shape in full. An item is one thing a task can change or one question the owner can
-answer, with four lines: source, lane, ruling, today. A question is one sentence and its readings, the record's default
-first, with its marks: code-only or product, a product question's group (entry, visible or as built), and the owner mark
-that keeps a question with the owner. The `pipeline:presenting-owner-items` skill defines the marks. A candidate task is
-one row in its lane's table, with the tests it needs named under the `conventions:writing-tests` gate. The inventory
-lists what each item touches. The common brief also lists the rulings that stand, so that no question asks a ruled one
-again.
+`kit/brief-collect-common.md` holds each shape in full. An item is one thing a task can change or one question the owner
+can answer, with four lines: source, lane, ruling, today. A question is one sentence and its readings, the record's
+default first, with its marks: code-only or product, a product question's group (entry, visible or as built), and the
+owner mark that keeps a question with the owner. The `pipeline:presenting-owner-items` skill defines the marks. A
+candidate task is one row in its lane's table, with the tests it needs named under the `conventions:writing-tests` gate.
+The inventory lists what each item touches. The common brief also lists the rulings that stand, so that no question
+asks a ruled one again.
 
 ## The index
 
@@ -145,7 +233,10 @@ The prep is the folder `pipeline/preps/<name>/` of the product repository. It ho
 4. The index, `notes/requirements.md`.
 5. The one file of the delegated rulings, `notes/delegated-rulings.md`.
 
-The briefs lie in the folder of the prep, and the reports of the runs lie in `notes/` beside the files of the agents.
+The module writes the briefs that it cuts into `briefs/` of the prep and the common brief of the collectors beside
+`prep.yaml` as `collector-common.md`, and the next call of `mcp__pipeline__prep_set` commits them. The briefs of the
+index and the delegated read lie in the folder of the prep, and the reports of the runs lie in `notes/` beside the files
+of the agents.
 
 The tools commit their own paths, since the same repository can hold other sessions' uncommitted work. Each call of
 `mcp__pipeline__prep_set` commits the folder of the prep with the changed register files, and

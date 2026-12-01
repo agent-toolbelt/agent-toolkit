@@ -137,7 +137,7 @@ export const TOOLS: ToolDef[] = [
       'brief file of the call as it stands, or else cuts the brief from the template file of the call, or else from ' +
       "the kit's template of the purpose. The kit has templates for these purposes of a lane: final-review, fix, " +
       'fold, implement, minor-pass, outline, plan, rereview, review, simplify-angle, spec, test-gate-scan and wave, ' +
-      'and none for a purpose of a prep. A cut fills each {{slot}} of the template from the records and from ' +
+      'and for the purpose collect of a prep. A cut fills each {{slot}} of the template from the records and from ' +
       'slots, the values of the call that no record holds. The record slots of a lane and of a prep are code, ' +
       'folder, kit, notes, owner_mark (the owner_mark of the profile, or the general definition of the owner ' +
       'mark), product, purpose, ref and statuses. For a lane, code is one line with the code repository of the ' +
@@ -149,7 +149,13 @@ export const TOOLS: ToolDef[] = [
       'kit/angles/<angle>.md of the plugin. The cut adds angle_text, the text of that file, and files, one line ' +
       'per file of the chunk that the range from base to head added, changed or renamed and that head holds. For ' +
       'a prep, code holds one line per code repository of the profile with the branch and the head that its ' +
-      'checkout holds, and the prep adds prep. A cut writes the brief ' +
+      'checkout holds, and the prep adds common (the path of collector-common.md in the folder of the prep), prep ' +
+      'and requests, one line - <id> (<date>): "<words>" per register item of the scope of the prep that the owner ' +
+      'raised, in the order of the scope, with the first ten characters of its origin time as the date. A collect ' +
+      'cut from the kit of a prep whose folder lacks collector-common.md also cuts kit/brief-collect-common.md into ' +
+      'that file from the same slots. It fills both templates before it writes either file, so a slot that either ' +
+      'template lacks refuses the call with no file written. A later collect leaves that file as it is, and a ' +
+      'collect with brief or template leaves it alone. A cut writes the brief ' +
       'into tasks/NN/brief.md for the first implement of a task, into tasks/NN/brief-<n>.md for implement/<n> from ' +
       'n 2 on, into scratch/briefs/ of the lane for each other purpose of a lane, and into briefs/ of the folder of ' +
       'the prep for a run of a prep, which the next prep_set commits. A run of a prep takes its reference and cuts ' +
@@ -189,8 +195,9 @@ export const TOOLS: ToolDef[] = [
       'while a task that its task depends on is not complete. A dropped one counts as complete with a ruling for ' +
       'the task, and reason does not lift this refusal. Refuses a fix of a task that has no implement on record, ' +
       'and a review or a rereview of a task while the newest implement or fix of the task has no report. ' +
-      'Answers the reference, the action (resume or start), the agent type, the model, the one-line prompt ' +
-      'and, for a resume, the agent to resume. The prompt goes to the Agent tool with the agent type and no model.',
+      'Answers the reference, the action (resume or start), the agent type, the model, the one-line prompt, for a ' +
+      'resume the agent to resume, and for a collect that wrote collector-common.md its path as common. The prompt ' +
+      'goes to the Agent tool with the agent type and no model.',
     inputSchema: {
       type: 'object',
       properties: {
