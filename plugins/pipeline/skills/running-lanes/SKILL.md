@@ -114,9 +114,10 @@ its final shape, and a later simplify review of the whole default branch starts 
 **The gate rule.** A task runs the checks of its block in `plan.md`, which cover the code that it changed, and its
 review judges that evidence. Your own run for a task, where one is needed, is the same subset.
 `mcp__pipeline__plan_check` refuses a check that is the full gate, so an author writes the subset. The full gate,
-`gates.full` of `project.yaml`, runs once at `final-gate` and again only after a change to the tree that follows it: a
-fix wave, the fix of a failed gate, or a rebase at `landing`. The reason: a run of the full gate per task costs more
-time than the task, and a review needs the evidence for the code that changed.
+`gates.full` of `project.yaml`, runs once at `final-gate` and again only after a change to the tree that follows it (a
+fix wave, the fix of a failed gate, or a rebase at `landing`) or after a change of `gates.full`. The reason: a run of
+the full gate per task costs more time than the task, a review needs the evidence for the code that changed, and
+`mcp__pipeline__lane_close` counts no run under an earlier `gates.full`.
 
 **The model floor.** Each subagent of a lane, as author, implementer, reader or reviewer, runs on opus or a stronger
 model. The module refuses a staffing option below the floor of the profile, and you pass no model to the Agent tool. A
@@ -142,10 +143,11 @@ duplicate tests landed in earlier lanes.
 **`final-gate`.** Run `gates.full` of `project.yaml` in the worktree yourself, because a command that the module starts
 ends after ten minutes, and run it as a background command so your turn goes on beside it. Then call
 `mcp__pipeline__check_record` with `kind: gate`, `name: full`, the `result` and `head` at the commit that the gate ran
-on. `mcp__pipeline__lane_close` reads the newest run of the gate at the landed commit, which needs to be a pass. After a
-pass the answer names the next stage. After a fail it asks for the fix and a new run of the gate, and `status` repeats
-that step until a pass is on record. A fix goes to an implementer through a dispatch of the purpose `other` with
-`role: implementer` and a brief file that names the failure.
+on. `mcp__pipeline__lane_close` reads the newest run of the gate at the landed commit under the command that
+`gates.full` of `project.yaml` holds at the close, which needs to be a pass. After a pass the answer names the next
+stage. After a fail it asks for the fix and a new run of the gate, and `status` repeats that step until a pass is on
+record. A fix goes to an implementer through a dispatch of the purpose `other` with `role: implementer` and a brief file
+that names the failure.
 
 ## Your rules
 

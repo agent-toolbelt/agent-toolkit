@@ -60,15 +60,15 @@ lane with the register files.
 **What it refuses.** It refuses a lane that closed already, and a lane with a task that is neither complete nor dropped,
 which you close first with `mcp__pipeline__task_close`. It refuses a `landed` that is no commit of 7 to 40 lowercase hex
 digits, as `git rev-parse` prints it, because a branch name keeps its name while commits land on it. It refuses a lane
-with a complete task when the newest run of the gate `full` at `landed` in its checks is no pass, or no run is on record
-there, so a failure after a pass at the same commit counts. Run the gate at the landed commit and record it, or take the
-missing gate to the owner. Record the owner's answer with `mcp__pipeline__ruling_add`, `lane`, `by: owner`, a `text` and
-the `words` as typed, and call `mcp__pipeline__lane_close` again with the id of that ruling as `ruling`. That ruling
-must be the owner's word on a close without the gate, so the ruling of the landing word does not serve for it, although
-the module takes each ruling of the owner with words. A close by such a ruling gets a journal line marked for the
-owner's eye. It refuses a lane whose `ledger/journal.yaml` or `ledger/rulings.yaml` does not read as a list, as after a
-hand edit that broke an entry, and leaves the lane open. Repair the file by hand, and call `mcp__pipeline__lane_close`
-again.
+with a complete task when the newest run of the gate `full` in its checks at `landed` under the command that
+`gates.full` of `project.yaml` holds at the close is no pass, or no run is on record there, so a failure after a pass at
+the same commit counts. Run the gate at the landed commit and record it, or take the missing gate to the owner. Record
+the owner's answer with `mcp__pipeline__ruling_add`, `lane`, `by: owner`, a `text` and the `words` as typed, and call
+`mcp__pipeline__lane_close` again with the id of that ruling as `ruling`. That ruling must be the owner's word on a
+close without the gate, so the ruling of the landing word does not serve for it, although the module takes each ruling
+of the owner with words. A close by such a ruling gets a journal line marked for the owner's eye. It refuses a lane
+whose `ledger/journal.yaml` or `ledger/rulings.yaml` does not read as a list, as after a hand edit that broke an entry,
+and leaves the lane open. Repair the file by hand, and call `mcp__pipeline__lane_close` again.
 
 **The close-out message.** The answer of the tool is the close-out message, and you pass it to the owner as it stands:
 the landed commit, each filed point with its register id (`open_points`), each id of `delivers` that the close left
