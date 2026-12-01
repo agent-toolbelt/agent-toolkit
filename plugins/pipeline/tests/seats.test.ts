@@ -4,6 +4,7 @@ import { seatCommands } from '../hooks/core/seats'
 import type { SeatRow } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
 
 const CALL = { sessionId: 'session-1', cwd: '/product' }
@@ -25,7 +26,7 @@ const ADVERSARIAL_BLOCK = `${POINT_1}/point1-adversarial-seat.md`
 /** Lane 012 with its spec and plan, whose worktree answers `status` to the git status of the copies. */
 async function laneAtPointOne(status: string, seats: SeatRow[] = ONE_ROW): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
-  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  productAt(world)
   world.script(['git', '-C', WORKTREE, 'rev-parse'], { exitCode: 0, stdout: 'd8da15bc7e\n', stderr: '' })
   world.script(['git', '-C', WORKTREE, 'status', '--porcelain', '--untracked-files=all', '--', 'pipeline-review'], {
     exitCode: 0,

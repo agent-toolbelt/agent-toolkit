@@ -7,6 +7,7 @@ import { Refusal } from '../hooks/core/refusal'
 import type { Profile } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
 
 const CALL = { sessionId: 'session-1', cwd: '/product' }
@@ -22,9 +23,9 @@ function checkout(world: World, path: string, top = path): void {
 
 test('openLane numbers the first lane by lanes.first and the next one after the folder of lane 012', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.put('/plugin/kit/stages.yaml', STAGES)
-  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  productAt(world)
   world.script(['git', '-C', '/work/shop-api', 'rev-parse'], API_GIT_DIR)
   checkout(world, '/work/shop-api/.claude/worktrees/batch-15-api')
   checkout(world, '/work/shop-api/.claude/worktrees/batch-15-web')
@@ -53,6 +54,7 @@ test('openLane numbers the first lane by lanes.first and the next one after the 
 const PROJECT: Project = {
   product: '/product',
   gitDir: '/product/.git',
+  branch: 'main',
   profile: PROFILE,
 }
 
@@ -64,10 +66,10 @@ const LANE = { name: 'batch-15-api', kind: 'plan', code: 'api', worktree: WORKTR
 /** A product set up for `LANE_PROJECT`, with the stages of the kit and the worktree of the lane. */
 async function laneWorld(stages: string): Promise<World> {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.folder('/product/pipeline/lanes')
   world.put('/plugin/kit/stages.yaml', stages)
-  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  productAt(world)
   world.script(['git', '-C', '/work/shop-api', 'rev-parse'], API_GIT_DIR)
   checkout(world, WORKTREE)
   world.put('/product/pipeline/project.yaml', print({ ...PROFILE, code: CODE, lanes: { first: 12 } }))
@@ -129,7 +131,7 @@ test('openLane refuses the code repository api that project.yaml no longer names
 
 test('moveStage lets a plan lane skip b only with its reason on record and moves a hotfix lane past b', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.put('/plugin/kit/stages.yaml', STAGES)
   world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\nworktree: /work/api\n')
   world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: a\n')
@@ -150,7 +152,7 @@ test('moveStage lets a plan lane skip b only with its reason on record and moves
 // The worktree is the owner's code checkout, so a move takes the two copies that seat_commands wrote and nothing else.
 test('moveStage from a removes the copies of the spec and the plan and keeps another file of pipeline-review/', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.put('/plugin/kit/stages.yaml', STAGES)
   world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\nworktree: /work/api\n')
   world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: a\n')
@@ -167,7 +169,7 @@ test('moveStage from a removes the copies of the spec and the plan and keeps ano
 // Point 1 writes nothing into a worktree that tracks a path in pipeline-review/, so each file there is the owner's.
 test('moveStage in a worktree that tracks pipeline-review/spec.md leaves the file with its text', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.put('/plugin/kit/stages.yaml', STAGES)
   world.script(['git', '-C', '/work/api', 'ls-files'], { exitCode: 0, stdout: 'pipeline-review/spec.md\n', stderr: '' })
   world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\nworktree: /work/api\n')
@@ -183,7 +185,7 @@ test('moveStage in a worktree that tracks pipeline-review/spec.md leaves the fil
 /** Lane 012 of the kind plan with the state text `state`, under the stages a, b and c of `STAGES`. */
 function atStage(state: string): World {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.put('/plugin/kit/stages.yaml', STAGES)
   world.put(`${LANE_FOLDER}/lane.yaml`, 'lane: 12\nkind: plan\nworktree: /work/api\n')
   world.put(`${LANE_FOLDER}/ledger/state.yaml`, state)

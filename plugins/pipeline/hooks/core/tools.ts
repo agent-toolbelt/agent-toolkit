@@ -518,7 +518,9 @@ export const TOOLS: ToolDef[] = [
     description:
       'Changes the profile pipeline/project.yaml of a project by the keys that the call gives. product, the ' +
       'absolute path of the product repository, wins over the folder of the session, so a call can reach a product ' +
-      'that the store does not map. A key that the call leaves out keeps its value, and gates, landing and staffing ' +
+      'that the store does not map. product can name any checkout of the product repository, and the call changes ' +
+      'the profile in the checkout on the product branch, which product_branch of the profile names and no input ' +
+      'changes. A key that the call leaves out keeps its value, and gates, landing and staffing ' +
       'change key by key. code and seats take rows by name: a row of a name on record changes the fields that it ' +
       'gives, a list field that it gives (chunks, sources, templates) replaces that list, and a row of a new name ' +
       'follows the rows on record and needs the fields that project_init needs. code_remove and seats_remove take ' +
@@ -602,17 +604,22 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'project_init',
     description:
-      'Sets up the records of a project under pipeline/ of its product repository: project.yaml from the input, a ' +
-      'stub of constraints.md, a .gitignore with the rule for scratch/ and the register index. It leaves ' +
-      'constraints.md or the .gitignore that exists as it is, since the owner edits them. Refuses a product whose ' +
-      'pipeline/project.yaml holds a profile, which profile_set changes. Commits what it wrote, maps the product ' +
-      'repository and each code repository to the project, and answers the paths. The skill pipeline:init calls it.',
+      'Sets up the records of a project under pipeline/ of its product checkout: project.yaml from the input, with ' +
+      'the branch of the product checkout as product_branch, a stub of constraints.md, a .gitignore with the rules ' +
+      'for scratch/ and *.tmp, and the register index. It leaves constraints.md or the .gitignore that exists as it ' +
+      'is, since the owner edits them. Refuses a product path below the top of its checkout, a product checkout ' +
+      'with a detached HEAD, a repository one of whose checkouts holds a profile in pipeline/project.yaml, which ' +
+      'profile_set changes, and a repository one of whose other branches holds pipeline/project.yaml in its ' +
+      'commit. Commits what it wrote on the branch of the product checkout, maps the product repository and each ' +
+      'code repository to the project, and answers the paths. The skill pipeline:init calls it.',
     inputSchema: {
       type: 'object',
       properties: {
         product: {
           type: 'string',
-          description: 'The absolute path of the product repository, which holds the records.',
+          description:
+            'The absolute path of the top of the product checkout, whose branch is to hold the records of the ' +
+            'project.',
         },
         code: {
           type: 'array',

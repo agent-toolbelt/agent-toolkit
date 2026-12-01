@@ -1,5 +1,7 @@
 # The name of the project, which project_init takes from the folder name of the product repository.
 project: ""
+# product_branch, the branch of the product repository that holds the records. project_init writes the branch of the
+# product checkout at the call.
 # The number of the first lane, which project_init sets to 1 when the owner names none.
 lanes: {first: 1}
 # One entry per code repository: its name, its absolute path, its default branch, its source folders and the folders

@@ -91,6 +91,12 @@ export type LaneItem = {
   register?: string
 }
 
+/**
+ * The checkout of the records and its repository: `product` is the checkout of the product repository on the product
+ * branch `branch`, and `gitDir` the git directory that its worktrees share.
+ */
+export type Ledger = { product: string; gitDir: string; branch: string }
+
 /** The keys of `pipeline/preps/<name>/prep.yaml`. */
 export type PrepFile = {
   prep: string
@@ -122,6 +128,8 @@ export type SeatRow = {
 /** The keys of `pipeline/project.yaml`. */
 export type Profile = {
   project: string
+  /** The branch of the product repository that holds the records. */
+  product_branch: string
   lanes: { first: number }
   code: Array<{ name: string; path: string; branch: string; sources: string[]; chunks: string[] }>
   gates: { full: string }

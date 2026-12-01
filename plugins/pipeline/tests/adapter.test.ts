@@ -4,6 +4,7 @@ import type { State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { beneath } from './support/engine'
 import { World } from './support/fakes'
+import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
 
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
@@ -20,8 +21,7 @@ const PLAN_SHA = '3ba58dd0422693e9a97e44daff555b477c5ce6802e84c7f8e79154baec6c5e
 async function laneWith(staffing: 'applied' | 'waiting'): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   world.cwd = '/product'
-  world.folder('/product/.git')
-  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  productAt(world)
   await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   world.put(

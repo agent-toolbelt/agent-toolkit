@@ -1,19 +1,20 @@
 import { expect, test } from 'claude-code/testing'
 import { writeAndCommit } from '../hooks/core/commit'
 import { World } from './support/fakes'
+import { productAt } from './support/product'
 
 const STATUS = ['git', '-C', '/product', '--literal-pathspecs', 'status']
 const COMMIT = ['git', '-C', '/product', '--literal-pathspecs', 'commit']
 
-/** A product with its git directory, for a work that writes nothing and answers `paths`. */
+/** A product checkout on main, for a work that writes nothing and answers `paths`. */
 function productWorld(): World {
   const world = new World()
-  world.folder('/product/.git')
+  productAt(world)
   return world
 }
 
 function commitOf(world: World, paths: readonly string[]): Promise<string> {
-  return writeAndCommit(world.ports(), '/product/.git', '/product', async () => ({
+  return writeAndCommit(world.ports(), { product: '/product', gitDir: '/product/.git', branch: 'main' }, async () => ({
     paths,
     subject: 'Open lane 012',
     answer: 'done',

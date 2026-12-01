@@ -4,9 +4,10 @@ import { checkPlan } from '../hooks/core/plan'
 import type { Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
 import { World } from './support/fakes'
+import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
 
-const PROJECT: Project = { product: '/product', gitDir: '/product/.git', profile: PROFILE }
+const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const FENCE = '```'
@@ -28,6 +29,7 @@ const taskAt = (state: string): string => `{7: {state: ${state}, class: design, 
 function worldWith(fixture: Fixture): World {
   const { detail, delivers, rowClass = 'design', blockClass = 'design', tasks = '{}', dispatches = '{}' } = fixture
   const world = new World(Date.parse('2026-11-17T08:00Z'))
+  productAt(world)
   world.put(`${LANE}/lane.yaml`, 'lane: 12\nkind: plan\n')
   world.put(
     `${LANE}/ledger/state.yaml`,

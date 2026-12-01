@@ -62,6 +62,20 @@ export async function revParse(ports: Ports, path: string, args: readonly string
   return ran.exitCode === 0 && line !== '' ? line : undefined
 }
 
+/** The prefix of the full ref of a branch. */
+export const HEADS = 'refs/heads/'
+
+/**
+ * The full ref that HEAD of the checkout at `path` names, as `refs/heads/main`, or undefined for a detached HEAD or
+ * where git fails. A caller takes off `HEADS` itself, since `--short` answers `heads/main` where a tag `main` exists
+ * too.
+ */
+export async function headRefOf(ports: Ports, path: string): Promise<string | undefined> {
+  const ran = await ports.host.run(['git', '-C', path, 'symbolic-ref', '--quiet', 'HEAD'])
+  const ref = ran.stdout.trim()
+  return ran.exitCode === 0 && ref !== '' ? ref : undefined
+}
+
 // The move replaces the file in one step, so a reader never meets a record that is half written. Each process has its
 // own temporary file, since two processes can write one record at once.
 export async function writeText(ports: Ports, path: string, text: string): Promise<void> {

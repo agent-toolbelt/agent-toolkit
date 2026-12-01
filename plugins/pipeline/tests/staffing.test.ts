@@ -6,6 +6,7 @@ import { apply, propose } from '../hooks/core/staffing'
 import type { Profile, State } from '../hooks/core/types'
 import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
 
 // The reviewer of the class design is the one Fable-type model, so the use of a task is one review and half a
@@ -29,12 +30,13 @@ const HAIKU_ON_7 = '{name: haiku-on-7, tasks: {7: {implementer: claude-haiku-4-5
 function projectWith(limit: number, reviewer: number): Project {
   const estimates = { ...PROFILE.staffing.estimates, reviewer }
   const profile = { ...PROFILE, staffing: { ...PROFILE.staffing, fable_limit: limit, estimates } }
-  return { product: '/product', gitDir: '/product/.git', profile }
+  return { product: '/product', gitDir: '/product/.git', branch: 'main', profile }
 }
 
 /** Lane 014 with the state `state` and a plan of task 7 of the class design, whose outline offers `options`. */
 function worldWithPlan(options = [RECOMMENDED], state = 'stage: outline\ntasks: {}\n'): World {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
+  productAt(world)
   world.put(`${LANES}/014-batch-15-api/lane.yaml`, 'lane: 14\nkind: plan\ncode: api\n')
   world.put(`${LANES}/014-batch-15-api/ledger/state.yaml`, state)
   world.put(

@@ -4,14 +4,16 @@ import { type Locked, withLock } from '../hooks/core/lock'
 import { writeText } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import { World } from './support/fakes'
+import { productAt } from './support/product'
 
 const GIT_DIR = '/product/.git'
+const LEDGER = { product: '/product', gitDir: GIT_DIR, branch: 'main' }
 const LOCK = '/product/.git/pipeline.lock'
 const GUARD = '/product/.git/pipeline.lock.takeover'
 
 test('withLock releases the lock when the commit of its work fails', async () => {
   const world = new World(1_000_000)
-  world.folder(GIT_DIR)
+  productAt(world)
   world.script(['git', '-C', '/product', '--literal-pathspecs', 'status'], {
     exitCode: 0,
     stdout: 'A  pipeline/lanes/012-api/lane.yaml\n',
@@ -26,7 +28,7 @@ test('withLock releases the lock when the commit of its work fails', async () =>
 
   const work = async () => ({ paths: ['pipeline/lanes/012-api'], subject: 'Open lane 012', answer: undefined })
 
-  await expect(writeAndCommit(ports, GIT_DIR, '/product', work)).rejects.toThrow('error: cannot run ssh-keygen')
+  await expect(writeAndCommit(ports, LEDGER, work)).rejects.toThrow('error: cannot run ssh-keygen')
 
   expect(await ports.files.exists(LOCK)).toBe(false)
 })
@@ -47,7 +49,7 @@ test('withLock leaves a lock that another call took over during its work and fai
 // went to that call, and a put-back that writes the earlier index over the write of the call that holds the lock.
 test('writeAndCommit whose lock another call took over during its work commits nothing and leaves the index that call wrote', async () => {
   const world = new World(1_000_000)
-  world.folder(GIT_DIR)
+  productAt(world)
   world.put('/product/pipeline/register/INDEX.md', '# Register\n')
   world.script(['git', '-C', '/product', '--literal-pathspecs', 'status'], {
     exitCode: 0,
@@ -65,7 +67,7 @@ test('writeAndCommit whose lock another call took over during its work commits n
     world.put('/product/pipeline/register/INDEX.md', '# Register\n\n- R-0002\n')
     return { paths: ['pipeline/register/INDEX.md'], subject: 'Add register item R-0001', answer: undefined }
   }
-  await expect(writeAndCommit(world.ports(), GIT_DIR, '/product', work)).rejects.toThrow(LOCK)
+  await expect(writeAndCommit(world.ports(), LEDGER, work)).rejects.toThrow(LOCK)
   expect(committed).toEqual([])
   expect(await world.files.read('/product/pipeline/register/INDEX.md')).toBe('# Register\n\n- R-0002\n')
 })

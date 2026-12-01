@@ -1,14 +1,14 @@
 import { gitDirOf, writeAndCommit } from './commit'
 import { checkProfile } from './models'
 import type { Call, Input, Ports } from './ports'
-import { readYaml, stamp, writeText, writeYaml } from './records'
+import { HEADS, headRefOf, mustRun, readYaml, revParse, stamp, writeText, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { writeIndex } from './registry'
 import { isMapping, pathOfInput, textOf } from './schema'
-import type { Profile } from './types'
+import type { Ledger, Profile } from './types'
 import { print } from './yaml'
 
-export type Project = { product: string; gitDir: string; profile: Profile }
+export type Project = Ledger & { profile: Profile }
 
 /** The lane or the prep that a session is bound to. */
 export type Scope = { lane: number } | { prep: string }
@@ -46,14 +46,97 @@ export async function findProject(ports: Ports, cwd: string): Promise<Project> {
   return projectAt(ports, await productOf(ports, cwd))
 }
 
-async function projectAt(ports: Ports, product: string): Promise<Project> {
-  const gitDir = await gitDirOf(ports, product)
-  if (gitDir === undefined) {
-    throw new Refusal(`The product path ${product} of the project is in no git repository.`, INIT)
+/** The ledger of the repository of `path` with the checked profile of its checkout of the records. */
+export async function projectAt(ports: Ports, path: string): Promise<Project> {
+  const ledger = await ledgerOf(ports, path)
+  if (ledger === undefined) {
+    if ((await gitDirOf(ports, path)) === undefined) {
+      throw new Refusal(`The product path ${path} of the project is in no git repository.`, INIT)
+    }
+    throw new Refusal(`The product repository ${path} has no ${PROFILE_PATH}.`, INIT)
   }
-  const raw = await readYaml(ports, `${product}/${PROFILE_PATH}`)
-  if (raw === undefined) throw new Refusal(`The product repository ${product} has no ${PROFILE_PATH}.`, INIT)
-  return { product, gitDir, profile: checkProfile(raw) }
+  return { ...ledger, profile: checkProfile(await readYaml(ports, `${ledger.product}/${PROFILE_PATH}`)) }
+}
+
+/** A checkout that `git worktree list --porcelain` lists, with its branch where it is on one. */
+type Checkout = { path: string; branch?: string; isBare: boolean }
+
+function checkoutsOf(porcelain: string): Checkout[] {
+  const checkouts: Checkout[] = []
+  for (const block of porcelain.split(/\n\s*\n/)) {
+    const lines = block.split('\n')
+    // A path can hold spaces, so it is the rest of its line.
+    const path = lines.find(line => line.startsWith('worktree '))?.slice('worktree '.length)
+    if (path === undefined) continue
+    const branch = lines.find(line => line.startsWith(`branch ${HEADS}`))?.slice(`branch ${HEADS}`.length)
+    checkouts.push({ path, ...(branch === undefined ? {} : { branch }), isBare: lines.includes('bare') })
+  }
+  return checkouts
+}
+
+/**
+ * The checkout of the records of the repository of `path`: the one checkout that `git worktree list` names whose own
+ * profile names its branch as `product_branch`. Undefined where git lists no checkout or no checkout holds a profile,
+ * and a refusal where checkouts hold a profile and none or more than one of them matches. A checkout whose profile
+ * names no product branch stays out while another one matches, as a worktree on a branch made before the profile does.
+ */
+export async function ledgerOf(ports: Ports, path: string): Promise<Ledger | undefined> {
+  const listed = await ports.host.run(['git', '-C', path, 'worktree', 'list', '--porcelain'])
+  if (listed.exitCode !== 0) return undefined
+  const profiled: Array<Checkout & { named: string | undefined }> = []
+  for (const checkout of checkoutsOf(listed.stdout)) {
+    if (checkout.isBare) continue
+    const profile = await recordedProfile(ports, checkout.path)
+    if (profile === undefined) continue
+    const named = profile['product_branch']
+    profiled.push({ ...checkout, named: typeof named === 'string' && named.trim() !== '' ? named : undefined })
+  }
+  if (profiled.length === 0) return undefined
+  const gitDir = await gitDirOf(ports, path)
+  if (gitDir === undefined) return undefined
+
+  const matches = profiled.filter(checkout => checkout.named !== undefined && checkout.branch === checkout.named)
+  const [match] = matches
+  if (matches.length > 1) {
+    throw new Refusal(
+      `The checkouts ${matches.map(checkout => checkout.path).join(', ')} of the repository at ${gitDir} are each on ` +
+        'the product branch that their own profile names.',
+      'Leave product_branch in the profile of one checkout, then call again.',
+    )
+  }
+  if (match?.branch !== undefined) return { product: match.path, gitDir, branch: match.branch }
+
+  const branch = profiled.find(checkout => checkout.named !== undefined)?.named
+  if (branch !== undefined) {
+    throw new Refusal(
+      `No checkout of the repository at ${gitDir} is on the product branch ${branch} that its profile names, or the ` +
+        'checkout on it is in a rebase.',
+      `Check out ${branch} in a checkout of the repository, or finish the rebase there, then call again.`,
+    )
+  }
+  throw new Refusal(
+    `The profile ${profiled[0]?.path}/${PROFILE_PATH} names no product_branch, so the records of the repository have ` +
+      'no branch.',
+    'Add product_branch with the branch that holds the records to that file by hand, then call again.',
+  )
+}
+
+/**
+ * The name of the first branch of the repository of `path` other than the full ref `except` whose commit holds
+ * pipeline/project.yaml, or undefined where none does.
+ */
+export async function branchWithProfile(ports: Ports, path: string, except?: string): Promise<string | undefined> {
+  const listed = await mustRun(
+    ports,
+    ['git', '-C', path, 'for-each-ref', '--format=%(refname)', 'refs/heads'],
+    `git for-each-ref in ${path}`,
+  )
+  for (const ref of listed.stdout.split('\n').map(line => line.trim())) {
+    if (ref === '' || ref === except) continue
+    const held = await ports.host.run(['git', '-C', path, 'cat-file', '-e', `${ref}:${PROFILE_PATH}`])
+    if (held.exitCode === 0) return ref.slice(HEADS.length)
+  }
+  return undefined
 }
 
 /**
@@ -145,20 +228,50 @@ export async function mapRepositories(ports: Ports, product: string, gitDirs: re
 
 export async function initProject(ports: Ports, call: Call, input: Input): Promise<string> {
   const { product, gitDir } = await productRepository(ports, input, 'project_init')
+  const top = await revParse(ports, product, ['--show-toplevel'])
+  if (top === undefined) {
+    throw new Refusal(
+      `The product path ${product} is in no checkout with a working tree, so it can hold no records.`,
+      'Call project_init again with the top of a checkout of the product repository as product.',
+    )
+  }
+  if (top !== product) {
+    throw new Refusal(
+      `The product path ${product} is not the top ${top} of its checkout, and the module reads the profile at the ` +
+        'top of each checkout.',
+      `Call project_init again with ${top} as product.`,
+    )
+  }
+  const ref = await headRefOf(ports, product)
+  if (ref === undefined || !ref.startsWith(HEADS)) {
+    throw new Refusal(
+      `The product checkout ${product} has a detached HEAD, as in a rebase, so the records would have no branch.`,
+      `Check out the branch that is to hold the records in ${product}, then call again.`,
+    )
+  }
+  const recorded = await ledgerOf(ports, product)
+  if (recorded !== undefined) throw profileOnRecord(recorded.product)
+  // The branch of the checkout stays out, since a profile there that does not parse is one that this call repairs.
+  const other = await branchWithProfile(ports, product, ref)
+  if (other !== undefined) {
+    throw new Refusal(
+      `The branch ${other} of the repository at ${gitDir} holds ${PROFILE_PATH}, so the repository has a product ` +
+        'branch already.',
+      `Check out ${other} in a checkout of the repository, which then holds the records, and change the profile with ` +
+        'profile_set.',
+    )
+  }
+  const ledger: Ledger = { product, gitDir, branch: ref.slice(HEADS.length) }
 
-  const { gitDirs, index } = await writeAndCommit(ports, gitDir, product, async ports => {
+  const { gitDirs, index } = await writeAndCommit(ports, ledger, async ports => {
     // A file that does not parse is one that this call repairs. A profile on record would lose each key that the input
-    // leaves out, so it changes through profile_set.
-    if ((await recordedProfile(ports, product)) !== undefined) {
-      throw new Refusal(
-        `The product repository ${product} holds a profile in ${PROFILE_PATH} already.`,
-        'Change it with profile_set, which takes the keys that change, or call profile_set with product alone to ' +
-          'map its repositories again.',
-      )
-    }
+    // leaves out, so it changes through profile_set. A second project_init can write one while this call waits for
+    // the lock.
+    if ((await recordedProfile(ports, product)) !== undefined) throw profileOnRecord(product)
     const ownerMark = textOf(input, 'owner_mark')
     const profile = checkProfile({
       project: projectNameOf(product),
+      product_branch: ledger.branch,
       lanes: { first: input['first_lane'] ?? 1 },
       code: input['code'],
       gates: input['gates'],
@@ -171,22 +284,31 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
 
     await writeYaml(ports, `${product}/${PROFILE_PATH}`, profile)
     const written = [PROFILE_PATH]
-    // The owner edits these two files, so a later call leaves them as they are.
+    // The owner edits these two files, so a later call leaves them as they are. The rule for *.tmp keeps a temporary
+    // file of a write that a crashed process left behind (records.ts) out of each commit.
     for (const [path, text] of [
       [CONSTRAINTS, CONSTRAINTS_STUB],
-      [IGNORE, 'scratch/\n'],
+      [IGNORE, 'scratch/\n*.tmp\n'],
     ] as const) {
       if (await ports.files.exists(`${product}/${path}`)) continue
       await writeText(ports, `${product}/${path}`, text)
       written.push(path)
     }
     // From the items on disk, so a later call keeps the open items of a register that holds some.
-    const index = await writeIndex(ports, { product, gitDir, profile })
+    const index = await writeIndex(ports, { ...ledger, profile })
     return { paths: [...written, index], subject: 'Set up the pipeline records', answer: { gitDirs, index } }
   })
 
   await mapRepositories(ports, product, gitDirs)
   return print({ paths: [PROFILE_PATH, CONSTRAINTS, IGNORE, index].map(path => `${product}/${path}`) })
+}
+
+function profileOnRecord(product: string): Refusal {
+  return new Refusal(
+    `The checkout ${product} of the product repository holds a profile in ${PROFILE_PATH} already.`,
+    'Change it with profile_set, which takes the keys that change, or call profile_set with product alone to map ' +
+      'its repositories again.',
+  )
 }
 
 export async function bind(ports: Ports, call: Call, project: Project, scope: Scope): Promise<void> {

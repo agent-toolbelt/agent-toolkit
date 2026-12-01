@@ -6,16 +6,17 @@ import { statusText } from '../hooks/core/status'
 import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { putPrep } from './support/preps'
+import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
 
-const PROJECT: Project = { product: '/product', gitDir: '/product/.git', profile: PROFILE }
+const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 
 /** Lane 012 at the stage tasks, in a project that the session's working directory finds for a binding. */
 async function laneAtTasks(): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
-  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  productAt(world)
   await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: tasks, skill: "pipeline:driving-task-loops"}\n')
   world.put(
@@ -29,8 +30,7 @@ async function laneAtTasks(): Promise<World> {
 /** Lane 012 at the stage review-point-1 before tasks, in a product whose git folder takes the lock of a stage move. */
 async function laneAtPointOne(): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
-  world.folder('/product/.git')
-  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  productAt(world)
   await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: review-point-1, skill: a}\n  - {id: tasks, skill: b}\n')
   world.put(

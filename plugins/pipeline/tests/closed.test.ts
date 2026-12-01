@@ -13,9 +13,10 @@ import { apply, propose } from '../hooks/core/staffing'
 import { print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
+import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
 
-const PROJECT: Project = { product: '/product', gitDir: '/product/.git', profile: PROFILE }
+const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const STATE = `${LANE}/ledger/state.yaml`
@@ -56,8 +57,7 @@ const OPEN_STATE = [
 /** Lane 012 with no state file yet, the brief file of a read, and the session bound to lane 11. */
 async function lane012(): Promise<{ world: World; ports: Ports; lane: LaneRef }> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
-  world.folder('/product/.git')
-  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  productAt(world)
   await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: a, skill: s}\n  - {id: b, skill: s}\n')

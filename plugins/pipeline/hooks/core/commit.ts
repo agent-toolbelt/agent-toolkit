@@ -1,6 +1,8 @@
 import { isHeld, type Locked, lostText, withLock } from './lock'
 import type { Ports } from './ports'
-import { hasDotSegment, mustRun, writeText } from './records'
+import { HEADS, hasDotSegment, headRefOf, mustRun, revParse, writeText } from './records'
+import { Refusal } from './refusal'
+import type { Ledger } from './types'
 
 /** What the work of `writeAndCommit` answers: the paths to commit, relative to the repository, and the subject. */
 export type Written<T> = { paths: readonly string[]; subject: string; answer: T }
@@ -39,24 +41,73 @@ async function commitSteps(
 }
 
 /**
- * Runs `work` under the lock and commits the paths that it answers. When the work or the commit fails, each file that
- * the work wrote gets its earlier text back, a file or a folder that it made is removed and the paths leave the index,
- * so that a retry finds the records as they were. Only the writes through the ports that `work` gets are put back. A
- * call whose lock went to another call during the work commits nothing and puts nothing back.
+ * Refuses a write while the checkout of the records is not on the product branch, or is in a merge or a rebase, since
+ * a commit by path would then land on another branch, beside a merge that the owner has not finished, or on a commit
+ * that the rebase drops.
+ */
+export async function checkLedger(ports: Ports, ledger: Ledger): Promise<void> {
+  const { product, branch } = ledger
+  const ref = await headRefOf(ports, product)
+  if (ref !== `${HEADS}${branch}`) {
+    const name = ref?.startsWith(HEADS) ? ref.slice(HEADS.length) : ref
+    const away = name === undefined ? 'a detached HEAD, as in a rebase' : `the branch ${name}`
+    throw new Refusal(
+      `The checkout ${product} of the records is not on the product branch ${branch} (${away}), so the records take ` +
+        'no write.',
+      `Check out ${branch} in ${product}, or finish the rebase there, then call again.`,
+    )
+  }
+  // The git folder of the checkout, since a linked worktree keeps its merge and rebase state in a folder of its own.
+  const gitFolder = await revParse(ports, product, ['--absolute-git-dir'])
+  if (gitFolder === undefined) throw new Error(`git rev-parse --absolute-git-dir in ${product} failed.`)
+  if (await ports.files.exists(`${gitFolder}/MERGE_HEAD`)) {
+    throw new Refusal(
+      `The checkout ${product} of the records is in a merge, so the records take no write.`,
+      `Finish or abort the merge in ${product}, then call again.`,
+    )
+  }
+  // git rebase -i keeps HEAD on the branch while its todo list waits in the editor, and then replays the todo list that
+  // it read before, which drops a commit that landed in the meantime.
+  for (const folder of ['rebase-merge', 'rebase-apply']) {
+    if (!(await ports.files.exists(`${gitFolder}/${folder}`))) continue
+    throw new Refusal(
+      `The checkout ${product} of the records is in a rebase, so the records take no write.`,
+      `Finish or abort the rebase in ${product}, then call again.`,
+    )
+  }
+}
+
+/** Runs `work` under the product lock, once `checkLedger` passed inside the lock. */
+export async function withRecords<T>(ports: Ports, ledger: Ledger, work: (locked: Locked) => Promise<T>): Promise<T> {
+  return withLock(ports, ledger.gitDir, async locked => {
+    await checkLedger(locked, ledger)
+    return work(locked)
+  })
+}
+
+/**
+ * Runs `work` in `withRecords` and commits the paths that it answers in the checkout of the records. When the work or
+ * the commit fails, each file that the work wrote gets its earlier text back, a file or a folder that it made is
+ * removed and the paths leave the index, so that a retry finds the records as they were. Only the writes through the
+ * ports that `work` gets are put back. A call whose lock went to another call during the work commits nothing and puts
+ * nothing back.
  */
 export async function writeAndCommit<T>(
   ports: Ports,
-  gitDir: string,
-  repo: string,
-  work: (ports: Locked) => Promise<Written<T>>,
+  ledger: Ledger,
+  work: (locked: Locked) => Promise<Written<T>>,
 ): Promise<T> {
-  return withLock(ports, gitDir, async locked => {
+  const repo = ledger.product
+  return withRecords(ports, ledger, async locked => {
     const earlier = new Map<string, string | undefined>()
     const made: string[] = []
     let staged: readonly string[] = []
     try {
       const written = await work(recording(locked, earlier, made))
       if (!(await isHeld(locked))) throw new Error(lostText(locked.lock.path))
+      // The owner's git checkout takes no pipeline lock and can switch the checkout while the work writes. The instant
+      // between this check and git commit stays open.
+      await checkLedger(locked, ledger)
       // No step follows the commit in this block, since a step that failed after it would take back records that the
       // commit holds. A failed git add stages nothing, so the paths need a reset only once it passed.
       await commitSteps(ports, repo, written.paths, written.subject, () => {

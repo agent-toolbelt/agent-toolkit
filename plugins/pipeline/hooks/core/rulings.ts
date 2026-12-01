@@ -1,5 +1,5 @@
+import { withRecords } from './commit'
 import { journal, type LaneRef, laneOf, openState, readJournal, taskRow, writeState } from './lanes'
-import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepPath } from './preps'
 import type { Project } from './project'
@@ -93,7 +93,7 @@ export async function addRuling(ports: Ports, project: Project, call: Call, inpu
   }
 
   // Under the lock, so that two sessions that add a ruling at the same moment cannot take the same id.
-  return withLock(ports, project.gitDir, async () => {
+  return withRecords(ports, project, async () => {
     const state = lane === undefined ? undefined : await openState(ports, lane)
     const text = neededText(input, 'text', 'A ruling')
     const rulings = await loadRulings(ports, home.file)

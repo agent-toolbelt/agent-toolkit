@@ -9,18 +9,20 @@ import { TOOLS } from '../hooks/core/tools'
 import type { Profile } from '../hooks/core/types'
 import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
 
 const PROJECT: Project = {
   product: '/product',
   gitDir: '/product/.git',
+  branch: 'main',
   profile: {} as Profile,
 }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 
 test('setItem refuses closed without both a lane and a commit, and with both writes that trace', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   const ports = world.ports()
   const { id } = await putItem(
     ports,
@@ -49,7 +51,7 @@ test('setItem refuses closed without both a lane and a commit, and with both wri
 
 test('setItem refuses to take the lane from a closed item and takes a note that keeps it', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   const ports = world.ports()
   const item = {
     kind: 'defect',
@@ -72,7 +74,7 @@ test('setItem refuses to take the lane from a closed item and takes a note that 
 
 test("setItem refuses a drop without the owner's words and drops the item with them", async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   const ports = world.ports()
   const item = {
     kind: 'idea',
@@ -93,7 +95,7 @@ test("setItem refuses a drop without the owner's words and drops the item with t
 // Catches an answer that prints the head with its history, which grows with each change of the item.
 test('register_set answers the id, the state and the target of R-0001 and not its history', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   const ports = world.ports()
   const item = {
     kind: 'defect',
@@ -112,7 +114,7 @@ test('register_set answers the id, the state and the target of R-0001 and not it
 
 test('the register index lists the open item and leaves the closed and the dropped one out of the table', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   const ports = world.ports()
   const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' } as const
   await putItem(ports, PROJECT, { ...item, title: 'Totals round twice' }, null)
@@ -131,7 +133,7 @@ test('the register index lists the open item and leaves the closed and the dropp
 
 test("addItem refuses an owner item from a role agent and records the owner's words from the main loop", async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   const ports = world.ports()
   const item = {
     kind: 'request',
@@ -151,7 +153,7 @@ test("addItem refuses an owner item from a role agent and records the owner's wo
 
 test('addItem refuses words for the origin agent and takes the item of that origin without words', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   const ports = world.ports()
   const item = { kind: 'idea', title: 'Cache the price table', body: 'Each request reads it again.', origin: 'agent' }
 
@@ -163,8 +165,7 @@ test('addItem refuses words for the origin agent and takes the item of that orig
 
 test('register_add of the main loop records the lane that its session is bound to as the origin', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
-  world.folder('/product/.git')
-  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  productAt(world)
   const ports = world.ports()
   await initProject(ports, CALL, { ...PROFILE, product: '/product' })
   await bind(ports, CALL, PROJECT, { lane: 12 })
@@ -184,8 +185,7 @@ test('register_add of the main loop records the lane that its session is bound t
 // Catches the lane of another project recorded as the origin.
 test('register_add of a role agent records the lane of its run only when the run is of this project', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
-  world.folder('/product/.git')
-  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  productAt(world)
   const ports = world.ports()
   await initProject(ports, CALL, { ...PROFILE, product: '/product' })
   await world.store.set('run/a1', { product: '/other', ref: '012/07/implement/1' })
@@ -207,7 +207,7 @@ test('register_add of a role agent records the lane of its run only when the run
 // Catches a blank ruling that stands in for an approving review at task_close, and blank items and notes.
 test('register_add, register_set, ruling_add and inbox_send refuse a text of spaces and a line break', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\n')
   world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: tasks\ntasks: {}\n')
   const ports = world.ports()
@@ -228,7 +228,7 @@ test('register_add, register_set, ruling_add and inbox_send refuse a text of spa
 
 test('addItem whose commit fails puts the register back, so the next call takes the same id', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.put('/product/pipeline/register/INDEX.md', '# Register\n')
   world.script(['git', '-C', '/product', '--literal-pathspecs', 'status'], {
     exitCode: 0,
@@ -262,7 +262,7 @@ const IDEA = { kind: 'idea', title: 'Cache the price table', body: 'Each request
 
 function changedRegister(): World {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.script([...GIT, 'status'], { exitCode: 0, stdout: 'A  pipeline/register/items/R-0001.md\n', stderr: '' })
   return world
 }

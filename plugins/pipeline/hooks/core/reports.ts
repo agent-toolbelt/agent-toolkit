@@ -1,3 +1,4 @@
+import { withRecords } from './commit'
 import { runOf } from './dispatch'
 import {
   isTaskClosed,
@@ -12,7 +13,6 @@ import {
   writeLaneItems,
   writeState,
 } from './lanes'
-import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { changePrep, prepOf, prepPath } from './preps'
 import type { Project } from './project'
@@ -298,7 +298,7 @@ async function changedItem(ports: Ports, lane: LaneRef, id: string, fields: Fiel
 /** Adds the points as lane items, each with the next id, and answers them. */
 async function addItems(ports: Ports, project: Project, lane: LaneRef, points: readonly Point[]): Promise<LaneItem[]> {
   // Under the lock, as each allocation of a number, so that two calls cannot hand out the same id.
-  return withLock(ports, project.gitDir, async () => {
+  return withRecords(ports, project, async () => {
     const items = await readLaneItems(ports, lane)
     const added: LaneItem[] = []
     for (const point of points) {

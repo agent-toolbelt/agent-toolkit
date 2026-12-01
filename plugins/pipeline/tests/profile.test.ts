@@ -7,6 +7,7 @@ import { Refusal } from '../hooks/core/refusal'
 import type { Profile, State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
 
 test('checkProfile refuses a reviewer on claude-sonnet-5 under the floor opus and passes one on opus', () => {
@@ -112,8 +113,7 @@ const GIT = ['git', '-C', '/product', '--literal-pathspecs']
 
 function productWorld(): World {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
-  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  productAt(world)
   world.script([...GIT, 'status'], { exitCode: 0, stdout: 'A  pipeline/project.yaml\n', stderr: '' })
   return world
 }
@@ -228,6 +228,7 @@ test('boundOf answers no binding for a call in another project and the lane for 
   const project = (product: string): Project => ({
     product,
     gitDir: `${product}/.git`,
+    branch: 'main',
     profile: {} as Profile,
   })
   await bind(ports, CALL, project('/product'), { lane: 12 })

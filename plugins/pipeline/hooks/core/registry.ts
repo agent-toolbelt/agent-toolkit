@@ -123,7 +123,7 @@ export async function addItem(
   input: Input,
   lane: number | null,
 ): Promise<string> {
-  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
+  return writeAndCommit(ports, project, async ports => {
     const { id, paths } = await putItem(ports, project, newItemOf(call, input), lane)
     const index = await writeIndex(ports, project)
     return { paths: [...paths, index], subject: `Add register item ${id}`, answer: print({ id }) }
@@ -161,7 +161,7 @@ function newItemOf(call: Call, input: Input): NewItem {
 }
 
 export async function setItem(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
-  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
+  return writeAndCommit(ports, project, async ports => {
     const named = input['id'] as string
     // Read before the parse, so that an id that the register lacks is refused ahead of the faults of the other fields.
     const item = await itemOf(ports, project, named)

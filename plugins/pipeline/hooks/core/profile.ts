@@ -5,6 +5,7 @@ import { addRemove, changedPaths, mergeMapping, type Named, namesOf, patchRows }
 import type { Call, Input, Ports } from './ports'
 import {
   codeGitDirs,
+  ledgerOf,
   mapRepositories,
   PROFILE_PATH,
   type Project,
@@ -45,21 +46,19 @@ export async function setProfile(ports: Ports, call: Call, input: Input): Promis
   // The product of the call wins over the folder of the session, so a call can map a product whose entries the store
   // lost.
   const named = input['product'] === undefined ? { product: await productOf(ports, call.cwd) } : input
-  const { product, gitDir } = await productRepository(ports, named, 'profile_set')
+  const { product: checkout } = await productRepository(ports, named, 'profile_set')
+  const ledger = await ledgerOf(ports, checkout)
+  if (ledger === undefined) throw noProfile(checkout)
+  const { product, gitDir } = ledger
   const codeRemove = namesOf(input['code_remove'], 'code_remove')
   const seatsRemove = namesOf(input['seats_remove'], 'seats_remove')
 
-  const { changed, rechecked, ended, held, gitDirs } = await writeAndCommit(ports, gitDir, product, async ports => {
+  const { changed, rechecked, ended, held, gitDirs } = await writeAndCommit(ports, ledger, async ports => {
     const before = await recordedProfile(ports, product)
-    if (before === undefined) {
-      throw new Refusal(
-        `The product repository ${product} holds no profile in ${PROFILE_PATH}.`,
-        'Set the project up with project_init through the skill pipeline:init.',
-      )
-    }
+    if (before === undefined) throw noProfile(product)
     // The profile on record goes in with no check, so a call can repair a hand edit that fails the check.
     const profile = checkProfile(patched(before, input, product, codeRemove, seatsRemove))
-    const project: Project = { product, gitDir, profile }
+    const project: Project = { ...ledger, profile }
     const lanes = await lanesOf(ports, project)
     await checkOpenLanes(ports, lanes, codeRemove)
     const gitDirs = [gitDir, ...(await codeGitDirs(ports, profile, 'profile_set'))]
@@ -83,6 +82,13 @@ export async function setProfile(ports: Ports, call: Call, input: Input): Promis
   const passes = rechecked.length === 0 ? {} : { plan_check: rechecked.map(lane => lane.number) }
   const waits = held.length === 0 ? {} : { staffing: held.map(lane => lane.number) }
   return print({ changed, ...passes, ...endedOf(ended), ...waits })
+}
+
+function noProfile(product: string): Refusal {
+  return new Refusal(
+    `The product repository ${product} holds no profile in ${PROFILE_PATH}.`,
+    'Set the project up with project_init through the skill pipeline:init.',
+  )
 }
 
 /** The profile on record with the keys of the call applied, for checkProfile to check. */

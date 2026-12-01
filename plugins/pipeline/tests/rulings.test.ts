@@ -4,17 +4,19 @@ import { Refusal } from '../hooks/core/refusal'
 import { addRuling, loadRulings } from '../hooks/core/rulings'
 import type { Profile } from '../hooks/core/types'
 import { World } from './support/fakes'
+import { productAt } from './support/product'
 
 const PROJECT: Project = {
   product: '/product',
   gitDir: '/product/.git',
+  branch: 'main',
   profile: {} as Profile,
 }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 
 test("addRuling refuses an owner's ruling with no words and records one line with the words of one that has them", async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\n')
   world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: open\ntasks: {}\n')
   const ports = world.ports()

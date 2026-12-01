@@ -23,7 +23,7 @@ export async function sendInbox(ports: Ports, project: Project, call: Call, inpu
   const text = neededText(input, 'text', 'A note')
   const ruling = textOf(input, 'ruling')
 
-  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
+  return writeAndCommit(ports, project, async ports => {
     const at = stamp(await ports.clock.now())
     const folder = `${to.folder}/${INBOX}`
     const names = await ports.files.list(folder)

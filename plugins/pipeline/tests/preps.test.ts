@@ -8,10 +8,12 @@ import { loadHeads, putItem, setItem } from '../hooks/core/registry'
 import type { PrepFile, Profile } from '../hooks/core/types'
 import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { productAt } from './support/product'
 
 const PROJECT: Project = {
   product: '/product',
   gitDir: '/product/.git',
+  branch: 'main',
   profile: {} as Profile,
 }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
@@ -31,7 +33,7 @@ const prepOf = async (ports: Ports): Promise<PrepFile> => (await readYaml(ports,
 
 test('setPrep refuses two lane rows of one name and takes rows of two names', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   const ports = world.ports()
   const api = { name: 'batch-15-api', handover: 'handover-api.md' }
   const web = { name: 'batch-15-web', handover: 'handover-web.md' }
@@ -46,7 +48,7 @@ test('setPrep refuses two lane rows of one name and takes rows of two names', as
 
 test('setPrep refuses a name of digits alone, which a reference reads as a lane, and takes a name with a letter', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   const ports = world.ports()
 
   await expect(setPrep(ports, PROJECT, CALL, { name: '015' })).rejects.toBeInstanceOf(Refusal)
@@ -58,7 +60,7 @@ test('setPrep refuses a name of digits alone, which a reference reads as a lane,
 
 test('setPrep writes the register index with the item that enters its scope as assigned', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   const ports = world.ports()
   const item = {
     kind: 'defect',
@@ -75,7 +77,7 @@ test('setPrep writes the register index with the item that enters its scope as a
 
 test('setPrep keeps a closed item of its scope and refuses a closed item that enters it', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   const ports = world.ports()
   const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' } as const
   for (const title of ['Totals round twice', 'The tax line is blank', 'The date is off by one']) {
@@ -96,7 +98,7 @@ test('setPrep keeps a closed item of its scope and refuses a closed item that en
 // Catches a next step that no call can clear.
 test('setPrep clears next with a text of spaces and keeps it when the call leaves next out', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   const ports = world.ports()
   const prepNext = async (): Promise<string | null> =>
     ((await readYaml(ports, '/product/pipeline/preps/batch-15/prep.yaml')) as PrepFile).next
@@ -112,7 +114,7 @@ test('setPrep clears next with a text of spaces and keeps it when the call leave
 // Catches an item that leaves a scope and reads as open while a lane holds it.
 test('setPrep keeps R-0001 assigned to lane 12 when it leaves the scope, and opens R-0002, which no lane holds', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.put(`${LANE_12}/lane.yaml`, 'lane: 12\nkind: plan\n')
   world.put(`${LANE_12}/ledger/state.yaml`, 'stage: tasks\ntasks: {}\n')
   const ports = world.ports()
@@ -133,7 +135,7 @@ test('setPrep keeps R-0001 assigned to lane 12 when it leaves the scope, and ope
 // Catches an item left assigned to a closed lane, which can no longer take it up.
 test('setPrep opens R-0001 with no target when it leaves the scope and lane 12, which holds it, has closed', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.put(`${LANE_12}/lane.yaml`, 'lane: 12\nkind: plan\n')
   const closed = 'closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T07:00Z}\n'
   world.put(`${LANE_12}/ledger/state.yaml`, `stage: tasks\ntasks: {}\n${closed}`)
@@ -159,7 +161,7 @@ test('setPrep opens R-0001 with no target when it leaves the scope and lane 12, 
 // adapter lets through and the call would pass over.
 test('prep_set refuses scope_remove of R-0009, which the scope lacks, the whole list scope and the input lanes_add, and leaves the scope and the register as they were', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   const ports = world.ports()
   const item = { kind: 'defect', title: 'Totals round twice', body: 'The invoice differs.', origin: 'controller' } as const
   await putItem(ports, PROJECT, item, null)
@@ -176,7 +178,7 @@ test('prep_set refuses scope_remove of R-0009, which the scope lacks, the whole 
 // changes, and a remove that keeps the row.
 test('a lanes row of batch-15-api with a new handover keeps its lane 12, and lanes_remove takes batch-15-web out', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.put(PREP_FILE, TWO_ROWS)
   const ports = world.ports()
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', lanes: [{ name: 'batch-15-api', handover: 'handover-api-2.md' }] })
@@ -192,7 +194,7 @@ test('a lanes row of batch-15-api with a new handover keeps its lane 12, and lan
 // rows form takes a partial row for a name on record, so the check of a new row is its own.
 test('prep_set refuses the new lanes row batch-15-ios with no handover and leaves prep.yaml as it was', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.put(PREP_FILE, TWO_ROWS)
   const ports = world.ports()
   await expect(setPrep(ports, PROJECT, CALL, { name: 'batch-15', lanes: [{ name: 'batch-15-ios', lane: 14 }] })).rejects.toThrow('batch-15-ios')
@@ -203,7 +205,7 @@ test('prep_set refuses the new lanes row batch-15-ios with no handover and leave
 // dispatches and the usage that grow with each run.
 test('prep_set with the state index answers the prep and the one changed path state', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.put(
     PREP_FILE,
     'prep: batch-15\nstate: collect\nscope: []\nlanes: []\nnext: null\n' +

@@ -8,16 +8,17 @@ import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
 import { PLAN_7_AND_8 } from './support/plans'
+import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
 
-const PROJECT: Project = { product: '/product', gitDir: '/product/.git', profile: PROFILE }
+const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 
 /** Lane 012 at `state`, with the plan that a close reads and the git directory that the lock of a close needs. */
 function laneAt(state: string): World {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   world.put(
     `${LANE}/lane.yaml`,
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',

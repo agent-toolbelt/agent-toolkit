@@ -145,7 +145,7 @@ export async function unseenNotes(ports: Ports, lane: LaneRef, seen: readonly st
  * folder among its paths and does not call this, since a second take of the lock waits for the first.
  */
 export async function commitLane(ports: Ports, project: Project, lane: LaneRef, subject: string): Promise<void> {
-  await writeAndCommit(ports, project.gitDir, project.product, async () => ({
+  await writeAndCommit(ports, project, async () => ({
     paths: [pathOf(lane)],
     subject,
     answer: undefined,
@@ -182,7 +182,7 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
   if (first === undefined) throw new Error(`The kit holds no stage for a lane of the kind ${kind}.`)
   const prep = textOf(input, 'prep')
 
-  const lane = await writeAndCommit(ports, project.gitDir, project.product, async ports => {
+  const lane = await writeAndCommit(ports, project, async ports => {
     // A profile_set of another session can remove or move the code repository while this call waits for the lock.
     const profile = await readYaml(ports, `${project.product}/${PROFILE_PATH}`)
     const codes = isMapping(profile) && Array.isArray(profile['code']) ? (profile['code'] as unknown[]) : []
@@ -232,7 +232,7 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
   }
   const reason = textOf(input, 'reason')
 
-  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
+  return writeAndCommit(ports, project, async ports => {
     const state = await openState(ports, lane)
     await checkCompletion(ports, lane, state, stages, to)
     if (reason === undefined && needsReason(all, lane.file.kind, state.stage, to)) {

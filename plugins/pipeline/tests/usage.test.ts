@@ -4,6 +4,7 @@ import type { Profile, State } from '../hooks/core/types'
 import { recordTurn } from '../hooks/core/usage'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
 
 const PROFILE: Profile = { ...BASE, staffing: { ...BASE.staffing, fable_limit: 2000000 } }
@@ -12,7 +13,7 @@ const LANE = '/product/pipeline/lanes/012-batch-15-api'
 /** Lane 012 of a project, whose implement run of task 7 runs as the agent a1, staffed on opus. */
 async function laneWithRun(): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
-  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  productAt(world)
   await world.store.set('projects', { '/product/.git': '/product' })
   await world.store.set('run/a1', { product: '/product', ref: '012/07/implement/1' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))

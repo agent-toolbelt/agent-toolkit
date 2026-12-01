@@ -1,5 +1,4 @@
-import { writeAndCommit } from './commit'
-import { withLock } from './lock'
+import { withRecords, writeAndCommit } from './commit'
 import { addRemove, changedPaths, namesOf, patchRows } from './patch'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
@@ -87,7 +86,7 @@ export async function changePrep(
   name: string,
   change: (file: PrepFile) => PrepFile | Promise<PrepFile>,
 ): Promise<PrepFile> {
-  return withLock(ports, project.gitDir, async () => {
+  return withRecords(ports, project, async () => {
     const changed = await change(await prepOf(ports, project, name))
     await writeYaml(ports, `${project.product}/${prepFile(name)}`, changed)
     return changed
@@ -104,7 +103,7 @@ export async function setPrep(ports: Ports, project: Project, call: Call, input:
   const remove = namesOf(input['scope_remove'], 'scope_remove')
   const next = clearableTextOf(input, 'next')
 
-  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
+  return writeAndCommit(ports, project, async ports => {
     const earlier = await loadPrep(ports, project, name)
     const before = earlier?.scope ?? []
     const scope = addRemove(before, add, remove, { what: `the scope of ${name}`, input: 'scope' })

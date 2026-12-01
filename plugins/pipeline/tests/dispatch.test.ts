@@ -16,11 +16,12 @@ import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
 import { PLAN_7_AND_8 } from './support/plans'
 import { type PrepLane, putPrep } from './support/preps'
+import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
 
 // The third fix round runs on a Fable-type model.
 const PROFILE: Profile = { ...BASE, staffing: { ...BASE.staffing, escalation: 'claude-fable-5-2' } }
-const PROJECT: Project = { product: '/product', gitDir: '/product/.git', profile: PROFILE }
+const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 /** The SHA-256 of the plan.md that `laneAt` puts, which a pass of plan_check writes as plan_checked. */
@@ -29,9 +30,9 @@ const PLAN_SHA = '82eb01fc4987ae796eaf5fe66aa2f227c955ab54981bf945922e6e509a3a0d
 /** Lane 012 of a project at `state`, with an entry for task 7 and the templates of the author, fix and implementer. */
 async function laneAt(state: string): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
-  world.folder('/product/.git')
+  productAt(world)
   // A dispatch binds the session, which finds its project through the git directory of its working directory.
-  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  productAt(world)
   await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   world.put(
@@ -169,6 +170,7 @@ test("an outline resumes the agent of the lane's spec run and starts an author w
 /** A project with the preps of `preps`, each of which hands over its lanes in the order given. */
 function prepsAt(preps: Readonly<Record<string, readonly PrepLane[]>>): World {
   const world = new World(Date.parse('2026-11-17T11:00Z'))
+  productAt(world)
   world.put('/plugin/kit/brief-author.md', 'Dispatch {{ref}}.\n')
   for (const [name, lanes] of Object.entries(preps)) putPrep(world, PROJECT.product, name, lanes)
   return world
@@ -258,7 +260,7 @@ test('a spec resumes the spec author whose start was recorded last in its prep, 
     ],
   })
   // A spawn finds its project through the git directory of its working directory.
-  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  productAt(world)
   await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   const ports = world.ports()
@@ -284,7 +286,7 @@ test('a spec resumes the spec author that started 30 seconds after another one i
     ],
   })
   // A spawn finds its project through the git directory of its working directory.
-  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  productAt(world)
   await world.store.set('projects', { '/product/.git': '/product' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   const ports = world.ports()

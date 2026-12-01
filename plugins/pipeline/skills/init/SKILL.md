@@ -65,20 +65,23 @@ Call `mcp__pipeline__project_init` with `product`, `code`, `gates`, `landing`, `
 when the owner named one, and with `owner_mark` when the confirmed YAML holds one. Without `first_lane` the call
 takes 1.
 
-**What it writes.** It writes `pipeline/project.yaml` and the register index, and a stub of `pipeline/constraints.md`
-and the ignore rule for `scratch/` in `pipeline/.gitignore` each only when its file is absent, because the owner edits
-those two files. It commits what it wrote in the product repository and answers the paths. Tell the owner that
-`constraints.md` holds the project's permanent rules for its implementers and reviewers, because each brief names it.
+**What it writes.** It writes `pipeline/project.yaml`, with the branch of the product checkout as `product_branch`, and
+the register index, and a stub of `pipeline/constraints.md` and the ignore rules for `scratch/` and `*.tmp` in
+`pipeline/.gitignore` each only when its file is absent, because the owner edits those two files. It commits what it
+wrote on that branch of the product repository and answers the paths. Tell the owner that `constraints.md` holds the
+project's permanent rules for its implementers and reviewers, because each brief names it.
 
-**What it refuses.** It refuses a product repository whose `pipeline/project.yaml` holds a profile, a product path or a
-code path that is no absolute path or is in no git repository, and a profile with a missing key, a key that the plugin
-does not know, a value of the wrong type, a role or a purpose that the plugin does not know, a seat matrix with no row,
-a seat row with a template that the plugin does not know, with a name that another row has or that is no word of
-lowercase letters, digits and hyphens, with a launcher that is no plain file name, with an effort other than `max` or
-`xhigh` or with a model that is no single word, a model below the floor or of no known family, two code repositories of
-one name, a `fable_limit` or an estimate below zero or no finite number, such as `.nan` or `.inf`, or a first lane
-below 1. The refusal names the path, the key, the model or the name. Correct a value that you read from the repository
-yourself, and take a value that the owner gave back to the owner. Then call again.
+**What it refuses.** It refuses a product repository whose `pipeline/project.yaml` holds a profile in the product
+checkout or in another checkout, or whose other branch holds `pipeline/project.yaml` in its commit, a product path below
+the top of its checkout, a product checkout with a detached HEAD, a product path or a code path that is no absolute path
+or is in no git repository, and a profile with a missing key, a key that the plugin does not know, a value of the wrong
+type, a role or a purpose that the plugin does not know, a seat matrix with no row, a seat row with a template that the
+plugin does not know, with a name that another row has or that is no word of lowercase letters, digits and hyphens, with
+a launcher that is no plain file name, with an effort other than `max` or `xhigh` or with a model that is no single
+word, a model below the floor or of no known family, two code repositories of one name, a `fable_limit` or an estimate
+below zero or no finite number, such as `.nan` or `.inf`, or a first lane below 1. The refusal names the branch, the
+key, the model, the name or the path. Correct a value that you read from the repository yourself, and take a value that
+the owner gave back to the owner. Then call again.
 
 **No remote and no push.** The skill creates no remote and pushes nothing, because a push leaves the machine and waits
 for the owner's word for that act.

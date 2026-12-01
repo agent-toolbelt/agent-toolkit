@@ -90,7 +90,7 @@ export async function closeTask(ports: Ports, project: Project, call: Call, inpu
   // A close that the records do not support passes with a ruling, and the journal marks it for the owner's eye.
   const isByRuling = outcome === 'dropped' || (await checkCompleteClose(ports, lane, state, task, ruling))
 
-  return writeAndCommit(ports, project.gitDir, project.product, async ports => {
+  return writeAndCommit(ports, project, async ports => {
     // Another session can close the lane or the task while the checks above run, and its close stands.
     const current = await readState(ports, lane)
     const tasks = { ...current.tasks, [task]: { ...openRow(current, lane, task), state: outcome } }
@@ -164,7 +164,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   const blocks = complete.length === 0 ? undefined : (await planOf(ports, lane)).blocks
   const delivers = [...new Set(complete.flatMap(task => blocks?.get(task)?.delivers ?? []))]
 
-  const closed = await writeAndCommit(ports, project.gitDir, project.product, async ports => {
+  const closed = await writeAndCommit(ports, project, async ports => {
     const paths = new Set([pathOf(lane)])
     // A drop carries the owner's words and a close by another lane its commit, so the close writes over neither.
     const held = await itemStates(ports, project)

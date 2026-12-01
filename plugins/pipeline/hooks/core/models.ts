@@ -50,6 +50,7 @@ type ShapeOf<T> = T extends string
 
 const PROFILE: ShapeOf<Profile> = {
   project: 'string',
+  product_branch: 'string',
   lanes: { first: 'integer' },
   code: [{ name: 'string', path: 'string', branch: 'string', sources: ['string'], chunks: ['string'] }],
   gates: { full: 'string' },
