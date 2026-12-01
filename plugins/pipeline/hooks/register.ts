@@ -12,13 +12,15 @@ import { rank } from './core/models'
 import type { Call, Input, Ports } from './core/ports'
 import { Refusal } from './core/refusal'
 import { faultOf } from './core/schema'
-import { projectFor } from './core/selection'
+import { projectFor, releaseLeases } from './core/selection'
 import { decideSpawn, isPipelineAgent, type Recorded, recordSpawn, refOf, releaseStart } from './core/spawn'
 import { statusLine, statusLineOf } from './core/status'
 import { TOOLS, type ToolDef } from './core/tools'
 import { recordTurn, type Turn } from './core/usage'
 
-// The module loads once per process, so a /clear keeps the token and a new process gets another.
+// Each load of the module makes a token, and the token holds the lease of each lane that the process controls. A /clear
+// keeps it. A new process, a reload or an enable of the plugin and a respawn of its worker load the module again and
+// make another, after which the lanes of the old token need take.
 const PROCESS = crypto.randomUUID()
 
 const RESERVED = new Set(['agentId', 'consent', 'requestMeta', 'tool', 'tool_use_id'])
@@ -360,6 +362,14 @@ export const register: Register = on => {
           'Report the fault.',
         ),
   )
+
+  // The process goes on after a /clear and keeps its lanes. The engine gives the whole end 1.5 seconds, hooks and its
+  // own step together, so a lease that the release did not reach stays for take, and the handler passes the end on,
+  // since an end that the plugin held up would hold up the exit.
+  on('session.end', async ($, e, next) => {
+    if (e.reason !== 'clear') await queued(() => releaseLeases(portsOf($)))
+    return next(e)
+  }).catch(($, e, next) => next(e))
 
   // The turn is over, so a fault refuses nothing, and the handler passes the turn's result on.
   on('turn.complete', async ($, e, next) => {

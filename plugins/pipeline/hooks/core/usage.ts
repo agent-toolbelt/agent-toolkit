@@ -1,6 +1,7 @@
 import { withRecords } from './commit'
 import { runOf } from './dispatch'
 import { attemptOf, journal, laneOf, parseRef, readState, writeState } from './lanes'
+import { isHolder } from './lease'
 import { isFable, limitTokens } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep } from './preps'
@@ -34,11 +35,11 @@ type Source = { ref: string; attempt: number } | { counter: 'controller' | 'othe
 
 /**
  * Counts the tokens of a turn in the lane or the prep of the newest dispatch of `turn.agentId`, or else in the lane or
- * the prep that the session of `call` is bound to, and ends that dispatch while it is still started as the attempt of
- * the run key. The turn counts its tokens whichever attempt the dispatch holds now. A lane gets a journal line and its
- * totals, and a prep its totals. It makes no commit, so the next commit of the folder takes the records along. A turn
- * outside a project, whose `project` is undefined, counts nowhere. A count that fails names the turn and its lane or
- * prep in its fault.
+ * the prep that the session of `call` is bound to, a lane only while the process of the session holds its lease, and
+ * ends that dispatch while it is still started as the attempt of the run key. The turn counts its tokens whichever
+ * attempt the dispatch holds now. A lane gets a journal line and its totals, and a prep its totals. It makes no commit,
+ * so the next commit of the folder takes the records along. A turn outside a project, whose `project` is undefined,
+ * counts nowhere. A count that fails names the turn and its lane or prep in its fault.
  */
 export async function recordTurn(ports: Ports, project: Project | undefined, call: Call, turn: Turn): Promise<void> {
   if (project === undefined) return
@@ -87,6 +88,8 @@ async function countInLane(ports: Ports, project: Project, number: number, sourc
     const state = await readState(locked, lane)
     // The close made the last commit of the lane, so a record written after it would stay out of each commit.
     if (state.closed !== undefined) return
+    // A session stays bound to a lane that another process took, and its turns are no use of the lane's controller.
+    if (!('ref' in source) && !isHolder(locked, state)) return
     const counter = counterOf(source, state.dispatches)
     const next: State = {
       ...state,

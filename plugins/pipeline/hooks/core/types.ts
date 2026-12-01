@@ -211,6 +211,11 @@ export type State = {
   }
   /** The landed commit and the time of the lane's close. */
   closed?: { landed: string; at: string }
+  /**
+   * The controller of the lane: the session of the main loop that called last, the token of its process, which decides
+   * who holds the lane, and the time of that call.
+   */
+  lease?: { session: string; token: string; at: string }
   tasks: Record<
     number,
     {

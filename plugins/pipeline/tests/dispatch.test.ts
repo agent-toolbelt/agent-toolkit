@@ -518,6 +518,16 @@ test('an implement of lane 012 is refused with lane 013 named while the state of
   await expect(dispatchIn(world, { purpose: 'implement', task: 7 })).rejects.toThrow('lane 013')
 })
 
+// Catches a reason that ends the writer of a lane that another process holds, a write into that lane that its
+// controller does not know of.
+test('an implement of lane 012 with reason is refused while 013/02/implement/1 of lane 013, which session-2 of process-2 holds, is prepared in the worktree', async () => {
+  const world = await beside013('/work/shop-api')
+  const state = await world.files.read(`${WEB}/ledger/state.yaml`)
+  world.put(`${WEB}/ledger/state.yaml`, `lease: {session: session-2, token: process-2, at: 2026-11-17T09:00Z}\n${state}`)
+  const reason = 'The implementer of 013/02 will not start.'
+  await expect(dispatchIn(world, { purpose: 'implement', task: 7, reason })).rejects.toThrow('session-2')
+})
+
 // profile_set of another session takes back the pass of plan_check of lane 012 right after the implement of task 7
 // releases the lock. Catches a dispatch that checks in an earlier span of the lock than the one that records the run,
 // as a check of the writers of the worktree before that span, which writes the pass back or records after the

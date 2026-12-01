@@ -4,8 +4,6 @@ import {
   attemptOf,
   givenBack,
   hasPlanPass,
-  isTaskClosed,
-  isUncoveredTaskRun,
   journal,
   type LaneRef,
   laneOf,
@@ -13,8 +11,10 @@ import {
   PLAN,
   parseRef,
   readState,
+  releasedClaim,
   writeState,
 } from './lanes'
+import { leased } from './lease'
 import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep } from './preps'
@@ -104,7 +104,7 @@ async function decide(ports: Ports, call: Call, spawn: Spawn): Promise<Started> 
   const outcome =
     lane === undefined
       ? await outcomeInPrep(ports, project, scope, spawn)
-      : await outcomeInLane(ports, project, await laneOf(ports, project, lane), spawn)
+      : await outcomeInLane(ports, project, call, await laneOf(ports, project, lane), spawn)
   if ('refusal' in outcome) throw outcome.refusal
   return outcome.decision
 }
@@ -112,11 +112,21 @@ async function decide(ports: Ports, call: Call, spawn: Spawn): Promise<Started> 
 /**
  * `isPlanStale` tells that a run of a task would start from a brief cut from a plan text that no pass covers now, also
  * where plan_check passed an edit of plan.md after the dispatch, since the brief came from the text before the edit.
+ *
+ * The lease comes first, so a process that lost the lane writes nothing into it. A spawn on a free lane takes the lease
+ * in the span of its claim, so no other process takes the lane while the run starts: a session of a new process can
+ * spawn a run that the release of the old process left prepared.
  */
-async function outcomeInLane(ports: Ports, project: Project, lane: LaneRef, spawn: Spawn): Promise<Outcome> {
+async function outcomeInLane(
+  ports: Ports,
+  project: Project,
+  call: Call,
+  lane: LaneRef,
+  spawn: Spawn,
+): Promise<Outcome> {
   const { ref } = spawn
   return withRecords(ports, project, async locked => {
-    const state = await openState(locked, lane)
+    const state = await leased(locked, project.product, call, lane, await openState(locked, lane))
     const record = state.dispatches?.[ref]
     const isTaskRun = TASK_PURPOSES.includes(parseRef(ref).purpose)
     const isPlanStale =
@@ -238,14 +248,10 @@ function isClaimOf(record: Dispatch | undefined, attempt: number): record is Dis
 }
 
 /**
- * Takes back the claim of attempt `attempt` of `ref` in the project of `product` after its start failed. task_close and
- * lane_close end prepared runs alone, so a claim that came back after either would start the agent of a closed task or
- * lane: the claim goes back to prepared while its task is neither complete nor dropped, and ends otherwise. A change of
- * the staffing or of the profile and a pass of an edited plan.md end prepared task runs alone as well, so a claim of a
- * task run that the pass of plan_check on record does not cover ends and gives back its task row. Back at prepared, it
- * would start on the model of the old staffing once plan_check passed the same text again, or, cut from an older text,
- * hold back the next writer of its task. A lane that closed takes no write, since its close made the last commit of the
- * lane, and it refuses each spawn. A dispatch in another state or of another attempt stays as it is.
+ * Takes back the claim of attempt `attempt` of `ref` in the project of `product` after its start failed: in a prep it
+ * goes back to prepared, and in a lane `releasedClaim` decides. A lane that closed takes no write, since its close made
+ * the last commit of the lane, and it refuses each spawn. A dispatch in another state or of another attempt stays as it
+ * is.
  */
 export async function releaseStart(ports: Ports, product: string, ref: string, attempt: number): Promise<void> {
   const project = await projectAt(ports, product)
@@ -259,16 +265,11 @@ export async function releaseStart(ports: Ports, product: string, ref: string, a
     return
   }
   const { lane } = holder
-  const { task } = parseRef(ref)
   await withRecords(ports, project, async locked => {
     const state = await readState(locked, lane)
     const record = state.dispatches?.[ref]
     if (state.closed !== undefined || !isClaimOf(record, attempt)) return
-    const isTaskOpen = task === undefined || !isTaskClosed(state.tasks[task]?.state)
-    const isUncovered = isTaskOpen && isUncoveredTaskRun(ref, record, state.plan_checked)
-    const released: Dispatch = { ...record, state: isTaskOpen && !isUncovered ? 'prepared' : 'ended' }
-    const next = { ...state, dispatches: { ...state.dispatches, [ref]: released } }
-    await writeState(locked, lane, isUncovered ? givenBack(next, [ref]) : next)
+    await writeState(locked, lane, releasedClaim(state, ref, record).state)
   })
 }
 

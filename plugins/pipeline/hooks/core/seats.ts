@@ -1,5 +1,6 @@
 import { withRecords } from './commit'
-import { laneOf, type LaneRef, openState, REVIEW_COPIES, REVIEWED, trackedReviewPath } from './lanes'
+import { laneOf, type LaneRef, openState, REVIEW_COPIES, REVIEWED, trackedReviewPath, writeState } from './lanes'
+import { leased } from './lease'
 import type { Locked } from './lock'
 import { MODEL, MODEL_FORM, TEMPLATES } from './models'
 import type { Call, Input, Ports } from './ports'
@@ -59,7 +60,8 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
     const project = await projectOfCall(ports, call)
     const ref = await laneOf(ports, project, lane)
     const openSetup = async (locked: Locked): Promise<{ state: State; setup: Setup }> => {
-      const state = await openState(locked, ref)
+      const read = await openState(locked, ref)
+      const state = await leased(locked, project.product, call, ref, read)
       // The worktree is the repository of each block of the lane, so it takes the check of a repo before any write.
       const { worktree } = ref.file
       if (!REPO.test(worktree)) {
@@ -69,7 +71,9 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
           'Tell the owner that no seat can review the lane in this worktree, and ask how to review it.',
         )
       }
-      return { state, setup: await setupOf(locked, input, project) }
+      const setup = await setupOf(locked, input, project)
+      if (state !== read) await writeState(locked, ref, state)
+      return { state, setup }
     }
     // The folder reviews/ of the lane is no ignored scratch, and a later commit of the lane folder takes the blocks
     // along, so they take the check of the checkout as each record does.

@@ -56,6 +56,7 @@ export function beneath(on: On, world: World): void {
   )
 
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
   on('session.id', () => ({ value: world.sessionId }))
   on('session.cwd', () => ({ value: world.cwd }))
   on('session.model', () => ({ value: world.sessionModel }))

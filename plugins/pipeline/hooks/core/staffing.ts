@@ -11,6 +11,7 @@ import {
   readState,
   writeState,
 } from './lanes'
+import { leased } from './lease'
 import type { Locked } from './lock'
 import { floorFault, isFable, limitTokens, modelFor, type Need } from './models'
 import { implementerOf, type Option, optionOfStaffing, type Outline, planOf, RECOMMENDED } from './plan'
@@ -72,7 +73,7 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
   const lane = await laneOf(ports, project, input['lane'] as number)
   const label = `lane ${numberText(lane.number)}`
   return withRecords(ports, project, async locked => {
-    await openState(locked, lane)
+    const state = await leased(locked, project.product, call, lane, await openState(locked, lane))
     // profile_set of another session can change the staffing while the call waits for the lock, so the call reads the
     // profile on record in its span.
     const current: Project = { ...project, profile: await profileIn(locked, project) }
@@ -94,7 +95,7 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
     const line: Record<string, unknown> = { event: 'staffing', state: verdict, option: RECOMMENDED, estimate: ours }
     if (verdict === 'applied') line['eye'] = true
     const staffing = recordOf(recommended, verdict, ours)
-    const { recheck, replaced, ended } = await restaff(locked, lane, staffing, line)
+    const { recheck, replaced, ended } = await restaff(locked, lane, state, staffing, line)
     return print({
       options: outline.options.map(option => ({
         option: option.name,
@@ -118,7 +119,7 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
   const name = input['option'] as string
   const words = textOf(input, 'words')
   return withRecords(ports, project, async locked => {
-    await openState(locked, lane)
+    const state = await leased(locked, project.product, call, lane, await openState(locked, lane))
     // profile_set of another session can change the staffing while the call waits for the lock, so the call reads the
     // profile on record in its span.
     const profile = await profileIn(locked, project)
@@ -144,7 +145,8 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
     const line: Record<string, unknown> = { event: 'staffing', state: 'applied', option: name, estimate, words }
     // With the owner's words on record the owner chose the option, and without them the owner has yet to see it.
     if (words === undefined) line['eye'] = true
-    const { recheck, ended } = await restaff(locked, lane, { ...recordOf(option, 'applied', estimate), words }, line)
+    const staffing = { ...recordOf(option, 'applied', estimate), words }
+    const { recheck, ended } = await restaff(locked, lane, state, staffing, line)
     const tasks = outline.tasks.map(({ id: task, class: taskClass }) => ({
       task,
       class: taskClass,
@@ -184,10 +186,10 @@ function checkFloor(profile: Profile, option: Option): void {
 async function restaff(
   locked: Locked,
   lane: LaneRef,
+  state: State,
   staffing: Staffing,
   line: Record<string, unknown>,
 ): Promise<{ recheck: boolean; replaced: Staffing | undefined; ended: string[] }> {
-  const state = await readState(locked, lane)
   const isChanged = !sameStaffing(state.staffing, staffing)
   const recheck = state.plan_checked !== undefined && isChanged
   const { state: kept, ended } = restaffedState(state, isChanged, recheck)

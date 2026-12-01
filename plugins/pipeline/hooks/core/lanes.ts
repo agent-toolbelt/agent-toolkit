@@ -1,4 +1,5 @@
 import { gitDirOf, writeAndCommit } from './commit'
+import { isHolder, leased, leaseOf, noteLease } from './lease'
 import type { Locked } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { linkLane } from './preps'
@@ -227,8 +228,8 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
     }
     const opened: LaneRef = { number: file.lane, folder: `${project.product}/${LANES}/${number}-${name}`, file }
     await writeYaml(ports, `${opened.folder}/lane.yaml`, file)
-    const state = { stage: first.id, tasks: {}, dispatches: {}, usage: {}, checks: [], inbox_seen: [] }
-    await writeState(ports, opened, state)
+    const fresh = { stage: first.id, tasks: {}, dispatches: {}, usage: {}, checks: [], inbox_seen: [] }
+    await writeState(ports, opened, await leased(ports, project.product, call, opened, fresh))
     await journal(ports, opened, { event: 'open' })
     return { paths: [pathOf(opened), ...linked], subject: `Open lane ${number} ${name}`, answer: opened }
   })
@@ -252,7 +253,7 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
   const reason = textOf(input, 'reason')
 
   return writeAndCommit(ports, project, async ports => {
-    const state = await openState(ports, lane)
+    const state = await leased(ports, project.product, call, lane, await openState(ports, lane))
     await checkCompletion(ports, lane, state, stages, to)
     if (reason === undefined && needsReason(all, lane.file.kind, state.stage, to)) {
       throw new Refusal(
@@ -568,4 +569,68 @@ export function givenBack(state: State, refs: readonly string[]): State {
 
 export function endedOf(refs: readonly string[]): { ended?: readonly string[] } {
   return refs.length === 0 ? {} : { ended: refs }
+}
+
+/**
+ * `state` with the claim of `ref`, a run whose start the records never got, released, and whether the claim went back
+ * to prepared. task_close and lane_close end prepared runs alone, so a claim that came back after either would start
+ * the agent of a closed task: the claim goes back to prepared while its task is neither complete nor dropped, and ends
+ * otherwise. A change of the staffing or of the profile and a pass of an edited plan.md end prepared task runs alone as
+ * well, so a claim of a task run that the pass of plan_check on record does not cover ends and gives back its task row.
+ * Back at prepared, it would start on the model of the old staffing once plan_check passed the same text again, or, cut
+ * from an older text, hold back the next writer of its task.
+ */
+export function releasedClaim(state: State, ref: string, claim: Dispatch): { state: State; isPrepared: boolean } {
+  const { task } = parseRef(ref)
+  const isTaskOpen = task === undefined || !isTaskClosed(state.tasks[task]?.state)
+  const isUncovered = isTaskOpen && isUncoveredTaskRun(ref, claim, state.plan_checked)
+  const isPrepared = isTaskOpen && !isUncovered
+  const released: Dispatch = { ...claim, state: isPrepared ? 'prepared' : 'ended' }
+  const next = { ...state, dispatches: { ...state.dispatches, [ref]: released } }
+  return { state: isUncovered ? givenBack(next, [ref]) : next, isPrepared }
+}
+
+/**
+ * What a take of a lease answers: the state with the lease of the taking session, the session of another process that
+ * held the lane, and the claims of that process that the take set back to prepared or ended.
+ */
+export type Taken = { state: State; from?: string; released: string[]; ended: string[] }
+
+/**
+ * The state of `lane` with the lease of the session and the process of `call`, on the owner's word that the holder
+ * ended without a release. A move from another process releases each claim of the lane by the rule of `releasedClaim`,
+ * since a claim came with the lease that the take replaces and the records never got its start. A take of the
+ * holder's own process releases no claim, since its start may be under way in this process. The refusals of a role
+ * agent and of a closed lane come before any write.
+ */
+export async function takeLease(
+  locked: Locked,
+  product: string,
+  call: Call,
+  lane: LaneRef,
+  state: State,
+): Promise<Taken> {
+  if (call.agentId !== undefined) {
+    throw new Refusal('A role agent takes no lease of a lane.', 'Hand the step to the controller in your report.')
+  }
+  if (state.closed !== undefined) {
+    throw new Refusal(
+      `The lane ${numberText(lane.number)} closed at ${state.closed.at}, and a closed lane takes no lease.`,
+      'Leave the lane as it is.',
+    )
+  }
+  const from = state.lease !== undefined && !isHolder(locked, state) ? state.lease.session : undefined
+  let next = state
+  const released: string[] = []
+  const ended: string[] = []
+  for (const [ref, claim] of Object.entries(state.dispatches ?? {})) {
+    if (from === undefined || claim.state !== 'starting') continue
+    const release = releasedClaim(next, ref, claim)
+    next = release.state
+    if (release.isPrepared) released.push(ref)
+    else ended.push(ref)
+  }
+  const lease = await leaseOf(locked, call)
+  await noteLease(locked, product, lane.number)
+  return { state: { ...next, lease }, ...(from === undefined ? {} : { from }), released, ended }
 }

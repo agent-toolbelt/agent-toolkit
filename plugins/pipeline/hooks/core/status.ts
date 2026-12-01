@@ -1,24 +1,31 @@
 import { stepAfterCheck } from './closes'
 import { checkLedger } from './commit'
+import { promptOf } from './dispatch'
 import {
+  attemptOf,
   codeOf,
+  endedOf,
   failedChecks,
   isTaskClosed,
+  journal,
   type LaneRef,
   laneOf,
   lanesOf,
   readLaneItems,
   readState,
+  takeLease,
   takeNew,
   taskIds,
   unseenNotes,
+  writeState,
 } from './lanes'
+import { isHolder, leased } from './lease'
 import { type Locked, withLock } from './lock'
 import { limitTokens } from './models'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
 import { bind, boundOf, codePathOf, type Project } from './project'
-import { numberText, revParse } from './records'
+import { fromRecord, numberText, revParse } from './records'
 import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
 import { eyeLines, forTheEye, loadRulings, prepRulingsFile } from './rulings'
@@ -34,20 +41,24 @@ type PrepLaneRow = { name: string; lane: number | null; stage: string | null; cl
 
 /**
  * Answers where a lane or a prep stands, or the project when the input names neither. A call of the main loop that
- * names a lane binds the session to it and takes up the inbox notes that the lane had not seen. One that names a prep
- * binds the session to the prep, except a session bound to a lane of the project that has not closed, which keeps its
- * lane unless the call gives bind.
+ * names a lane takes or refreshes its lease, binds the session to it and takes up the inbox notes that the lane had not
+ * seen, unless another process holds the lane. One that names a prep binds the session to the prep, except a session
+ * bound to a lane of the project that has not closed, which keeps its lane unless the call gives bind.
  */
 export async function statusText(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const number = input['lane'] as number | undefined
   const prep = textOf(input, 'prep')
+  const isTake = input['take'] === true
   if (number !== undefined && prep !== undefined) {
     throw new Refusal(
       'A status is of one lane or one prep, and the call names both.',
       'Call again with lane or prep, or with neither for the project.',
     )
   }
-  if (number !== undefined) return laneStatus(ports, project, call, await laneOf(ports, project, number))
+  if (isTake && number === undefined) {
+    throw new Refusal('take moves the lease of a lane, and the call names no lane.', 'Call again with lane and take.')
+  }
+  if (number !== undefined) return laneStatus(ports, project, call, await laneOf(ports, project, number), isTake)
   if (prep !== undefined) return prepStatus(ports, project, call, prep, input['bind'] === true)
   return projectStatus(ports, project)
 }
@@ -83,26 +94,45 @@ export async function statusLineOf(
   ].join(' · ')
 }
 
-async function laneStatus(ports: Ports, project: Project, call: Call, lane: LaneRef): Promise<string> {
+/**
+ * With `isTake`, the call moves the lease to its session on the owner's word, and the journal marks the move and the
+ * claims that it released for the owner's eye.
+ */
+async function laneStatus(ports: Ports, project: Project, call: Call, lane: LaneRef, isTake: boolean): Promise<string> {
   const isMainLoop = call.agentId === undefined
-  const { state, inbox, items, eye } = await withLock(ports, project.gitDir, async locked => {
-    const state = await readState(locked, lane)
+  const { state, taken, isBinding, inbox, items, eye } = await withLock(ports, project.gitDir, async locked => {
+    const read = await readState(locked, lane)
+    const taken = isTake ? await takeLease(locked, project.product, call, lane, read) : undefined
     // A note that a role agent took up would never reach the controller, and a closed lane gets no further commit to
-    // take the journal line of a note along.
-    const isTaking = isMainLoop && state.closed === undefined
-    // Only the take of notes writes, so a status that writes nothing answers while the checkout of the records is in a
-    // merge or on another branch.
-    if (isTaking && (await unseenNotes(locked, lane, state.inbox_seen ?? [])).length > 0) {
+    // take the journal line of a note along. A session of a process that does not hold the lane only looks, so the
+    // notes stay for the holder and its turns count nowhere.
+    const isTaking = isMainLoop && read.closed === undefined && (taken !== undefined || !isHeldElsewhere(locked, read))
+    let state = read
+    // The take of the lease and of notes writes, so a status that writes nothing answers while the checkout of the
+    // records is in a merge or on another branch.
+    if (isTaking) {
       await checkLedger(locked, project)
+      state = taken?.state ?? (await leased(locked, project.product, call, lane, read))
+      await writeState(locked, lane, state)
+    }
+    if (taken?.from !== undefined) {
+      const { from, released, ended } = taken
+      await journal(locked, lane, { event: 'lease', from, eye: true })
+      if (released.length + ended.length > 0) {
+        const refs = released.length === 0 ? {} : { refs: released }
+        await journal(locked, lane, { event: 'start-release', ...refs, ...endedOf(ended), from, eye: true })
+      }
     }
     const inbox = isTaking ? await takeNew(locked, lane) : undefined
     const items = (await readLaneItems(locked, lane)).filter(item => item.state === 'open')
-    return { state, inbox, items, eye: await forTheEye(locked, lane) }
+    const isBinding = isMainLoop && (read.closed !== undefined || isTaking)
+    return { state, taken, isBinding, inbox, items, eye: await forTheEye(locked, lane) }
   })
-  if (isMainLoop) await bind(ports, call, project, { lane: lane.number })
+  if (isBinding) await bind(ports, call, project, { lane: lane.number })
   const stages = stagesOf(await loadStages(ports), lane.file.kind)
   // A closed lane can name a code repository that left the profile after its close.
   const code = codeOf(project, lane)
+  const { lease } = state
   return print({
     lane: lane.number,
     name: lane.file.name,
@@ -110,6 +140,10 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     head: (await revParse(ports, lane.file.worktree, ['--short', 'HEAD'])) ?? null,
     code_path: code === undefined ? null : codePathOf(project, code),
     closed: state.closed,
+    lease: lease === undefined ? null : { session: lease.session, at: lease.at, yours: lease.token === ports.process },
+    // The controller of a crashed session no longer holds the prompts of the runs that the take set back to prepared.
+    released: releasedRuns(project, state, taken?.released ?? []),
+    ended: taken === undefined || taken.ended.length === 0 ? undefined : taken.ended,
     tasks: tasksByState(state.tasks),
     fix_rounds: fixRounds(state.tasks),
     waiting: waitingOf(state, project.profile),
@@ -119,6 +153,24 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     ...eye,
     next: await nextStep(ports, lane, state, stages.find(stage => stage.id === state.stage)),
     stages: stageList(stages),
+  })
+}
+
+function isHeldElsewhere(locked: Locked, state: State): boolean {
+  return state.lease !== undefined && !isHolder(locked, state)
+}
+
+/** Each run of `refs` with the prompt of its dispatch, which its spawn holds to, or undefined for no run. */
+function releasedRuns(
+  project: Project,
+  state: State,
+  refs: readonly string[],
+): Array<{ ref: string; prompt: string }> | undefined {
+  if (refs.length === 0) return undefined
+  return refs.flatMap(ref => {
+    const run = state.dispatches[ref]
+    if (run === undefined) return []
+    return [{ ref, prompt: promptOf(ref, fromRecord(project.product, run.brief), attemptOf(run)) }]
   })
 }
 

@@ -15,6 +15,7 @@ import {
   taskRow,
   writeState,
 } from './lanes'
+import { leased } from './lease'
 import type { Locked } from './lock'
 import { planOf, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
@@ -53,7 +54,7 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   const head = textOf(input, 'head')
   const given = textOf(input, 'stage')
   const { check, laneStage } = await withRecords(ports, project, async locked => {
-    const state = await openState(locked, lane)
+    const state = await leased(locked, project.product, call, lane, await openState(locked, lane))
     if (given !== undefined) {
       // A check counts at its own stage alone, so a stage that the kind lacks would hide a failed run at each stage.
       const ids = stagesOf(await loadStages(locked), lane.file.kind).map(entry => entry.id)
@@ -85,7 +86,7 @@ export async function closeTask(ports: Ports, project: Project, call: Call, inpu
   const label = `task ${task} of lane ${numberText(lane.number)}`
 
   return writeAndCommit(ports, project, async locked => {
-    const state = await readState(locked, lane)
+    const state = await leased(locked, project.product, call, lane, await readState(locked, lane))
     const row = openRow(state, lane, task)
     const ruling = await rulingOf(locked, lane, textOf(input, 'ruling'), entry => entry.task === task)
     if (outcome === 'dropped' && ruling === undefined) {
@@ -127,7 +128,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     )
   }
   const closed = await writeAndCommit(ports, project, async locked => {
-    const state = await readState(locked, lane)
+    const state = await leased(locked, project.product, call, lane, await readState(locked, lane))
     if (state.closed !== undefined) {
       // The work has written nothing yet, so the refusal leaves nothing to put back.
       await forgetLane(locked, project.product, lane.number)
@@ -168,9 +169,12 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     const { filed, paths: filedPaths } = await fileOpenItems(locked, project, lane)
     for (const path of filedPaths) paths.add(path)
     if (changed + filed.length > 0) paths.add(await writeIndex(locked, project))
-    // A prepared run can no longer start once its lane closed, so the close ends it.
+    // A prepared run can no longer start once its lane closed, so the close ends it. The lease goes, since the release
+    // at the end of the session writes no closed lane and so would leave it after the last commit of the lane.
     const dispatches = ended(state.dispatches ?? {}, (_, dispatch) => dispatch.state === 'prepared')
-    await writeState(locked, lane, { ...state, dispatches, closed: { landed, at: stamp(await locked.clock.now()) } })
+    const next: State = { ...state, dispatches, closed: { landed, at: stamp(await locked.clock.now()) } }
+    delete next.lease
+    await writeState(locked, lane, next)
     await journal(locked, lane, { event: 'lane-close', landed, ...(ruling ? { ruling: ruling.id, eye: true } : {}) })
     // An append takes a journal whose earlier entry broke as long as its last line is an entry, so the answer reads the
     // journal before the commit, where a fault puts the records back and the lane stays open for a retry.

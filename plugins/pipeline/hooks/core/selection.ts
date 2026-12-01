@@ -1,5 +1,7 @@
+import { withRecords } from './commit'
 import { RUN } from './dispatch'
-import { laneOf, readState } from './lanes'
+import { laneOf, readState, writeState } from './lanes'
+import { isHolder } from './lease'
 import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { prepOf } from './preps'
@@ -9,18 +11,21 @@ import {
   checkedProject,
   codePathOf,
   INIT,
+  leasesIn,
   ledgerOf,
   missingCodePaths,
   PROCESS_KEY,
+  type ProcessEntry,
   PROFILE_PATH,
   type Project,
   productRepository,
+  projectAt,
   SESSION,
 } from './project'
 import { numberText, stamp } from './records'
 import { Refusal } from './refusal'
 import { isMapping } from './schema'
-import type { Ledger } from './types'
+import type { Dispatch, Ledger, State } from './types'
 import { print } from './yaml'
 
 /** The product path that the store key `key` holds, as the run of an agent and the key of a process hold one. */
@@ -89,7 +94,8 @@ export async function projectFor(ports: Ports, call: Call): Promise<Project | un
 /**
  * Selects the product repository of `input` for the process of the call, so that each session of the process takes it,
  * also after a /clear. A switch to another product drops the binding of the session, and the switch is refused while
- * the lane or the prep of that binding holds a run that has not ended.
+ * the lane or the prep of that binding, or a lane whose lease the process holds there, holds a run that has not ended.
+ * The key of the process keeps its leases.
  */
 export async function useProduct(ports: Ports, call: Call, input: Input): Promise<string> {
   const { product: path } = await productRepository(ports, input, 'project_use')
@@ -105,7 +111,9 @@ export async function useProduct(ports: Ports, call: Call, input: Input): Promis
   }
   const key = `${PROCESS_KEY}${ports.process}`
   const entry = await ports.store.get(key)
-  await ports.store.set(key, { ...(isMapping(entry) ? entry : {}), product: path, at: stamp(await ports.clock.now()) })
+  const at = stamp(await ports.clock.now())
+  const selected: ProcessEntry = { ...(isMapping(entry) ? entry : {}), product: path, at }
+  await ports.store.set(key, selected)
 
   return print({
     project: project.profile.project,
@@ -159,26 +167,73 @@ async function readLeniently(ports: Ports, path: string): Promise<Before | undef
 }
 
 /**
- * Refuses while the lane or the prep that the session is bound to in `old` holds a run that has not ended, since the
- * spawn and the report of that run would then look for it in the product that the session selects. A lane that closed
- * passes: it refuses each spawn and each report, so no run of it looks for its product after the switch, and no call
- * can end a run that its close left.
+ * Refuses while the lane or the prep that the session is bound to in `old`, or a lane of `old` whose lease the process
+ * holds, holds a run that has not ended, since the spawn and the report of that run would then look for it in the
+ * product that the session selects. The leases count beside the binding, since a /clear or a status of another lane
+ * moves the binding while the process still holds those lanes. A lane that closed passes: it refuses each spawn and
+ * each report, so no run of it looks for its product after the switch, and no call can end a run that its close left.
  */
 async function checkRuns(ports: Ports, call: Call, old: Project): Promise<void> {
   const bound = await boundOf(ports, call, old)
-  if (bound === undefined) return
-  const label = 'lane' in bound ? `lane ${numberText(bound.lane)}` : `prep ${bound.prep}`
-  const dispatches = await withLock(ports, old.gitDir, async locked => {
-    if (!('lane' in bound)) return (await prepOf(locked, old, bound.prep)).dispatches
-    const state = await readState(locked, await laneOf(locked, old, bound.lane))
-    return state.closed === undefined ? state.dispatches : undefined
+  const held = leasesIn(await ports.store.get(`${PROCESS_KEY}${ports.process}`))
+    .filter(note => note.product === old.product)
+    .map(note => note.lane)
+  if (bound === undefined && held.length === 0) return
+  const found = await withLock(ports, old.gitDir, async locked => {
+    if (bound !== undefined && !('lane' in bound)) {
+      const run = openRunOf((await prepOf(locked, old, bound.prep)).dispatches)
+      const place = `prep ${bound.prep} of the product ${old.product} to which the session is bound`
+      if (run !== undefined) return { ...run, place }
+    }
+    const lanes = bound !== undefined && 'lane' in bound ? [bound.lane, ...held] : held
+    for (const number of new Set(lanes)) {
+      const state = await readState(locked, await laneOf(locked, old, number))
+      const isBound = bound !== undefined && 'lane' in bound && bound.lane === number
+      if (state.closed !== undefined || !(isBound || isHolder(locked, state))) continue
+      const run = openRunOf(state.dispatches)
+      const tie = isBound ? 'to which the session is bound' : 'whose lease the process holds'
+      if (run !== undefined) return { ...run, place: `lane ${numberText(number)} of the product ${old.product} ${tie}` }
+    }
+    return undefined
   })
-  const open = Object.entries(dispatches ?? {}).find(([, run]) => run.state !== 'ended')
-  if (open === undefined) return
-  const [ref, run] = open
+  if (found === undefined) return
   throw new Refusal(
-    `The ${label} of the product ${old.product} to which the session is bound holds the run ${ref}, which is ` +
-      `${run.state}.`,
+    `The ${found.place} holds the run ${found.ref}, which is ${found.state}.`,
     "Let the run end, or end it with its lane's own calls, then call project_use again.",
   )
+}
+
+/** The first run of `dispatches` that has not ended. */
+function openRunOf(dispatches: Record<string, Dispatch> | undefined): { ref: string; state: string } | undefined {
+  const open = Object.entries(dispatches ?? {}).find(([, run]) => run.state !== 'ended')
+  return open === undefined ? undefined : { ref: open[0], state: open[1].state }
+}
+
+/**
+ * Removes the lease of each lane that the key of the process of `ports` notes, while the lane has no close and its
+ * lease names the process, then deletes the key. Each lane takes its own span of the lock, and a fault of one lane goes
+ * to the next, since a lease that the release did not reach stays for take. The faults come together at the end, so
+ * the failure of the hook names them.
+ */
+export async function releaseLeases(ports: Ports): Promise<void> {
+  const key = `${PROCESS_KEY}${ports.process}`
+  const faults: string[] = []
+  for (const { product, lane: number } of leasesIn(await ports.store.get(key))) {
+    try {
+      const project = await projectAt(ports, product)
+      const lane = await laneOf(ports, project, number)
+      await withRecords(ports, project, async locked => {
+        const state = await readState(locked, lane)
+        if (state.closed !== undefined || !isHolder(locked, state)) return
+        const freed: State = { ...state }
+        delete freed.lease
+        await writeState(locked, lane, freed)
+      })
+    } catch (error) {
+      const fault = error instanceof Refusal ? error.reason : error instanceof Error ? error.message : String(error)
+      faults.push(`The lease of lane ${numberText(number)} of ${product} stays: ${fault}`)
+    }
+  }
+  await ports.store.delete(key)
+  if (faults.length > 0) throw new Error(faults.join(' '))
 }

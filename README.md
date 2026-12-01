@@ -21,9 +21,10 @@ order of the stages, and twelve more skills hold the work of a stage or of the o
 `mcp__pipeline__dispatch` alone. A hooks module registers 21 tools under `mcp__pipeline__`. It keeps the records of a
 project under `pipeline/` on the product branch of its product repository and commits them there, sets the model of each
 dispatch from the staffing of the lane, or from the model of the main loop for the agent that drafts the items of an
-owner walk, and counts the tokens of each run. `seats/` holds the runner of the review seats, and `kit/` holds the angle
-texts of a simplify round, the brief templates, the rubrics and the templates of the project profile, the spec and the
-plan. The manifest names `conventions` as a dependency.
+owner walk, and counts the tokens of each run. The main loop of one process holds a lane at a time through the lease of
+the lane, so a session of another process reads the lane and writes nothing into it. `seats/` holds the runner of the
+review seats, and `kit/` holds the angle texts of a simplify round, the brief templates, the rubrics and the templates
+of the project profile, the spec and the plan. The manifest names `conventions` as a dependency.
 
 ## Install on a new machine
 

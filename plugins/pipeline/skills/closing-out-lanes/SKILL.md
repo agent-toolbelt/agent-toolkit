@@ -56,8 +56,8 @@ After a fast-forward merge that is the lane's HEAD.
 **What the close does.** It closes each register id in `delivers` of a complete task that the register holds as open
 or assigned, with the lane and the landed commit, and leaves an id in another state as it is. It files each lane item
 that is still open as a register item of the kind `residual`. It ends each prepared dispatch of the lane, since no
-such run can start once the lane closed. It records the close in the lane's state with a journal line and commits the
-lane with the register files.
+such run can start once the lane closed. It records the close in the lane's state with a journal line, clears the lease
+of the lane and commits the lane with the register files.
 
 **What it refuses.** It refuses a lane that closed already, and a lane with a task that is neither complete nor dropped,
 which you close first with `mcp__pipeline__task_close`. It refuses a `landed` that is no commit of 7 to 40 lowercase hex
@@ -77,9 +77,9 @@ the landed commit, each filed point with its register id (`open_points`), each i
 with its state (`not_closed`), the rulings marked for the owner's eye (`eye`), the journal lines marked for it
 (`eye_journal`) and the token use. The journal marks a close of a task or of the lane by a ruling, a dispatch of a
 writer that a reason let past another writer run of its worktree, a move past the next stage, a move with a reason past
-failed checks, each of which its line names, a staffing that the owner did not see before it applied and a start on a
-model of another rank than the staffed one. The owner reads the lane's open ends there, so a summary of your own would
-drop what the records hold.
+failed checks, each of which its line names, a move of the lease by `take` with the claims that it released, a staffing
+that the owner did not see before it applied and a start on a model of another rank than the staffed one. The owner
+reads the lane's open ends there, so a summary of your own would drop what the records hold.
 
 **The worktree and the branch.** Remove the worktree and delete the lane's branch only after
 `mcp__pipeline__lane_close` answered, because a refusal of the tool can still need a fix in the worktree. Use

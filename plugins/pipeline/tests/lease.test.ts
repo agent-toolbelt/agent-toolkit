@@ -1,0 +1,207 @@
+import { expect, test } from 'claude-code/testing'
+import { closeLane } from '../hooks/core/closes'
+import { moveStage, openLane } from '../hooks/core/lanes'
+import type { Ports } from '../hooks/core/ports'
+import { boundOf, type Project } from '../hooks/core/project'
+import { releaseLeases, useProduct } from '../hooks/core/selection'
+import { decideSpawn } from '../hooks/core/spawn'
+import { statusText } from '../hooks/core/status'
+import { recordTurn } from '../hooks/core/usage'
+import { parse, print } from '../hooks/core/yaml'
+import { World } from './support/fakes'
+import { lastJournalLine } from './support/journal'
+import { productAt } from './support/product'
+import { PROFILE } from './support/profile'
+import { laneState } from './support/records'
+
+const LANE = '/product/pipeline/lanes/012-batch-15-api'
+const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
+const SESSION_1 = { sessionId: 'session-1', cwd: '/product' }
+const SESSION_2 = { sessionId: 'session-2', cwd: '/product' }
+const FREE = 'stage: a\ntasks: {}\ndispatches: {}\nusage: {}\ninbox_seen: []\n'
+
+/** Lane 012 at the stage a of the stages a and b, over one world whose two processes share its files and its store. */
+function lane012(state = FREE): { world: World; one: Ports; two: Ports } {
+  const world = new World(Date.parse('2026-11-17T09:00Z'))
+  productAt(world)
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
+  world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: a, skill: s}\n  - {id: b, skill: s}\n')
+  world.put(
+    `${LANE}/lane.yaml`,
+    'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
+  )
+  world.put(`${LANE}/ledger/state.yaml`, state)
+  return { world, one: world.ports(), two: { ...world.ports(), process: 'process-2' } }
+}
+
+// Catches a second process whose call writes a lane that the first one holds, so that the lane runs on the decisions of
+// two controllers.
+test('lane_stage of process-2 on lane 012, which session-1 of process-1 holds, is refused with session-1 and the time of its last call named, and the stage stays a', async () => {
+  const { world, one, two } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  world.now += 60_000
+  const move = moveStage(two, PROJECT, SESSION_2, { lane: 12, to: 'b' })
+  await expect(move).rejects.toThrow('session-1')
+  await expect(move).rejects.toThrow('2026-11-17T09:00Z')
+  expect((await laneState(world, LANE)).stage).toBe('a')
+})
+
+// A /clear gives process-1 a new session id. Catches a lease decided by the session id, which the clear would lose.
+test('lane_stage of session-2 of process-1 after a /clear moves lane 012, which session-1 of the same process took, and names session-2 as the holder', async () => {
+  const { world, one } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await moveStage(one, PROJECT, SESSION_2, { lane: 12, to: 'b' })
+  const state = await laneState(world, LANE)
+  expect(state.stage).toBe('b')
+  expect(state.lease?.session).toBe('session-2')
+})
+
+// process-1 crashed holding lane 012, so no end of its session released the lease. Catches a lease that no call can
+// move, and a move that leaves no mark for the owner.
+test('status of lane 12 with take moves the lease from session-1 of process-1 to session-2 of process-2 with a journal line for the eye, and lane_stage of process-2 then passes', async () => {
+  const { world, one, two } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await statusText(two, PROJECT, SESSION_2, { lane: 12, take: true })
+  expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'lease', from: 'session-1', eye: true })
+  await moveStage(two, PROJECT, SESSION_2, { lane: 12, to: 'b' })
+  expect((await laneState(world, LANE)).stage).toBe('b')
+})
+
+// Catches a status from a process that does not hold the lane that takes up the new notes of the lane, which the holder
+// then never sees, or that binds its session, whose turns would then count in the lane.
+test('status of lane 12 from process-2 leaves the new note of lane 012 unseen and binds session-2 to nothing', async () => {
+  const { world, one, two } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  world.put(`${LANE}/ledger/inbox/2026-11-17T0900Z-011.yaml`, '{at: 2026-11-17T09:00Z, from: {lane: 11}, text: Rebase}\n')
+  await statusText(two, PROJECT, SESSION_2, { lane: 12 })
+  expect((await laneState(world, LANE)).inbox_seen).toEqual([])
+  expect(await boundOf(two, SESSION_2, PROJECT)).toBeUndefined()
+})
+
+// session-1 stays bound to lane 012 after process-2 took the lane. Catches a turn of the main loop that counts in a
+// lane whose controller is another process, so that the use of the lane holds the turns of two controllers.
+test('a turn of the main loop of session-1 of process-1 counts nothing in lane 012 once process-2 holds it', async () => {
+  const { world, one, two } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await statusText(two, PROJECT, SESSION_2, { lane: 12, take: true })
+  const usage = {
+    input_tokens: 4,
+    output_tokens: 563,
+    cache_read_input_tokens: 0,
+    cache_creation_input_tokens: 0,
+    model: 'claude-opus-5-5',
+  }
+  await recordTurn(one, PROJECT, SESSION_1, { durationMs: 1000, reason: 'answer', usage })
+  expect((await laneState(world, LANE)).usage).toEqual({})
+})
+
+// Catches a close that leaves the lease in the state, which the release at the end of the session would then write in
+// a closed lane after its last commit.
+test('lane_close of lane 012 clears the lease of session-1', async () => {
+  const { world, one } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await closeLane(one, PROJECT, SESSION_1, { lane: 12, landed: '9f1c2d3e4b5a' })
+  expect((await laneState(world, LANE)).lease).toBeUndefined()
+})
+
+// Catches a spawn from the process that lost the lane, which starts a run that the controller of the lane does not
+// know of.
+test('the spawn of the prepared read/1 of lane 012 is denied in process-1 while session-2 of process-2 holds the lane', async () => {
+  const held = [
+    'stage: a',
+    'tasks: {}',
+    'dispatches:',
+    '  012/-/read/1: {state: prepared, role: reader, model: opus, brief: pipeline/b.md}',
+    'lease: {session: session-2, token: process-2, at: 2026-11-17T09:00Z}',
+    '',
+  ].join('\n')
+  const { one } = lane012(held)
+  const prompt = 'Dispatch 012/-/read/1. Read your brief at /product/pipeline/b.md and follow it.'
+  const spawn = { subagentType: 'pipeline:reader', prompt, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(one, SESSION_1, spawn)).toEqual({ deny: expect.stringContaining('session-2') })
+})
+
+// Catches the release of a lease at the end of a session with no take of it, which a later session cannot take back
+// without the owner.
+test('the release of process-1 frees lane 012, so that process-2 takes it with no take', async () => {
+  const { world, one, two } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await releaseLeases(one)
+  await moveStage(two, PROJECT, SESSION_2, { lane: 12, to: 'b' })
+  expect((await laneState(world, LANE)).lease?.session).toBe('session-2')
+})
+
+const READ_PREPARED = FREE.replace(
+  'dispatches: {}',
+  'dispatches: {012/-/read/1: {state: prepared, role: reader, model: opus, brief: pipeline/b.md}}',
+)
+const READ_PROMPT = 'Dispatch 012/-/read/1. Read your brief at /product/pipeline/b.md and follow it.'
+
+// Catches a take of a role agent, which moves the lane to the process of a late run, and a take on a closed lane, which
+// writes a lease after the lane's last commit.
+test('status of lane 12 with take is refused from the agent a1 and on the closed lane 012, and neither writes the state', async () => {
+  const { world, two } = lane012()
+  await expect(statusText(two, PROJECT, { ...SESSION_2, agentId: 'a1' }, { lane: 12, take: true })).rejects.toThrow('role agent')
+  expect((await laneState(world, LANE)).lease).toBeUndefined()
+  const closed = `${FREE}closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T08:00Z}\n`
+  world.put(`${LANE}/ledger/state.yaml`, closed)
+  await expect(statusText(two, PROJECT, SESSION_2, { lane: 12, take: true })).rejects.toThrow('closed')
+  expect(await world.files.read(`${LANE}/ledger/state.yaml`)).toBe(closed)
+})
+
+// A session of a new process spawns the run that a release left prepared on the free lane 012. Catches a claim that
+// writes the start of the run and no lease, so that process-2 takes the lane while the run starts.
+test('the spawn of the prepared read/1 of the free lane 012 takes its lease for session-1, and lane_stage of process-2 is then refused', async () => {
+  const { world, one, two } = lane012(READ_PREPARED)
+  const spawn = { subagentType: 'pipeline:reader', prompt: READ_PROMPT, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(one, SESSION_1, spawn)).toMatchObject({ ref: '012/-/read/1' })
+  await expect(moveStage(two, PROJECT, SESSION_2, { lane: 12, to: 'b' })).rejects.toThrow('session-1')
+  expect((await laneState(world, LANE)).stage).toBe('a')
+})
+
+// Catches a lease that lane_open or a take writes into the state alone, and a project_use that writes the process key
+// without its leases, so that the end of the session leaves those lanes held for take.
+test('the release of process-1 frees lane 013 that its lane_open took and lane 012 that its take moved, after its project_use of /product', async () => {
+  const { world, one, two } = lane012()
+  const web = { name: 'web', path: '/work/shop-web', branch: 'main', sources: ['src'], chunks: [] }
+  const project: Project = { ...PROJECT, profile: { ...PROFILE, code: [web] } }
+  world.put('/product/pipeline/project.yaml', print(project.profile))
+  world.script(['git', '-C', '/work/shop-web', 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: '/work/shop-web\n', stderr: '' })
+  await openLane(one, project, SESSION_1, { name: 'batch-15-web', kind: 'plan', code: 'web', worktree: '/work/shop-web', base: '7652c3e' })
+  await statusText(two, PROJECT, SESSION_2, { lane: 12 })
+  await statusText(one, PROJECT, SESSION_1, { lane: 12, take: true })
+  await useProduct(one, SESSION_1, { product: '/product' })
+  await releaseLeases(one)
+  expect((await laneState(world, LANE)).lease).toBeUndefined()
+  expect((await laneState(world, '/product/pipeline/lanes/013-batch-15-web')).lease).toBeUndefined()
+})
+
+// process-1 holds lane 012, whose read/1 is prepared, and a /clear gave it session-2, which no binding names. Catches a
+// switch that checks the binding of the session alone and leaves the prepared run of a lane that the process holds.
+test('project_use of /other from session-2 of process-1 is refused while lane 012, which process-1 holds, holds the prepared run 012/-/read/1', async () => {
+  const { world, one } = lane012(READ_PREPARED)
+  productAt(world, '/other')
+  world.put('/other/pipeline/project.yaml', print(PROFILE))
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await expect(useProduct(one, SESSION_2, { product: '/other' })).rejects.toThrow('012/-/read/1')
+})
+
+// process-1 crashed between the claim of read/1 and the start of its agent, so read/1 stays starting. Catches a take
+// that leaves the claim of the crashed process, which no spawn passes and which holds back each move of the lane.
+test('status of lane 12 with take from process-2 sets read/1, which process-1 claimed and never started, back to prepared, with a journal line for the eye', async () => {
+  const { world, one, two } = lane012(READ_PREPARED)
+  const spawn = { subagentType: 'pipeline:reader', prompt: READ_PROMPT, parentModel: 'claude-opus-5-5' }
+  await decideSpawn(one, SESSION_1, spawn)
+  await statusText(two, PROJECT, SESSION_2, { lane: 12, take: true })
+  expect((await laneState(world, LANE)).dispatches['012/-/read/1']?.state).toBe('prepared')
+  expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'start-release', refs: ['012/-/read/1'], eye: true })
+})
+
+// The owner merges in /product while process-2 looks at lane 012, which process-1 holds. Catches a status that checks
+// the checkout before it knows that the call writes nothing, and so refuses a look during the merge.
+test('status of lane 12 from process-2 answers while /product holds MERGE_HEAD and process-1 holds the lane', async () => {
+  const { world, one, two } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  world.put('/product/.git/MERGE_HEAD', '9f1c2d3e4b5a\n')
+  expect(parse(await statusText(two, PROJECT, SESSION_2, { lane: 12 }))).toMatchObject({ lane: 12, stage: 'a' })
+})

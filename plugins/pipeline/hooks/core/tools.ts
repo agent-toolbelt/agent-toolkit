@@ -91,6 +91,9 @@ const TARGET = {
   },
 }
 
+/** The end of the description of each tool of the main loop that a lease of a lane holds back. */
+const HELD = ' Refuses a lane that another process holds, as status describes.'
+
 /** What a changed staffing does to a plan_check pass and to prepared runs, in staffing_apply and staffing_propose. */
 const STAFFING_CHANGE =
   'A staffing other than the one that a passed plan_check saw takes the pass back, and the journal line and the ' +
@@ -113,7 +116,8 @@ export const TOOLS: ToolDef[] = [
       'A run of the gate full also records the command of gates.full that the profile holds. lane_close takes the ' +
       'newest run of the gate full with head at the landed commit under the command that gates.full holds at the ' +
       'close, which needs to be a pass. Refuses a lane that closed, and a stage that the kind of the lane lacks, ' +
-      'before it records anything. It makes no commit, and the next commit of the lane takes the records along.',
+      'before it records anything. It makes no commit, and the next commit of the lane takes the records along.' +
+      HELD,
     inputSchema: {
       type: 'object',
       properties: {
@@ -243,7 +247,11 @@ export const TOOLS: ToolDef[] = [
       'common. The prompt goes to the Agent tool with the agent type and no model. Its first line names the ' +
       'reference, from attempt 2 on the attempt, and the brief, and the spawn refuses a prompt whose first line is ' +
       'not the one of the dispatch on record for that reference, such as the prompt of an earlier attempt that a ' +
-      'later dispatch of the same reference replaced.',
+      'later dispatch of the same reference replaced. A writer dispatch is refused, with reason or without, while ' +
+      'another lane of the worktree with a writer run is held by another process, since the reason would end a run ' +
+      'that the controller of that lane does not know of. The spawn of a run of a lane is refused while another ' +
+      'process holds the lane, and a spawn on a free lane takes its lease for the session.' +
+      HELD,
     inputSchema: {
       type: 'object',
       properties: {
@@ -324,7 +332,8 @@ export const TOOLS: ToolDef[] = [
       'title and site, takes the next M- id and is open unless state says otherwise. A change sets the fields that ' +
       'the call gives and keeps the others, and null in task or note clears it. Adds a journal line and answers the ' +
       'id and the state of the item. It makes no commit, and the next commit of the lane takes the records along. ' +
-      'lane_close files each item that is still open as a residual of the register. Refuses a lane that closed.',
+      'lane_close files each item that is still open as a residual of the register. Refuses a lane that closed.' +
+      HELD,
     inputSchema: {
       type: 'object',
       properties: {
@@ -353,10 +362,12 @@ export const TOOLS: ToolDef[] = [
       'Closes each register id in delivers of a complete task that the register holds as open or assigned with the ' +
       'lane and the commit, and leaves an id in another state as it is. Files each open lane item as a register ' +
       'item of the kind residual, ends each prepared dispatch of the lane, records the close in the state with a ' +
-      'journal line, and commits the lane with the register files. Answers the landed commit, the filed points ' +
-      'with their register ids, each id of delivers that it left with its state, the rulings marked for the eye ' +
-      'under eye, the journal lines marked for it under eye_journal and the token use. Refuses a lane whose journal ' +
-      'or rulings file does not read as a list, and the close then leaves its records as they were.',
+      'journal line, clears the lease of the lane, and commits the lane with the register files. Answers the landed ' +
+      'commit, the filed points with their register ids, each id of delivers that it left with its state, the ' +
+      'rulings marked for the eye under eye, the journal lines marked for it under eye_journal and the token use. ' +
+      'Refuses a lane whose journal or rulings file does not read as a list, and the close then leaves its records ' +
+      'as they were.' +
+      HELD,
     inputSchema: {
       type: 'object',
       properties: {
@@ -377,8 +388,9 @@ export const TOOLS: ToolDef[] = [
     description:
       'Opens a lane in the project. Takes the next lane number, writes pipeline/lanes/<nnn>-<name>/ with lane.yaml, ' +
       'ledger/state.yaml at the stage open and the first journal line, and commits the folder. With prep it writes ' +
-      "the number into the prep's row of the lane and commits prep.yaml with the folder. Binds the session to the " +
-      'lane and answers the number, the folder and the stages of the kind.',
+      "the number into the prep's row of the lane and commits prep.yaml with the folder. The state holds the lease " +
+      'of the session and its process, as status describes. Binds the session to the lane and answers the number, ' +
+      'the folder and the stages of the kind.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -432,7 +444,8 @@ export const TOOLS: ToolDef[] = [
       "copies spec.md and plan.md that seat_commands wrote into pipeline-review/ of the lane's worktree for review " +
       'point 1, and the folder when nothing else is in it. In a worktree that tracks a path in that folder it ' +
       'deletes nothing. Refuses a lane that closed. Answers the stage, its skill, the stages of the kind and the ' +
-      'inbox entries that the lane had not seen, each with a journal line.',
+      'inbox entries that the lane had not seen, each with a journal line.' +
+      HELD,
     inputSchema: {
       type: 'object',
       properties: {
@@ -468,7 +481,8 @@ export const TOOLS: ToolDef[] = [
       'under ended, which it leaves out when it ended none. The controller dispatches the ended runs again, and an ' +
       'ended run no longer counts as the writer of the worktree. The pass holds for that text alone, so a change of ' +
       'plan.md after it needs plan_check again. It makes no commit, and the next commit of the lane takes the ' +
-      'records along.',
+      'records along.' +
+      HELD,
     inputSchema: {
       type: 'object',
       properties: { lane: LANE },
@@ -793,7 +807,9 @@ export const TOOLS: ToolDef[] = [
       'names them. Refuses a report for another attempt than the dispatch on record, since a later dispatch of the ' +
       'same reference took its place, and a report for a dispatch whose report is on record, and takes the first ' +
       'report of a run that ended with its turn. It makes no commit, and answers the path of the report and the ' +
-      'ids of the lane items that its minor findings made.',
+      'ids of the lane items that its minor findings made. A report that the main loop hands in for a run of a lane ' +
+      'is refused while another process holds the lane, as status describes, and the report of a role agent lands ' +
+      'whatever process holds it.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -839,7 +855,8 @@ export const TOOLS: ToolDef[] = [
       "text, a controller's ruling without its reason and an owner's ruling without the owner's words as typed. A " +
       "ruling for a task records the task's current round, which the fix ladder reads. For a lane it adds a journal " +
       'line. Refuses a lane that closed. It makes no commit, and the next commit of the folder of the lane or of the ' +
-      'prep takes the ruling along.',
+      'prep takes the ruling along.' +
+      HELD,
     inputSchema: {
       type: 'object',
       properties: {
@@ -886,7 +903,8 @@ export const TOOLS: ToolDef[] = [
       `that the matrix lacks, a model of the call that is no ${MODEL_FORM}, a call whose rows run none of its ` +
       'templates, and a launcher that is no executable file in ' +
       '~/.claude/seat-launchers/, with a line that names it and the launchers that are installed. It makes no ' +
-      'commit, and the next commit of the lane takes its files along.',
+      'commit, and the next commit of the lane takes its files along.' +
+      HELD,
     inputSchema: {
       type: 'object',
       properties: {
@@ -965,7 +983,8 @@ export const TOOLS: ToolDef[] = [
       "words. An option at or below the limit passes without words, and its journal line is marked for the owner's " +
       'eye. ' +
       STAFFING_CHANGE +
-      'Answers the models of each task by role.',
+      'Answers the models of each task by role.' +
+      HELD,
     inputSchema: {
       type: 'object',
       properties: {
@@ -994,7 +1013,8 @@ export const TOOLS: ToolDef[] = [
       STAFFING_CHANGE +
       'It makes no commit, and the next commit of the lane takes the records along. ' +
       'Answers one row per option with its deviations and its estimate, the limit and the state, and under replaced ' +
-      "an applied staffing that the write took the place of, with the owner's words.",
+      "an applied staffing that the write took the place of, with the owner's words." +
+      HELD,
     inputSchema: {
       type: 'object',
       properties: { lane: LANE },
@@ -1020,17 +1040,37 @@ export const TOOLS: ToolDef[] = [
       'of lanes holds name, lane, stage and closed, a boolean. A row that names no lane has lane and stage null, and ' +
       'a lane whose records do not read has stage null and closed false. ' +
       'Without lane and prep: the open lanes with their stages, the preps that are not handed over with their ' +
-      'states and next steps, and the register items that are neither closed nor dropped, by kind. A call of the ' +
-      'main loop that names a lane binds the session to it, and for a lane that has not closed it takes up the new ' +
-      'inbox notes, each with a journal line. A call of the main loop that names a prep binds the session to the ' +
-      'prep, except a session bound to a lane of the project that has not closed, which keeps its lane unless the ' +
-      'call gives bind. A role agent gets no inbox notes, which stay for the controller. It makes no commit, and the ' +
-      'next commit of the lane takes the records along.',
+      'states and next steps, and the register items that are neither closed nor dropped, by kind. ' +
+      'The main loop of one process holds a lane at a time through the lease of the lane, which names the session, ' +
+      'its process and the time of its last call. The first call of the main loop on a lane that no process holds ' +
+      'takes the lease, and each later call of the same process refreshes it, so the lease stays with the process ' +
+      'over a /clear. A call of another process that would write the lane is refused with the holder and the time ' +
+      'of its last call named. A status from such a process answers with no binding and no inbox take and writes ' +
+      "nothing. take true with lane moves the lease to this session on the owner's word, for a holder that ended " +
+      "without a release, and adds a journal line marked for the owner's eye. A move from another process sets each " +
+      'run that the former holder claimed and never started back to prepared, answered under released with its ref ' +
+      'and the prompt of its dispatch, or ends it where its task closed or the pass of plan_check on record does not ' +
+      "cover it, answered under ended, and a second journal line marked for the owner's eye names both. take is " +
+      'refused without lane, from a role agent and on a lane that closed. The end of a session releases the leases ' +
+      'of its process unless the end is a /clear. The answer of a lane holds lease with the session, the time and ' +
+      'yours, which tells whether the process of the call holds it, or null. ' +
+      'A call of the main loop that names a lane, from the process that holds it or on a free lane, binds the ' +
+      'session to it, and for a lane that has not closed it takes up the new inbox notes, each with a journal line. ' +
+      'A call of the main loop that names a prep binds the session to the prep, except a session bound to a lane of ' +
+      'the project that has not closed, which keeps its lane unless the call gives bind. A role agent gets no inbox ' +
+      'notes, which stay for the controller. It makes no commit, and the next commit of the lane takes the records ' +
+      'along.',
     inputSchema: {
       type: 'object',
       properties: {
         lane: { type: 'integer', description: 'The number of the lane. Give lane, prep or neither.' },
         prep: { type: 'string', description: 'The name of the prep. Give lane, prep or neither.' },
+        take: {
+          type: 'boolean',
+          description:
+            "With lane, moves the lease of the lane to this session on the owner's word, for a holder that ended " +
+            'without a release, as after a crash or a reload of the plugin.',
+        },
         bind: {
           type: 'boolean',
           description:
@@ -1056,7 +1096,8 @@ export const TOOLS: ToolDef[] = [
       'worktree, and a ruling for the task stands in for the approving verdict. A drop needs such a ruling. A close ' +
       "by a ruling gets a journal line marked for the owner's eye. Answers the inbox entries that the lane had not " +
       'seen, each with a journal line, and the next task: the lowest open one whose dependencies are complete, where ' +
-      'a dropped dependency counts as complete with a ruling for that next task.',
+      'a dropped dependency counts as complete with a ruling for that next task.' +
+      HELD,
     inputSchema: {
       type: 'object',
       properties: {

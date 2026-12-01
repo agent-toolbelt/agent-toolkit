@@ -11,6 +11,7 @@ import {
   taskText,
   writeState,
 } from './lanes'
+import { leased } from './lease'
 import type { Locked } from './lock'
 import { isFable, modelFor } from './models'
 import type { Call, Input, Ports } from './ports'
@@ -123,12 +124,12 @@ export function optionOfStaffing(staffing: NonNullable<State['staffing']>): Opti
 
 export async function checkPlan(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
-  return withRecords(ports, project, locked => checkPlanLocked(locked, project, lane))
+  return withRecords(ports, project, locked => checkPlanLocked(locked, project, call, lane))
 }
 
-async function checkPlanLocked(locked: Locked, project: Project, lane: LaneRef): Promise<string> {
+async function checkPlanLocked(locked: Locked, project: Project, call: Call, lane: LaneRef): Promise<string> {
   const label = `lane ${numberText(lane.number)}`
-  const state = await openState(locked, lane)
+  const state = await leased(locked, project.product, call, lane, await openState(locked, lane))
   // profile_set of another session can change the staffing or gates.full while the call waits for the lock, so the
   // check reads the profile on record in its span.
   const profile = await profileIn(locked, project)

@@ -14,6 +14,7 @@ import {
   writeLaneItems,
   writeState,
 } from './lanes'
+import { leased } from './lease'
 import type { Locked } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { changePrep, prepPath } from './preps'
@@ -101,8 +102,10 @@ export async function setLaneItem(ports: Ports, project: Project, call: Call, in
     note: input['note'] === null ? null : textOf(input, 'note'),
   }
   return withRecords(ports, project, async locked => {
-    await openState(locked, lane)
+    const read = await openState(locked, lane)
+    const state = await leased(locked, project.product, call, lane, read)
     const item = id === undefined ? await newItem(locked, lane, fields) : await changedItem(locked, lane, id, fields)
+    if (state !== read) await writeState(locked, lane, state)
     await journal(locked, lane, { event: 'item', id: item.id, state: item.state })
     return print({ id: item.id, state: item.state })
   })
@@ -148,7 +151,8 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
   const path = `${folder}/${reportName(purpose, n)}`
 
   return withRecords(ports, project, async locked => {
-    const state = await openState(locked, lane, nextStep)
+    // A role agent takes no lease, so its report lands whatever process holds the lane.
+    const state = await leased(locked, project.product, call, lane, await openState(locked, lane, nextStep))
     const dispatch = openDispatch(project, call, state.dispatches?.[ref], report)
     await writeText(locked, path, await reportOf(locked, call, dispatch, report))
 

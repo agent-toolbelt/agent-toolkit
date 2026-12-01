@@ -15,6 +15,13 @@ product repository. You are its controller. This skill holds the cadence of a la
 open lanes, the preps and the open register items. With `lane` it binds the session to the lane, takes up the lane's
 new inbox notes and names the next step. A session knows of a lane only what its records hold.
 
+**The lease.** The main loop of one process holds a lane at a time. A status of a lane answers its `lease`, and a
+session that the status shows as no holder (`yours: false`) only reads the lane. When a tool answers that another
+session holds the lane, name that session and the time of its last call to the owner. That session may still run the
+lane, so call `mcp__pipeline__status` with `lane` and `take: true` only on the owner's word, as after a session that
+ended without a release or a reload of the plugin. Then spawn each run under `released` again with the `prompt` that the
+status names for it, and dispatch each run under `ended` again.
+
 **No product.** When a tool answers that the session has no product, call `mcp__pipeline__project_use` with the path
 of the product repository, or follow `pipeline:init` where none is set up, then call the tool again.
 

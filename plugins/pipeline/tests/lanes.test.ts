@@ -158,7 +158,8 @@ test('moveStage lets a plan lane skip b only with its reason on record and moves
   expect(await readYaml(ports, '/product/pipeline/lanes/012-batch-15-api/ledger/journal.yaml')).toMatchObject([
     { from: 'a', to: 'c', reason: 'The owner ruled b out.', eye: true },
   ])
-  expect(await laneState(world, '/product/pipeline/lanes/013-fix-totals')).toEqual({ stage: 'c' })
+  const lease = { session: 'session-1', token: 'process-1', at: '2026-11-17T08:00Z' }
+  expect(await laneState(world, '/product/pipeline/lanes/013-fix-totals')).toEqual({ stage: 'c', lease })
 })
 
 // The worktree is the owner's code checkout, so a move takes the two copies that seat_commands wrote and nothing else.

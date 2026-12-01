@@ -471,6 +471,23 @@ test('a role agent is denied lane_close and answered by status', async ($, on) =
   expect(status.result).toContain('name: batch-15-api')
 })
 
+// Catches a release that skips the end of a session, so that the next session of the owner needs take for each lane,
+// and one at a /clear, after which the same process goes on as the controller.
+test('the end of session-1 releases the lease of lane 012 that its status took, and a /clear keeps it', async ($, on) => {
+  const world = await laneWith('applied')
+  // The hook reads the kit in the folder of the plugin, which the world does not hold.
+  const stages = /\/kit\/stages\.yaml$/
+  on('fs.exists', { path: stages }, () => ({ value: true }))
+  on('fs.read', { path: stages }, () => ({ value: 'stages:\n  - {id: tasks, skill: s}\n' }))
+  beneath(on, world)
+  await $.session.start(START)
+  expect((await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })).result).toContain('name: batch-15-api')
+  await $.session.end({ reason: 'clear', sessionId: 'session-1', resume: { id: 'session-1' } })
+  expect((parse(await world.files.read(STATE)) as State).lease?.session).toBe('session-1')
+  await $.session.end({ reason: 'prompt_input_exit', sessionId: 'session-1', resume: { id: 'session-1' } })
+  expect((parse(await world.files.read(STATE)) as State).lease).toBeUndefined()
+})
+
 const CHECK = { tool: 'mcp__pipeline__check_record', lane: 12, kind: 'gate', result: 'fail' } as const
 
 test('two calls of a session at once run in turn, so the second keeps the check of the first', async ($, on) => {

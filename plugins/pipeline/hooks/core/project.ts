@@ -16,10 +16,28 @@ export type Scope = { lane: number } | { prep: string }
 
 export const SESSION = 'session/'
 /**
- * The store key of a process, by its token, which holds `{ at, product? }`, where `product` is the path that
- * project_use took. A /clear keeps the process and so the selection.
+ * The store key of a process, by its token, which holds a `ProcessEntry`. A /clear keeps the process and so the
+ * selection and the leases.
  */
 export const PROCESS_KEY = 'process/'
+
+/** A lane whose lease a process took, by the checkout of the records of its product. */
+export type LeaseNote = { product: string; lane: number }
+/**
+ * The value of the key of a process: `product` is the path that project_use took, and `leases` the lanes that the
+ * process took the lease of, which the end of its session releases.
+ */
+export type ProcessEntry = { at: string; product?: string; leases?: LeaseNote[] }
+
+/** The leases that the value of the key of a process notes, none where it holds no list of them. */
+export function leasesIn(entry: unknown): LeaseNote[] {
+  const leases = isMapping(entry) ? entry['leases'] : undefined
+  if (!Array.isArray(leases)) return []
+  return leases.filter(
+    (note): note is LeaseNote =>
+      isMapping(note) && typeof note['product'] === 'string' && typeof note['lane'] === 'number',
+  )
+}
 const SESSION_KEEP_MS = 30 * 86_400_000
 export const INIT = 'Set the project up with the skill pipeline:init.'
 

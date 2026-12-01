@@ -23,6 +23,7 @@ import {
   WRITER_PURPOSES,
   writeState,
 } from './lanes'
+import { checkHolder, leased } from './lease'
 import type { Locked } from './lock'
 import { ESCALATION, INHERIT, modelFor, type Need, startFloorFault } from './models'
 import { type Option, optionOfStaffing, type Plan, RECOMMENDED, readPlan, unmetDependencies } from './plan'
@@ -169,7 +170,7 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
 
   if ('lane' in holder) {
     const lane = await laneOf(ports, project, holder.lane)
-    const answer = await withRecords(ports, project, locked => laneDispatch(locked, project, lane, request))
+    const answer = await withRecords(ports, project, locked => laneDispatch(locked, project, call, lane, request))
     await bind(ports, call, project, { lane: lane.number })
     return answer
   }
@@ -215,10 +216,16 @@ async function mainLoopModel(ports: Ports, profile: Profile): Promise<void> {
  * Prepares a run of the lane under the lock of the caller, so that the checks of the state, of the plan and of the
  * writers of the worktree hold until the record of the run.
  */
-async function laneDispatch(locked: Locked, project: Project, lane: LaneRef, request: Request): Promise<string> {
+async function laneDispatch(
+  locked: Locked,
+  project: Project,
+  call: Call,
+  lane: LaneRef,
+  request: Request,
+): Promise<string> {
   const { purpose, role, task } = request
   const label = `lane ${numberText(lane.number)}`
-  const state = await openState(locked, lane)
+  const state = await leased(locked, project.product, call, lane, await openState(locked, lane))
   if (state.staffing?.state === 'waiting') throw staffingWaits(label)
   const isTaskPurpose = TASK_PURPOSES.includes(purpose)
   // One read serves the pass, the dependencies and the brief, so each of them works from the text whose digest passed.
@@ -458,7 +465,9 @@ function checkDependencies(state: State, blocks: Plan['blocks'], rulings: readon
 /**
  * The lanes of the worktree of `lane` that hold writer runs, each with its state and those runs: first the lane, with
  * its runs but the one of `ref`, which the dispatch takes again, and then each other open lane of the product whose
- * `lane.yaml` names the same worktree. A commit of one writer can sweep the change of another, also across lanes.
+ * `lane.yaml` names the same worktree. A commit of one writer can sweep the change of another, also across lanes. It
+ * refuses such another lane while another process holds it, since a reason would end a writer there that the
+ * controller of that lane does not know of.
  */
 async function writersAt(
   locked: Locked,
@@ -477,9 +486,10 @@ async function writersAt(
     // No session is half way through lane_open while this call holds the lock, so a state that does not read is a
     // fault of the file.
     const otherState = await laneStateOrRefusal(locked, other, 'a writer of the worktree may run in that lane')
-    if (otherState.closed === undefined) {
-      found.push({ lane: other, state: otherState, writers: writersOf(otherState.dispatches ?? {}) })
-    }
+    if (otherState.closed !== undefined) continue
+    const writers = writersOf(otherState.dispatches ?? {})
+    if (writers.length > 0) checkHolder(locked, other, otherState)
+    found.push({ lane: other, state: otherState, writers })
   }
   return found.filter(entry => entry.writers.length > 0)
 }
