@@ -249,10 +249,10 @@ async function estimator(
  * A function that answers the applied staffing of a lane under the profile of `project`, for a change of the profile.
  * The owner's words on record approved the option under the profile before, so an applied option whose estimate is now
  * above the fable_limit goes to waiting without them, and the owner reads the new estimate before the words come again.
- * Where plan.md is missing or its outline does not read, the staffing keeps the estimate on record and waits as well,
- * since no estimate shows the option under the limit, and staffing_propose estimates it again once the outline reads.
- * The function computes the mean use of each role over the closed lanes once, at its first estimate, since a change of
- * the profile writes no closed lane.
+ * Where plan.md is missing or its outline does not read, no estimate shows the option under the limit, and the function
+ * refuses the change. A hold would refuse each run of the lane, the outline author's included, while staffing_propose
+ * and staffing_apply refuse a lane with no outline, so no call would release it. The function computes the mean use of
+ * each role over the closed lanes once, at its first estimate, since a change of the profile writes no closed lane.
  */
 export function staffingUnder(
   ports: Ports,
@@ -260,13 +260,21 @@ export function staffingUnder(
 ): (lane: LaneRef, staffing: Staffing) => Promise<Staffing> {
   let means: Promise<Record<Role, number>> | undefined
   return async (lane, staffing) => {
-    const { outline } = await planOf(ports, lane).catch(() => ({ outline: undefined }))
-    let { estimate } = staffing
-    if (outline !== undefined) {
-      means ??= meansOf(ports, project)
-      estimate = (await estimator(ports, project, lane, outline, means))(optionOfStaffing(staffing))
-      if (estimate <= project.profile.staffing.fable_limit) return staffing
+    const { outline, faults } = await planOf(ports, lane).catch((error: unknown) => ({
+      outline: undefined,
+      faults: [error instanceof Refusal ? error.reason : error instanceof Error ? error.message : String(error)],
+    }))
+    if (outline === undefined) {
+      throw new Refusal(
+        `The plan of lane ${numberText(lane.number)} has no outline that reads, so its applied staffing has no ` +
+          `estimate under the changed profile:\n${bullets(faults)}`,
+        'Have the author repair the outline at the head of plan.md through a dispatch of outline, then call ' +
+          'profile_set again. The call changed nothing.',
+      )
     }
+    means ??= meansOf(ports, project)
+    const estimate = (await estimator(ports, project, lane, outline, means))(optionOfStaffing(staffing))
+    if (estimate <= project.profile.staffing.fable_limit) return staffing
     const held: Staffing = { ...staffing, state: 'waiting', estimate }
     delete held.words
     return held

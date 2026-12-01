@@ -532,9 +532,11 @@ export const TOOLS: ToolDef[] = [
       'task whose implement and fix runs never started goes back to open, a fix round that never started gives its ' +
       'round back, and the controller dispatches the ended runs again after the next pass of plan_check. With such a ' +
       'change it estimates the applied staffing option of each open lane again under the changed profile. A lane ' +
-      'whose estimate is now above staffing.fable_limit, or whose plan has no outline that reads, goes back to the ' +
-      "staffing state waiting without the owner's words, since those words approved the option under the earlier " +
-      "profile, and dispatch and the spawn refuse each run of the lane until staffing_apply gets the owner's words. " +
+      "whose estimate is now above staffing.fable_limit goes back to the staffing state waiting without the owner's " +
+      'words, since those words approved the option under the earlier profile, and dispatch and the spawn refuse ' +
+      "each run of the lane until staffing_apply gets the owner's words. Such a change is refused while the plan of " +
+      'a lane with applied staffing has no outline that reads, since no estimate shows its option under the limit, ' +
+      'and the author repairs the outline through a dispatch of outline. ' +
       'Each lane that it changes gets a journal line, which names the ended runs under ended and, for a lane that it ' +
       'set to waiting, has the event staffing with the option and the estimate. Commits project.yaml with the folder ' +
       'of each such lane, and a call that changes nothing writes and commits nothing. Then it maps the product ' +

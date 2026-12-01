@@ -344,6 +344,22 @@ test('profile_set holds the applied staffing of open lane 012 for the reviewer c
   expect(await staffingOf()).toMatchObject({ state: 'waiting', option: 'recommended', estimate: 6 })
 })
 
+// The flow mapping of task 7 in the outline of lane 012 never closes. Catches a hold of the lane, which dispatch then
+// keeps for each run of the lane, the outline author's included, while staffing_propose and staffing_apply refuse a
+// lane with no outline, so that no call releases it.
+test('profile_set refuses a staffing change while the outline of open lane 012 does not parse, and lane 012 stays applied', async () => {
+  const world = await setUp({ ...SET_UP, code: [API, WEB] })
+  withLanes(world)
+  const lane = `${LANES}/012-batch-15-api`
+  world.put(`${lane}/ledger/state.yaml`, 'stage: tasks\ntasks: {}\nstaffing: {state: applied, option: recommended, estimate: 0}\n')
+  world.put(
+    `${lane}/plan.md`,
+    [`${FENCE}yaml`, 'outline:', '  tasks:', '    - {id: 7, title: Stable sort key, class: design', FENCE, ''].join('\n'),
+  )
+  await expect(setProfile(world.ports(), CALL, { staffing: { purposes: { 'final-review': 'opus' } } })).rejects.toThrow('lane 012')
+  expect((parse(await world.files.read(`${lane}/ledger/state.yaml`)) as State).staffing).toMatchObject({ state: 'applied' })
+})
+
 // The flow mapping of task 7 in the state of lane 012 never closes, as after a hand edit gone wrong. Catches a change of
 // gates.full that skips the lane and commits, so that its pass of plan_check under make gate holds again once the file
 // reads, and a refusal of a change that reaches no lane.
