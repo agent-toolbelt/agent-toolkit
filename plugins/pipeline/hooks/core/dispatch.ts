@@ -1,4 +1,4 @@
-import { type BriefNeed, commonBriefOf, fill, prepSlotsFor, slotsFor, withCallSlots } from './brief'
+import { type BriefNeed, checkPartLetter, commonBriefOf, fill, prepSlotsFor, slotsFor, withCallSlots } from './brief'
 import {
   ended,
   hasPlanPass,
@@ -360,12 +360,14 @@ async function cutPrepBrief(
   source: Template,
   run: Prepared,
 ): Promise<{ path: string; common?: string }> {
+  const isKitCollect = request.purpose === 'collect' && source.isKit
+  if (isKitCollect) checkPartLetter(request.slots['letter'])
   const path = `${prepPath(project, name)}/${PREP_BRIEFS}/${briefName(run)}`
   const need = { purpose: request.purpose, ref: run.ref, n: parseRef(run.ref).n }
   const records = await prepSlotsFor(ports, project, name, scope, need)
   const slots = withCallSlots(records, request.slots)
   const common = commonBriefOf(project, name)
-  const isFirstCollect = request.purpose === 'collect' && source.isKit && !(await ports.files.exists(common))
+  const isFirstCollect = isKitCollect && !(await ports.files.exists(common))
   const commonText = isFirstCollect
     ? fill(await readTemplate(ports, `${kitOf(ports)}/${COMMON_TEMPLATE}`), slots)
     : undefined

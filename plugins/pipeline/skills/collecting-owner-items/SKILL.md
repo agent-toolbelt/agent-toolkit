@@ -77,7 +77,8 @@ The call slots of `kit/brief-collect-common.md`:
 The call slots of `kit/brief-collect.md`:
 
 - `extra`: the section that the part adds to the common shape, with its number and name, or `none`.
-- `letter`: the one lowercase letter of the part.
+- `letter`: the one lowercase letter of the part. `mcp__pipeline__dispatch` refuses any other value, since the index
+  lists the output file of a part by that letter.
 - `method`: the walk in a fixed order that the sources need, as the section "The parts" describes it, or `none`.
 - `order`: for a part whose rows are mostly records, the order of its checks (the later records before the tree) and
   why, or `none`.

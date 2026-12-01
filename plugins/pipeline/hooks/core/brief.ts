@@ -189,6 +189,19 @@ async function partFilesOf(ports: Ports, notes: string): Promise<string> {
   return listOf(lines)
 }
 
+/**
+ * Refuses the letter of a collect cut from the kit whose output file the part_files slot of the index would leave out.
+ * A missing letter passes, since the fill refuses it by the name of its slot.
+ */
+export function checkPartLetter(letter: string | undefined): void {
+  if (letter === undefined || PART_FILE.test(`requirements-${letter}.md`)) return
+  throw new Refusal(
+    `The letter ${letter} names the output file requirements-${letter}.md, and the part_files slot of the index lists ` +
+      'the output file of a part by one lowercase letter.',
+    'Call again with one lowercase letter as letter.',
+  )
+}
+
 /** The common brief of a prep's collectors, which the first collect cuts from the kit and each part brief names. */
 export function commonBriefOf(project: Project, prep: string): string {
   return `${prepPath(project, prep)}/collector-common.md`

@@ -938,6 +938,18 @@ test('a first collect of prep batch-15 without the slot letter writes nothing, t
   expect(await world.files.read(`${PREP}/briefs/batch-15---collect-2.md`)).toBe(`Read ${PREP}/collector-common.md. Part b.\n`)
 })
 
+// Catches a part whose output file requirements-A.md the part_files slot of the index leaves out, so that the index
+// agent never reads that part.
+test('a first collect of prep batch-15 from the kit with the letter A is refused and writes neither brief', async () => {
+  const world = await prepAt()
+  world.put('/plugin/kit/brief-collect-common.md', 'Batch {{prep}}: {{batch}}\n')
+  world.put('/plugin/kit/brief-collect.md', 'Read {{common}}. Part {{letter}}.\n')
+  const slots = { batch: 'The residuals of lane 012.', letter: 'A' }
+  await expect(dispatch(world.ports(), WITH_CODE, CALL, { prep: 'batch-15', purpose: 'collect', slots })).rejects.toThrow('letter A')
+  expect(await world.files.exists(`${PREP}/collector-common.md`)).toBe(false)
+  expect(await world.files.exists(`${PREP}/briefs/batch-15---collect-1.md`)).toBe(false)
+})
+
 /** The text of a register item of the kind request with the origin `by` and, for the owner, the words `words`. */
 function requestText(id: string, by: string, at: string, words: string | null): string {
   const said = words === null ? 'null' : words

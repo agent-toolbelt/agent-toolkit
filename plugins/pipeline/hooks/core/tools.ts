@@ -173,7 +173,9 @@ export const TOOLS: ToolDef[] = [
       'cut from the kit of a prep whose folder lacks collector-common.md also cuts kit/brief-collect-common.md into ' +
       'that file from the same slots. It fills both templates before it writes either file, so a slot that either ' +
       'template names and that neither the records nor slots fill refuses the call with no file written. A later ' +
-      'collect leaves that file as it is, and a collect with brief or template leaves it alone. ' +
+      'collect leaves that file as it is, and a collect with brief or template leaves it alone. A collect cut from ' +
+      'the kit refuses a call slot letter that is not one lowercase letter before it writes either file, since ' +
+      'part_files lists the output file of a part by that letter. ' +
       'A cut writes the brief ' +
       'into tasks/NN/brief.md for the first implement of a task, into tasks/NN/brief-<n>.md for implement/<n> from ' +
       'n 2 on, into scratch/briefs/ of the lane for each other purpose of a lane, and into briefs/ of the folder of ' +
