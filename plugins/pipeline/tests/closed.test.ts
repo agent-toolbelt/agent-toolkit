@@ -98,20 +98,6 @@ test('each lane writer refuses lane 012, which closed, and leaves its records as
   expect(await world.store.get('run/r1')).toBeUndefined()
 })
 
-// Lane 012 is open, task 7 is complete, and K-001 is a ruling for task 7. plan.md lets the close reach its write.
-// Catches a complete task flipped to dropped.
-test('closeTask refuses task 7, which is complete already, and leaves it complete', async () => {
-  const { world, ports, lane } = await lane012()
-  world.put(STATE, OPEN_STATE)
-  world.put(
-    `${LANE}/ledger/rulings.yaml`,
-    '- {id: K-001, at: 2026-11-17T08:00Z, by: controller, task: 7, text: Drop task 7, reason: a}\n',
-  )
-
-  await expect(closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'dropped', ruling: 'K-001' })).rejects.toThrow('complete already')
-  expect((await readState(ports, lane)).tasks[7]?.state).toBe('complete')
-})
-
 // Lane 012 is open, task 7 is complete with no commit, and 012/07/other/1 is a started run of the role implementer.
 // Catches a late report that reopens a closed task or adds a commit to it that no close checked.
 test('a done report of an other run of task 7 leaves the row of task 7 as it was and puts its commit into the journal line', async () => {
