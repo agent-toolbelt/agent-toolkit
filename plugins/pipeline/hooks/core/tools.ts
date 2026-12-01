@@ -12,7 +12,7 @@ import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
 import { REPORT_STATUSES } from './reportform'
 import { ITEM_STATES, SEVERITIES, setLaneItem, submitReport } from './reports'
 import { addRuling, RULERS } from './rulings'
-import { POINTS, SEAT_CHOICES, seatCommands } from './seats'
+import { POINTS, REPO_FORM, SEAT_CHOICES, seatCommands } from './seats'
 import { apply, propose } from './staffing'
 import { statusText } from './status'
 
@@ -622,10 +622,10 @@ export const TOOLS: ToolDef[] = [
       'tree diff itself into that folder and answers the runs alone, and it refuses another base, since the blocks ' +
       'take HEAD as the base. The launcher, the model and the effort of a seat come from its row, and a call with ' +
       'no project has the one row default with the launcher default and the effort max. Before it writes anything, ' +
-      `it refuses a row that the matrix lacks, a model of the call that is no ${MODEL_FORM}, a call whose rows run ` +
-      'none of its templates, and a launcher that is no executable file in ~/.claude/seat-launchers/, with a line ' +
-      'that names it and the launchers that are installed. It makes no commit, and the next commit of the lane ' +
-      'takes its files along.',
+      `it refuses a repo that is no ${REPO_FORM}, a row that the matrix lacks, a model of the call that is no ` +
+      `${MODEL_FORM}, a call whose rows run none of its templates, and a launcher that is no executable file in ` +
+      '~/.claude/seat-launchers/, with a line that names it and the launchers that are installed. It makes no ' +
+      'commit, and the next commit of the lane takes its files along.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -639,7 +639,12 @@ export const TOOLS: ToolDef[] = [
           enum: [...POINTS],
           description: "The review point: 1 over the lane's spec and plan, 2 over its branch diff against its base.",
         },
-        repo: { type: 'string', description: 'The absolute path of the checkout to review.' },
+        repo: {
+          type: 'string',
+          description:
+            `The absolute path of the checkout to review, a ${REPO_FORM}, since run-seat.sh writes it unquoted ` +
+            'into the allow rules of the seat.',
+        },
         base: {
           type: 'string',
           description:

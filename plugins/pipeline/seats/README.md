@@ -24,8 +24,11 @@ denies each call that would otherwise ask for permission. The allow list of the 
 
 The templates tell a seat to run each git command as `git -C <repository path> ...`, the form that these rules match.
 The path stands in each rule as a literal, because a wildcard between `-C` and the subcommand would also admit an option
-there, such as `-c core.pager=<program>`. The runner refuses a block whose first `Repository: ` line is missing or names
-no folder.
+there, such as `-c core.pager=<program>`. The runner refuses a block whose first `Repository: ` line is missing, names
+a path that does not start with `/`, names a path with a character other than a letter, a digit or one of the marks
+`. _ + / @ -`, or names no folder. The CLI starts in the folder of the report file, from which a relative path names
+another folder, and the path stands unquoted in the rules, which a space or a quote breaks.
+`mcp__pipeline__seat_commands` refuses a `repo` outside that form before it writes a block.
 
 None of the listed subcommands runs a program that an option names. `git grep` stays off the list, because its
 `--open-files-in-pager` option (`-O`) runs a program, and git accepts that option abbreviated or inside a cluster of
@@ -53,7 +56,8 @@ which keeps the project settings and the hooks of the code repository out of the
 
 A report is complete when its last line that is not blank, with trailing spaces and carriage returns cut, reads
 `REVIEW COMPLETE`. The runner refuses an argument that it does not take, a missing block, report folder or template, a
-block with no repository folder and a launcher that is not installed, each with one stderr line that names the cause.
+block with no repository folder or with a repository path outside the form above, and a launcher that is not installed,
+each with one stderr line that names the cause.
 On a 4 the stderr line names the code of the CLI and the report file.
 
 ## The seat matrix

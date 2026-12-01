@@ -101,8 +101,8 @@ Head: uncommitted; the staged, unstaged and untracked changes against HEAD
 Commit log: none
 ```
 
-Call `mcp__pipeline__seat_commands` with `repo`, the repository, `base`, the base ref, and `head`, the head of the
-range. Add these inputs where the request calls for them:
+Call `mcp__pipeline__seat_commands` with `repo`, the absolute path of the repository, `base`, the base ref, and `head`,
+the head of the range. Add these inputs where the request calls for them:
 
 - `effort`, when the request names an effort.
 - `focus`, with the focus text, when the request carries one.

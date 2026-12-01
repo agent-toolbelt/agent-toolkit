@@ -19,6 +19,13 @@ type Seat = { template: Template; row: string; launcher: string; model: string |
 type Setup = { seats: Seat[]; focus: string | undefined }
 
 const WORKING_TREE = 'working-tree'
+/**
+ * A repository path as run-seat.sh takes it. The seat starts in the folder of its report, from which a relative path
+ * names another folder, and the path stands unquoted in the allow rules of the seat, which a space or a quote breaks.
+ */
+const REPO = /^\/[A-Za-z0-9._+/@-]*$/
+/** `REPO` in words, for a refusal or a tool description. */
+export const REPO_FORM = 'path that starts with / and holds letters, digits and the marks . _ + / @ - alone'
 /** The seat matrix of a call outside a project, which has no profile. */
 const DEFAULT_MATRIX: readonly SeatRow[] = [{ name: 'default', launcher: 'default', effort: 'max' }]
 /** The order of the seats of a row in an answer. */
@@ -36,6 +43,12 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
   const head = textOf(input, 'head')
   const ofLane = lane !== undefined || point !== undefined
   const ofRange = repo !== undefined || base !== undefined || head !== undefined
+  if (repo !== undefined && !REPO.test(repo)) {
+    throw new Refusal(
+      `The repo ${repo} is no ${REPO_FORM}, so run-seat.sh refuses the blocks that name it.`,
+      `Call again with repo as a ${REPO_FORM}.`,
+    )
+  }
 
   if (lane !== undefined && point !== undefined && !ofRange) {
     const project = await findProject(ports, call.cwd)

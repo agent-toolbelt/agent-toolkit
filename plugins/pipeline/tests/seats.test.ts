@@ -141,6 +141,27 @@ test('seat_commands of a working tree takes no base or the base HEAD, and refuse
   await expect(seatCommands(ports, CALL, { ...tree, base: 'main' })).rejects.toBeInstanceOf(Refusal)
 })
 
+// Catches a relative repo that reaches the Repository: line of a block, which run-seat.sh refuses hours later or which
+// names another folder from the folder of the report, where the seat starts.
+test('seat_commands refuses the relative repo shop-api of a working tree review and writes no block', async () => {
+  const world = await laneAtPointOne('')
+
+  await expect(seatCommands(world.ports(), CALL, { repo: 'shop-api', head: 'working-tree' })).rejects.toThrow(
+    'The repo shop-api is no path that starts with /',
+  )
+  expect(await world.files.exists('/product/pipeline/scratch/reviews')).toBe(false)
+})
+
+// Catches a check of the leading slash alone, which lets a space split the allow rules that hold the path unquoted.
+test('seat_commands refuses the repo /work/shop api with a space and writes no block', async () => {
+  const world = await laneAtPointOne('')
+
+  await expect(seatCommands(world.ports(), CALL, { repo: '/work/shop api', head: 'working-tree' })).rejects.toThrow(
+    'The repo /work/shop api is no path that starts with /',
+  )
+  expect(await world.files.exists('/product/pipeline/scratch/reviews')).toBe(false)
+})
+
 test('seat_commands at point 1 refuses a closed lane with no copy in its worktree and prints the runs once it is open', async () => {
   const world = await laneAtPointOne(UNTRACKED)
   world.put(`${LANE}/ledger/state.yaml`, 'stage: b\ntasks: {}\nclosed: {at: 2026-11-17T08:00Z, landed: 9f1c2d3e4b5a}\n')

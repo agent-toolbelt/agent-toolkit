@@ -36,6 +36,16 @@ esac
 [ -f "$block" ] || { echo "no dispatch block at $block" >&2; exit 2; }
 repo="$(awk 'sub(/^Repository: /, "") { print; exit }' "$block")"
 [ -n "$repo" ] || { echo "the dispatch block $block names no repository on a Repository: line" >&2; exit 2; }
+# The CLI starts in the folder of the report file, from which a relative path names another folder, and the path stands
+# unquoted in the git rules of the allow list, which a space or a quote breaks.
+case "$repo" in
+  [!/]*) echo "the repository $repo of the dispatch block $block is no absolute path" >&2; exit 2 ;;
+  *[!A-Za-z0-9._+/@-]*)
+    echo "the repository $repo of the dispatch block $block holds a character other than a letter, a digit or one" \
+      "of the marks . _ + / @ -" >&2
+    exit 2
+    ;;
+esac
 [ -d "$repo" ] || { echo "the repository $repo of the dispatch block $block is no folder" >&2; exit 2; }
 # The CLI starts in the folder of the report file and not in the checkout, so that the project settings and the hooks
 # of the code repository do not load into the seat.
