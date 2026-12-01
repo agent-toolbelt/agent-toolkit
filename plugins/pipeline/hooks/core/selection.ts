@@ -125,18 +125,31 @@ async function noProfile(ports: Ports, path: string): Promise<Refusal> {
   )
 }
 
+type Before = { project?: Project; unchecked?: string }
+
 /**
- * The product of the session before a switch: the selection of its process, or else the product of its folder. A
- * product whose ledger or profile does not read now, as after a move of the product repository, comes back as
- * `unchecked`, since a refusal on its records would leave the session no way to select the new path.
+ * The product of the session before a switch: the selection of its process, else the product of its folder, else the
+ * product of its binding. A product whose ledger or profile does not read now, as after a move of the product
+ * repository, comes back as `unchecked`, since a refusal on its records would leave the session no way to select the
+ * new path.
  */
-async function productBefore(ports: Ports, call: Call): Promise<{ project?: Project; unchecked?: string }> {
+async function productBefore(ports: Ports, call: Call): Promise<Before> {
   const selected = await productIn(ports, `${PROCESS_KEY}${ports.process}`)
-  const path = selected ?? call.cwd
+  if (selected !== undefined) return (await readLeniently(ports, selected)) ?? { unchecked: selected }
+  const ofFolder = await readLeniently(ports, call.cwd)
+  if (ofFolder !== undefined) return ofFolder
+  // A session resumed in a new process keeps its id and so its binding, while the key of the new process holds no
+  // selection.
+  const bound = await productIn(ports, `${SESSION}${call.sessionId}`)
+  if (bound === undefined) return {}
+  return (await readLeniently(ports, bound)) ?? { unchecked: bound }
+}
+
+/** The project of `path`, undefined outside a checkout of a product, or `unchecked` where its records do not read. */
+async function readLeniently(ports: Ports, path: string): Promise<Before | undefined> {
   try {
     const ledger = await ledgerOf(ports, path)
-    if (ledger === undefined) return selected === undefined ? {} : { unchecked: selected }
-    return { project: await checkedProject(ports, ledger) }
+    return ledger === undefined ? undefined : { project: await checkedProject(ports, ledger) }
   } catch (error) {
     if (error instanceof Refusal) return { unchecked: path }
     throw error

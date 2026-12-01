@@ -231,6 +231,17 @@ test('project_use of /other is refused while lane 012 of /product, to which sess
   expect(await boundOf(world.ports(), call, PROJECT)).toBeUndefined()
 })
 
+// A resumed session keeps its id in a new process, whose token holds no selection, and its folder /work is in no
+// product. Catches a selection that then finds no product before it and drops the binding to lane 012 of the product
+// that the session selects again, and a selection that drops the binding in each case.
+test('project_use of /product from process-2 in /work keeps the binding of session-1 to lane 012 of /product', async () => {
+  const world = productAndCode()
+  const call = { sessionId: 'session-1', cwd: '/work' }
+  await bind(world.ports(), call, PROJECT, { lane: 12 })
+  await tool('project_use').run({ ...world.ports(), process: 'process-2' }, call, { product: '/product' })
+  expect(await boundOf(world.ports(), call, PROJECT)).toEqual({ lane: 12 })
+})
+
 // The owner moved the product repository from /product to /moved/product after process-1 selected it. Catches a switch
 // that first reads the runs of the old selection, which fails on the path that holds no profile now, so that the
 // session can never select the new path that the refusal of each other call names.

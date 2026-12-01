@@ -675,9 +675,11 @@ export const TOOLS: ToolDef[] = [
       'repository, and the calls read and write the records in the checkout on the product branch, which ' +
       'product_branch of the profile names. Refuses a product path that is no absolute path or lies in no git ' +
       'repository, a repository with no profile in a checkout, with the branch named that holds ' +
-      'pipeline/project.yaml where one does, and a profile that fails the check of project_init. A switch to another ' +
-      'product is refused while the lane or the prep that the session is bound to in the product that it had holds a ' +
-      'run that has not ended, and the switch drops that binding. A selection of the same product keeps the binding. ' +
+      'pipeline/project.yaml where one does, and a profile that fails the check of project_init. The product that the ' +
+      'session had is the selection of its process, else the product of its folder, else the product of its binding, ' +
+      'which a session resumed in a new process keeps. A switch to another product is refused while the lane or the ' +
+      'prep that the session is bound to there holds a run that has not ended, and the switch drops that binding. A ' +
+      'selection of the same product keeps the binding. ' +
       'A product of the session that does not read now, as after a move of the product repository, gives way with no ' +
       'check of its runs, and the answer names its path under unchecked. Answers the name of the project, the ' +
       'checkout of the records under product, the product branch under branch, the code repositories with name, path ' +
