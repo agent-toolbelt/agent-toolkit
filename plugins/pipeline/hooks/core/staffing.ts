@@ -163,7 +163,7 @@ async function restaff(
   line: Record<string, unknown>,
 ): Promise<{ recheck: boolean; before: State['staffing'] }> {
   const state = await readState(ports, lane)
-  const recheck = state.plan_checked === true && !sameStaffing(state.staffing, staffing)
+  const recheck = state.plan_checked !== undefined && !sameStaffing(state.staffing, staffing)
   const next: State = { ...state, staffing }
   if (recheck) delete next.plan_checked
   await writeState(ports, lane, next)

@@ -114,10 +114,11 @@ dispatch of `plan`, the fault under the first line of the prompt.
 Call `mcp__pipeline__plan_check` with `lane` before the stage moves on. A pass answers the task table and adds each task
 to the state of the lane, and `mcp__pipeline__dispatch` refuses a task purpose until then. A refusal names the faults by
 task, and each fault goes back to the author by message: a dispatch of `plan` with the faults under the first line of
-the prompt, then the check again. A change of the applied staffing after a pass takes the pass back, so the check runs
-again before the next task is dispatched. After a pass, call `mcp__pipeline__lane_stage` with the next stage. It refuses
-a move out of `plan` or past it until a pass of the check is on record and the last line of `plan.md` is
-`PLAN COMPLETE`, and no `reason` lifts that refusal.
+the prompt, then the check again. A change of the applied staffing after a pass takes the pass back, and so does an edit
+of `plan.md`, the line `PLAN COMPLETE` included, so the check runs again before the next task is dispatched. After a
+pass, call `mcp__pipeline__lane_stage` with the next stage. It refuses a move out of `plan` or past it until a pass of
+the check for the current text of `plan.md` is on record and the last line of `plan.md` is `PLAN COMPLETE`, and no
+`reason` lifts that refusal.
 
 ## A hotfix
 

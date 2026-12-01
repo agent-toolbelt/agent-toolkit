@@ -122,7 +122,7 @@ test('staffing_propose counts the reviewer runs of a plan lane and four angles p
 })
 
 /** Whether lane 014, whose plan passed its check under `staffing`, stays checked after staffing_apply of `option`. */
-async function checkedAfter(staffing: string, option: string): Promise<boolean | undefined> {
+async function checkedAfter(staffing: string, option: string): Promise<unknown> {
   const state = `stage: tasks\ntasks: {}\nplan_checked: true\nstaffing: ${staffing}\n`
   const world = worldWithPlan([RECOMMENDED, FABLE_ON_7], state)
   const project = projectWith(2_000_000, 100_000)

@@ -121,10 +121,12 @@ export const TOOLS: ToolDef[] = [
       'while that model ranks below the floor of the profile. ' +
       'Refuses a lane that closed. Refuses while the staffing of the lane waits, a task purpose before ' +
       'plan_check passed or for a complete or dropped task, and a template slot that the cut leaves without a ' +
-      'value. Refuses a writer run, which is a run of the role implementer, while another writer run reads as ' +
-      'prepared or started in the worktree of the lane, in the lane or in another open lane with the same worktree, ' +
-      'unless the call gives reason. Refuses an implement while a task that its task depends on is not complete. A ' +
-      'dropped one counts as complete with a ruling for the task, and reason does not lift this refusal. ' +
+      'value. A pass of plan_check holds for the text of plan.md that passed and the staffing that it saw, so a ' +
+      'change of either after the pass needs plan_check again. Refuses a writer run, which is a run of the role ' +
+      'implementer, while another writer run reads as prepared or started in the worktree of the lane, in the lane ' +
+      'or in another open lane with the same worktree, unless the call gives reason. Refuses an implement while a ' +
+      'task that its task depends on is not complete. A dropped one counts as complete with a ruling for the task, ' +
+      'and reason does not lift this refusal. ' +
       'Answers the reference, the action (resume or start), the agent type, the model, the one-line prompt ' +
       'and, for a resume, the agent to resume. The prompt goes to the Agent tool with the agent type and no model.',
     inputSchema: {
@@ -288,7 +290,8 @@ export const TOOLS: ToolDef[] = [
       'that stage failed, until a pass of it is on record. A check with no stage counts at each stage until a later ' +
       'run of the same kind and name replaces it. A move that leaves or skips the stage spec is refused until the ' +
       'last line of spec.md that is not blank is SPEC COMPLETE, and one that leaves or skips the stage plan until ' +
-      'plan_check passed and the last such line of plan.md is PLAN COMPLETE. No reason lifts these two refusals. A ' +
+      'plan_check passed for the current text of plan.md and the last such line of plan.md is PLAN COMPLETE, so a ' +
+      'change of plan.md after the pass needs plan_check again. No reason lifts these two refusals. A ' +
       "move with a reason gets a journal line marked for the owner's eye. Each move deletes the copies spec.md and " +
       "plan.md that seat_commands wrote into pipeline-review/ of the lane's worktree for review point 1, and the " +
       'folder when nothing else is in it. In a worktree that tracks a path in that folder it deletes nothing. ' +
@@ -312,14 +315,19 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'plan_check',
     description:
-      "Checks plan.md of a lane against the register, the profile and the lane's applied staffing, and refuses " +
-      'with the faults by task: a task without an entry or an outline row, a task block with a missing key or with ' +
-      'another class than its outline row, an id in delivers that the register holds neither open nor assigned, a ' +
-      'dependency on an unknown task, a check that is the full gate, and for a task that has not started a detail ' +
-      'other than full for an opus implementer or contract for a Fable-type one. Refuses a lane that closed. ' +
-      'Refuses while the staffing is not applied. On a pass it adds each new task to the state as open, marks the ' +
-      'plan as checked, adds a journal line and answers the task table. It makes no commit, and the next commit of ' +
-      'the lane takes the records along.',
+      "Checks plan.md of a lane against the register, the profile, the lane's applied staffing and the tasks of " +
+      'its state, and refuses with the faults by task: a task id below 1, a task without an entry or an outline ' +
+      'row, a task block with a missing key or with another class than its outline row, an id in delivers that the ' +
+      'register holds neither open nor assigned, a dependency on an unknown task or on the task itself, a chain of ' +
+      'dependencies that leads back to its task (the fault names the path), a check that is the full gate, for a ' +
+      'task that has not started a detail other than full for an opus implementer or contract for a Fable-type ' +
+      'one, and a task with no entry that the state holds past open, or open with a dispatch that names it. ' +
+      'Refuses a lane that closed. Refuses while the staffing is not applied. A check that faults takes back an ' +
+      'earlier pass. On a pass it adds each new task to the state as open, removes each open task that has no ' +
+      'entry and no dispatch, records the SHA-256 of the text of plan.md that passed, adds a journal line with the ' +
+      'added and the removed tasks and answers the task table. The pass holds for that text alone, so a change of ' +
+      'plan.md after it needs plan_check again. It makes no commit, and the next commit of the lane takes the ' +
+      'records along.',
     inputSchema: {
       type: 'object',
       properties: { lane: LANE },

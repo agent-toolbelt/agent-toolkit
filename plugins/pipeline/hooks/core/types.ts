@@ -148,8 +148,11 @@ export type ReportHead = {
 /** The keys of `ledger/state.yaml` of a lane. */
 export type State = {
   stage: string
-  /** Set when `plan_check` passes. */
-  plan_checked?: boolean
+  /**
+   * The SHA-256 of the text of `plan.md` that passed `plan_check`, so that an edit of the plan after the pass takes it
+   * back. A lane checked before the key held a digest holds `true`, which equals no digest and so counts as no pass.
+   */
+  plan_checked?: string
   /** The option of the plan's outline that staffs the lane, with its deviations and its estimated Fable use. */
   staffing?: {
     state: 'applied' | 'waiting'

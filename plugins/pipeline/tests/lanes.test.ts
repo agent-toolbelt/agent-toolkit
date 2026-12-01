@@ -211,6 +211,9 @@ const MARKED =
   '  - {id: review-point-1, skill: s}\n'
 const OPEN_PLAN = '# Plan\n\nThe tasks.\n'
 const ENDED_PLAN = '# Plan\n\nThe tasks.\n\nPLAN COMPLETE\n'
+// The SHA-256 of OPEN_PLAN and of ENDED_PLAN, which a pass of plan_check on each writes as plan_checked.
+const OPEN_SHA = '508432fd2f6e41808531cf8c5ffa13f8f3e4d168c0e2b1d898bf72168496225d'
+const ENDED_SHA = 'd7cb7011e5edac886a9f2e43014bd5697ff1236a0513612acdac53a0522d2548'
 
 /** Lane 012 of `atStage` under the four stages of `MARKED`, with `plan` as its plan.md. */
 function planAt(state: string, plan: string): World {
@@ -234,19 +237,14 @@ test('moveStage out of spec needs SPEC COMPLETE as the last line of spec.md, wit
   expect((await readState(ports, await laneOf(ports, PROJECT, 12))).stage).toBe('outline')
 })
 
-// Catches a move out of plan or past it with no plan check or with a plan that does not end with its line, and a check
-// of the stage that the move leaves alone.
-test('moveStage out of plan or past it needs a passed plan check and PLAN COMPLETE as the last line of plan.md', async () => {
+// Catches a move out of plan or past it with no plan check, with a plan that does not end with its line or that
+// changed after its pass, and a check of the stage that the move leaves alone.
+test('moveStage out of plan or past it needs a pass of plan_check for the current plan.md and PLAN COMPLETE as its last line', async () => {
   const toPoint1 = { lane: 12, to: 'review-point-1' }
-  await expect(moveStage(planAt('stage: plan\n', ENDED_PLAN).ports(), PROJECT, CALL, toPoint1)).rejects.toThrow(
-    'stage plan',
-  )
-  await expect(
-    moveStage(planAt('stage: plan\nplan_checked: true\n', OPEN_PLAN).ports(), PROJECT, CALL, toPoint1),
-  ).rejects.toThrow('stage plan')
+  await expect(moveStage(planAt('stage: plan\n', ENDED_PLAN).ports(), PROJECT, CALL, toPoint1)).rejects.toThrow('stage plan')
+  await expect(moveStage(planAt(`stage: plan\nplan_checked: ${OPEN_SHA}\n`, OPEN_PLAN).ports(), PROJECT, CALL, toPoint1)).rejects.toThrow('stage plan')
+  await expect(moveStage(planAt(`stage: plan\nplan_checked: ${OPEN_SHA}\n`, ENDED_PLAN).ports(), PROJECT, CALL, toPoint1)).rejects.toThrow('stage plan')
   const skip = { ...toPoint1, reason: 'The owner skips the plan.' }
-  await expect(moveStage(planAt('stage: outline\n', ENDED_PLAN).ports(), PROJECT, CALL, skip)).rejects.toThrow(
-    'stage plan',
-  )
-  await moveStage(planAt('stage: plan\nplan_checked: true\n', ENDED_PLAN).ports(), PROJECT, CALL, toPoint1)
+  await expect(moveStage(planAt('stage: outline\n', ENDED_PLAN).ports(), PROJECT, CALL, skip)).rejects.toThrow('stage plan')
+  await moveStage(planAt(`stage: plan\nplan_checked: ${ENDED_SHA}\n`, ENDED_PLAN).ports(), PROJECT, CALL, toPoint1)
 })

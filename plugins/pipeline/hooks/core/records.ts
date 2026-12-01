@@ -13,6 +13,12 @@ export function stampToSecond(ms: number): string {
   return `${new Date(ms).toISOString().slice(0, 19)}Z`
 }
 
+/** The SHA-256 of the UTF-8 bytes of `text`, as lower-case hex. */
+export async function digestOf(text: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
 // A file name holds no colon.
 export function nameStamp(at: string): string {
   return at.replace(':', '')

@@ -11,19 +11,27 @@ const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const FENCE = '```'
 
-/** The outline row and the task block of task 7 and the tasks of the lane's state, as YAML text. */
-type Fixture = { detail: string; delivers: string; rowClass?: string; blockClass?: string; tasks?: string }
+/** The outline row and the task block of task 7 and the tasks and the dispatches of the lane's state, as YAML text. */
+type Fixture = {
+  detail: string
+  delivers: string
+  rowClass?: string
+  blockClass?: string
+  tasks?: string
+  dispatches?: string
+}
 
 /** Task 7 of the class design in the state of the lane, at the state `state`. */
 const taskAt = (state: string): string => `{7: {state: ${state}, class: design, round: 0, commits: []}}`
 
 /** Lane 012 under the applied option recommended, with R-0001 closed, R-0002 open and a plan of task 7. */
-function worldWith({ detail, delivers, rowClass = 'design', blockClass = 'design', tasks = '{}' }: Fixture): World {
+function worldWith(fixture: Fixture): World {
+  const { detail, delivers, rowClass = 'design', blockClass = 'design', tasks = '{}', dispatches = '{}' } = fixture
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.put(`${LANE}/lane.yaml`, 'lane: 12\nkind: plan\n')
   world.put(
     `${LANE}/ledger/state.yaml`,
-    `stage: plan\ntasks: ${tasks}\nstaffing: {state: applied, option: recommended}\n`,
+    `stage: plan\ntasks: ${tasks}\nstaffing: {state: applied, option: recommended}\ndispatches: ${dispatches}\n`,
   )
   world.put('/product/pipeline/register/items/R-0001.md', '---\nid: R-0001\nstate: closed\n---\n')
   world.put('/product/pipeline/register/items/R-0002.md', '---\nid: R-0002\nstate: open\n---\n')
@@ -70,8 +78,8 @@ const outlineOf = (ids: readonly number[]): string =>
     '',
   ].join('\n')
 
-/** The entry of task `id`, whose block names the task `task`. */
-const entryOf = (id: number, task: number): string =>
+/** The entry of task `id`, whose block names the task `task` and depends on the tasks `depends`. */
+const entryOf = (id: number, task: number, depends: readonly number[] = []): string =>
   [
     `### Task ${id}: Sort`,
     '',
@@ -79,7 +87,7 @@ const entryOf = (id: number, task: number): string =>
     `task: ${task}`,
     'class: design',
     'detail: full',
-    'depends: []',
+    `depends: [${depends.join(', ')}]`,
     'delivers: []',
     'touches: ["orders::sort_key"]',
     'checks: ["make test-orders"]',
@@ -159,4 +167,54 @@ test('checkPlan writes the class of the block into an open task and leaves a run
 
   expect((await readState(open.ports(), await laneOf(open.ports(), PROJECT, 12))).tasks[7]?.class).toBe('docs')
   expect((await readState(running.ports(), await laneOf(running.ports(), PROJECT, 12))).tasks[7]?.class).toBe('design')
+})
+
+/** A task of the class design at the state `state`, as YAML text. */
+const row = (state: string): string => `{state: ${state}, class: design, round: 0, commits: []}`
+const RUN = '{state: ended, role: reader, model: opus, brief: /product/b.md}'
+
+// Catches a plan whose next_task turns null forever and an id that a reference cannot name.
+test('checkPlan refuses a task 0, a task that depends on itself and two tasks that depend on each other', async () => {
+  const world = worldWith({ detail: 'full', delivers: '[]' })
+  world.put(`${LANE}/plan.md`, outlineOf([0, 7, 8, 9]) + entryOf(0, 0) + entryOf(7, 7, [7]) + entryOf(8, 8, [9]) + entryOf(9, 9, [8]))
+  const refusal = await checkPlan(world.ports(), PROJECT, CALL, { lane: 12 }).then(() => undefined, (error: unknown) => error)
+  expect(refusal).toBeInstanceOf(Refusal)
+  expect((refusal as Refusal).reason).toContain('Task 0:')
+  expect((refusal as Refusal).reason).toContain('Task 7:')
+  expect((refusal as Refusal).reason).toContain('Task 8:')
+  expect((refusal as Refusal).reason).toContain('Task 9:')
+})
+
+// The plan holds task 7 alone. Catches a fold that leaves a stale open task for next_task, one that loses a task that
+// ran or got a dispatch, a dispatch match that misses the padded 09 of a reference, and an unrelated dispatch that
+// blocks a removal.
+test('checkPlan removes an open task that the plan no longer holds and refuses a running one or an open one with a dispatch', async () => {
+  const stale = worldWith({ detail: 'full', delivers: '[R-0002]', tasks: `{7: ${row('open')}, 9: ${row('open')}}`, dispatches: `{012/-/spec/1: ${RUN}}` })
+  const ran = worldWith({ detail: 'full', delivers: '[R-0002]', tasks: `{7: ${row('open')}, 8: ${row('running')}}` })
+  const named = worldWith({ detail: 'full', delivers: '[R-0002]', tasks: `{7: ${row('open')}, 9: ${row('open')}}`, dispatches: `{012/09/other/1: ${RUN}}` })
+  await checkPlan(stale.ports(), PROJECT, CALL, { lane: 12 })
+  expect(Object.keys((await readState(stale.ports(), await laneOf(stale.ports(), PROJECT, 12))).tasks)).toEqual(['7'])
+  await expect(checkPlan(ran.ports(), PROJECT, CALL, { lane: 12 })).rejects.toThrow('Task 8:')
+  await expect(checkPlan(named.ports(), PROJECT, CALL, { lane: 12 })).rejects.toThrow('Task 9:')
+})
+
+const BROKEN_8 = ['### Task 8: Sort', '', `${FENCE}yaml`, 'task: 8', 'class: design', FENCE, ''].join('\n')
+
+// The plan holds an entry for the running task 8 whose block lacks five of its keys.
+// Catches a fault for a dropped task that reads the blocks and tells the author that the entry of task 8 is missing.
+test('checkPlan gives the running task 8 with a broken block the faults of the block and not the fault of a dropped task', async () => {
+  const world = worldWith({ detail: 'full', delivers: '[]', tasks: `{7: ${row('open')}, 8: ${row('running')}}` })
+  world.put(`${LANE}/plan.md`, outlineOf([7, 8]) + entryOf(7, 7) + BROKEN_8)
+  const refusal = await checkPlan(world.ports(), PROJECT, CALL, { lane: 12 }).then(() => undefined, (error: unknown) => error)
+  expect((refusal as Refusal).reason).toContain('Task 8: the block lacks the key detail.')
+  expect((refusal as Refusal).reason).not.toContain('the plan has no entry for it')
+})
+
+// Catches a failed recheck that leaves the pass of an earlier text in force for the move out of plan and each dispatch.
+test('checkPlan takes back the pass of lane 012 when a later check of its plan faults', async () => {
+  const world = worldWith({ detail: 'full', delivers: '[R-0002]' })
+  await checkPlan(world.ports(), PROJECT, CALL, { lane: 12 })
+  world.put(`${LANE}/plan.md`, outlineOf([7, 9]) + entryOf(7, 7))
+  await expect(checkPlan(world.ports(), PROJECT, CALL, { lane: 12 })).rejects.toThrow('Task 9:')
+  expect((await readState(world.ports(), await laneOf(world.ports(), PROJECT, 12))).plan_checked).toBeUndefined()
 })

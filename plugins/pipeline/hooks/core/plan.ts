@@ -1,9 +1,9 @@
-import { checkOpen, journal, type LaneRef, laneOf, readState, writeState } from './lanes'
+import { checkOpen, journal, type LaneRef, laneOf, readState, taskIds, taskText, writeState } from './lanes'
 import { isFable, modelFor } from './models'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { ROLES } from './purposes'
-import { bullets, numberText, readText } from './records'
+import { bullets, digestOf, numberText, readText } from './records'
 import { Refusal } from './refusal'
 import { isTakeable, itemStates } from './registry'
 import { isMapping } from './schema'
@@ -89,6 +89,10 @@ function readPlan(text: string): Plan {
 }
 
 export async function planOf(ports: Ports, lane: LaneRef): Promise<Plan> {
+  return readPlan(await planTextOf(ports, lane))
+}
+
+async function planTextOf(ports: Ports, lane: LaneRef): Promise<string> {
   const text = await readText(ports, `${lane.folder}/${PLAN}`)
   if (text === undefined) {
     throw new Refusal(
@@ -96,7 +100,7 @@ export async function planOf(ports: Ports, lane: LaneRef): Promise<Plan> {
       `Have the author write ${PLAN} in the folder of the lane, then call again.`,
     )
   }
-  return readPlan(text)
+  return text
 }
 
 export function optionOfStaffing(staffing: NonNullable<State['staffing']>): Option {
@@ -118,12 +122,15 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
     )
   }
   const option = optionOfStaffing(staffing)
-  const plan = await planOf(ports, lane)
+  const text = await planTextOf(ports, lane)
+  const plan = readPlan(text)
   const known = new Set([...plan.entries.keys(), ...(plan.outline?.tasks.map(row => row.id) ?? [])])
   const items = await itemStates(ports, project)
   const blocks = [...plan.blocks.values()].sort((a, b) => a.task - b.task)
 
   const faults = [...plan.faults]
+  // A reference names a task by its digits alone, which cannot name a negative id, and the ids of a plan count from 1.
+  for (const id of known) if (id < 1) faults.push(`Task ${id}: its id is below 1.`)
   for (const block of blocks) {
     const at = `Task ${block.task}:`
     for (const id of block.delivers) {
@@ -134,6 +141,10 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
     for (const task of block.depends) {
       if (!known.has(task)) faults.push(`${at} it depends on task ${task}, which the plan does not hold.`)
     }
+    // The dependencies of a task on a cycle never all complete, so next_task would pass over it for good.
+    if (block.depends.includes(block.task)) faults.push(`${at} it depends on itself.`)
+    const cycle = cycleOf(plan.blocks, block.task)
+    if (cycle !== undefined) faults.push(`${at} its dependencies lead back to it through ${cycle.join(' -> ')}.`)
     // A task past open already ran on its brief, so a later staffing cannot change the detail that it ran on.
     if ((state.tasks[block.task]?.state ?? 'open') === 'open') {
       const model = implementerOf(profile, option, block.task, block.class)
@@ -146,7 +157,30 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
       if (check.trim() === profile.gates.full.trim()) faults.push(`${at} the check ${check} is the full gate.`)
     }
   }
+  // A task that the plan no longer holds would stay open for next_task to name, so a pass removes it. A task that ran
+  // or got a dispatch has records that name it, so its entry has to stay. The entries decide here, so a task whose
+  // block is broken gets the faults of its block alone.
+  const removed: number[] = []
+  for (const id of taskIds(state.tasks)) {
+    if (plan.entries.has(id)) continue
+    const held = state.tasks[id]?.state
+    const ref = Object.keys(state.dispatches ?? {}).find(key => key.split('/')[1] === taskText(id))
+    if (held !== 'open') {
+      faults.push(`Task ${id}: the state holds it as ${held}, and the plan has no entry for it.`)
+    } else if (ref !== undefined) {
+      faults.push(`Task ${id}: the dispatch ${ref} names it, and the plan has no entry for it.`)
+    } else {
+      removed.push(id)
+    }
+  }
   if (faults.length > 0) {
+    // A fault can come from outside plan.md, such as an item of delivers that closed after the pass, so it holds
+    // against the text that passed before as well.
+    if (state.plan_checked !== undefined) {
+      const next: State = { ...state }
+      delete next.plan_checked
+      await writeState(ports, lane, next)
+    }
     const list = bullets(byTask(faults))
     throw new Refusal(
       `The plan of ${label} does not pass its check:\n${list}`,
@@ -155,6 +189,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
   }
 
   const tasks: State['tasks'] = { ...state.tasks }
+  for (const id of removed) delete tasks[id]
   const titles = new Map(plan.outline?.tasks.map(row => [row.id, row.title]))
   const added: number[] = []
   const rows = blocks.map(block => {
@@ -175,8 +210,8 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
       state: task.state,
     }
   })
-  await writeState(ports, lane, { ...state, tasks, plan_checked: true })
-  await journal(ports, lane, { event: 'plan-check', added })
+  await writeState(ports, lane, { ...state, tasks, plan_checked: await digestOf(text) })
+  await journal(ports, lane, { event: 'plan-check', added, removed })
   return print({ tasks: rows })
 }
 
@@ -200,6 +235,30 @@ export function unmetDependencies(tasks: State['tasks'], depends: readonly numbe
 function byTask(faults: readonly string[]): string[] {
   const task = (fault: string): number => Number(/^Task (\d+):/.exec(fault)?.[1] ?? -1)
   return [...faults].sort((a, b) => task(a) - task(b))
+}
+
+/**
+ * The shortest path of dependencies from `start` back to it, as in [8, 9, 8], or undefined when none leads back. A task
+ * that depends on itself has a fault of its own, so the search follows no dependency of a task on itself.
+ */
+function cycleOf(blocks: ReadonlyMap<number, TaskBlock>, start: number): number[] | undefined {
+  const reachedFrom = new Map<number, number>()
+  const queue = [start]
+  // The loop also visits the tasks that it appends to the queue, which makes the search breadth first.
+  for (const at of queue) {
+    for (const next of blocks.get(at)?.depends ?? []) {
+      if (next === at) continue
+      if (next === start) {
+        const chain: number[] = []
+        for (let task = at; task !== start; task = reachedFrom.get(task) ?? start) chain.push(task)
+        return [start, ...chain.reverse(), start]
+      }
+      if (reachedFrom.has(next)) continue
+      reachedFrom.set(next, at)
+      queue.push(next)
+    }
+  }
+  return undefined
 }
 
 // A heading or a fence line inside a fence is text of the fence, so the scan tracks the open fence.

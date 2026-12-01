@@ -4,6 +4,7 @@ import { linkLane } from './preps'
 import { bind, type Project } from './project'
 import {
   appendLine,
+  digestOf,
   mustRun,
   nextId,
   numberText,
@@ -251,8 +252,8 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
 
 /**
  * Refuses a forward move that leaves or skips `spec` before spec.md ends with SPEC COMPLETE, or `plan` before a pass of
- * plan_check and before plan.md ends with PLAN COMPLETE. No reason lifts it, because the stages after each one build on
- * the finished file.
+ * plan_check for the current text of plan.md and before plan.md ends with PLAN COMPLETE. No reason lifts it, because
+ * the stages after each one build on the finished file.
  */
 async function checkCompletion(
   ports: Ports,
@@ -277,14 +278,23 @@ async function checkCompletion(
   }
   if (
     passed.includes('plan') &&
-    (state.plan_checked !== true || (await lastLine(ports, `${lane.folder}/plan.md`)) !== 'PLAN COMPLETE')
+    (!(await hasPlanPass(ports, lane, state)) || (await lastLine(ports, `${lane.folder}/plan.md`)) !== 'PLAN COMPLETE')
   ) {
     throw new Refusal(
-      `The plan of lane ${numberText(lane.number)} has no pass of plan_check, or the last line of plan.md is not ` +
-        'PLAN COMPLETE, so the lane cannot leave or skip the stage plan.',
+      `The plan of lane ${numberText(lane.number)} has no pass of plan_check for its current text, or the last line ` +
+        'of plan.md is not PLAN COMPLETE, so the lane cannot leave or skip the stage plan.',
       'Call plan_check, and have the author end the plan with the line PLAN COMPLETE, then call again.',
     )
   }
+}
+
+/**
+ * Whether `plan_checked` holds the digest of the text of plan.md now, so that an edit of the plan after its pass takes
+ * the pass back.
+ */
+export async function hasPlanPass(ports: Ports, lane: LaneRef, state: State): Promise<boolean> {
+  const text = await readText(ports, `${lane.folder}/plan.md`)
+  return text !== undefined && state.plan_checked === (await digestOf(text))
 }
 
 // Blank lines and trailing white space after the line count for nothing, since an editor or a CRLF file adds them.

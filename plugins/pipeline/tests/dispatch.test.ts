@@ -22,6 +22,8 @@ const PROFILE: Profile = { ...BASE, staffing: { ...BASE.staffing, escalation: 'c
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
+/** The SHA-256 of the plan.md that `laneAt` puts, which a pass of plan_check writes as plan_checked. */
+const PLAN_SHA = '82eb01fc4987ae796eaf5fe66aa2f227c955ab54981bf945922e6e509a3a0d9f'
 
 /** Lane 012 of a project at `state`, with an entry for task 7 and the templates of the author, fix and implementer. */
 async function laneAt(state: string): Promise<World> {
@@ -50,7 +52,7 @@ async function dispatchIn(world: World, input: Record<string, unknown>): Promise
 // K-003 revises K-001, and K-002 is a ruling of task 8.
 test('the brief of task 7 carries its ruling in force and neither a revised ruling nor one of task 8', async () => {
   const world = await laneAt(
-    'stage: tasks\nplan_checked: true\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n',
+    `stage: tasks\nplan_checked: ${PLAN_SHA}\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n`,
   )
   world.put(
     `${LANE}/ledger/rulings.yaml`,
@@ -69,6 +71,21 @@ test('the brief of task 7 carries its ruling in force and neither a revised ruli
   expect(brief).toContain('Sort by the order date')
   expect(brief).not.toContain('Sort by the order id')
   expect(brief).not.toContain('Keep the CSV export')
+})
+
+const CHECKED_7 = `stage: tasks\nplan_checked: ${PLAN_SHA}\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n`
+const LEGACY_7 = 'stage: tasks\nplan_checked: true\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n'
+
+// Catches a dispatch that takes a pass for a plan that changed after it, and one that takes plan_checked: true of a
+// state from before the digest.
+test('a review of task 7 passes on the plan that plan_check passed and is refused after an edit of plan.md or with plan_checked true', async () => {
+  const edited = await laneAt(CHECKED_7)
+  edited.put(`${LANE}/plan.md`, '### Task 7: Stable sort key for the order list\n\nSort the orders by the order date.\n')
+  await expect(dispatchIn(edited, { purpose: 'review', task: 7 })).rejects.toThrow('plan_check')
+  await expect(dispatchIn(await laneAt(LEGACY_7), { purpose: 'review', task: 7 })).rejects.toThrow('plan_check')
+  const checked = await laneAt(CHECKED_7)
+  checked.put('/plugin/kit/brief-reviewer.md', 'Dispatch {{ref}}.\n')
+  expect(await dispatchIn(checked, { purpose: 'review', task: 7 })).toMatchObject({ ref: '012/07/review/1' })
 })
 
 /** The text of the brief that a dispatch of lane 012 with `input` writes. */
@@ -112,7 +129,7 @@ test('fill refuses a template slot with no value by its name and fills a templat
 // Task 7 after its first fix round, whose implementer ran as the agent a1.
 const AFTER_ROUND_1 = [
   'stage: tasks',
-  'plan_checked: true',
+  `plan_checked: ${PLAN_SHA}`,
   'tasks: {7: {state: fixes, class: design, round: 1, commits: []}}',
   'dispatches:',
   `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1}`,
@@ -391,7 +408,7 @@ test('the staffing, the plan check, a ruling, a dispatch and a spawn of a lane m
 const afterFix1 = (state: string): string =>
   [
     'stage: tasks',
-    'plan_checked: true',
+    `plan_checked: ${PLAN_SHA}`,
     'tasks: {7: {state: running, class: design, round: 1, commits: []}}',
     'dispatches:',
     `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1}`,
@@ -422,7 +439,7 @@ const WEB = '/product/pipeline/lanes/013-batch-15-web'
  * 013/02/implement/1 prepared.
  */
 async function beside013(worktree: string): Promise<World> {
-  const world = await laneAt('stage: tasks\nplan_checked: true\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n')
+  const world = await laneAt(`stage: tasks\nplan_checked: ${PLAN_SHA}\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n`)
   world.put('/plugin/kit/brief-reviewer.md', 'Dispatch {{ref}}.\n')
   world.put(
     `${WEB}/lane.yaml`,
@@ -466,7 +483,8 @@ async function withTask7(state: string, rulings: string): Promise<World> {
   const world = await laneAt(
     [
       'stage: tasks',
-      'plan_checked: true',
+      // The SHA-256 of PLAN_7_AND_8.
+      'plan_checked: 5bb45d23855d802f60b2a50c1e37ba9d78f841e694ccad723f54dd0b045f1886',
       'tasks:',
       `  7: {state: ${state}, class: design, round: 0, commits: []}`,
       '  8: {state: open, class: design, round: 0, commits: []}',
@@ -493,7 +511,7 @@ const FIRST_BRIEF = 'Sort the orders by a stable key.\n'
 const FIRST_REPORT = '---\nref: 012/07/implement/1\nstatus: needs-ruling\n---\n\nThe sort key needs a ruling.\n'
 const WAITING = [
   'stage: tasks',
-  'plan_checked: true',
+  `plan_checked: ${PLAN_SHA}`,
   'tasks: {7: {state: waiting, class: design, round: 0, commits: []}}',
   'dispatches:',
   `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, ` +
@@ -516,13 +534,13 @@ test('a second implement of task 7 writes brief-2.md and report-2.md and leaves 
 })
 
 /** Task 7 at review before its first fix round. */
-const ROUND_0 = 'stage: tasks\nplan_checked: true\ntasks: {7: {state: review, class: design, round: 0, commits: []}}\n'
+const ROUND_0 = `stage: tasks\nplan_checked: ${PLAN_SHA}\ntasks: {7: {state: review, class: design, round: 0, commits: []}}\n`
 
 /** Task 7 after fix round 1, whose rereview by the agent v1 is at `state`, with `report` on record when given. */
 const round1Rereview = (state: string, report?: string): string =>
   [
     'stage: tasks',
-    'plan_checked: true',
+    `plan_checked: ${PLAN_SHA}`,
     'tasks: {7: {state: fixes, class: design, round: 1, commits: []}}',
     'dispatches:',
     `  012/07/rereview/1: {state: ${state}, role: reviewer, model: opus, brief: ${LANE}/r.md, agent: v1` +

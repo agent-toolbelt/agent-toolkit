@@ -1,6 +1,7 @@
 import { fill, inForce, slotsFor } from './brief'
 import {
   checkOpen,
+  hasPlanPass,
   isTaskClosed,
   journal,
   type LaneRef,
@@ -160,9 +161,9 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   checkOpen(lane, state)
   if (state.staffing?.state === 'waiting') throw staffingWaits(label)
   const isTaskPurpose = TASK_PURPOSES.includes(purpose)
-  if (isTaskPurpose && state.plan_checked !== true) {
+  if (isTaskPurpose && !(await hasPlanPass(ports, lane, state))) {
     throw new Refusal(
-      `The plan of ${label} has not passed plan_check, or its staffing changed after the pass.`,
+      `The plan of ${label} has not passed plan_check, or it or its staffing changed after the pass.`,
       'Call plan_check, then call again.',
     )
   }

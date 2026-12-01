@@ -37,9 +37,11 @@ SendMessage tool. Under the first line of the prompt, add one line that names `r
 author's brief takes the fold file from your message. When the author cannot be resumed, make the same call with
 `fresh: true` and pass its prompt to the Agent tool.
 
-The amended plan gets no second pass, because point 2 catches what the fold missed. When a row changed a task block or
-added a task, call `mcp__pipeline__plan_check` again, because a pass adds only the tasks that it read to the state of
-the lane. Then call `mcp__pipeline__lane_stage` with `to: tasks`, which also deletes the copies that the seats read.
+The amended plan gets no second pass, because point 2 catches what the fold missed. When the fold changed `plan.md`,
+call `mcp__pipeline__plan_check` again. An edit of `plan.md` after a pass of the check takes that pass back, so
+`mcp__pipeline__dispatch` refuses a task purpose until the check passes on the amended text, and that pass adds the
+tasks that the fold added to the state of the lane and removes the open ones that it dropped. Then call
+`mcp__pipeline__lane_stage` with `to: tasks`, which also deletes the copies that the seats read.
 
 ## The stage `fold`
 
