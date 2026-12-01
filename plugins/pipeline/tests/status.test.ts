@@ -99,6 +99,23 @@ test('status at tasks gives the step of the stage and not the retry of the seat 
   expect(status.next).not.toContain('regular')
 })
 
+// The state of lane 012 holds a failed run of the seat regular from before a check had a stage, and the retry of the
+// seat passed at review-point-1.
+// Catches a check with no stage that no later run at another stage replaces, so that the failure comes back at tasks.
+test('a failed run with no stage, followed by a pass at review-point-1, leaves no failed check at tasks', async () => {
+  const world = await laneAtPointOne()
+  world.put(
+    `${LANE}/ledger/state.yaml`,
+    'stage: review-point-1\ntasks: {}\ndispatches: {}\ninbox_seen: []\nchecks:\n' +
+      '  - {at: 2026-11-17T08:00Z, kind: seat, name: regular, result: failed-run}\n',
+  )
+  const ports = world.ports()
+  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'seat', name: 'regular', result: 'pass' })
+  await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'tasks' })
+  const status = parse(await statusText(ports, PROJECT, CALL, { lane: 12 })) as { next: string }
+  expect(status.next).toBe('Follow the skill b at the stage tasks.')
+})
+
 test('status of lane 12 answers the marked journal line of a start on another model, not the stage line', async () => {
   const world = await laneAtTasks()
   world.put(

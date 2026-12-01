@@ -297,12 +297,15 @@ export function checkOpen(
 /**
  * The first of the newest runs of each gate, scan and seat at `stage` whose result is not a pass. A later run stands in
  * for an earlier one, so a fail that a pass followed is done with. A check without a stage counts at each stage, so a
- * failure among the older records of a lane stays in view and a move past it still needs a reason.
+ * failure among the older records of a lane stays in view and a move past it still needs a reason, until a later run
+ * of the same gate, scan or seat at any stage replaces it.
  */
 export function failedCheck(checks: readonly Check[], stage: string): Check | undefined {
   const newest = new Map<string, Check>()
   for (const check of checks) {
-    if (check.stage === undefined || check.stage === stage) newest.set(`${check.kind}/${check.name}`, check)
+    const key = `${check.kind}/${check.name}`
+    if (check.stage === undefined || check.stage === stage) newest.set(key, check)
+    else if (newest.get(key)?.stage === undefined) newest.delete(key)
   }
   return [...newest.values()].find(check => check.result !== 'pass')
 }
