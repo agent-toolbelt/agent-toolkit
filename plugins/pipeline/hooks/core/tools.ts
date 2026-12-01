@@ -738,9 +738,9 @@ export const TOOLS: ToolDef[] = [
       'states and next steps, and the register items that are neither closed nor dropped, by kind. A call of the ' +
       'main loop that names a lane binds the session to it, and for a lane that has not closed it takes up the new ' +
       'inbox notes, each with a journal line. A call of the main loop that names a prep binds the session to the ' +
-      'prep, except a session bound to a lane of the project, which keeps its lane. A role agent gets no inbox ' +
-      'notes, which stay for the controller. It makes no commit, and the next commit of the lane takes the records ' +
-      'along.',
+      'prep, except a session bound to a lane of the project that has not closed, which keeps its lane. A role ' +
+      'agent gets no inbox notes, which stay for the controller. It makes no commit, and the next commit of the lane ' +
+      'takes the records along.',
     inputSchema: {
       type: 'object',
       properties: {

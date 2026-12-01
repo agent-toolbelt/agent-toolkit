@@ -31,7 +31,7 @@ type PrepLaneRow = { name: string; lane: number | null; stage: string | null; cl
 /**
  * Answers where a lane or a prep stands, or the project when the input names neither. A call of the main loop that
  * names a lane binds the session to it and takes up the inbox notes that the lane had not seen. One that names a prep
- * binds the session to the prep, except a session bound to a lane of the project.
+ * binds the session to the prep, except a session bound to a lane of the project that has not closed.
  */
 export async function statusText(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const number = input['lane'] as number | undefined
@@ -106,10 +106,12 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
 
 async function prepStatus(ports: Ports, project: Project, call: Call, name: string): Promise<string> {
   const file = await prepOf(ports, project, name)
-  // A lane controller reads its prep too, and its inbox notes and its usage go by the binding to its lane.
+  // A lane controller reads its prep too, and its inbox notes and its usage go by the binding to its lane. A lane that
+  // closed leaves its session no controller work, so that binding gives way to the prep.
   if (call.agentId === undefined) {
     const bound = await boundOf(ports, call, project)
-    if (bound === undefined || !('lane' in bound)) await bind(ports, call, project, { prep: name })
+    const keepsLane = bound !== undefined && 'lane' in bound && !(await isLaneClosed(ports, project, bound.lane))
+    if (!keepsLane) await bind(ports, call, project, { prep: name })
   }
   const runs = Object.entries(file.dispatches ?? {}).filter(([, run]) => run.state !== 'ended')
   const lanes: PrepLaneRow[] = []
@@ -124,6 +126,14 @@ async function prepStatus(ports: Ports, project: Project, call: Call, name: stri
     eye: rulings.filter(ruling => ruling.eye === true).map(rulingLine),
     next: file.next ?? 'No next step is on record. Set one with prep_set.',
   })
+}
+
+// A bound lane that does not read keeps its binding, so a status of a prep changes no binding on a guess.
+async function isLaneClosed(ports: Ports, project: Project, number: number): Promise<boolean> {
+  const state = await laneOf(ports, project, number)
+    .then(lane => readState(ports, lane))
+    .catch(() => undefined)
+  return state?.closed !== undefined
 }
 
 async function prepLaneRow(ports: Ports, project: Project, row: PrepFile['lanes'][number]): Promise<PrepLaneRow> {

@@ -198,3 +198,12 @@ test('status of the prep batch-15 keeps the lane binding of session-1 and binds 
   expect(await world.store.get('session/session-1')).toMatchObject({ lane: 12 })
   expect(await world.store.get('session/session-2')).toMatchObject({ prep: 'batch-15' })
 })
+
+// Catches a session whose lane closed, which leaves it no controller work there, kept off the prep that it reads.
+test('status of the prep batch-15 binds session-1, bound to lane 13, which closed, to the prep', async () => {
+  const world = await prepBatch15()
+  const ports = world.ports()
+  await bind(ports, CALL, PROJECT, { lane: 13 })
+  await statusText(ports, PROJECT, CALL, { prep: 'batch-15' })
+  expect(await world.store.get('session/session-1')).toMatchObject({ prep: 'batch-15' })
+})
