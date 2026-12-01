@@ -343,8 +343,8 @@ export const TOOLS: ToolDef[] = [
       'Starts a prep at the state that the call gives, or at collect without one, or changes it. Writes ' +
       'pipeline/preps/<name>/prep.yaml with the fields that the call gives, and a blank next clears the next step. ' +
       'Each id that enters the scope becomes assigned to the prep in the register. Each id that leaves it becomes ' +
-      'open again, except one that a lane holds, which stays assigned to that lane. Commits the folder of the prep ' +
-      'with the changed register files and answers the prep.',
+      'open again with no target, except one that a lane holds that has not closed, which stays assigned to that ' +
+      'lane. Commits the folder of the prep with the changed register files and answers the prep.',
     inputSchema: {
       type: 'object',
       properties: {

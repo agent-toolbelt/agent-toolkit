@@ -13,6 +13,7 @@ const PROJECT: Project = {
   profile: {} as Profile,
 }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
+const LANE_12 = '/product/pipeline/lanes/012-batch-15-api'
 
 test('setPrep refuses two lane rows of one name and takes rows of two names', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
@@ -93,6 +94,8 @@ test('setPrep clears next with a text of spaces and keeps it when the call leave
 test('setPrep keeps R-0001 assigned to lane 12 when it leaves the scope, and opens R-0002, which no lane holds', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')
+  world.put(`${LANE_12}/lane.yaml`, 'lane: 12\nkind: plan\n')
+  world.put(`${LANE_12}/ledger/state.yaml`, 'stage: tasks\ntasks: {}\n')
   const ports = world.ports()
   const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' }
   await putItem(ports, PROJECT, CALL, { ...item, title: 'Totals round twice' }, null)
@@ -103,6 +106,26 @@ test('setPrep keeps R-0001 assigned to lane 12 when it leaves the scope, and ope
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: [] })
   expect((await loadHeads(ports, PROJECT)).map(head => [head.state, head.target])).toEqual([
     ['assigned', { prep: null, lane: 12 }],
+    ['open', { prep: null, lane: null }],
+  ])
+})
+
+// Lane 12 took R-0001 up and closed without delivering it.
+// Catches an item left assigned to a closed lane, which can no longer take it up.
+test('setPrep opens R-0001 with no target when it leaves the scope and lane 12, which holds it, has closed', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  world.put(`${LANE_12}/lane.yaml`, 'lane: 12\nkind: plan\n')
+  const closed = 'closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T07:00Z}\n'
+  world.put(`${LANE_12}/ledger/state.yaml`, `stage: tasks\ntasks: {}\n${closed}`)
+  const ports = world.ports()
+  const item = { kind: 'defect', title: 'Totals round twice', body: 'The invoice differs.', origin: 'controller' }
+  await putItem(ports, PROJECT, CALL, item, null)
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: ['R-0001'] })
+  await setItem(ports, PROJECT, CALL, { id: 'R-0001', note: 'taken up by lane 012', target: { lane: 12 } })
+
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: [] })
+  expect((await loadHeads(ports, PROJECT)).map(head => [head.state, head.target])).toEqual([
     ['open', { prep: null, lane: null }],
   ])
 })

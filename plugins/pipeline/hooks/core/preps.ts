@@ -176,13 +176,28 @@ async function moveScope(
     const head = heads.get(id)
     // An item that a lane closed or that another target took over since it entered keeps its state.
     if (head?.state !== 'assigned' || head.target.prep !== name) continue
-    // An item that a lane holds stays assigned, so that it does not read as open while the lane works on it.
-    const state = head.target.lane === null ? 'open' : head.state
-    const input = { id, note: `left the scope of ${name}`, state, target: { prep: null } }
+    // An item that an open lane holds stays assigned, so that it does not read as open while the lane works on it. A
+    // lane that closed or does not read can no longer take the item up, so the item opens with no target.
+    const lane = head.target.lane
+    const isHeld = lane !== null && (await isLaneOpen(ports, project, lane))
+    const change = isHeld
+      ? { state: head.state, target: { prep: null } }
+      : { state: 'open', target: { prep: null, lane: null } }
+    const input = { id, note: `left the scope of ${name}`, ...change }
     paths.push(...(await changeItem(ports, project, call, input)).paths)
   }
   if (paths.length > 0) paths.push(await writeIndex(ports, project))
   return paths
+}
+
+// lanes.ts imports this module, so the lane is found and read through the files, as laneOf and readState find and read
+// it there.
+async function isLaneOpen(ports: Ports, project: Project, number: number): Promise<boolean> {
+  const lanes = `${project.product}/pipeline/lanes`
+  const name = (await ports.files.list(lanes)).find(entry => Number(/^(\d+)-/.exec(entry)?.[1]) === number)
+  if (name === undefined) return false
+  const state = await readYaml(ports, `${lanes}/${name}/ledger/state.yaml`).catch(() => undefined)
+  return isMapping(state) && state['closed'] === undefined
 }
 
 function idsOf(value: unknown): string[] {
