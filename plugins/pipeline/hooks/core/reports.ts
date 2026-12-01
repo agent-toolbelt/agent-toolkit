@@ -1,6 +1,7 @@
 import { parseRef, runOf } from './dispatch'
 import {
   isTaskClosed,
+  ITEMS,
   journal,
   type LaneRef,
   laneOf,
@@ -18,7 +19,7 @@ import { nextId, numberText, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { type NewItem, putItem } from './registry'
 import { isBlocking, isDone, reportName, reportText, statusesOf } from './reportform'
-import { isMapping, isText, neededText, textOf } from './schema'
+import { isMapping, isText, textOf } from './schema'
 import type { Dispatch, Finding, LaneItem, ReportHead, Role, State } from './types'
 import { print } from './yaml'
 
@@ -292,6 +293,14 @@ async function addItems(ports: Ports, project: Project, lane: LaneRef, points: r
 }
 
 function residualOf(lane: LaneRef, item: LaneItem): NewItem {
+  // A person can edit the lane items file by hand, so the title gets the check that register_add gives a title.
+  const title = textOf(item, 'title')
+  if (title === undefined) {
+    throw new Refusal(
+      `The lane item ${item.id} of lane ${numberText(lane.number)} has a blank title, and a register item needs one.`,
+      `Give the item a title in ${ITEMS} of the lane, by hand or with item_set, then call lane_close again.`,
+    )
+  }
   const task = item.task === undefined ? '' : ` of task ${item.task}`
   const source = item.source === CONTROLLER ? 'the controller added it' : `it came from a report of ${item.source}`
   const lines = [
@@ -303,8 +312,7 @@ function residualOf(lane: LaneRef, item: LaneItem): NewItem {
   if (item.note !== undefined) lines.push(`Note: ${item.note}`)
   return {
     kind: 'residual',
-    // A person can edit the lane items file by hand, so the title gets the check that register_add gives a title.
-    title: neededText(item, 'title', 'The title of an item'),
+    title,
     body: lines.join('\n\n'),
     origin: item.source === CONTROLLER ? 'controller' : 'agent',
   }
