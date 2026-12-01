@@ -54,6 +54,15 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
     const project = await findProject(ports, call.cwd)
     const ref = await laneOf(ports, project, lane)
     await openState(ports, ref)
+    // The worktree is the repository of each block of the lane, so it takes the check of a repo before any write.
+    const { worktree } = ref.file
+    if (!REPO.test(worktree)) {
+      throw new Refusal(
+        `The worktree ${worktree} of lane ${numberText(lane)} is no ${REPO_FORM}, so run-seat.sh refuses the blocks ` +
+          'that name it.',
+        'Tell the owner that no seat can review the lane in this worktree, and ask how to review it.',
+      )
+    }
     const setup = await setupOf(ports, input, project)
     if (point === 1) return answer(setup, await pointOne(ports, ref, setup))
     const folder = `${ref.folder}/reviews/point-2`

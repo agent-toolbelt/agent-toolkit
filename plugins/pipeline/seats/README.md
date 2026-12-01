@@ -28,7 +28,8 @@ there, such as `-c core.pager=<program>`. The runner refuses a block whose first
 a path that does not start with `/`, names a path with a character other than a letter, a digit or one of the marks
 `. _ + / @ -`, or names no folder. The CLI starts in the folder of the report file, from which a relative path names
 another folder, and the path stands unquoted in the rules, which a space or a quote breaks.
-`mcp__pipeline__seat_commands` refuses a `repo` outside that form before it writes a block.
+`mcp__pipeline__seat_commands` refuses a `repo` outside that form, and a lane whose worktree lies outside it, before it
+writes a block.
 
 None of the listed subcommands runs a program that an option names. `git grep` stays off the list, because its
 `--open-files-in-pager` option (`-O`) runs a program, and git accepts that option abbreviated or inside a cluster of

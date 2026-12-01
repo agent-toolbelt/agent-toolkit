@@ -162,6 +162,22 @@ test('seat_commands refuses the repo /work/shop api with a space and writes no b
   expect(await world.files.exists('/product/pipeline/scratch/reviews')).toBe(false)
 })
 
+// Git status shows both copies, so the space in the worktree is the one fault. Catches point-1 copies written into the
+// owner's checkout for commands that run-seat.sh refuses.
+test('seat_commands at point 1 refuses lane 012 in the worktree /work/shop api and copies nothing into it', async () => {
+  const spaced = '/work/shop api'
+  const world = await laneAtPointOne(UNTRACKED)
+  world.put(`${LANE}/lane.yaml`, `lane: 12\nname: batch-15-api\nkind: plan\nbase: 7652c3e\nworktree: ${spaced}\n`)
+  world.script(['git', '-C', spaced, 'status', '--porcelain', '--untracked-files=all', '--', 'pipeline-review'], {
+    exitCode: 0,
+    stdout: UNTRACKED,
+    stderr: '',
+  })
+
+  await expect(seatCommands(world.ports(), CALL, { lane: 12, point: 1 })).rejects.toThrow(`The worktree ${spaced}`)
+  expect(await world.files.exists(`${spaced}/pipeline-review`)).toBe(false)
+})
+
 test('seat_commands at point 1 refuses a closed lane with no copy in its worktree and prints the runs once it is open', async () => {
   const world = await laneAtPointOne(UNTRACKED)
   world.put(`${LANE}/ledger/state.yaml`, 'stage: b\ntasks: {}\nclosed: {at: 2026-11-17T08:00Z, landed: 9f1c2d3e4b5a}\n')
