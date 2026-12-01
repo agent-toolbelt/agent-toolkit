@@ -67,9 +67,10 @@ eye.
 **The close-out message.** The answer of the tool is the close-out message, and you pass it to the owner as it stands:
 the landed commit, each filed point with its register id (`open_points`), each id of `delivers` that the close left
 with its state (`not_closed`), the rulings marked for the owner's eye (`eye`), the journal lines marked for it
-(`eye_journal`) and the token use. The journal marks a close of a task or of the lane by a ruling, a move past the next
-stage, a staffing that the owner did not see before it applied and a start on a model of another rank than the staffed
-one. The owner reads the lane's open ends there, so a summary of your own would drop what the records hold.
+(`eye_journal`) and the token use. The journal marks a close of a task or of the lane by a ruling, a dispatch of a
+writer that a reason let past another writer run of its worktree, a move past the next stage, a move with a reason past
+a failed check, a staffing that the owner did not see before it applied and a start on a model of another rank than the
+staffed one. The owner reads the lane's open ends there, so a summary of your own would drop what the records hold.
 
 **The worktree and the branch.** Remove the worktree and delete the lane's branch only after
 `mcp__pipeline__lane_close` answered, because a refusal of the tool can still need a fix in the worktree. Use
