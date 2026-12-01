@@ -136,12 +136,14 @@ export const TOOLS: ToolDef[] = [
       'Prepares the run of a role agent of a lane or a prep, which is the one way to start one. Takes the filled ' +
       'brief file of the call as it stands, or else cuts the brief from the template file of the call, or else from ' +
       "the kit's template of the purpose. The kit has templates for these purposes of a lane: final-review, fix, " +
-      'fold, implement, minor-pass, outline, plan, rereview, review, simplify-angle, spec, test-gate-scan and wave, ' +
-      'and for these purposes of a prep: collect, delegated-rulings and index. A cut fills each {{slot}} of the ' +
-      'template from the records and from slots, the values of the call that no record holds. The record slots ' +
-      'of a lane and of a prep are code, ' +
-      'folder, kit, notes, owner_mark (the owner_mark of the profile, or the general definition of the owner ' +
-      'mark), product, purpose, ref and statuses. For a lane, code is one line with the code repository of the ' +
+      'fold, implement, minor-pass, outline, plan, rereview, review, simplify-angle, spec, test-gate-scan, ' +
+      'walk-draft and wave, and for these purposes of a prep: collect, delegated-rulings, index and walk-draft. A ' +
+      'cut fills each {{slot}} of the template from the records and from slots, the values of the call that no ' +
+      'record holds. The record slots of a lane and of a prep are code, folder, kit, n (the number that ends the ' +
+      'reference of the run), notes, owner_mark (the owner_mark of the profile, or the general definition of the ' +
+      'owner mark), product, purpose, ref, skills (the skills folder of the plugin) and statuses. A walk-draft cut ' +
+      "from the kit needs the call slot walk_items, the items of the walk in the walk's order with their source " +
+      'records. For a lane, code is one line with the code repository of the ' +
       'lane, its worktree, its branch and its head, and the lane adds base, branch (the branch of lane.yaml, or ' +
       'else the branch that the worktree holds), checks, commits, constraints, entry, findings, handover, head, ' +
       'items, lane, range, round, rubric, rulings, spec, task, title and worktree. A cut of a simplify-angle needs ' +

@@ -209,11 +209,13 @@ function sharedSlots(
     code,
     folder,
     kit: `${ports.pluginRoot}/kit`,
+    n: need.ref.slice(need.ref.lastIndexOf('/') + 1),
     notes: `${folder}/notes`,
     owner_mark: project.profile.owner_mark ?? GENERAL_OWNER_MARK,
     product: project.product,
     purpose: need.purpose,
     ref: need.ref,
+    skills: `${ports.pluginRoot}/skills`,
     statuses: statusesOf(need.purpose).join(', '),
   }
 }

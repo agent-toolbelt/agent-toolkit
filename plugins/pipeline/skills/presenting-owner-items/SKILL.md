@@ -109,10 +109,11 @@ file and line, then the item in the shape above. The controller sends a draft on
 before it, so the owner waits for no read and the reads stay out of the controller's context. The notes let the
 controller answer a follow-up question. Exactly one agent drafts. A second one, side by side or by theme, pays again for
 the context, the records and the code, and the owner pays for each of those reads. The agent starts through
-`mcp__pipeline__dispatch` with the `lane` or the `prep` of the walk, `purpose: walk-draft` and the absolute path of a
-filled brief as `brief`, and the prompt of the answer goes to the Agent tool with the agent type of the answer and no
-model. The brief names the items in the walk's order with their source records, the shape of "The item", the one file in
-the folder of the lane or the prep that the drafts go into, and `conventions:writing-prose` for the drafts. The agent
+`mcp__pipeline__dispatch` with the `lane` or the `prep` of the walk, `purpose: walk-draft` and `slots` with
+`walk_items`, the items behind the first one in the walk's order with their source records. The prompt of the answer
+goes to the Agent tool with the agent type of the answer and no model. The module cuts the brief from
+`kit/brief-walk-draft.md`, which names the shape of "The item", the drafts file `notes/walk-drafts-<n>.md` of the lane
+or the prep, with the number of the run's reference as `<n>`, and `conventions:writing-prose` for the drafts. The agent
 runs on the controller's own model, since the owner reads its recommendation as the controller's: the module starts
 `walk-draft` on the model of the main loop as the engine names it at the spawn, and refuses one below the floor of the
 profile at the dispatch and at the spawn. The agent hands in its report with `mcp__pipeline__report_submit`.

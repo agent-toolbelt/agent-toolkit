@@ -47,6 +47,7 @@ const LANE_TEMPLATES: Readonly<Record<string, string>> = {
   'simplify-angle': 'brief-simplify-angle.md',
   spec: 'brief-author.md',
   'test-gate-scan': 'brief-reviewer.md',
+  'walk-draft': 'brief-walk-draft.md',
   wave: 'brief-implementer.md',
 }
 /** The kit's brief template of each purpose of a prep run that the module cuts with no template of the call. */
@@ -54,6 +55,7 @@ const PREP_TEMPLATES: Readonly<Record<string, string>> = {
   collect: 'brief-collect.md',
   'delegated-rulings': 'brief-delegated-rulings.md',
   index: 'brief-index.md',
+  'walk-draft': 'brief-walk-draft.md',
 }
 /** The kit's template of the common brief, which each collector of a prep reads before the brief of its part. */
 const COMMON_TEMPLATE = 'brief-collect-common.md'

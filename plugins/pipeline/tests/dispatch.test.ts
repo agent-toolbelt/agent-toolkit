@@ -983,3 +983,22 @@ test('a walk-draft is refused while the main loop runs on claude-sonnet-4-6, bel
   world.sessionModel = 'claude-sonnet-4-6'
   await expect(dispatch(world.ports(), PROJECT, CALL, ON_PREP)).rejects.toThrow('floor opus')
 })
+
+// A stand-in for kit/brief-walk-draft.md with the record slots that it names, so the test follows the cut through the
+// kit path and leaves the text of the kit file to the review of a change to it. The call is the one that
+// presenting-owner-items makes. Catches a walk-draft of a lane or a prep that the dispatch refuses for want of a kit
+// template, slots n and skills that the cut leaves without a value, and a call slot walk_items that a record slot of
+// the lane or the prep holds, which would refuse each walk of that holder, as the call slot items would on a lane.
+test('a walk-draft of lane 012 and of the prep batch-15 from the kit template cuts the walk items of the call into its brief', async () => {
+  const world = await walkAt()
+  world.put('/plugin/kit/brief-walk-draft.md', '{{ref}} {{n}} {{skills}}\n{{walk_items}}\n')
+  const slots = { walk_items: '- Q-07: the sort key, from notes/requirements.md' }
+  await dispatch(world.ports(), PROJECT, CALL, { lane: 12, purpose: 'walk-draft', slots })
+  await dispatch(world.ports(), PROJECT, CALL, { prep: 'batch-15', purpose: 'walk-draft', slots })
+  expect(await world.files.read(`${LANE}/scratch/briefs/012---walk-draft-1.md`)).toBe(
+    '012/-/walk-draft/1 1 /plugin/skills\n- Q-07: the sort key, from notes/requirements.md\n',
+  )
+  expect(await world.files.read(`${PREP}/briefs/batch-15---walk-draft-1.md`)).toBe(
+    'batch-15/-/walk-draft/1 1 /plugin/skills\n- Q-07: the sort key, from notes/requirements.md\n',
+  )
+})
