@@ -15,9 +15,9 @@ the result. Keep every claim the draft made: the skill edits wording and never a
 
 ## The gate: justify the test or do not write it
 
-Before you write a test, answer the two questions below. Write the answers down where the reader of your work will
-see them: in the plan when there is one, in the final report always, and in the pull request description when the
-task ends in one. A test without a written justification is not written.
+Before you write a test, answer the two questions below. Write the answers down where the reader of your work will see
+them: in the plan when there is one, and in the final report always. A test without a written justification is not
+written.
 
 **Name the break.** State the production mistake the test catches and the input that exposes it, in one sentence:
 "catches a retry loop that makes a sixth attempt after five failures", "catches a parser that accepts an empty name".
@@ -227,8 +227,9 @@ the regression cases" beats a test file that restates the diff.
 
 ## The report
 
-The final report, and the pull request description when there is one, carries five lists. Each list can be empty,
-and an empty list is stated as such.
+The final report carries five lists. The report is the last message of the task to the user, or to the agent that
+dispatched the task, and it is internal output for that reader: the lists stay out of pull request descriptions and
+commit messages. Each list can be empty, and an empty list is stated as such.
 
 - **Declined.** Each test you considered and did not write, with the answer that failed the gate.
 - **Existing tests that fail the gate.** Each one with its failing answer, left in place.
