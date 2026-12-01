@@ -7,6 +7,8 @@
 # The dispatch block is the scope block (Repository, Target, Base ref, Merge-base, Head, Commit log, and for the
 # adversarial seat a closing Focus line). The seat's template, templates/<seat>.md, becomes the system prompt, and the
 # effort argument sets the effort of the run. The report must end with REVIEW COMPLETE.
+# Exit codes: 0 the report is complete, 2 the runner refused the call and started no CLI, 3 the report lacks
+# REVIEW COMPLETE, 4 the CLI ended with a code other than 0.
 set -euo pipefail
 
 launcher="${1:?launcher: the name of a file in ~/.claude/seat-launchers/}"
@@ -16,12 +18,14 @@ block="${4:?dispatch block file}"
 out="${5:?report output file}"
 model="${6:-}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "$here/session-env.sh"
 # The seat goes into the path of its template, so another value could name another file as the system prompt.
 case "$seat" in
   regular | adversarial) ;;
   *) echo "seat must be regular or adversarial, not $seat" >&2; exit 2 ;;
 esac
-# Absolute, because the path goes to the CLI, and a launcher can start the CLI in another working directory.
+# Absolute, because the path goes to the CLI, which starts in the folder of the report file.
 template="$here/templates/${seat}.md"
 [ -f "$template" ] || { echo "no template at $template" >&2; exit 2; }
 # The CLI accepts other efforts too, and a report from a run at one of them reads like any other report.
@@ -30,22 +34,60 @@ case "$effort" in
   *) echo "effort must be max or xhigh, not $effort" >&2; exit 2 ;;
 esac
 [ -f "$block" ] || { echo "no dispatch block at $block" >&2; exit 2; }
+repo="$(awk 'sub(/^Repository: /, "") { print; exit }' "$block")"
+[ -n "$repo" ] || { echo "the dispatch block $block names no repository on a Repository: line" >&2; exit 2; }
+[ -d "$repo" ] || { echo "the repository $repo of the dispatch block $block is no folder" >&2; exit 2; }
+# The CLI starts in the folder of the report file and not in the checkout, so that the project settings and the hooks
+# of the code repository do not load into the seat.
+report_dir="$(cd "$(dirname "$out")" 2>/dev/null && pwd)" || {
+  echo "no folder for the report file $out" >&2
+  exit 2
+}
 found="$(bash "$here/find-launcher.sh" "$launcher")"
 client=("$found")
 [ -z "$model" ] || client+=(--model "$model")
 
-# CLAUDECODE is unset so the nested CLI does not refuse to start inside a running session, and CLAUDE_EFFORT so the
-# calling session's effort cannot reach the seat.
-env -u CLAUDECODE -u CLAUDE_EFFORT "${client[@]}" -p "$(cat "$block")" \
+# The repository stands in each git rule as a literal. A wildcard between -C and the subcommand would also admit an
+# option there, such as -c core.pager=<program>.
+allowed=()
+for sub in blame cat-file diff grep log ls-files merge-base rev-parse show status; do
+  allowed+=("Bash(git -C $repo $sub *)")
+done
+for command in cat grep head ls rg tail wc; do
+  allowed+=("Bash($command *)")
+done
+allowed+=(Glob Grep Read)
+# A deny rule wins over an allow rule of the user settings, which still load for their env vars. These keep a seat from
+# a push and from the options of git that write a file, start a program or set a configuration value.
+denied=(
+  "Bash(git * --ext-diff*)"
+  "Bash(git * --open-files-in-pager*)"
+  "Bash(git * --output*)"
+  "Bash(git * -O*)"
+  "Bash(git -C * -c *)"
+  "Bash(git -C * push *)"
+  "Bash(git -c *)"
+  "Bash(git push:*)"
+)
+
+run="$launcher${model:+, $model}, $effort"
+status=0
+env_without_session -C "$report_dir" "${client[@]}" -p "$(cat "$block")" \
   --system-prompt-file "$template" \
   --effort "$effort" \
   --tools "Bash,Glob,Grep,Read" \
-  --allowedTools "Bash(git:*)" "Bash(cat:*)" "Bash(sed:*)" "Bash(head:*)" "Bash(tail:*)" "Bash(wc:*)" \
-                 "Bash(grep:*)" "Bash(rg:*)" "Bash(find:*)" "Bash(ls:*)" "Bash(codegraph:*)" "Glob" "Grep" "Read" \
-  --output-format text > "$out"
+  --permission-mode dontAsk \
+  --allowedTools "${allowed[@]}" \
+  --disallowedTools "${denied[@]}" \
+  --output-format text > "$out" || status=$?
+if [ "$status" -ne 0 ]; then
+  echo "seat $seat ($run) FAILED: the CLI ended with $status, report file $out" >&2
+  exit 4
+fi
 
-run="$launcher${model:+, $model}, $effort"
-if tail -n 1 "$out" | grep -q '^REVIEW COMPLETE$'; then
+# A CLI can end its text with a blank line or a carriage return after the closing line.
+last="$(awk '{ sub(/[ \r]+$/, "") } NF { line = $0 } END { print line }' "$out")"
+if [ "$last" = "REVIEW COMPLETE" ]; then
   echo "seat $seat ($run) complete: $out"
 else
   echo "seat $seat ($run) TRUNCATED (no REVIEW COMPLETE): $out" >&2

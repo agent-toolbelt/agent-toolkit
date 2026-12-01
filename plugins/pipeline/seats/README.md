@@ -2,8 +2,7 @@
 
 Every review seat runs as a headless `claude` CLI process started by `run-seat.sh`, never as an in-session subagent.
 The runner passes the dispatch block as the prompt and `templates/<seat>.md` as the system prompt, with the effort of
-its third argument and a read-only tool set. The report lands in a file and ends with `REVIEW COMPLETE`. The runner
-exits 3 when it does not.
+its third argument and the read-only tool set below. The report lands in a file and ends with `REVIEW COMPLETE`.
 
 The first argument names the seat launcher: an executable file in `~/.claude/seat-launchers/` that starts the CLI with
 its own credentials and routing, and hands its arguments on. `find-launcher.sh` finds the file. It refuses a name that
@@ -12,6 +11,43 @@ and the launchers that are installed. The runner then ends with the same exit an
 
 The sixth argument, where a call has one, is the model of the seat. The runner hands it to the launcher as `--model`
 behind the launcher's own arguments. Without it the launcher sets the model.
+
+## The tool set of a seat
+
+A seat has the four tools `Bash`, `Glob`, `Grep` and `Read`, and the CLI runs with `--permission-mode dontAsk`, so it
+denies each call that no allow rule admits. The allow list of the runner holds:
+
+- `Bash(git -C <repository> <subcommand> *)` for `blame`, `cat-file`, `diff`, `grep`, `log`, `ls-files`, `merge-base`,
+  `rev-parse`, `show` and `status`, with `<repository>` the literal path of the first `Repository: ` line of the block.
+- `Bash(<command> *)` for `cat`, `grep`, `head`, `ls`, `rg`, `tail` and `wc`.
+- `Glob`, `Grep` and `Read`.
+
+The templates tell a seat to run each git command as `git -C <repository path> ...`, the form that these rules match.
+The path stands in each rule as a literal, because a wildcard between `-C` and the subcommand would also admit an option
+there, such as `-c core.pager=<program>`. The runner refuses a block whose first `Repository: ` line is missing or names
+no folder.
+
+The deny list holds the rules for a push and for the options of git that write a file, start a program or set a
+configuration value: `Bash(git * --ext-diff*)`, `Bash(git * --open-files-in-pager*)`, `Bash(git * --output*)`,
+`Bash(git * -O*)`, `Bash(git -C * -c *)`, `Bash(git -C * push *)`, `Bash(git -c *)` and `Bash(git push:*)`.
+
+The user settings still load, so a seat gets the owner's env vars and allow rules. A deny rule wins over an allow rule,
+so no allow rule of the owner lifts the deny list. The working directory of the CLI is the folder of the report file,
+which keeps the project settings and the hooks of the code repository out of the seat.
+
+## The exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | The report is complete. |
+| 2 | The runner refused the call and started no CLI. |
+| 3 | The CLI ended with 0, and the report lacks `REVIEW COMPLETE`. |
+| 4 | The CLI ended with a code other than 0. |
+
+A report is complete when its last line that is not blank, with trailing spaces and carriage returns cut, reads
+`REVIEW COMPLETE`. The runner refuses an argument that it does not take, a missing block, report folder or template, a
+block with no repository folder and a launcher that is not installed, each with one stderr line that names the cause.
+On a 4 the stderr line names the code of the CLI and the report file.
 
 ## The seat matrix
 
@@ -34,6 +70,8 @@ three seats: `regular-first`, `adversarial-first` and `adversarial-second`.
 - `make-seat-blocks.sh REPO BASE_REF HEAD OUT_DIR PREFIX [FOCUS_FILE]`: the two dispatch blocks for a range.
 - `run-seat.sh <launcher> <regular|adversarial> <max|xhigh> <block-file> <report-file> [<model>]`: one seat.
 - `seat-block.example.md`: the shape of a block.
+- `session-env.sh`: `env_without_session`, which runs `env` without the session variables of the calling session, so a
+  nested CLI starts a session of its own.
 - `templates/`: the two seat templates, `adversarial.md` and `regular.md`.
 
 Call `make-seat-blocks.sh` and `run-seat.sh` by their absolute path as bare commands, one per call, with no leading
@@ -41,10 +79,12 @@ Call `make-seat-blocks.sh` and `run-seat.sh` by their absolute path as bare comm
 compound falls through to the classifier. Run the seats in the background, all of them concurrently. A seat takes about
 two and a half hours on a range of twenty commits.
 
+```bash
 bash <plugin root>/seats/make-seat-blocks.sh <worktree> main HEAD <workspace>/dispatch-drafts point2 <workspace>/dispatch-drafts/point2-focus.txt
 bash <plugin root>/seats/run-seat.sh default regular max <workspace>/dispatch-drafts/point2-regular-seat.md <workspace>/regular-first.md
 bash <plugin root>/seats/run-seat.sh default adversarial max <workspace>/dispatch-drafts/point2-adversarial-seat.md <workspace>/adversarial-first.md
 bash <plugin root>/seats/run-seat.sh default adversarial xhigh <workspace>/dispatch-drafts/point2-adversarial-seat.md <workspace>/adversarial-second.md '<model>'
+```
 
 A seat that failed runs again with the same arguments when the owner says so, or with another launcher that the owner
 names.

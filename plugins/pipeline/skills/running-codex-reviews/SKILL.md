@@ -134,22 +134,21 @@ review.
 The report is the seat's final message, written to the report file, and the harness re-invokes you when the runner
 exits. Leave the working tree untouched while a working tree review runs, because the seat reads the tree live.
 
-A complete report ends with a line reading `REVIEW COMPLETE`, and the runner then exits 0. It exits 3 when the report
-lacks that line, 2 when it refuses an argument or finds no launcher, and with the CLI's own code when the CLI fails. A
-non-zero exit is a failed or truncated seat: say in the first line of your next message which seat failed, by its name,
-and what the runner printed, and start no new run on your own. A failed seat leaves the other seats as they are. A
-runner that ends with 2 and a line of its own refused the call before the seat started, and a report file at that path
-is then from an earlier run. In each other case read the report file and say what it holds. Relay each complete report
-to the user as delivered, under the name of its seat, verdict first, and stop there. Fixing a finding is a separate
-request.
+A complete report ends with a line reading `REVIEW COMPLETE`, and the runner then exits 0. It exits 2 when it refuses
+the call and starts no CLI, 3 when the CLI ends with 0 and the report lacks that line, and 4 when the CLI ends with
+another code. A non-zero exit is a failed or truncated seat: say in the first line of your next message which seat
+failed, by its name, and what the runner printed, and start no new run on your own. A failed seat leaves the other
+seats as they are. After an exit 2 a report file at that path is from an earlier run. In each other case read the
+report file and say what it holds. Relay each complete report to the user as delivered, under the name of its seat,
+verdict first, and stop there. Fixing a finding is a separate request.
 
 ## A new run of a failed seat
 
 A failed seat runs again when the user says so. Call `mcp__pipeline__seat_commands` again with the same inputs, `seats`
 set to the template of the failed seat, `rows` set to the list of its one row, and `launcher` when the user names
-another launcher for the run. Then run the commands of its answer as above. The run keeps the block, the seat and the effort. The call rules
-above apply to it, and its report file must also end with `REVIEW COMPLETE`. This is the same seat once more, and no
-lighter pass.
+another launcher for the run. Then run the commands of its answer as above. The run keeps the block, the seat and the
+effort. The call rules above apply to it, and its report file must also end with `REVIEW COMPLETE`. This is the same
+seat once more, and no lighter pass.
 
 ## Common mistakes
 

@@ -188,7 +188,7 @@ bash scripts/check-references.sh
    otherwise the file that the argument names. The bundled skill `plugin-authoring` of the CLI writes that file as
    `types/claude-code.d.ts` into its own folder when it loads. The line needs `tsc`.
 4. `claude plugin test plugins/<plugin>` runs the tests of `conventions` and of `pipeline`. It needs the CLI.
-5. `shellcheck` checks the three seat scripts and the scripts in `scripts/`. It needs `shellcheck`.
+5. `shellcheck` checks the seat scripts and the scripts in `scripts/`. It needs `shellcheck`.
 6. `check-references.sh` fails on a `<plugin>:<name>` that names no skill and no agent of that plugin, on a bare name
    of a skill of the bundle in a Markdown file of the plugins or in this README, and on a stage id of
    `kit/stages.yaml` that the root skill does not name in a code span. It needs `bash`, `find`, `grep` and `sed`.

@@ -18,6 +18,8 @@ shopt -s nullglob
 
 launcher=${1:?Usage: bash scripts/smoke.sh <launcher>}
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=/dev/null
+source "$root/plugins/pipeline/seats/session-env.sh"
 store=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/store
 
 for tool in git jq; do
@@ -102,12 +104,7 @@ stores_before=("$store"/pipeline_inline-*.json)
 session() {
   local name=$1 cwd=$2 prompt=$3
   shift 3
-  # The session variables of a calling session would make the launcher join that session instead of starting its own.
-  env -C "$cwd" \
-    -u CLAUDECODE -u CLAUDE_EFFORT -u CLAUDE_CODE_CHILD_SESSION -u CLAUDE_CODE_SESSION_ID \
-    -u CLAUDE_CODE_MESSAGING_SOCKET -u CLAUDE_CODE_MESSAGING_TOKEN -u CLAUDE_CODE_SESSION_ATTENDED \
-    -u CLAUDE_CODE_ENTRYPOINT \
-    "$launcher" -p "$prompt" \
+  env_without_session -C "$cwd" "$launcher" -p "$prompt" \
     --model opus \
     --plugin-dir "$root/plugins/conventions" \
     --plugin-dir "$root/plugins/integrations" \
