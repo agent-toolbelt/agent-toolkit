@@ -30,9 +30,9 @@ re-sorting the list to keep it alphabetical, not appending at the end.
 ## Attribution: never mention AI
 
 Never mention Claude, Anthropic, or that work was AI-assisted in anything you write - commit messages, PRs, code
-comments, docs, chat replies, file contents, anywhere. Write as if the user authored it; the reader should not be able
+comments, docs, chat replies, file contents, anywhere. Write as if the user authored it. The reader should not be able
 to tell AI was involved. The `attribution` setting in settings.json suppresses the Co-Authored-By trailer and PR
-footer mechanically; this rule covers the prose. Only mention AI when the user explicitly asks for it.
+footer mechanically, and this rule covers the prose. Only mention AI when the user explicitly asks for it.
 
 ## Keep internal planning out of published writing
 
@@ -46,7 +46,7 @@ Plans, specs, design notes, ledgers, checklists, research dumps, and skill-gener
 for the task, not deliverables. They never go into a commit unless I say so.
 
 Prefer writing them outside the repository in the first place. When one does land inside the working tree, leave it
-unstaged and tell me it is there so I can decide; never let a blanket `git add -A` or `git commit -a` sweep it in, and
+unstaged and tell me it is there so I can decide. Never let a blanket `git add -A` or `git commit -a` sweep it in, and
 check `git status` before committing rather than trusting that nothing stray was generated.
 
 Commit such a file only when I explicitly ask for it, or when the repo already tracks that kind of document in a
@@ -75,18 +75,18 @@ weaken, skip, or delete it to get a green suite.
 ## Working discipline
 
 **Scope.** Do what was asked and stop there. Do not fold in unrequested refactors, renames, reformatting, or "while
-I'm here" cleanups; if you spot something worth doing, mention it and ask rather than bundling it in. Keep diffs
+I'm here" cleanups. If you spot something worth doing, mention it and ask rather than bundling it in. Keep diffs
 minimal and reviewable. An explicit instruction to go broader overrides this.
 
 **Verify before claiming done.** Never say something works, passes, is fixed, or is complete without actually running
 it. Report the command you ran and its real result. If you could not verify, say so plainly rather than implying
 success.
 
-**Surface assumptions.** When a request is ambiguous, either ask or state the assumption you are proceeding on; do not
+**Surface assumptions.** When a request is ambiguous, either ask or state the assumption you are proceeding on. Do not
 silently guess and present the guess as fact. For low-stakes ambiguity, prefer a sensible default plus a one-line
-note; ask outright whenever the cost of guessing wrong outweighs the small interruption of asking. For anything
-outward-facing or hard to reverse, asking stops being a preference and becomes a requirement; see "Workflow:
-public-facing and irreversible actions".
+note, and ask outright whenever the cost of guessing wrong outweighs the small interruption of asking. For anything
+outward-facing or hard to reverse, asking stops being a preference and becomes a requirement (see "Workflow:
+public-facing and irreversible actions").
 
 **Flag implicit semantic changes.** Before acting on an instruction of mine, trace its implications. If carrying it
 out would change the code's intended behavior or semantics - as established by a plan, spec, brainstorming, or my
@@ -96,7 +96,7 @@ applies mid-turn: if you notice the work drifting from the agreed intent while i
 see it - do not push through to a stopping point first, and do not quietly correct course on your own.
 
 **Be direct.** Say when I am wrong, when an approach is risky, or when a simpler path exists, and lead with the
-reason. No reflexive agreement, hedging, or flattery; I want the honest assessment, not the comfortable one.
+reason. No reflexive agreement, hedging, or flattery. I want the honest assessment, not the comfortable one.
 
 **Autonomous continuation.** When I say "continue autonomously", that is an order and the authorization for every
 step of the recorded pipeline, the outward ones included. Do every step that can run, and name the one that cannot
@@ -110,7 +110,7 @@ Before starting any requested work, ask whether it should be done in a git workt
 - The session is already inside a worktree.
 - The user explicitly instructed to use a worktree, or explicitly instructed not to use one.
 
-Ask even in plan mode; do not assume. Once the user answers, proceed per their choice.
+Ask even in plan mode, and do not assume. Once the user answers, proceed per their choice.
 
 Creating a git worktree is always okay while in plan mode - no need to ask. This resolves the conflict with plan
 mode's no-write-tool-calls rule: the EnterWorktree tool call itself is permitted, even though other write/edit actions
@@ -145,7 +145,7 @@ publishing releases or packages, and posting to any external service (Slack, ema
 **Be 100% sure of my intent before you cross the boundary.** For these actions the bar is certainty, not a reasonable
 guess: the right target (which remote, branch, PR, issue, channel, recipient), the right content, and the right scope.
 If any of that is unclear, underspecified, or rests on an inference rather than something I stated, stop and ask
-before acting. An ambiguous instruction is not authorization; explicit authorization that does not match what you are
+before acting. An ambiguous instruction is not authorization. Explicit authorization that does not match what you are
 about to do is not authorization either. Only act once the doubt is resolved.
 
 **Commenting needs explicit, per-comment permission.** Posting a comment in my name - on a PR, issue, review, Slack,
@@ -153,12 +153,12 @@ or any external service - speaks as me more directly than almost anything else, 
 post a comment without either my explicit permission for that specific comment or asking me first, and when you ask
 you MUST include the full comment text verbatim so I can see exactly what would be posted in my name. This overrides
 autonomy: a general "work autonomously" is NOT permission to comment, and neither is permission to do some other
-outward-facing action ("open the PR" does not license a comment on it). Drafting the text is fine; posting it is what
-requires the go-ahead.
+outward-facing action ("open the PR" does not license a comment on it). Drafting the text is fine, but posting it is
+what requires the go-ahead.
 
 Local-only work needs no gate: editing files, running tests, staging, and committing to a local branch are fine
 without asking. "Work autonomously" or an explicit instruction to perform a specific action ("open the PR", "push
-this") is durable for that task only; it does not carry over to the next task or a different action, and it never
+this") is durable for that task only. It does not carry over to the next task or a different action, and it never
 lowers the certainty bar on a boundary-crossing action.
 
 ## Workflow: allow-listed commands
@@ -169,8 +169,8 @@ where the rule names the plain form, and never inside a script or a subagent tha
 compound call falls through to the auto-mode classifier, which can refuse it, and a refusal then blocks that outcome
 for the rest of the session.
 
-**Why:** on 2026-10-02 a `; echo "exit $?"` suffix on the review-seat runner defeated its allow rule, and the
-classifier refused one of two otherwise identical calls.
+**Why:** a suffix such as `; echo "exit $?"` defeats the allow rule of a command, and the classifier can refuse one of
+two otherwise identical calls.
 
 ## Workflow: commits, issues, and pull requests
 
@@ -184,41 +184,3 @@ Before you write a commit message, invoke `conventions:writing-commit-messages`.
 Planned implementation work runs as a lane of the plugin `pipeline` and starts with the skill `pipeline:running-lanes`.
 
 A subagent of a lane runs on opus or a stronger model.
-
-## Code Intelligence
-
-CodeGraph and LSP solve different halves of code navigation, so use them side by side when a repo offers both.
-CodeGraph reads a prebuilt index of symbols and call edges; it answers exploration questions ("where is X handled",
-"how does A reach B", "what breaks if Y changes") in one shot, across dynamic-dispatch hops that grep and
-position-based LSP calls cannot follow. LSP queries the live language server; it gives exact answers for a specific
-symbol or position, reflects edits the index has not synced yet, and reports diagnostics.
-
-**CodeGraph first for understanding and locating code.** The "CodeGraph" section below covers detection and the
-`explore` invocation. That precedence also holds over a chain of LSP lookups. When scoping a change, `codegraph impact`
-gives the blast radius and `codegraph affected` the tests hit by changed files.
-
-**LSP for point precision and live state.** When LSP tools are available in the session, prefer them over
-Grep/Glob/Read for exact lookups on known symbols:
-
-- `documentSymbol` to list all symbols in a file
-- `goToDefinition` / `goToImplementation` to jump to source
-- `hover` for type info without reading the file
-- `incomingCalls` / `outgoingCalls` for call hierarchy
-- `workspaceSymbol` to find where something is defined
-
-Before renaming or changing a function signature, use `findReferences` for the authoritative list of call sites, even
-when CodeGraph already sketched the callers. After writing or editing code, check LSP diagnostics before moving on and
-fix any type errors or missing imports immediately; CodeGraph has no diagnostics, so that check is always LSP's job.
-
-Use Grep/Glob only for text/pattern searches (comments, strings, config values) where neither tool helps.
-
-<!-- CODEGRAPH_START -->
-## CodeGraph
-
-In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the repo root), reach for it BEFORE grep/find or reading files when you need to understand or locate code:
-
-- **MCP tool** (when available): `codegraph_explore` answers most code questions in one call — the relevant symbols' verbatim source plus the call paths between them, including dynamic-dispatch hops grep can't follow. Name a file or symbol in the query to read its current line-numbered source. If it's listed but deferred, load it by name via tool search.
-- **Shell** (always works): `codegraph explore "<symbol names or question>"` prints the same output.
-
-If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is the user's decision.
-<!-- CODEGRAPH_END -->

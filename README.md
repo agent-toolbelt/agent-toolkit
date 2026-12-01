@@ -143,8 +143,8 @@ The owner cuts over all sessions at once, in these steps:
    launchers" shows it, with one more launcher for each other client that a seat is to start through. Give the seat
    matrix of each project one row for each model that a seat is to run on, as the section "The seat matrix" shows it.
 4. Clear `~/.claude/CLAUDE.md` at the same time. The instruction file of `conventions` takes its place in each session.
-   A line that holds for one machine alone, such as an import of a local note, stays in the global file, because the
-   bundled file holds no such line.
+   Text that holds for one machine alone stays in the global file, because the bundled file holds no such text. That
+   covers the sections "Code Intelligence" and "CodeGraph" and a line such as an import of a local note.
 5. Remove the copies in `~/.claude` that the plugins now hold. Nine of the ten skill folders of the list below and the
    seat runner differ from their versions in the plugins, so a session that loads a copy reads the older text. The other
    two copies, `~/.claude/output-styles/asd-ste100.md` and `~/.claude/skills/showing-plannotator-reviews/`, equal their

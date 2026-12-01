@@ -9,9 +9,9 @@ A test exists to catch one concrete break. Most tests an agent writes unasked ca
 the constant they read, recompute the expected value with the code under test, or confirm that a mock was called.
 This skill is the gate that keeps those out, then the rules for the tests that pass it.
 
-**REQUIRED SUB-SKILL:** Use `humanizer:humanizer` on the prose this skill leads you to write: a tests section, a written
-justification, a review verdict. Run its draft check, and keep every claim the draft made: the skill edits wording and
-never adds or drops a fact.
+**REQUIRED SUB-SKILLS:** Use `conventions:writing-prose` and `humanizer:humanizer` before you write the prose this
+skill leads you to (a review verdict, a tests section, a written justification), and run the humanizer draft check on
+the result. Keep every claim the draft made: the skill edits wording and never adds or drops a fact.
 
 ## The gate: justify the test or do not write it
 
@@ -242,6 +242,7 @@ and an empty list is stated as such.
 Each of these thoughts means stop and run the gate again:
 
 - "A caller may depend on it."
+- "A flag for tests is harmless."
 - "It documents the table."
 - "It is quick to add."
 - "It pins the current behavior."
@@ -250,4 +251,3 @@ Each of these thoughts means stop and run the gate again:
 - "The reviewer wants coverage."
 - "The suite looks thin without it."
 - "The test only needs this one method public."
-- "A flag for tests is harmless."
