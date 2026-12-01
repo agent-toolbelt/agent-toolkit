@@ -40,6 +40,8 @@ export const OUTCOMES: readonly Outcome[] = ['complete', 'dropped']
 const FULL = 'full'
 /** The shortest abbreviation of a commit that a check or a close can name, as git prints it. */
 const SHORT = 7
+// A branch or a tag name moves while it keeps its name, so a landed commit takes the digits of a commit alone.
+const COMMIT = new RegExp(`^[0-9a-f]{${SHORT},40}$`)
 
 export async function recordCheck(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
@@ -114,6 +116,12 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   const label = `lane ${numberText(lane.number)}`
   const landed = textOf(input, 'landed')
   if (landed === undefined) throw new Refusal(`A close of ${label} needs the landed commit.`, 'Call again with landed.')
+  if (!COMMIT.test(landed)) {
+    throw new Refusal(
+      `The landed ${landed} of ${label} is no commit of ${SHORT} to 40 lowercase hex digits.`,
+      'Call again with landed as git rev-parse prints the commit that landed the lane.',
+    )
+  }
   const state = await readState(ports, lane)
   if (state.closed !== undefined) {
     await forgetLane(ports, project.product, lane.number)
@@ -133,12 +141,18 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   const complete = ids.filter(id => state.tasks[id]?.state === 'complete')
 
   let ruling: Ruling | undefined
-  if (complete.length > 0 && !(state.checks ?? []).some(check => isFullPass(check, landed))) {
+  // The checks hold their runs in the order of their records, so a later failure at the commit takes back a pass.
+  const newest = (state.checks ?? []).filter(check => isFullAt(check, landed)).at(-1)
+  if (complete.length > 0 && newest?.result !== 'pass') {
     const isOwners = (entry: Ruling): boolean => entry.by === 'owner' && (entry.words ?? '').trim() !== ''
     ruling = await rulingOf(ports, lane, textOf(input, 'ruling'), isOwners)
     if (ruling === undefined) {
+      const found =
+        newest === undefined
+          ? `The checks of ${label} hold no run of the gate ${FULL} at ${landed}`
+          : `The newest run of the gate ${FULL} at ${landed} in the checks of ${label} is ${newest.result}`
       throw new Refusal(
-        `The checks of ${label} hold no pass of the gate ${FULL} at ${landed}, and the lane has complete tasks.`,
+        `${found}, and the lane has complete tasks.`,
         `Run the gate ${FULL} at the landed commit and record it with check_record, or call again with a ruling of ` +
           "the owner's words as ruling.",
       )
@@ -347,9 +361,9 @@ async function nextTask(ports: Ports, lane: LaneRef, tasks: State['tasks']): Pro
   })
 }
 
-function isFullPass(check: Check, landed: string): boolean {
-  const isPass = check.kind === 'gate' && check.name === FULL && check.result === 'pass'
-  return isPass && check.head !== undefined && isSameCommit(check.head, landed)
+function isFullAt(check: Check, landed: string): boolean {
+  const isFull = check.kind === 'gate' && check.name === FULL
+  return isFull && check.head !== undefined && isSameCommit(check.head, landed)
 }
 
 // A record can hold a commit abbreviated, so two names match when the shorter one starts the longer one.

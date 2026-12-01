@@ -142,10 +142,10 @@ duplicate tests landed in earlier lanes.
 **`final-gate`.** Run `gates.full` of `project.yaml` in the worktree yourself, because a command that the module starts
 ends after ten minutes, and run it as a background command so your turn goes on beside it. Then call
 `mcp__pipeline__check_record` with `kind: gate`, `name: full`, the `result` and `head` at the commit that the gate ran
-on. `mcp__pipeline__lane_close` reads that pass at the landed commit. After a pass the answer names the next stage.
-After a fail it asks for the fix and a new run of the gate, and `status` repeats that step until a pass is on record. A
-fix goes to an implementer through a dispatch of the purpose `other` with `role: implementer` and a brief file that
-names the failure.
+on. `mcp__pipeline__lane_close` reads the newest run of the gate at the landed commit, which needs to be a pass. After a
+pass the answer names the next stage. After a fail it asks for the fix and a new run of the gate, and `status` repeats
+that step until a pass is on record. A fix goes to an implementer through a dispatch of the purpose `other` with
+`role: implementer` and a brief file that names the failure.
 
 ## Your rules
 

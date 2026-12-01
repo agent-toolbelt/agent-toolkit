@@ -289,6 +289,36 @@ test("closeLane refuses landed with no full gate passed there, and passes with t
   expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'lane-close', ruling: 'K-002', eye: true })
 })
 
+/** Lane 012 at landing with task 7 complete and the runs of the gate full of `checks`, as YAML flow mappings. */
+function landingWith(checks: readonly string[]): World {
+  return laneAt(
+    [
+      'stage: landing',
+      'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
+      'dispatches: {}',
+      'checks:',
+      ...checks.map(check => `  - ${check}`),
+      '',
+    ].join('\n'),
+  )
+}
+
+// Catches a close that takes any earlier pass of the gate full at the landed commit over a later failure there.
+test('closeLane refuses landed 9f1c2d3e4b5a, where the gate full passed and then failed, without a ruling', async () => {
+  const world = landingWith([
+    '{at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a}',
+    '{at: 2026-11-17T08:30Z, kind: gate, name: full, result: fail, head: 9f1c2d3e4b5a}',
+  ])
+  await expect(closeLane(world.ports(), PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' })).rejects.toThrow('is fail')
+})
+
+// The gate full passed with the branch name feature/api as its head. Catches a close that matches a branch name to
+// itself, which still matches after more commits land on the branch.
+test('closeLane refuses the landed feature/api, which is no commit, though a pass of the gate full names it', async () => {
+  const world = landingWith(['{at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: feature/api}'])
+  await expect(closeLane(world.ports(), PROJECT, CALL, { lane: 12, landed: 'feature/api' })).rejects.toThrow('feature/api')
+})
+
 test("closeLane refuses the owner's ruling that a later one revises and passes with the later one", async () => {
   const world = laneAt(
     'stage: landing\ntasks: {7: {state: complete, class: design, round: 0, commits: []}}\ndispatches: {}\n',
