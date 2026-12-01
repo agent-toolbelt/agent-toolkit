@@ -417,13 +417,16 @@ test('a fresh fix takes its round again while the resume of the round has not st
 
 const WEB = '/product/pipeline/lanes/013-batch-15-web'
 
-/** Lane 012 with task 7 open, and lane 013 in the same worktree with its implementer 013/02/implement/1 prepared. */
-async function sharedWorktree(): Promise<World> {
+/**
+ * Lane 012 in the worktree /work/shop-api with task 7 open, and lane 013 in `worktree` with its implementer
+ * 013/02/implement/1 prepared.
+ */
+async function beside013(worktree: string): Promise<World> {
   const world = await laneAt('stage: tasks\nplan_checked: true\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n')
   world.put('/plugin/kit/brief-reviewer.md', 'Dispatch {{ref}}.\n')
   world.put(
     `${WEB}/lane.yaml`,
-    'lane: 13\nname: batch-15-web\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
+    `lane: 13\nname: batch-15-web\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: ${worktree}\n`,
   )
   world.put(
     `${WEB}/ledger/state.yaml`,
@@ -443,12 +446,19 @@ async function sharedWorktree(): Promise<World> {
 // Catches a second writer in one worktree, a check keyed on the lane or on started runs alone, and a check that holds
 // back a reviewer.
 test('an implement is refused while a writer of another lane is prepared in its worktree, passes with a reason for the eye, and a review passes', async () => {
-  const world = await sharedWorktree()
+  const world = await beside013('/work/shop-api')
   await expect(dispatchIn(world, { purpose: 'implement', task: 7 })).rejects.toThrow('013/02/implement/1')
   expect(await dispatchIn(world, { purpose: 'review', task: 7 })).toMatchObject({ ref: '012/07/review/1' })
   const reason = 'The implementer of 013/02 will not start.'
   expect(await dispatchIn(world, { purpose: 'implement', task: 7, reason })).toMatchObject({ ref: '012/07/implement/1' })
   expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'dispatch', ref: '012/07/implement/1', reason, eye: true })
+})
+
+// Lane 013 works in /work/shop-web, and its implementer 013/02/implement/1 is prepared.
+// Catches a writer check that drops the worktree filter and so blocks each writer of the product.
+test('an implement passes while a writer of a lane in another worktree is prepared', async () => {
+  const world = await beside013('/work/shop-web')
+  expect(await dispatchIn(world, { purpose: 'implement', task: 7 })).toMatchObject({ ref: '012/07/implement/1' })
 })
 
 /** Lane 012 after its plan check with task 7 at `state`, task 8 open, and `rulings` as the text of its rulings.yaml. */
