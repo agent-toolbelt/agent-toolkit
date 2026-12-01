@@ -137,8 +137,9 @@ export const TOOLS: ToolDef[] = [
       'brief file of the call as it stands, or else cuts the brief from the template file of the call, or else from ' +
       "the kit's template of the purpose. The kit has templates for these purposes of a lane: final-review, fix, " +
       'fold, implement, minor-pass, outline, plan, rereview, review, simplify-angle, spec, test-gate-scan and wave, ' +
-      'and for the purpose collect of a prep. A cut fills each {{slot}} of the template from the records and from ' +
-      'slots, the values of the call that no record holds. The record slots of a lane and of a prep are code, ' +
+      'and for these purposes of a prep: collect, delegated-rulings and index. A cut fills each {{slot}} of the ' +
+      'template from the records and from slots, the values of the call that no record holds. The record slots ' +
+      'of a lane and of a prep are code, ' +
       'folder, kit, notes, owner_mark (the owner_mark of the profile, or the general definition of the owner ' +
       'mark), product, purpose, ref and statuses. For a lane, code is one line with the code repository of the ' +
       'lane, its worktree, its branch and its head, and the lane adds base, branch (the branch of lane.yaml, or ' +
@@ -149,7 +150,9 @@ export const TOOLS: ToolDef[] = [
       'kit/angles/<angle>.md of the plugin. The cut adds angle_text, the text of that file, and files, one line ' +
       'per file of the chunk that the range from base to head added, changed or renamed and that head holds. For ' +
       'a prep, code holds one line per code repository of the profile with the branch and the head that its ' +
-      'checkout holds, and the prep adds common (the path of collector-common.md in the folder of the prep), prep ' +
+      'checkout holds, and the prep adds common (the path of collector-common.md in the folder of the prep), ' +
+      'part_files, one line - <path>: <n> lines per output file of a collector part in notes/ of the prep, named ' +
+      'requirements-<one lowercase letter>.md, in the order of the names, with its count of line breaks as n, prep ' +
       'and requests, one line - <id> (<date>): "<words>" per register item of the scope of the prep that the owner ' +
       'raised, in the order of the scope, with the first ten characters of its origin time as the date. A collect ' +
       'cut from the kit of a prep whose folder lacks collector-common.md also cuts kit/brief-collect-common.md into ' +

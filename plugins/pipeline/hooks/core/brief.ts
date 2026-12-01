@@ -26,6 +26,9 @@ const RUBRICS: Readonly<Record<string, string>> = {
 }
 // Any text between double braces is a slot, so a misspelt slot is refused and does not reach the agent as it stands.
 const SLOT = /\{\{([^{}]*)\}\}/g
+// The name that the part brief gives the output file of a part. The index, a report and a copy such as
+// requirements-a-backup.md share the folder, and the index agent would count each of them as a part.
+const PART_FILE = /^requirements-[a-z]\.md$/
 
 type Commit = { hash: string; subject: string }
 /**
@@ -140,8 +143,9 @@ export async function slotsFor(
 /**
  * The slots of a brief for a run of the prep. `code` holds one line per code repository of the profile with the branch
  * and the head that its checkout holds, since a reader of the prep reads the files of the checkout, whatever branch the
- * profile names as its default. `common` is the path of the common brief of the collectors, and `requests` holds the
- * owner's words of the prep's scope.
+ * profile names as its default. `common` is the path of the common brief of the collectors, `part_files` holds the
+ * output files of the collector parts with their line counts, and `requests` holds the owner's words of the prep's
+ * scope.
  */
 export async function prepSlotsFor(
   ports: Ports,
@@ -158,9 +162,20 @@ export async function prepSlotsFor(
   return {
     ...sharedSlots(ports, project, folder, need, listOf(lines)),
     common: commonBriefOf(project, prep),
+    part_files: await partFilesOf(ports, `${folder}/notes`),
     prep,
     requests: await requestsOf(ports, project, prep),
   }
+}
+
+/** One line per output file of a collector part in `notes`, in the order of the names, with its count of line breaks. */
+async function partFilesOf(ports: Ports, notes: string): Promise<string> {
+  const lines: string[] = []
+  for (const name of (await ports.files.list(notes)).filter(entry => PART_FILE.test(entry))) {
+    const path = `${notes}/${name}`
+    lines.push(`${path}: ${(await ports.files.read(path)).split('\n').length - 1} lines`)
+  }
+  return listOf(lines)
 }
 
 /** The common brief of a prep's collectors, which the first collect cuts from the kit and each part brief names. */

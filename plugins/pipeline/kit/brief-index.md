@@ -1,35 +1,21 @@
-# Template: the index brief
+# Index brief: one index over the parts of {{prep}}
 
-One agent writes the index after the last part has landed. Write the text below into the folder of the prep as
-`index-brief.md` with every `<placeholder>` filled.
+You merge and count, and rule nothing. The collectors wrote these part files, with their line counts:
 
-## Before you fill it
+{{part_files}}
 
-1. Check that every part file ends with REPORT COMPLETE, and give the files' line count in the brief.
-2. Write the section "What changed after the parts were written" from `notes/status.md` and `rulings.yaml` of the prep:
-   every item or task that left the batch, every item the owner added to the register and every question the owner
-   settled since the first dispatch. An item the owner added takes ids under a letter that no part uses.
-3. Name the themes only as examples. The index agent draws the themes from the parts.
-
-## The brief
-
-```
-# Index brief: one index over the <N> parts of <the batch>
-
-You merge and count, and rule nothing. <N> collectors wrote `requirements-<first letter>.md` to
-`requirements-<last letter>.md` in `notes/` beside this file (<count> lines in all), each with the sections 1 The items,
-2 Closed, assigned or out, 3 Candidate tasks, 4 Questions and 5 The inventory. Read `collector-common.md` first for the
-batch, the lanes, the ids and the marks of a question. Then read the part files whole, one after the other. Read-only
-everywhere but your one output file, `<prep>/notes/requirements.md`. Never `cd`, run no build, test, process or network
-call, and start no subagent. You need no read of the code: the index restates what the parts measured.
+Each part file holds the sections 1 The items, 2 Closed, assigned or out, 3 Candidate tasks, 4 Questions and 5 The
+inventory. Read `{{common}}` first for the batch, the lanes, the ids and the marks of a question. Then read the part
+files whole, one after the other. Read-only everywhere but your one output file, `{{notes}}/requirements.md`. Never
+`cd`, run no build, test, process or network call, and start no subagent. You need no read of the code: the index
+restates what the parts measured.
 
 The owner plans the batch's scope from this index, so it must let a reader see the whole batch on a few screens and find
 each row's source in one step.
 
 ## What changed after the parts were written
 
-<One paragraph per change: an item or a task that left the batch and where it went, an item the owner added to the
-register (read it whole) with the ids it takes, a question the owner settled. Or the one sentence "Nothing changed.">
+{{changed}}
 
 ## The sections of the index
 
@@ -37,10 +23,10 @@ register (read it whole) with the ids it takes, a question the owner settled. Or
    questions by mark (code-only, product by group, and the owner mark). A total row. Count from the files, and say where
    a part's own totals differ from your count.
 2. The work by theme. Group every item of every part into themes that a reader of the product would name, between ten
-   and twenty of them, for example <three or four themes>. Per theme one table row: the theme, its items (ids), its
-   candidate tasks (ids), its lane or lanes, the count of its questions by mark, and what it needs before a task (a
-   brainstorm, a capture, a data pass, a measurement, mocks), taken from the parts' inventories. Under the table, two or
-   three sentences per theme that say what the work is, in plain words.
+   and twenty of them, for example {{themes}}. Per theme one table row: the theme, its items (ids), its candidate tasks
+   (ids), its lane or lanes, the count of its questions by mark, and what it needs before a task (a brainstorm, a
+   capture, a data pass, a measurement, mocks), taken from the parts' inventories. Under the table, two or three
+   sentences per theme that say what the work is, in plain words.
 3. The candidate tasks, one table per lane, every task of every part in theme order: the id, the title, its items, a
    size (small for a change inside one function or file with at most one test, medium for one module or several files,
    large for a change across modules or one that needs mocks, a migration or a wire change), the questions it waits on,
@@ -67,6 +53,5 @@ semicolon between sentences, and say nothing about who or what wrote the text. K
 
 At the end, hand in your report with `mcp__pipeline__report_submit`: the status as `status`, and as `text`, under 10
 lines, the path, the totals of section 1, the number of themes, the number of pairs in section 4, and the three themes
-with the most questions for the owner. The report lands in `<prep>/notes/` as `index-<n>.md`, a file of its own beside
-your output file.
-```
+with the most questions for the owner. The report lands in `{{notes}}/` as `index-<n>.md`, a file of its own beside your
+output file.

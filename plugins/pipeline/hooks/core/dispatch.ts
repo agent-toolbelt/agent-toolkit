@@ -50,7 +50,11 @@ const LANE_TEMPLATES: Readonly<Record<string, string>> = {
   wave: 'brief-implementer.md',
 }
 /** The kit's brief template of each purpose of a prep run that the module cuts with no template of the call. */
-const PREP_TEMPLATES: Readonly<Record<string, string>> = { collect: 'brief-collect.md' }
+const PREP_TEMPLATES: Readonly<Record<string, string>> = {
+  collect: 'brief-collect.md',
+  'delegated-rulings': 'brief-delegated-rulings.md',
+  index: 'brief-index.md',
+}
 /** The kit's template of the common brief, which each collector of a prep reads before the brief of its part. */
 const COMMON_TEMPLATE = 'brief-collect-common.md'
 /** The folder of the cut briefs of a lane, which `pipeline/.gitignore` keeps out of the commits of the lane. */

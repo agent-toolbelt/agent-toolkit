@@ -10,8 +10,8 @@ item has the same shape, and the owner's answer is recorded before the next item
 in one sitting and relies on the shape to compare them. An item names the record it came from in its source line (a
 register item, a review finding, a spec default, an earlier ruling). A held finding is a register item, which
 `mcp__pipeline__register_add` files and `mcp__pipeline__register_set` changes. The `pipeline:collecting-owner-items`
-skill holds how those records are collected and marked before a walk, and the brief for the read that prepares the
-controller's rulings.
+skill holds how those records are collected and marked before a walk, and the slots of the brief for the read that
+prepares the controller's rulings.
 
 ## Sort before the walk: three destinations
 
@@ -193,12 +193,15 @@ most correct reading wins, and the right fix is added where the recorded reading
 
 **The read.** One read-only agent reads the code paths and prepares one entry per question, for every delegated
 question of the walk, whatever their count. Each further agent would pay again for the brief, the records and the code
-around its questions. The `pipeline:collecting-owner-items` skill holds the brief and the entry's shape. A code-only
-question rides in the same read, beside the questions of its theme. The agent starts through `mcp__pipeline__dispatch`
-with `lane` or `prep`, `purpose: delegated-rulings` and the filled brief's absolute path as `brief`, and the prompt of
-the answer goes to the Agent tool with the agent type of the answer and no model. The profile staffs
-`delegated-rulings` on a Fable-type model, never on a smaller one, whatever floor it sets for the other runs. A
-delegated ruling stands in for the owner's own decision, so the strongest model prepares it.
+around its questions. The kit template `kit/brief-delegated-rulings.md` holds the brief and the entry's shape. A
+code-only question rides in the same read, beside the questions of its theme. The agent starts through
+`mcp__pipeline__dispatch` with `purpose: delegated-rulings`. A prep gives `prep` and the slots of
+`kit/brief-delegated-rulings.md`, which `pipeline:collecting-owner-items` lists, and the module cuts the brief from that
+template. A walk of a lane, which holds no collection, gives `lane` and its own filled brief as `brief`, or its own
+template as `template` with its `slots`. The prompt of the answer goes to the Agent tool with the agent type of the
+answer and no model. The profile staffs `delegated-rulings` on a Fable-type model, never on a smaller one, whatever
+floor it sets for the other runs. A delegated ruling stands in for the owner's own decision, so the strongest model
+prepares it.
 
 **For the owner's eye.** A ruling that changes something an operator sees or an API route answers carries the flag "for
 the owner's eye" and one sentence that names the change. After the walk's last item, the flagged rulings go to the owner

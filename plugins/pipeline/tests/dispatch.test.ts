@@ -874,6 +874,22 @@ test('the requests slot of prep batch-15 holds the words of R-0001, which the ow
   )
 })
 
+// Catches an index brief that lists the index file itself, a report or a copy of a part as a part, which the index
+// agent would count twice.
+test('an index of prep batch-15 lists requirements-a.md and requirements-b.md with their line counts and no other file of notes/', async () => {
+  const world = await prepAt()
+  world.put('/plugin/kit/brief-index.md', '{{part_files}}\n')
+  world.put(`${PREP}/notes/requirements-a.md`, 'One\nTwo\nREPORT COMPLETE\n')
+  world.put(`${PREP}/notes/requirements-a-backup.md`, 'One\nTwo\nREPORT COMPLETE\n')
+  world.put(`${PREP}/notes/requirements-b.md`, 'One\nREPORT COMPLETE\n')
+  world.put(`${PREP}/notes/requirements.md`, 'The index.\n')
+  world.put(`${PREP}/notes/collect-1.md`, 'A report.\n')
+  await dispatch(world.ports(), WITH_CODE, CALL, { prep: 'batch-15', purpose: 'index' })
+  expect(await world.files.read(`${PREP}/briefs/batch-15---index-1.md`)).toBe(
+    `- ${PREP}/notes/requirements-a.md: 3 lines\n- ${PREP}/notes/requirements-b.md: 2 lines\n`,
+  )
+})
+
 const CHUNKED: Project = { ...PROJECT, profile: { ...PROFILE, code: [{ ...API, chunks: ['src/billing', 'src/orders'] }] } }
 const DIFF = ['git', '-C', '/work/shop-api', '--literal-pathspecs', 'diff', '--name-only', '-z', '--diff-filter=d']
 

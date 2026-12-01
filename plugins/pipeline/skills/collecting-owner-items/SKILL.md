@@ -42,22 +42,21 @@ read of stage 5, the state is `walk`. The hand-over ends with its call, which se
 
 ## The briefs
 
-The module cuts the two briefs of a collector from the kit of the plugin. The templates of the index and of the
-delegated read sit beside this file.
+The module cuts the briefs of the collectors, the index and the delegated read from the kit of the plugin.
 
 | Template | Who reads it | Purpose | Model |
 |---|---|---|---|
 | `kit/brief-collect-common.md` | Every collector, first | `collect`, cut once into `collector-common.md` of the prep | The profile's model for `collect` |
 | `kit/brief-collect.md` | One collector per part, second | `collect` | The profile's model for `collect` |
-| `index-brief.md` | The index agent | `index`, as `brief` | The profile's model for `index` |
-| `delegated-rulings-brief.md` | The one agent of the delegated read | `delegated-rulings`, as `brief` | A Fable-type model, which the profile staffs for `delegated-rulings` |
+| `kit/brief-index.md` | The index agent | `index` | The profile's model for `index` |
+| `kit/brief-delegated-rulings.md` | The one agent of the delegated read | `delegated-rulings` | A Fable-type model, which the profile staffs for `delegated-rulings` |
 
-A `collect` is a call of `mcp__pipeline__dispatch` with `prep`, `purpose: collect` and `slots`, the values of the call
-slots below. The module fills the other slots from the records and cuts the part brief into `briefs/` of the prep. The
+Each run is a call of `mcp__pipeline__dispatch` with `prep`, the purpose of the table and `slots`, the values of the
+call slots below. The module fills the other slots from the records and cuts the brief into `briefs/` of the prep. The
 first `collect` of the prep also cuts the common brief into `collector-common.md` of the prep, so it needs the slots of
-both templates, and its answer names that file as `common`. Each later `collect` gives the slots of its part, and the
-module leaves `collector-common.md` as it is. A correction of the common brief after the first dispatch is a hand edit
-of `collector-common.md`.
+both templates of a collector, and its answer names that file as `common`. Each later `collect` gives the slots of its
+part, and the module leaves `collector-common.md` as it is. A correction of the common brief after the first dispatch
+is a hand edit of `collector-common.md`.
 
 The call slots of `kit/brief-collect-common.md`:
 
@@ -85,13 +84,38 @@ The call slots of `kit/brief-collect.md`:
 - `prefixes`: the task prefix of each lane with the letter of the part.
 - `sources`: the numbered sources of the part (the section "The parts").
 
-The module fills the other slots of both templates from the records, among them `code` with the branch and the head of
-each checkout, `common` with the path of `collector-common.md`, and `requests` with the owner's words of each register
-item of the prep's scope that the owner raised.
+The call slots of `kit/brief-index.md`:
 
-The index and the delegated read start from their template beside this file. Write it into the folder of the prep with
-every `<placeholder>` filled, and call `mcp__pipeline__dispatch` with `prep`, the purpose of the table and the filled
-file's absolute path as `brief`. A brief with a placeholder left in it is not dispatched.
+- `changed`: one paragraph per change after the parts were written, or else the one sentence "Nothing changed." Write
+  it from `notes/status.md` and `rulings.yaml` of the prep: each item or task that left the batch and where it went,
+  each item that the owner added to the register since the first dispatch, with the ids it takes under a letter that no
+  part uses, and each question that the owner settled since then.
+- `themes`: three or four themes, which the brief names as examples only, since the index agent draws the themes from
+  the parts.
+
+The call slots of `kit/brief-delegated-rulings.md`:
+
+- `avoid`: one `- ` line per path that another session works in, where the agent reads nothing, or `none`.
+- `earlier`: the absolute path of `rulings.yaml` of the batch before, or `none` for the first batch, as for the common
+  brief.
+- `left_out`: the questions without the owner mark that are not in the list, and why, or `none`: the questions of a
+  theme that the owner cut into a session of its own, named so that the agent does not go looking for them.
+- `moved`: for each checkout whose head moved since the parts measured, the head that the parts measured, the count of
+  commits that landed since and the command that lists their files, or `none`. The module fills `code` with each head
+  at the dispatch.
+- `owner_rows`: the rows of the index's section 5 that hold the questions with the owner mark, as
+  `rows <first> to <last> of section 5`.
+- `questions`: one `- ` line per theme, `<the theme> (<the lane or lanes>): <the question ids>`, in the order of the
+  index's themes. Within a theme the ids stand in the order to rule them, with the questions that hang together next to
+  each other: the pairs that the index's section 4 names, the questions on one site, and a question whose answer
+  decides another.
+- `reading`: what to read for one kind of question, for example for a question on a visible surface the component, its
+  style rules, the mock or fixture that draws it and the page's sentence in the docs, or `none`.
+
+The module fills the other slots of the templates from the records, among them `code` with the branch and the head of
+each checkout, `common` with the path of `collector-common.md`, `part_files` with the path and the line count of each
+part file `notes/requirements-<letter>.md`, and `requests` with the owner's words of each register item of the prep's
+scope that the owner raised.
 
 Pass the prompt of each answer of `mcp__pipeline__dispatch` to the Agent tool with the agent type of the answer and no
 model. Each agent hands in its report with `mcp__pipeline__report_submit`, and the report lands in `notes/` of the prep
@@ -188,7 +212,9 @@ asks a ruled one again.
 
 One agent merges the parts and rules nothing: it changes no mark, folds no rows and reads no code. Its brief names what
 changed after the parts were written, since the owner's own requests move the scope mid-run (an item leaves for a
-hotfix, a new item joins). The index gives:
+hotfix, a new item joins). Once every part file ends with REPORT COMPLETE, call `mcp__pipeline__dispatch` with `prep`,
+`purpose: index` and the slots `changed` and `themes` (the section "The briefs"). The module lists the part files with
+their line counts in the brief. The index gives:
 
 1. The counts per part, with every difference from a part's own totals.
 2. The work by theme, in ten to twenty themes that a reader of the product would name.
@@ -207,6 +233,10 @@ its questions. A theme that the owner cut into a session of its own is not in th
 
 The brief lists the questions in one order, theme by theme, with the questions that hang together (one site, one
 mechanism, one answer that decides another) next to each other, so that code read once serves the questions beside it.
+
+Call `mcp__pipeline__dispatch` once, with `prep`, `purpose: delegated-rulings` and the slots of
+`kit/brief-delegated-rulings.md` (the section "The briefs"), and record the counts of the agent's file in
+`notes/status.md` of the prep when it lands.
 
 The agent runs on the Fable-type model that the profile staffs for `delegated-rulings` and writes one file with one
 entry per question: today, the recorded readings, the most correct ruling, what lands, for the owner's eye, escalate. It
@@ -234,9 +264,8 @@ The prep is the folder `pipeline/preps/<name>/` of the product repository. It ho
 5. The one file of the delegated rulings, `notes/delegated-rulings.md`.
 
 The module writes the briefs that it cuts into `briefs/` of the prep and the common brief of the collectors beside
-`prep.yaml` as `collector-common.md`, and the next call of `mcp__pipeline__prep_set` commits them. The briefs of the
-index and the delegated read lie in the folder of the prep, and the reports of the runs lie in `notes/` beside the files
-of the agents.
+`prep.yaml` as `collector-common.md`, and the next call of `mcp__pipeline__prep_set` commits them. The reports of the
+runs lie in `notes/` beside the files of the agents.
 
 The tools commit their own paths, since the same repository can hold other sessions' uncommitted work. Each call of
 `mcp__pipeline__prep_set` commits the folder of the prep with the changed register files, and
