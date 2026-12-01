@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { writeAndCommit } from '../hooks/core/commit'
 import type { Locked } from '../hooks/core/lock'
-import { initProject, ledgerOf, type Project } from '../hooks/core/project'
+import { initProject, ledgerOf, type Project, projectAt } from '../hooks/core/project'
 import { readYaml, writeText } from '../hooks/core/records'
 import { addItem } from '../hooks/core/registry'
 import { print } from '../hooks/core/yaml'
@@ -93,6 +93,18 @@ test('ledgerOf refuses with the product branch main named while the one checkout
   world.script(['git', '-C', '/product-wt', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   await expect(ledgerOf(world.ports(), '/product-wt')).rejects.toThrow('product branch main')
+})
+
+// The profile of the checkout of the records lost a bracket in a hand edit. Catches a ledger that reads a profile that
+// does not parse as no profile, whose refusal sends the session to project_init, which writes a new profile over it.
+test('projectAt of the worktree /product-wt fails with /product/pipeline/project.yaml named while that file does not parse', async () => {
+  const world = new World()
+  world.script(['git', '-C', '/product-wt', 'worktree', 'list'], { exitCode: 0, stdout: TWO_CHECKOUTS, stderr: '' })
+  world.script(['git', '-C', '/product-wt', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  world.put('/product/pipeline/project.yaml', 'project: [shop\n')
+  const failure = String(await projectAt(world.ports(), '/product-wt').catch((error: unknown) => error))
+  expect(failure).toContain('/product/pipeline/project.yaml')
+  expect(failure).not.toContain('has no pipeline/project.yaml')
 })
 
 // Catches a profile that takes a default name for the product branch in place of the branch of the product checkout,

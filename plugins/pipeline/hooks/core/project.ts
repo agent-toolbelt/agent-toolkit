@@ -76,22 +76,28 @@ function checkoutsOf(porcelain: string): Checkout[] {
 
 /**
  * The checkout of the records of the repository of `path`: the one checkout that `git worktree list` names whose own
- * profile names its branch as `product_branch`. Undefined where git lists no checkout or no checkout holds a profile,
- * and a refusal where checkouts hold a profile and none or more than one of them matches. A checkout whose profile
+ * profile names its branch as `product_branch`. Undefined where git lists no checkout or no checkout holds a profile
+ * file, and a refusal where checkouts hold one and none or more than one of them matches. A checkout whose profile
  * names no product branch stays out while another one matches, as a worktree on a branch made before the profile does.
+ * A profile file that does not read counts as no profile only where it is `repaired`, which project_init writes anew.
  */
-export async function ledgerOf(ports: Ports, path: string): Promise<Ledger | undefined> {
+export async function ledgerOf(ports: Ports, path: string, repaired?: string): Promise<Ledger | undefined> {
   const listed = await ports.host.run(['git', '-C', path, 'worktree', 'list', '--porcelain'])
   if (listed.exitCode !== 0) return undefined
   const profiled: Array<Checkout & { named: string | undefined }> = []
+  const unread: Array<{ file: string; fault: string }> = []
   for (const checkout of checkoutsOf(listed.stdout)) {
     if (checkout.isBare) continue
-    const profile = await recordedProfile(ports, checkout.path)
-    if (profile === undefined) continue
+    const file = `${checkout.path}/${PROFILE_PATH}`
+    const profile = await readYaml(ports, file).catch((error: unknown) => {
+      if (file !== repaired) unread.push({ file, fault: firstLineOf(error) })
+      return undefined
+    })
+    if (!isMapping(profile)) continue
     const named = profile['product_branch']
     profiled.push({ ...checkout, named: typeof named === 'string' && named.trim() !== '' ? named : undefined })
   }
-  if (profiled.length === 0) return undefined
+  if (profiled.length === 0 && unread.length === 0) return undefined
   const gitDir = await gitDirOf(ports, path)
   if (gitDir === undefined) return undefined
 
@@ -106,6 +112,15 @@ export async function ledgerOf(ports: Ports, path: string): Promise<Ledger | und
   }
   if (match?.branch !== undefined) return { product: match.path, gitDir, branch: match.branch }
 
+  // A profile file that does not read can be the one of the checkout of the records, which the refusals below and the
+  // refusal of a missing profile would hide.
+  const [first] = unread
+  if (first !== undefined) {
+    throw new Refusal(
+      `The profile ${first.file} does not read (${first.fault}).`,
+      `Correct ${first.file} by hand, then call again.`,
+    )
+  }
   const branch = profiled.find(checkout => checkout.named !== undefined)?.named
   if (branch !== undefined) {
     throw new Refusal(
@@ -119,6 +134,11 @@ export async function ledgerOf(ports: Ports, path: string): Promise<Ledger | und
       'no branch.',
     'Add product_branch with the branch that holds the records to that file by hand, then call again.',
   )
+}
+
+// js-yaml puts a snippet of the file below the first line of its message.
+function firstLineOf(error: unknown): string {
+  return (error instanceof Error ? error.message : String(error)).split('\n', 1)[0] ?? ''
 }
 
 /**
@@ -249,7 +269,8 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
       `Check out the branch that is to hold the records in ${product}, then call again.`,
     )
   }
-  const recorded = await ledgerOf(ports, product)
+  // A profile of this checkout that does not read is one that this call repairs.
+  const recorded = await ledgerOf(ports, product, `${product}/${PROFILE_PATH}`)
   if (recorded !== undefined) throw profileOnRecord(recorded.product)
   // The branch of the checkout stays out, since a profile there that does not parse is one that this call repairs.
   const other = await branchWithProfile(ports, product, ref)

@@ -607,11 +607,14 @@ export const TOOLS: ToolDef[] = [
       'Sets up the records of a project under pipeline/ of its product checkout: project.yaml from the input, with ' +
       'the branch of the product checkout as product_branch, a stub of constraints.md, a .gitignore with the rules ' +
       'for scratch/ and *.tmp, and the register index. It leaves constraints.md or the .gitignore that exists as it ' +
-      'is, since the owner edits them. Refuses a product path below the top of its checkout, a product checkout ' +
-      'with a detached HEAD, a repository one of whose checkouts holds a profile in pipeline/project.yaml, which ' +
-      'profile_set changes, and a repository one of whose other branches holds pipeline/project.yaml in its ' +
-      'commit. Commits what it wrote on the branch of the product checkout, maps the product repository and each ' +
-      'code repository to the project, and answers the paths. The skill pipeline:init calls it.',
+      'is, since the owner edits them, and writes a project.yaml of the product checkout that does not parse anew. ' +
+      'Refuses a product path in no checkout with a working tree, as a bare repository or a path inside .git, a ' +
+      'product path below the top of its checkout, a product checkout with a detached HEAD, a repository one of ' +
+      'whose checkouts holds a profile in pipeline/project.yaml, which profile_set changes, or whose other checkout ' +
+      'holds a pipeline/project.yaml that does not parse, and a repository one of whose other branches holds ' +
+      'pipeline/project.yaml in its commit. Commits what it wrote on the branch of the product checkout, maps the ' +
+      'product repository and each code repository to the project, and answers the paths. The skill pipeline:init ' +
+      'calls it.',
     inputSchema: {
       type: 'object',
       properties: {
