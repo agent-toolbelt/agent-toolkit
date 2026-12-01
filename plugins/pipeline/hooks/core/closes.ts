@@ -1,12 +1,13 @@
 import { writeAndCommit } from './commit'
-import { ended, parseRef } from './dispatch'
 import {
   checkOpen,
+  ended,
   isTaskClosed,
   journal,
   type LaneRef,
   laneOf,
   openState,
+  parseRef,
   pathOf,
   readState,
   takeNew,

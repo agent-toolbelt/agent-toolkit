@@ -1,17 +1,21 @@
 import { type BriefNeed, commonBriefOf, fill, prepSlotsFor, slotsFor, withCallSlots } from './brief'
 import {
+  ended,
   hasPlanPass,
   isTaskClosed,
+  isWriterOf,
   journal,
   type LaneRef,
   laneOf,
   lanesOf,
   openState,
   PLAN,
+  parseRef,
   readState,
   taskFolder,
   taskRow,
   taskText,
+  WRITER_PURPOSES,
   writeState,
 } from './lanes'
 import { ESCALATION, INHERIT, modelFor, type Need, startFloorFault } from './models'
@@ -33,8 +37,6 @@ import { print } from './yaml'
 // the lane's plan author and never the spec author that the lanes share.
 const AUTHOR_RESUMES = ['fold', 'outline', 'plan']
 const AUTHOR_PARTS = [...AUTHOR_RESUMES, 'spec']
-/** The purposes of the runs that write the work of a task. */
-const WRITER_PURPOSES = ['fix', 'implement']
 /** The kit's brief template of each purpose of a lane run that the module cuts with no template of the call. */
 const LANE_TEMPLATES: Readonly<Record<string, string>> = {
   'final-review': 'brief-reviewer.md',
@@ -101,24 +103,6 @@ function headOf(scope: string, task: number | undefined, purpose: string): strin
 
 export function refOf(scope: string, task: number | undefined, purpose: string, n: number): string {
   return `${headOf(scope, task, purpose)}${n}`
-}
-
-/** `lane` is the number that a scope of digits alone names, since no prep has such a name. */
-export function parseRef(ref: string): { scope: string; lane?: number; task?: number; purpose: string; n: number } {
-  const [, scope, task, purpose, n] = /^([a-z0-9-]+)\/(-|\d+)\/([a-z-]+)\/(\d+)$/.exec(ref) ?? []
-  if (scope === undefined || task === undefined || purpose === undefined || n === undefined) {
-    throw new Refusal(
-      `The reference ${ref} is not of the form <lane or prep>/<task or ->/<purpose>/<n>.`,
-      'Take the reference from the answer of dispatch.',
-    )
-  }
-  return {
-    scope,
-    ...(/^\d+$/.test(scope) ? { lane: Number(scope) } : {}),
-    ...(task === '-' ? {} : { task: Number(task) }),
-    purpose,
-    n: Number(n),
-  }
 }
 
 export function staffingWaits(label: string): Refusal {
@@ -412,11 +396,6 @@ function isRunOf(ref: string, task: number | undefined, purpose: string): boolea
   return run.task === task && run.purpose === purpose
 }
 
-function isWriterOf(ref: string, task: number | undefined): boolean {
-  const run = parseRef(ref)
-  return run.task === task && WRITER_PURPOSES.includes(run.purpose)
-}
-
 /**
  * Refuses an implement or a fix of `task` while a task it depends on is not complete. A reason does not lift this
  * refusal.
@@ -460,52 +439,6 @@ function writersOf(dispatches: Readonly<Record<string, Dispatch>>): Writer[] {
   return Object.entries(dispatches)
     .filter(([, dispatch]) => dispatch.role === 'implementer' && dispatch.state !== 'ended')
     .map(([ref, dispatch]) => ({ ref, state: dispatch.state }))
-}
-
-// An ended run keeps its run key, so that a late report of its agent still lands as the first report of the run.
-export function ended(
-  dispatches: Readonly<Record<string, Dispatch>>,
-  isEnding: (ref: string, dispatch: Dispatch) => boolean,
-): Record<string, Dispatch> {
-  return Object.fromEntries(
-    Object.entries(dispatches).map(([ref, dispatch]) => [
-      ref,
-      isEnding(ref, dispatch) ? { ...dispatch, state: 'ended' as const } : dispatch,
-    ]),
-  )
-}
-
-/**
- * Ends each prepared run of a task purpose and answers their references. A change of the staffing calls it, since the
- * digest of a dispatch covers plan.md alone, and such a run would start on the model of the old staffing once
- * plan_check passed the same text again. Each ended writer run gives back what its dispatch took in its task row. A
- * task none of whose implement and fix runs started goes back to open, where plan_check holds its detail to the new
- * implementer and next_task names it again. An ended fix of the round of its task sets that round back by one and the
- * task to fixes, the state that asks for the round, so a round that never started does not count toward the
- * escalation. A task with a started writer run keeps its other fields.
- */
-export function endPrepared(state: State): { state: State; ended: string[] } {
-  const dispatches = state.dispatches ?? {}
-  const isEnding = (ref: string, dispatch: Dispatch): boolean =>
-    dispatch.state === 'prepared' && TASK_PURPOSES.includes(parseRef(ref).purpose)
-  const refs = Object.entries(dispatches)
-    .filter(([ref, dispatch]) => isEnding(ref, dispatch))
-    .map(([ref]) => ref)
-  if (refs.length === 0) return { state, ended: [] }
-
-  const tasks = { ...state.tasks }
-  for (const ref of refs) {
-    const { task, purpose, n } = parseRef(ref)
-    const row = task === undefined ? undefined : tasks[task]
-    if (task === undefined || row === undefined || !WRITER_PURPOSES.includes(purpose)) continue
-    let given = purpose === 'fix' && n === row.round ? { ...row, state: 'fixes' as const, round: row.round - 1 } : row
-    const isStarted = Object.entries(dispatches).some(
-      ([key, dispatch]) => isWriterOf(key, task) && dispatch.started_at !== undefined,
-    )
-    if (!isStarted) given = { ...given, state: 'open' }
-    tasks[task] = given
-  }
-  return { state: { ...state, tasks, dispatches: ended(dispatches, isEnding) }, ended: refs }
 }
 
 async function prepDispatch(ports: Ports, project: Project, name: string, request: Request): Promise<string> {

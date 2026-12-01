@@ -1,7 +1,7 @@
 import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, OUTCOMES, recordCheck } from './closes'
-import { dispatch, LANE_KIT_PURPOSES, PREP_KIT_PURPOSES, parseRef, runOf } from './dispatch'
+import { dispatch, LANE_KIT_PURPOSES, PREP_KIT_PURPOSES, runOf } from './dispatch'
 import { sendInbox } from './inbox'
-import { LANE_KINDS, moveStage, openLane } from './lanes'
+import { LANE_KINDS, moveStage, openLane, parseRef } from './lanes'
 import { EFFORTS, MODEL_FORM, rowFields, TEMPLATES } from './models'
 import { checkPlan } from './plan'
 import type { Call, Input, Ports } from './ports'
@@ -203,8 +203,8 @@ export const TOOLS: ToolDef[] = [
       'task, and a template slot that neither the records nor slots fill. A pass of plan_check holds for the text ' +
       'of plan.md that passed and the staffing that it saw, so a change of either after the pass needs plan_check ' +
       'again. A dispatch of a task purpose records the digest of the text whose pass it read, and the spawn of its ' +
-      'prepared run is refused unless that pass holds for the current text, so a run dispatched before an edit of ' +
-      'plan.md stays refused after plan_check passed the new text. The spawn of a start is refused while its model ' +
+      'prepared run is refused unless that pass holds for the current text. A pass of plan_check for another text ' +
+      'ends the run, and the controller dispatches it again. The spawn of a start is refused while its model ' +
       'ranks below the floor of the profile at the spawn, and a model of no known family passes. Refuses a writer ' +
       'run, which is a run of the role ' +
       'implementer, while another writer run reads as prepared or started in the worktree of the lane, in the lane ' +
@@ -429,11 +429,16 @@ export const TOOLS: ToolDef[] = [
       'task that has not started a detail other than full for an opus implementer or contract for a Fable-type ' +
       'one, and a task with no entry that the state holds past open, or open with a dispatch or a ruling in force ' +
       'that names it. Refuses a lane that closed. Refuses while the staffing is not applied. A check that faults ' +
-      'takes back an earlier pass. On a pass it adds each new task to the state as open, removes each open task ' +
-      'that has no entry, no dispatch and no ruling in force, records the SHA-256 of the text of plan.md that ' +
-      'passed, adds a journal line with the added and the removed tasks and answers the task table. The pass holds ' +
-      'for that text alone, so a change of plan.md after it needs plan_check again. It makes no commit, and the next ' +
-      'commit of the lane takes the records along.',
+      'takes back an earlier pass. A pass ends each prepared run of a task purpose whose brief was cut from another ' +
+      'text of plan.md, since the spawn would refuse it: a task whose implement and fix runs never started goes back ' +
+      'to open, and a fix round that never started gives its round back. The detail check counts such a task as ' +
+      'not started. A pass also adds each new task to the state as open, removes each open task that has no entry, ' +
+      'no dispatch and no ruling in force, records the SHA-256 of the text of plan.md that passed, adds a journal ' +
+      'line with the added and the removed tasks and the ended runs, and answers the task table and the ended runs ' +
+      'under ended, which it leaves out when it ended none. The controller dispatches the ended runs again, and an ' +
+      'ended run no longer counts as the writer of the worktree. The pass holds for that text alone, so a change of ' +
+      'plan.md after it needs plan_check again. It makes no commit, and the next commit of the lane takes the ' +
+      'records along.',
     inputSchema: {
       type: 'object',
       properties: { lane: LANE },

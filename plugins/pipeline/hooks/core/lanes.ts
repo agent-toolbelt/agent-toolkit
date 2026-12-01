@@ -21,9 +21,10 @@ import {
   writeYaml,
 } from './records'
 import { Refusal } from './refusal'
+import { TASK_PURPOSES } from './reportform'
 import { checkName, isMapping, pathOfInput, textOf } from './schema'
 import { loadStages, needsReason, type Stage, stageList, stagesOf } from './stages'
-import type { Check, InboxEntry, LaneFile, LaneItem, Profile, State } from './types'
+import type { Check, Dispatch, InboxEntry, LaneFile, LaneItem, Profile, State } from './types'
 import { print } from './yaml'
 
 /** A lane with its absolute folder and the keys of its `lane.yaml`. */
@@ -422,4 +423,85 @@ export function taskIds(tasks: State['tasks'] | undefined): number[] {
 
 export function isTaskClosed(state: string | undefined): boolean {
   return state === 'complete' || state === 'dropped'
+}
+
+/** The purposes of the runs that write the work of a task. */
+export const WRITER_PURPOSES = ['fix', 'implement']
+
+/** `lane` is the number that a scope of digits alone names, since no prep has such a name. */
+export function parseRef(ref: string): { scope: string; lane?: number; task?: number; purpose: string; n: number } {
+  const [, scope, task, purpose, n] = /^([a-z0-9-]+)\/(-|\d+)\/([a-z-]+)\/(\d+)$/.exec(ref) ?? []
+  if (scope === undefined || task === undefined || purpose === undefined || n === undefined) {
+    throw new Refusal(
+      `The reference ${ref} is not of the form <lane or prep>/<task or ->/<purpose>/<n>.`,
+      'Take the reference from the answer of dispatch.',
+    )
+  }
+  return {
+    scope,
+    ...(/^\d+$/.test(scope) ? { lane: Number(scope) } : {}),
+    ...(task === '-' ? {} : { task: Number(task) }),
+    purpose,
+    n: Number(n),
+  }
+}
+
+export function isWriterOf(ref: string, task: number | undefined): boolean {
+  const run = parseRef(ref)
+  return run.task === task && WRITER_PURPOSES.includes(run.purpose)
+}
+
+// An ended run keeps its run key, so that a late report of its agent still lands as the first report of the run.
+export function ended(
+  dispatches: Readonly<Record<string, Dispatch>>,
+  isEnding: (ref: string, dispatch: Dispatch) => boolean,
+): Record<string, Dispatch> {
+  return Object.fromEntries(
+    Object.entries(dispatches).map(([ref, dispatch]) => [
+      ref,
+      isEnding(ref, dispatch) ? { ...dispatch, state: 'ended' as const } : dispatch,
+    ]),
+  )
+}
+
+/**
+ * Ends each prepared run of a task purpose, or with `digest` each one whose brief came from another text of plan.md
+ * than the text of that digest, and answers their references. A change of the staffing ends each one, since the digest
+ * of a dispatch covers plan.md alone, and such a run would start on the model of the old staffing once plan_check
+ * passed the same text again. A pass of plan_check gives the digest of the text that it passes, since the spawn denies
+ * a run cut from another text, and a writer run left prepared would hold back the next writer of its task. Each ended
+ * writer run gives back what its dispatch took in its task row. A task none of whose implement and fix runs started
+ * goes back to open, where plan_check holds its detail to the new implementer and next_task names it again. An ended
+ * fix of the round of its task sets that round back by one and the task to fixes, the state that asks for the round,
+ * so a round that never started does not count toward the escalation. A task with a started writer run keeps its other
+ * fields.
+ */
+export function endPrepared(state: State, digest?: string): { state: State; ended: string[] } {
+  const dispatches = state.dispatches ?? {}
+  const isEnding = (ref: string, dispatch: Dispatch): boolean =>
+    dispatch.state === 'prepared' &&
+    TASK_PURPOSES.includes(parseRef(ref).purpose) &&
+    (digest === undefined || dispatch.plan_digest !== digest)
+  const refs = Object.entries(dispatches)
+    .filter(([ref, dispatch]) => isEnding(ref, dispatch))
+    .map(([ref]) => ref)
+  if (refs.length === 0) return { state, ended: [] }
+
+  const tasks = { ...state.tasks }
+  for (const ref of refs) {
+    const { task, purpose, n } = parseRef(ref)
+    const row = task === undefined ? undefined : tasks[task]
+    if (task === undefined || row === undefined || !WRITER_PURPOSES.includes(purpose)) continue
+    let given = purpose === 'fix' && n === row.round ? { ...row, state: 'fixes' as const, round: row.round - 1 } : row
+    const hasStartedWriter = Object.entries(dispatches).some(
+      ([key, dispatch]) => isWriterOf(key, task) && dispatch.started_at !== undefined,
+    )
+    if (!hasStartedWriter) given = { ...given, state: 'open' }
+    tasks[task] = given
+  }
+  return { state: { ...state, tasks, dispatches: ended(dispatches, isEnding) }, ended: refs }
+}
+
+export function endedOf(refs: readonly string[]): { ended?: readonly string[] } {
+  return refs.length === 0 ? {} : { ended: refs }
 }

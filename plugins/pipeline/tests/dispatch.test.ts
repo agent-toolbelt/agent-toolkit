@@ -664,7 +664,8 @@ test('the spawn of an implement of task 7 passes on the plan that it was cut fro
 
 const EDITED_PLAN = CHECKED_PLAN.replace('touches: ["orders::sort_key"]', 'touches: ["orders::sort_date"]')
 
-// Catches a start from a brief cut from the text of plan.md before an edit that plan_check passed since.
+// Catches a start from a brief cut from the text of plan.md before an edit that plan_check passed since. The new pass
+// ends the run, so the spawn finds no prepared dispatch.
 test('the spawn of an implement of task 7 dispatched under one pass is denied after an edit of plan.md and its new pass', async () => {
   const world = await laneAt('stage: plan\ntasks: {}\n')
   world.put(`${LANE}/plan.md`, CHECKED_PLAN)
@@ -676,7 +677,36 @@ test('the spawn of an implement of task 7 dispatched under one pass is denied af
   world.put(`${LANE}/plan.md`, EDITED_PLAN)
   await checkPlan(ports, PROJECT, CALL, { lane: 12 })
   const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
-  expect(await decideSpawn(ports, CALL, spawn)).toEqual({ deny: expect.stringContaining('plan_check') })
+  expect(await decideSpawn(ports, CALL, spawn)).toEqual({
+    deny: expect.stringContaining('No prepared dispatch has the reference 012/07/implement/1'),
+  })
+})
+
+/** Task 7 waits for its first fix round after implement/1 of the agent a1 started and ended. */
+const FIXES_7 = [
+  'stage: tasks',
+  'staffing: {state: applied, option: recommended}',
+  'tasks: {7: {state: fixes, class: design, round: 0, commits: []}}',
+  'dispatches:',
+  `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1, ` +
+    'started_at: 2026-11-17T08:00:00Z}',
+  '',
+].join('\n')
+
+// Catches a pass of an edited plan.md that leaves the stale fix/1 prepared, so that the one-writer check refuses the
+// next fix and a reason takes round 2 for a round that never ran, an ending that keeps round 1 taken, and a pass of
+// the text that fix/1 was cut from that ends it all the same.
+test('a pass of plan_check of the same text keeps the prepared fix/1 of task 7, and a pass after an edit of plan.md ends it and gives back its round, so the next fix takes round 1 with no reason', async () => {
+  const world = await laneAt(FIXES_7)
+  world.put(`${LANE}/plan.md`, CHECKED_PLAN)
+  const ports = world.ports()
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'fix', task: 7 })
+  expect(parse(await checkPlan(ports, PROJECT, CALL, { lane: 12 }))).not.toHaveProperty('ended')
+  world.put(`${LANE}/plan.md`, EDITED_PLAN)
+  expect(parse(await checkPlan(ports, PROJECT, CALL, { lane: 12 }))).toMatchObject({ ended: ['012/07/fix/1'] })
+  expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'plan-check', ended: ['012/07/fix/1'] })
+  expect(await dispatchIn(world, { purpose: 'fix', task: 7 })).toMatchObject({ ref: '012/07/fix/1' })
 })
 
 test('a resume of a dispatch is denied for an agent other than the one it names and passes for that one', async () => {

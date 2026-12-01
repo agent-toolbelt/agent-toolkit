@@ -1,5 +1,5 @@
-import { parseRef, RUN, runOf, staffingWaits } from './dispatch'
-import { hasPlanPass, type LaneRef, laneOf, openState, PLAN, readState, writeState } from './lanes'
+import { RUN, runOf, staffingWaits } from './dispatch'
+import { hasPlanPass, type LaneRef, laneOf, openState, PLAN, parseRef, readState, writeState } from './lanes'
 import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep, prepOf } from './preps'
@@ -83,8 +83,9 @@ async function decide(
     throw new Refusal(
       `The brief of the run ${ref} was cut from another text of plan.md than the one that has a pass of plan_check ` +
         'now, or plan.md or the staffing changed after the pass.',
-      'Call plan_check, then call dispatch for the run again, which cuts its brief from the plan that passed, and ' +
-        'spawn the prompt of that answer.',
+      'Call plan_check, whose pass ends each prepared run of a task that was cut from another text of plan.md, then ' +
+        'call dispatch for the run again, which cuts its brief from the plan that passed, and spawn the prompt of ' +
+        'that answer.',
     )
   }
   if (resumeAgentId !== record.agent) {

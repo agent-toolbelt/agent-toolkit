@@ -1,5 +1,15 @@
-import { endPrepared } from './dispatch'
-import { codeOf, journal, type LaneRef, laneOf, lanesOf, openState, readState, writeState } from './lanes'
+import {
+  codeOf,
+  endedOf,
+  endPrepared,
+  journal,
+  type LaneRef,
+  laneOf,
+  lanesOf,
+  openState,
+  readState,
+  writeState,
+} from './lanes'
 import { floorFault, isFable, limitTokens, modelFor, type Need } from './models'
 import { implementerOf, type Option, optionOfStaffing, type Outline, planOf, RECOMMENDED } from './plan'
 import type { Call, Input, Ports } from './ports'
@@ -139,10 +149,6 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
     ...(recheck ? { plan_check: RECHECK } : {}),
     ...endedOf(ended),
   })
-}
-
-export function endedOf(ended: readonly string[]): { ended?: readonly string[] } {
-  return ended.length === 0 ? {} : { ended }
 }
 
 function checkFloor(profile: Profile, option: Option): void {

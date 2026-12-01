@@ -1,4 +1,15 @@
-import { journal, type LaneRef, laneOf, openState, PLAN, taskIds, taskText, writeState } from './lanes'
+import {
+  endedOf,
+  endPrepared,
+  journal,
+  type LaneRef,
+  laneOf,
+  openState,
+  PLAN,
+  taskIds,
+  taskText,
+  writeState,
+} from './lanes'
 import { isFable, modelFor } from './models'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
@@ -123,6 +134,11 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
   }
   const option = optionOfStaffing(staffing)
   const text = await planTextOf(ports, lane)
+  const digest = await digestOf(text)
+  // A pass ends each prepared task run cut from another text, which the spawn would deny and which, as a writer run,
+  // would hold back the next writer of its task. The checks read the tasks as the ending gives them back, so a task
+  // back at open meets the detail check.
+  const { state: given, ended } = endPrepared(state, digest)
   const plan = readPlan(text)
   const known = new Set([...plan.entries.keys(), ...(plan.outline?.tasks.map(row => row.id) ?? [])])
   const items = await itemStates(ports, project)
@@ -146,7 +162,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
     const cycle = cycleOf(plan.blocks, block.task)
     if (cycle !== undefined) faults.push(`${at} its dependencies lead back to it through ${cycle.join(' -> ')}.`)
     // A task past open already ran on its brief, so a later staffing cannot change the detail that it ran on.
-    if ((state.tasks[block.task]?.state ?? 'open') === 'open') {
+    if ((given.tasks[block.task]?.state ?? 'open') === 'open') {
       const model = implementerOf(profile, option, block.task, block.class)
       const detail = isFable(model, profile) ? 'contract' : 'full'
       if (block.detail !== detail) {
@@ -163,10 +179,10 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
   // decide here, so a task whose block is broken gets the faults of its block alone.
   const rulings = await loadRulings(ports, rulingsFile(lane))
   const removed: number[] = []
-  for (const id of taskIds(state.tasks)) {
+  for (const id of taskIds(given.tasks)) {
     if (plan.entries.has(id)) continue
-    const held = state.tasks[id]?.state
-    const ref = Object.keys(state.dispatches ?? {}).find(key => key.split('/')[1] === taskText(id))
+    const held = given.tasks[id]?.state
+    const ref = Object.keys(given.dispatches ?? {}).find(key => key.split('/')[1] === taskText(id))
     const ruling = taskRuling(rulings, id)
     if (held !== 'open') {
       faults.push(`Task ${id}: the state holds it as ${held}, and the plan has no entry for it.`)
@@ -193,7 +209,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
     )
   }
 
-  const tasks: State['tasks'] = { ...state.tasks }
+  const tasks: State['tasks'] = { ...given.tasks }
   for (const id of removed) delete tasks[id]
   const titles = new Map(plan.outline?.tasks.map(row => [row.id, row.title]))
   const added: number[] = []
@@ -215,9 +231,9 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
       state: task.state,
     }
   })
-  await writeState(ports, lane, { ...state, tasks, plan_checked: await digestOf(text) })
-  await journal(ports, lane, { event: 'plan-check', added, removed })
-  return print({ tasks: rows })
+  await writeState(ports, lane, { ...given, tasks, plan_checked: digest })
+  await journal(ports, lane, { event: 'plan-check', added, removed, ...endedOf(ended) })
+  return print({ tasks: rows, ...endedOf(ended) })
 }
 
 export function implementerOf(profile: Profile, option: Option, task: number, taskClass: string): string {

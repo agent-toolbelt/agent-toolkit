@@ -1,5 +1,5 @@
 import { writeAndCommit } from './commit'
-import { journal, type LaneRef, lanesOf, pathOf, readState, writeState } from './lanes'
+import { endedOf, journal, type LaneRef, lanesOf, pathOf, readState, writeState } from './lanes'
 import { checkProfile, rowFields } from './models'
 import { addRemove, changedPaths, mergeMapping, type Named, namesOf, patchRows } from './patch'
 import type { Call, Input, Ports } from './ports'
@@ -16,7 +16,7 @@ import {
 import { numberText, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { checkInputNames, clearableTextOf } from './schema'
-import { endedOf, restaffedState, staffingUnder } from './staffing'
+import { restaffedState, staffingUnder } from './staffing'
 import { print } from './yaml'
 
 const INPUTS = [

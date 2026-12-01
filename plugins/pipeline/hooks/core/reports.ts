@@ -1,4 +1,4 @@
-import { parseRef, runOf } from './dispatch'
+import { runOf } from './dispatch'
 import {
   isTaskClosed,
   ITEMS,
@@ -6,6 +6,7 @@ import {
   type LaneRef,
   laneOf,
   openState,
+  parseRef,
   readLaneItems,
   taskFolder,
   writeLaneItems,
