@@ -356,8 +356,17 @@ export function pathOf(lane: LaneRef): string {
 }
 
 /** The row of the profile for the lane's code repository, found by the name that lane.yaml holds. */
-export function codeOf(project: Project, lane: LaneRef): Profile['code'][number] | undefined {
+function codeOf(project: Project, lane: LaneRef): Profile['code'][number] | undefined {
   return project.profile.code.find(code => code.name === lane.file.code)
+}
+
+/**
+ * The folders that a simplify round of the lane splits into chunks: the chunks of its code repository, or its sources
+ * where the profile names no chunks.
+ */
+export function chunkFoldersOf(project: Project, lane: LaneRef): readonly string[] {
+  const { chunks = [], sources = [] } = codeOf(project, lane) ?? {}
+  return chunks.length > 0 ? chunks : sources
 }
 
 export function taskText(task: number): string {

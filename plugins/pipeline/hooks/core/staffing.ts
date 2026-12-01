@@ -1,5 +1,5 @@
 import {
-  codeOf,
+  chunkFoldersOf,
   endedOf,
   endPrepared,
   journal,
@@ -241,7 +241,7 @@ async function estimator(
   means = meansOf(ports, project),
 ): Promise<(option: Option) => number> {
   const roleMeans = await means
-  const chunks = codeOf(project, lane)?.chunks.length ?? 0
+  const chunks = chunkFoldersOf(project, lane).length
   return option => fableEstimate(project.profile, roleMeans, outline, option, lane.file.kind, chunks)
 }
 

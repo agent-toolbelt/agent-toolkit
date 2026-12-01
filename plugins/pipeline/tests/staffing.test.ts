@@ -107,16 +107,20 @@ function laneOfKind(kind: string): World {
 }
 
 // The reviewer is the one Fable-type role at a mean of 100, so a plan lane counts its final review, its test-gate scan
-// and four simplify angles per chunk of the code repository, and at least four: 200 + 4 x 3 x 100 = 1,400 for three
-// chunks and 200 + 4 x 100 = 600 for none.
-test('staffing_propose counts the reviewer runs of a plan lane and four angles per chunk, and none for a hotfix lane', async () => {
+// and four simplify angles per chunk of the code repository, or per source folder where it names no chunks, and at
+// least four: 200 + 4 x 3 x 100 = 1,400 for three chunks, 200 + 4 x 2 x 100 = 1,000 for two source folders and no
+// chunks, and 200 + 4 x 100 = 600 for neither.
+test('staffing_propose counts the reviewer runs of a plan lane and four angles per chunk or per source folder where it names no chunks, and none for a hotfix lane', async () => {
   const base = projectWith(2_000_000, 100)
   const staffing = { ...base.profile.staffing, roles: { ...base.profile.staffing.roles, reviewer: 'fable' } }
   const api = { name: 'api', path: '/work/shop-api', branch: 'main', sources: [], chunks: ['orders', 'cart', 'tax'] }
   const threeChunks: Project = { ...base, profile: { ...base.profile, staffing, code: [api] } }
+  const twoSources = { ...api, sources: ['src/orders', 'src/cart'], chunks: [] }
+  const sourcesOnly: Project = { ...base, profile: { ...base.profile, staffing, code: [twoSources] } }
   const noChunks: Project = { ...base, profile: { ...base.profile, staffing, code: [{ ...api, chunks: [] }] } }
 
   expect((await staffingOf(laneOfKind('plan'), threeChunks))?.estimate).toBe(1_400)
+  expect((await staffingOf(laneOfKind('plan'), sourcesOnly))?.estimate).toBe(1_000)
   expect((await staffingOf(laneOfKind('plan'), noChunks))?.estimate).toBe(600)
   expect((await staffingOf(laneOfKind('hotfix'), threeChunks))?.estimate).toBe(0)
 })
