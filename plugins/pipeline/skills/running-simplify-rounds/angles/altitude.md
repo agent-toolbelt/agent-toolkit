@@ -8,8 +8,8 @@ Count as altitude findings:
 
 - A flag or option threaded through many layers to change one leaf, when the leaf could read it from the context it
   already has, or when the layers could be split.
-- A special case in a caller for one input that the callee could handle generally: an `if name == "..."` branch, a
-  hard-coded exception in a loop, a per-customer or per-tenant exception in shared code.
+- A special case in a caller for one input that the callee could handle generally: a hard-coded exception in a loop, an
+  `if name == "..."` branch, a per-customer or per-tenant exception in shared code.
 - A type that allows invalid states and the checks that compensate: a `String` where an enum exists, an `Option`
   pair that is always both-or-neither, a `bool` pair with three valid combinations.
 - A validation or normalization repeated at several entry points when one choke point (a constructor, a parser, a

@@ -4,7 +4,7 @@ Flag code in your chunk that re-implements something the code base already has. 
 existing implementation: search the shared and utility modules of the same crate or package, the neighbouring crates
 or packages of the workspace, and for a user interface its shared component and utility folders. Look up the operation's
 name and its likely synonyms with a code graph, an LSP server or a similar code intelligence tool of the session, or
-grep, then grep for the distinctive literal (a format string, a header name, a constant) when the names differ.
+grep, then grep for the distinctive literal (a constant, a format string, a header name) when the names differ.
 
 Count as reuse findings:
 

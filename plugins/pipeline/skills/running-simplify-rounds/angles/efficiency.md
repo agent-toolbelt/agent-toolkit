@@ -10,8 +10,8 @@ Count as efficiency findings:
   clone where a borrow or an `Arc` serves, a `collect` that an iterator avoids, a `String` built where `&str`
   suffices, an allocation per event in a stream.
 - In a user interface: a derived array rebuilt per render and passed down without `useMemo`, a derived value computed in
-  render that belongs in the fold, a list re-sorted on every render, an effect that refetches without a dependency
-  change.
+  render that could be computed once when its inputs change, an effect that refetches without a dependency change, a
+  list re-sorted on every render.
 - Independent operations run sequentially where a `join` or a batch is available and the order carries no meaning.
 - Long-lived objects built from closures or captured environments that keep a large enclosing scope alive for the
   object's lifetime (a closure stored in a struct, a callback that captures a whole request). Prefer a struct that
