@@ -242,8 +242,9 @@ escalated question takes no ruling of the controller. Its answer is recorded wit
 Send a ruling to a running lane only when the ruling adds to the lane's default, answers a question that the lane's
 session asked, or differs from its default. A plain confirmation is recorded and not sent. Send it with
 `mcp__pipeline__inbox_send`: the lane's number as `to`, the ruling as `text` and the id that `mcp__pipeline__ruling_add`
-answered for the ruling as `ruling`. Landed work takes a follow-up task rather than a rework, and the spec is amended
-where that is worth it.
+answered for the ruling as `ruling`. The note names the lane or the prep that the session is bound to as its sender, so
+a session bound to a lane that walks the questions of a prep first calls `mcp__pipeline__status` with that prep and
+`bind: true`. Landed work takes a follow-up task rather than a rework, and the spec is amended where that is worth it.
 
 ## Common mistakes
 

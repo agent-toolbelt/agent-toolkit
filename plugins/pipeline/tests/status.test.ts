@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { recordCheck } from '../hooks/core/closes'
 import { moveStage } from '../hooks/core/lanes'
-import { bind, type Project } from '../hooks/core/project'
+import { bind, boundOf, type Project } from '../hooks/core/project'
 import { statusText } from '../hooks/core/status'
 import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
@@ -206,4 +206,15 @@ test('status of the prep batch-15 binds session-1, bound to lane 13, which close
   await bind(ports, CALL, PROJECT, { lane: 13 })
   await statusText(ports, PROJECT, CALL, { prep: 'batch-15' })
   expect(await world.store.get('session/session-1')).toMatchObject({ prep: 'batch-15' })
+})
+
+// Catches a session bound to open lane 12 that cannot move to the prep whose work it takes up, and a binding that adds
+// the prep and keeps the lane, which boundOf reads first. Either way its notes name lane 12 as their sender and its
+// turns count in lane 12.
+test('status of the prep batch-15 with bind moves session-1 from lane 12, which is open, to the prep', async () => {
+  const world = await prepBatch15()
+  const ports = world.ports()
+  await bind(ports, CALL, PROJECT, { lane: 12 })
+  await statusText(ports, PROJECT, CALL, { prep: 'batch-15', bind: true })
+  expect(await boundOf(ports, CALL, PROJECT)).toEqual({ prep: 'batch-15' })
 })

@@ -206,9 +206,10 @@ export const TOOLS: ToolDef[] = [
     name: 'inbox_send',
     description:
       'Leaves a note in the inbox of a lane of the project as ledger/inbox/<time>-<sender>.yaml and commits the ' +
-      'file. The sender is the lane or the prep that the session is bound to. The lane gets the note in the answer ' +
-      'of the next of three calls of its main loop: lane_stage, status with the lane, or task_close. That call adds ' +
-      'the journal line of the note. Refuses a blank text and a lane that closed. Answers the path of the note.',
+      'file. The sender is the lane or the prep that the session is bound to. For a session bound to a lane, status ' +
+      'with a prep and bind makes that prep the sender. The lane gets the note in the answer of the next of three ' +
+      'calls of its main loop: lane_stage, status with the lane, or task_close. That call adds the journal line of ' +
+      'the note. Refuses a blank text and a lane that closed. Answers the path of the note.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -846,14 +847,21 @@ export const TOOLS: ToolDef[] = [
       'states and next steps, and the register items that are neither closed nor dropped, by kind. A call of the ' +
       'main loop that names a lane binds the session to it, and for a lane that has not closed it takes up the new ' +
       'inbox notes, each with a journal line. A call of the main loop that names a prep binds the session to the ' +
-      'prep, except a session bound to a lane of the project that has not closed, which keeps its lane. A role ' +
-      'agent gets no inbox notes, which stay for the controller. It makes no commit, and the next commit of the lane ' +
-      'takes the records along.',
+      'prep, except a session bound to a lane of the project that has not closed, which keeps its lane unless the ' +
+      'call gives bind. A role agent gets no inbox notes, which stay for the controller. It makes no commit, and the ' +
+      'next commit of the lane takes the records along.',
     inputSchema: {
       type: 'object',
       properties: {
         lane: { type: 'integer', description: 'The number of the lane. Give lane, prep or neither.' },
         prep: { type: 'string', description: 'The name of the prep. Give lane, prep or neither.' },
+        bind: {
+          type: 'boolean',
+          description:
+            'With prep, binds a session of the main loop to the prep even while it is bound to a lane that has not ' +
+            'closed, for a session that takes up the work of the prep. Without prep it changes nothing, since a ' +
+            'status of a lane binds the session to the lane in any case and a status of the project binds none.',
+        },
       },
     },
     isForRoleAgents: true,

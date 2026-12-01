@@ -17,8 +17,9 @@ letter, because `mcp__pipeline__prep_set` refuses a name of digits alone, which 
 The call starts the prep at the state `collect` and assigns each id of the scope to it. A request that the register
 lacks goes in first through `pipeline:recording-owner-requests`, because the scope takes register ids alone. To go on
 with a parked brainstorm, call `mcp__pipeline__status` with `prep`, which names its next step and binds the session to
-the prep, unless the session is bound to a lane that is still open. Then call `mcp__pipeline__prep_set` with the state
-that the next step names.
+the prep. A session bound to a lane that is still open keeps the lane unless the call adds `bind: true`, so such a
+session adds it to go on with the brainstorm. Then call `mcp__pipeline__prep_set` with the state that the next step
+names.
 
 **The states.** A brainstorm uses the states of a prep in their meaning: `collect` from the start, `walk` from the first
 decision that goes to the owner, `handed-over` at the ruled design, and `parked` while the owner has parked it. So

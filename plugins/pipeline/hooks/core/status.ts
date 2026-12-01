@@ -31,7 +31,8 @@ type PrepLaneRow = { name: string; lane: number | null; stage: string | null; cl
 /**
  * Answers where a lane or a prep stands, or the project when the input names neither. A call of the main loop that
  * names a lane binds the session to it and takes up the inbox notes that the lane had not seen. One that names a prep
- * binds the session to the prep, except a session bound to a lane of the project that has not closed.
+ * binds the session to the prep, except a session bound to a lane of the project that has not closed, which keeps its
+ * lane unless the call gives bind.
  */
 export async function statusText(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const number = input['lane'] as number | undefined
@@ -43,7 +44,7 @@ export async function statusText(ports: Ports, project: Project, call: Call, inp
     )
   }
   if (number !== undefined) return laneStatus(ports, project, call, await laneOf(ports, project, number))
-  if (prep !== undefined) return prepStatus(ports, project, call, prep)
+  if (prep !== undefined) return prepStatus(ports, project, call, prep, input['bind'] === true)
   return projectStatus(ports, project)
 }
 
@@ -104,15 +105,20 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
   })
 }
 
-async function prepStatus(ports: Ports, project: Project, call: Call, name: string): Promise<string> {
+async function prepStatus(ports: Ports, project: Project, call: Call, name: string, isMove: boolean): Promise<string> {
   const file = await prepOf(ports, project, name)
   // A lane controller reads its prep too, and its inbox notes and its usage go by the binding to its lane. A lane that
-  // closed leaves its session no controller work, so that binding gives way to the prep.
+  // closed leaves its session no controller work, so that binding gives way to the prep. A session that takes up the
+  // work of the prep, such as the walk of its questions, moves to it with bind, so that its notes name the prep as
+  // their sender.
   if (call.agentId === undefined) {
     const bound = await boundOf(ports, call, project)
     // A bound lane that does not read keeps its binding, so a status of a prep changes no binding on a guess.
     const keepsLane =
-      bound !== undefined && 'lane' in bound && (await laneStateOf(ports, project, bound.lane))?.closed === undefined
+      !isMove &&
+      bound !== undefined &&
+      'lane' in bound &&
+      (await laneStateOf(ports, project, bound.lane))?.closed === undefined
     if (!keepsLane) await bind(ports, call, project, { prep: name })
   }
   const runs = Object.entries(file.dispatches ?? {}).filter(([, run]) => run.state !== 'ended')
