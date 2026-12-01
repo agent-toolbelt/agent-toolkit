@@ -488,6 +488,25 @@ test('the end of session-1 releases the lease of lane 012 that its status took, 
   expect((parse(await world.files.read(STATE)) as State).lease).toBeUndefined()
 })
 
+// A resume ends session-1 and hands the process to session-2, which works in the code worktree /work/shop-api, a folder
+// in no product. Catches a release that drops the selection of project_use with the leases, so that the session that
+// goes on has no product.
+test('the end of session-1 by a resume releases the lease of lane 012, and session-2 in /work/shop-api still finds /product', async ($, on) => {
+  const world = await laneWith('applied')
+  const stages = /\/kit\/stages\.yaml$/
+  on('fs.exists', { path: stages }, () => ({ value: true }))
+  on('fs.read', { path: stages }, () => ({ value: 'stages:\n  - {id: tasks, skill: s}\n' }))
+  beneath(on, world)
+  await $.session.start(START)
+  await $.tool.call({ tool: 'mcp__pipeline__project_use', product: '/product' })
+  expect((await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })).result).toContain('name: batch-15-api')
+  await $.session.end({ reason: 'resume', sessionId: 'session-1', resume: { id: 'session-1' } })
+  expect((parse(await world.files.read(STATE)) as State).lease).toBeUndefined()
+  world.sessionId = 'session-2'
+  world.cwd = '/work/shop-api'
+  expect((await $.tool.call({ tool: 'mcp__pipeline__status' })).result).toContain('name: batch-15-api')
+})
+
 const CHECK = { tool: 'mcp__pipeline__check_record', lane: 12, kind: 'gate', result: 'fail' } as const
 
 test('two calls of a session at once run in turn, so the second keeps the check of the first', async ($, on) => {

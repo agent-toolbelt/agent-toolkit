@@ -126,7 +126,7 @@ test('the spawn of the prepared read/1 of lane 012 is denied in process-1 while 
 test('the release of process-1 frees lane 012, so that process-2 takes it with no take', async () => {
   const { world, one, two } = lane012()
   await statusText(one, PROJECT, SESSION_1, { lane: 12 })
-  await releaseLeases(one)
+  await releaseLeases(one, false)
   await moveStage(two, PROJECT, SESSION_2, { lane: 12, to: 'b' })
   expect((await laneState(world, LANE)).lease?.session).toBe('session-2')
 })
@@ -171,7 +171,7 @@ test('the release of process-1 frees lane 013 that its lane_open took and lane 0
   await statusText(two, PROJECT, SESSION_2, { lane: 12 })
   await statusText(one, PROJECT, SESSION_1, { lane: 12, take: true })
   await useProduct(one, SESSION_1, { product: '/product' })
-  await releaseLeases(one)
+  await releaseLeases(one, false)
   expect((await laneState(world, LANE)).lease).toBeUndefined()
   expect((await laneState(world, '/product/pipeline/lanes/013-batch-15-web')).lease).toBeUndefined()
 })

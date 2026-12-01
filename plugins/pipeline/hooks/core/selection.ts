@@ -211,14 +211,16 @@ function openRunOf(dispatches: Record<string, Dispatch> | undefined): { ref: str
 
 /**
  * Removes the lease of each lane that the key of the process of `ports` notes, while the lane has no close and its
- * lease names the process, then deletes the key. Each lane takes its own span of the lock, and a fault of one lane goes
- * to the next, since a lease that the release did not reach stays for take. The faults come together at the end, so
- * the failure of the hook names them.
+ * lease names the process. Each lane takes its own span of the lock, and a fault of one lane goes to the next, since a
+ * lease that the release did not reach stays for take. The faults come together at the end, so the failure of the hook
+ * names them. A process that ends loses its key. One that goes on with another session, as after a resume, keeps the
+ * key without its leases, since the calls of that session find their product through the selection that the key holds.
  */
-export async function releaseLeases(ports: Ports): Promise<void> {
+export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean): Promise<void> {
   const key = `${PROCESS_KEY}${ports.process}`
+  const entry = await ports.store.get(key)
   const faults: string[] = []
-  for (const { product, lane: number } of leasesIn(await ports.store.get(key))) {
+  for (const { product, lane: number } of leasesIn(entry)) {
     try {
       const project = await projectAt(ports, product)
       const lane = await laneOf(ports, project, number)
@@ -234,6 +236,12 @@ export async function releaseLeases(ports: Ports): Promise<void> {
       faults.push(`The lease of lane ${numberText(number)} of ${product} stays: ${fault}`)
     }
   }
-  await ports.store.delete(key)
+  if (isProcessGoingOn && isMapping(entry)) {
+    const kept = { ...entry }
+    delete kept['leases']
+    await ports.store.set(key, kept)
+  } else {
+    await ports.store.delete(key)
+  }
   if (faults.length > 0) throw new Error(faults.join(' '))
 }
