@@ -205,3 +205,48 @@ test('moveStage refuses to leave b while a failed run of the gate full with no s
   const ports = atStage(state).ports()
   await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'c' })).rejects.toThrow('gate full')
 })
+
+const MARKED =
+  'stages:\n  - {id: spec, skill: s}\n  - {id: outline, skill: s}\n  - {id: plan, skill: s}\n' +
+  '  - {id: review-point-1, skill: s}\n'
+const OPEN_PLAN = '# Plan\n\nThe tasks.\n'
+const ENDED_PLAN = '# Plan\n\nThe tasks.\n\nPLAN COMPLETE\n'
+
+/** Lane 012 of `atStage` under the four stages of `MARKED`, with `plan` as its plan.md. */
+function planAt(state: string, plan: string): World {
+  const world = atStage(state)
+  world.put('/plugin/kit/stages.yaml', MARKED)
+  world.put(`${LANE_FOLDER}/plan.md`, plan)
+  return world
+}
+
+// Catches a move past spec while the spec is unfinished, also with a reason, and a check that reads the raw last line.
+test('moveStage out of spec needs SPEC COMPLETE as the last line of spec.md, with or without a reason', async () => {
+  const world = planAt('stage: spec\n', ENDED_PLAN)
+  const ports = world.ports()
+  world.put(`${LANE_FOLDER}/spec.md`, '# Spec\n\nThe text.\n')
+  await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'outline' })).rejects.toThrow('stage spec')
+  await expect(
+    moveStage(ports, PROJECT, CALL, { lane: 12, to: 'outline', reason: 'The owner wants the outline.' }),
+  ).rejects.toThrow('stage spec')
+  world.put(`${LANE_FOLDER}/spec.md`, '# Spec\n\nSPEC COMPLETE\r\n\n')
+  await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'outline' })
+  expect((await readState(ports, await laneOf(ports, PROJECT, 12))).stage).toBe('outline')
+})
+
+// Catches a move out of plan or past it with no plan check or with a plan that does not end with its line, and a check
+// of the stage that the move leaves alone.
+test('moveStage out of plan or past it needs a passed plan check and PLAN COMPLETE as the last line of plan.md', async () => {
+  const toPoint1 = { lane: 12, to: 'review-point-1' }
+  await expect(moveStage(planAt('stage: plan\n', ENDED_PLAN).ports(), PROJECT, CALL, toPoint1)).rejects.toThrow(
+    'stage plan',
+  )
+  await expect(
+    moveStage(planAt('stage: plan\nplan_checked: true\n', OPEN_PLAN).ports(), PROJECT, CALL, toPoint1),
+  ).rejects.toThrow('stage plan')
+  const skip = { ...toPoint1, reason: 'The owner skips the plan.' }
+  await expect(moveStage(planAt('stage: outline\n', ENDED_PLAN).ports(), PROJECT, CALL, skip)).rejects.toThrow(
+    'stage plan',
+  )
+  await moveStage(planAt('stage: plan\nplan_checked: true\n', ENDED_PLAN).ports(), PROJECT, CALL, toPoint1)
+})

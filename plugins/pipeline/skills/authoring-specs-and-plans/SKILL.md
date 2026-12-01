@@ -67,8 +67,8 @@ wait. An unfinished spec and a ruling to shorten go back to the author of the sp
 the prompt of one more `spec` dispatch, because the `spec` job of the author's brief covers the whole spec and its size.
 In a lane on its own that dispatch resumes the one author of the lane, and in a lane of a prep with several lanes it
 resumes the author of that lane's spec. Check and count the spec again when that report is in. Only a spec that ends
-with `SPEC COMPLETE` moves on, because the plan builds on it: call `mcp__pipeline__lane_stage` with `to: outline`, which
-commits the folder of the lane.
+with `SPEC COMPLETE` moves on, because the plan builds on it, and `mcp__pipeline__lane_stage` refuses the move until
+then, with or without `reason`. Call it with `to: outline`, which commits the folder of the lane.
 
 ## The outline
 
@@ -115,7 +115,9 @@ Call `mcp__pipeline__plan_check` with `lane` before the stage moves on. A pass a
 to the state of the lane, and `mcp__pipeline__dispatch` refuses a task purpose until then. A refusal names the faults by
 task, and each fault goes back to the author by message: a dispatch of `plan` with the faults under the first line of
 the prompt, then the check again. A change of the applied staffing after a pass takes the pass back, so the check runs
-again before the next task is dispatched. After a pass, call `mcp__pipeline__lane_stage` with the next stage.
+again before the next task is dispatched. After a pass, call `mcp__pipeline__lane_stage` with the next stage. It refuses
+a move out of `plan` or past it until a pass of the check is on record and the last line of `plan.md` is
+`PLAN COMPLETE`, and no `reason` lifts that refusal.
 
 ## A hotfix
 
@@ -124,6 +126,8 @@ in the form of the kit's `plan.md`: first the outline block with the one row and
 `mcp__pipeline__staffing_propose`, then the one entry at the detail of its implementer, then
 `mcp__pipeline__plan_check`. You call the proposal before the check because the lane has no stage `outline` and the
 check refuses while no staffing is applied. A waiting proposal stops a hotfix as it stops a lane of the kind `plan`.
+Like the kit's `plan.md`, the plan ends with the line `PLAN COMPLETE` under a heading of level two of its own, because
+`mcp__pipeline__lane_stage` refuses to move the lane out of `plan` without it.
 
 ## Stops
 

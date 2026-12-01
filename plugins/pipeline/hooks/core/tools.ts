@@ -286,11 +286,14 @@ export const TOOLS: ToolDef[] = [
       'Moves a lane to a stage of its kind, adds a journal line and commits the lane. A move to another stage than ' +
       'the next one needs a reason. So does a move out of a stage whose newest run of a gate, a scan or a seat at ' +
       'that stage failed, until a pass of it is on record. A check with no stage counts at each stage until a later ' +
-      "run of the same kind and name replaces it. A move with a reason gets a journal line marked for the owner's " +
-      'eye. Each move deletes the copies spec.md and plan.md that seat_commands wrote into pipeline-review/ of the ' +
-      "lane's worktree for review point 1, and the folder when nothing else is in it. In a worktree that tracks a " +
-      'path in that folder it deletes nothing. Refuses a lane that closed. Answers the stage, its skill, the stages ' +
-      'of the kind and the inbox entries that the lane had not seen, each with a journal line.',
+      'run of the same kind and name replaces it. A move that leaves or skips the stage spec is refused until the ' +
+      'last line of spec.md that is not blank is SPEC COMPLETE, and one that leaves or skips the stage plan until ' +
+      'plan_check passed and the last such line of plan.md is PLAN COMPLETE. No reason lifts these two refusals. A ' +
+      "move with a reason gets a journal line marked for the owner's eye. Each move deletes the copies spec.md and " +
+      "plan.md that seat_commands wrote into pipeline-review/ of the lane's worktree for review point 1, and the " +
+      'folder when nothing else is in it. In a worktree that tracks a path in that folder it deletes nothing. ' +
+      'Refuses a lane that closed. Answers the stage, its skill, the stages of the kind and the inbox entries that ' +
+      'the lane had not seen, each with a journal line.',
     inputSchema: {
       type: 'object',
       properties: {
