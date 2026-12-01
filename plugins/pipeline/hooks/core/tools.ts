@@ -154,8 +154,9 @@ export const TOOLS: ToolDef[] = [
       'record holds. The record slots of a lane and of a prep are code, folder, kit, n (the number that ends the ' +
       'reference of the run), notes, owner_mark (the owner_mark of the profile, or the general definition of the ' +
       'owner mark), product, purpose, ref, skills (the skills folder of the plugin) and statuses. A walk-draft cut ' +
-      "from the kit needs the call slot walk_items, the items of the walk in the walk's order with their source " +
-      'records. For a lane, code is one line with the code repository of the ' +
+      'from the kit needs the call slot walk_items, which holds only the items to draft, the ones behind the first ' +
+      "item of the walk, in the walk's order with their source records. For a lane, code is one line with the code " +
+      'repository of the ' +
       'lane, its worktree, its branch and its head, and the lane adds base, branch (the branch of lane.yaml, or ' +
       'else the branch that the worktree holds), checks, commits, constraints, entry, findings, handover, head, ' +
       'items, lane, range, round, rubric, rulings, spec, task, title and worktree. A cut of a simplify-angle needs ' +
@@ -171,8 +172,9 @@ export const TOOLS: ToolDef[] = [
       'raised, in the order of the scope, with the first ten characters of its origin time as the date. A collect ' +
       'cut from the kit of a prep whose folder lacks collector-common.md also cuts kit/brief-collect-common.md into ' +
       'that file from the same slots. It fills both templates before it writes either file, so a slot that either ' +
-      'template lacks refuses the call with no file written. A later collect leaves that file as it is, and a ' +
-      'collect with brief or template leaves it alone. A cut writes the brief ' +
+      'template names and that neither the records nor slots fill refuses the call with no file written. A later ' +
+      'collect leaves that file as it is, and a collect with brief or template leaves it alone. ' +
+      'A cut writes the brief ' +
       'into tasks/NN/brief.md for the first implement of a task, into tasks/NN/brief-<n>.md for implement/<n> from ' +
       'n 2 on, into scratch/briefs/ of the lane for each other purpose of a lane, and into briefs/ of the folder of ' +
       'the prep for a run of a prep, which the next prep_set commits. A run of a prep takes its reference and cuts ' +

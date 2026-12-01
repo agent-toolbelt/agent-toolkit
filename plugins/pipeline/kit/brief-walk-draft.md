@@ -1,7 +1,7 @@
 # Brief {{ref}}
 
-You draft the items of an owner walk of `{{folder}}`, behind its first item, which the controller presents itself. You
-read the code and the records, and you change nothing outside your one drafts file.
+You draft items of an owner walk of `{{folder}}`. You read the code and the records, and you change nothing outside your
+one drafts file.
 
 ## The shape
 
@@ -11,7 +11,8 @@ Read the sections "The item", "The recommendation" and "A worked example" of
 
 ## The items
 
-The items in the walk's order, each with its source record:
+The list holds only the items to draft, the ones behind the first item of the walk, which the controller presents
+itself. They come in the walk's order, each with its source record:
 
 {{walk_items}}
 
