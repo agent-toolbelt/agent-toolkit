@@ -608,3 +608,31 @@ test("the dispatch and the spawn of a prep's run wait for the lock that a lane o
   const prep = parse(await world.files.read(`${PREP}/prep.yaml`)) as PrepFile
   expect(prep.dispatches?.['batch-15/-/collect/1']?.state).toBe('prepared')
 })
+
+const ON_LANE = { lane: 12, purpose: 'walk-draft', brief: `${PREP}/brief-walk.md` }
+const ON_PREP = { prep: 'batch-15', purpose: 'walk-draft', brief: `${PREP}/brief-walk.md` }
+
+/** Lane 012 at the stage open, the prep batch-15, and the filled brief of a walk in the folder of the prep. */
+async function walkAt(): Promise<World> {
+  const world = await laneAt('stage: open\ntasks: {}\n')
+  world.put(`${PREP}/prep.yaml`, 'prep: batch-15\nstate: collect\nscope: []\nlanes: []\nnext: null\n')
+  world.put(`${PREP}/brief-walk.md`, 'Draft the items of the walk behind the first one.\n')
+  return world
+}
+
+// The profile staffs the reader on opus, and the brief is a filled file. Catches a walk draft staffed by the profile,
+// on a lane or on a prep, whose recommendations the owner reads as the controller's.
+test('a walk-draft of lane 012 and of the prep batch-15 runs on the model of the main loop and not on the model of the reader', async () => {
+  const world = await walkAt()
+  world.sessionModel = 'claude-opus-5-5[1m]'
+  const staffed = { agent_type: 'pipeline:reader', model: 'claude-opus-5-5[1m]' }
+  expect(parse(await dispatch(world.ports(), PROJECT, CALL, ON_LANE))).toMatchObject(staffed)
+  expect(parse(await dispatch(world.ports(), PROJECT, CALL, ON_PREP))).toMatchObject(staffed)
+})
+
+// The floor of PROFILE is opus. Catches a walk draft on a model that the staffing rules refuse for each role agent.
+test('a walk-draft is refused while the main loop runs on claude-sonnet-4-6, below the floor opus', async () => {
+  const world = await walkAt()
+  world.sessionModel = 'claude-sonnet-4-6'
+  await expect(dispatch(world.ports(), PROJECT, CALL, ON_PREP)).rejects.toThrow('floor opus')
+})

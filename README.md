@@ -19,10 +19,10 @@ Plannotator review in the browser before its pull request opens.
 order of the stages, and twelve more skills hold the work of a stage or of the owner's open items, among them
 `pipeline:init`, which sets a project up. The four agent types author, implementer, reader and reviewer start through
 `mcp__pipeline__dispatch` alone. A hooks module registers 19 tools under `mcp__pipeline__`. It keeps the records of a
-project under `pipeline/` in a product repository and commits them, sets the model of each dispatch from the staffing
-of the lane and counts the tokens of each run. `seats/` holds the runner of the review seats, and `kit/` holds the
-brief templates, the rubrics and the templates of the project profile, the spec and the plan. The manifest names
-`conventions` as a dependency.
+project under `pipeline/` in a product repository and commits them, sets the model of each dispatch from the staffing of
+the lane, or from the model of the main loop for the agent that drafts the items of an owner walk, and counts the tokens
+of each run. `seats/` holds the runner of the review seats, and `kit/` holds the brief templates, the rubrics and the
+templates of the project profile, the spec and the plan. The manifest names `conventions` as a dependency.
 
 ## Install on a new machine
 

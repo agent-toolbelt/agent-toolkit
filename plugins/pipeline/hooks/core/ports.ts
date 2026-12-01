@@ -19,6 +19,11 @@ export interface Host {
   run(argv: readonly string[], cwd?: string): Promise<Ran>
 }
 
+export interface Session {
+  /** The model of the main loop, as `/model` shows it. */
+  model(): Promise<string>
+}
+
 export interface Store {
   get(key: string): Promise<unknown>
   set(key: string, value: unknown): Promise<void>
@@ -26,7 +31,7 @@ export interface Store {
   keys(): Promise<string[]>
 }
 
-export type Ports = { clock: Clock; files: Files; host: Host; store: Store; pluginRoot: string }
+export type Ports = { clock: Clock; files: Files; host: Host; session: Session; store: Store; pluginRoot: string }
 
 export type Call = { sessionId: string; cwd: string; agentId?: string }
 

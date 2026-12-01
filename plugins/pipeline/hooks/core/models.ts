@@ -1,5 +1,5 @@
 import type { Option } from './plan'
-import { PURPOSES, ROLES } from './purposes'
+import { PURPOSES, ROLES, WALK_DRAFT } from './purposes'
 import { Refusal } from './refusal'
 import { isMapping, NAME, TYPES } from './schema'
 import type { Profile, Role, SeatRow } from './types'
@@ -134,6 +134,14 @@ export function checkProfile(raw: unknown): Profile {
   const purpose = Object.keys(profile.staffing.purposes).find(key => !PURPOSES.includes(key))
   if (purpose !== undefined) {
     throw new Refusal(`The profile names the purpose ${purpose}, and a purpose is one of ${PURPOSES.join(', ')}.`, FIX)
+  }
+  // The owner would read the key as the model of the walk drafts.
+  if (Object.hasOwn(profile.staffing.purposes, WALK_DRAFT)) {
+    throw new Refusal(
+      `The profile staffs the purpose ${WALK_DRAFT}, which runs on the model of the main loop, so the key changes ` +
+        'nothing.',
+      FIX,
+    )
   }
   // A floor of no known family admits no model, so the first model of the profile names it.
   for (const [key, model] of modelsOf(profile)) {

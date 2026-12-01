@@ -58,6 +58,7 @@ export function beneath(on: On, world: World): void {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.id', () => ({ value: world.sessionId }))
   on('session.cwd', () => ({ value: world.cwd }))
+  on('session.model', () => ({ value: world.sessionModel }))
 
   on('store.get', (_, e) => settle(() => world.store.get(e.key)))
   on('store.set', (_, e) => settle(() => world.store.set(e.key, e.value)))

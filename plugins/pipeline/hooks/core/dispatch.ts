@@ -12,12 +12,12 @@ import {
   taskText,
   writeState,
 } from './lanes'
-import { ESCALATION, modelFor, type Need } from './models'
+import { ESCALATION, modelFor, type Need, rank } from './models'
 import { type Option, optionOfStaffing, planOf, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { changePrep, checkPrepName, loadPrep, prepOf } from './preps'
 import { bind, type Project } from './project'
-import { OTHER, ROLE_OF, ROLES } from './purposes'
+import { OTHER, ROLE_OF, ROLES, WALK_DRAFT } from './purposes'
 import { numberText, readText, writeText } from './records'
 import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
@@ -51,7 +51,15 @@ const BRIEFS = 'scratch/briefs'
 const RUN = 'run/'
 
 type Task = State['tasks'][number]
-type Request = { purpose: string; role: Role; task?: number; brief?: string; isFresh: boolean; reason?: string }
+type Request = {
+  purpose: string
+  role: Role
+  task?: number
+  brief?: string
+  isFresh: boolean
+  reason?: string
+  sessionModel?: string
+}
 /** `agent` names the agent that a resume continues. */
 type Prepared = { ref: string; model: string; agent?: string; round?: number }
 /** A run of the role implementer that reads as prepared or started. */
@@ -111,7 +119,8 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
     throw new Refusal(`The brief ${brief} is no file at an absolute path.`, 'Call again with the path of the file.')
   }
   const isFresh = input['fresh'] === true
-  const request: Request = { purpose, role, task, brief, isFresh, reason: textOf(input, 'reason') }
+  const sessionModel = purpose === WALK_DRAFT ? await mainLoopModel(ports, project.profile) : undefined
+  const request: Request = { purpose, role, task, brief, isFresh, reason: textOf(input, 'reason'), sessionModel }
 
   const holder = laneOrPrep(input, 'dispatch')
   if ('lane' in holder) {
@@ -123,6 +132,25 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
   const answer = await prepDispatch(ports, project, holder.prep, request)
   await bind(ports, call, project, { prep: holder.prep })
   return answer
+}
+
+/**
+ * The model of the main loop, read at each dispatch, since the owner can switch it between two dispatches. The model is
+ * the owner's choice, so only one that ranks below the floor is refused, and one that `rank` cannot place passes.
+ */
+async function mainLoopModel(ports: Ports, profile: Profile): Promise<string> {
+  const model = await ports.session.model()
+  const { floor } = profile.staffing
+  const ranked = rank(model, profile)
+  const least = rank(floor, profile)
+  if (ranked !== undefined && least !== undefined && ranked < least) {
+    throw new Refusal(
+      `The model of the main loop ${model} ranks below the floor ${floor} of the profile, and a walk-draft runs on ` +
+        'that model.',
+      `Switch the main loop to a model at or above the floor ${floor}, then call again.`,
+    )
+  }
+  return model
 }
 
 async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, request: Request): Promise<string> {
@@ -161,6 +189,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
     need,
     row,
     request.isFresh,
+    request.sessionModel,
     prep !== undefined,
     prepLanes,
   )
@@ -307,7 +336,8 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
   // Only the session bound to the prep dispatches its runs, so the count of its dispatches can stay outside the lock.
   const dispatches = (await prepOf(ports, project, name)).dispatches ?? {}
   const need: Need = { role: request.role, purpose: request.purpose }
-  const run = prepare(project.profile, { name: RECOMMENDED }, dispatches, name, need, undefined, request.isFresh)
+  const { isFresh, sessionModel } = request
+  const run = prepare(project.profile, { name: RECOMMENDED }, dispatches, name, need, undefined, isFresh, sessionModel)
   await changePrep(ports, project, name, file => ({
     ...file,
     dispatches: added(file.dispatches ?? {}, run, request.role, path),
@@ -316,8 +346,9 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
 }
 
 /**
- * `isShared` tells that the lane's prep lists more than one row in `lanes`, and `prepLanes` holds the dispatches of the
- * prep's lanes for a spec of such a lane.
+ * `sessionModel`, where defined, is the model of the run in place of the staffing. `isShared` tells that the lane's
+ * prep lists more than one row in `lanes`, and `prepLanes` holds the dispatches of the prep's lanes for a spec of such
+ * a lane.
  */
 function prepare(
   profile: Profile,
@@ -327,6 +358,7 @@ function prepare(
   need: Need,
   row: Task | undefined,
   isFresh: boolean,
+  sessionModel: string | undefined,
   isShared = false,
   prepLanes: ReadonlyArray<Readonly<Record<string, Dispatch>>> = [],
 ): Prepared {
@@ -337,7 +369,7 @@ function prepare(
   if (round !== undefined) checkRereview(dispatches, scope, task, round)
   const n = round ?? Object.keys(dispatches).filter(ref => ref.startsWith(headOf(scope, task, purpose))).length + 1
   const ref = refOf(scope, task, purpose, n)
-  const model = modelFor(profile, option, { ...need, round })
+  const model = sessionModel ?? modelFor(profile, option, { ...need, round })
   if (purpose === 'spec' && isShared) {
     const isSpec = (key: string, dispatch: Dispatch): boolean =>
       dispatch.role === 'author' && parseRef(key).purpose === 'spec'

@@ -84,6 +84,7 @@ function portsOf($: EngineInterface): Ports {
         return { exitCode: ran.exitCode, stdout: ran.stdout, stderr: ran.stderr }
       },
     },
+    session: { model: () => $.session.model() },
     store: {
       get: key => $.store.get(key),
       set: (key, value) => $.store.set(key, value),

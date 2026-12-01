@@ -1,4 +1,4 @@
-import type { Clock, Files, Host, Ports, Ran, Store } from '../../hooks/core/ports'
+import type { Clock, Files, Host, Ports, Ran, Session, Store } from '../../hooks/core/ports'
 
 type Entry = { kind: 'file' | 'folder'; text: string; modified: number }
 
@@ -16,19 +16,22 @@ function nameOf(path: string): string {
 }
 
 /**
- * One world in memory with the four ports over it. Its files carry the time of the fake clock at their last write, and
+ * One world in memory with the five ports over it. Its files carry the time of the fake clock at their last write, and
  * its folders the time of the last entry added, moved or removed in them. Its host runs `mkdir`, `mv`, `rm`, `rmdir`
- * and `sleep` against the files and the clock and answers `git` and `bash` from the scripts that a test sets.
+ * and `sleep` against the files and the clock and answers `git` and `bash` from the scripts that a test sets. Its
+ * session answers `sessionModel` as the model of the main loop.
  */
 export class World {
   now: number
   cwd = '/'
   sessionId = 'session-1'
+  sessionModel = 'opus'
   status: string | undefined
 
   readonly clock: Clock
   readonly files: Files
   readonly host: Host
+  readonly session: Session
   readonly store: Store
 
   private readonly entries = new Map<string, Entry>([['/', { kind: 'folder', text: '', modified: 0 }]])
@@ -65,6 +68,7 @@ export class World {
     }
 
     this.host = { run: async (argv, cwd) => this.run(argv, cwd) }
+    this.session = { model: async () => this.sessionModel }
 
     // The engine's store answers a copy through JSON, so a caller that changes what it read changes nothing stored.
     const copy = (value: unknown): unknown => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)))
@@ -82,7 +86,8 @@ export class World {
 
   /** The ports over this world, as the adapter builds them over `$`. */
   ports(pluginRoot = '/plugin'): Ports {
-    return { clock: this.clock, files: this.files, host: this.host, store: this.store, pluginRoot }
+    const { clock, files, host, session, store } = this
+    return { clock, files, host, session, store, pluginRoot }
   }
 
   /** Puts a file with its missing folders, as written at `modified`. */

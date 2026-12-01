@@ -106,9 +106,15 @@ none of the listed readings is the most correct, add it as the last option and r
 starts on the items behind it and writes one draft per item, in the walk's order: the notes on the code it read, with
 file and line, then the item in the shape above. The controller sends a draft once it recorded the answer to the item
 before it, so the owner waits for no read and the reads stay out of the controller's context. The notes let the
-controller answer a follow-up question. Exactly one agent drafts. A second one, side by side or by theme, pays again
-for the context, the records and the code, and the owner pays for each of those reads. The agent runs on the
-controller's own model, since the owner reads its recommendation as the controller's.
+controller answer a follow-up question. Exactly one agent drafts. A second one, side by side or by theme, pays again for
+the context, the records and the code, and the owner pays for each of those reads. The agent starts through
+`mcp__pipeline__dispatch` with the `lane` or the `prep` of the walk, `purpose: walk-draft` and the absolute path of a
+filled brief as `brief`, and the prompt of the answer goes to the Agent tool with the agent type of the answer and no
+model. The brief names the items in the walk's order with their source records, the shape of "The item", the one file in
+the folder of the lane or the prep that the drafts go into, and `conventions:writing-prose` for the drafts. The agent
+runs on the controller's own model, since the owner reads its recommendation as the controller's: the module staffs
+`walk-draft` on the model of the main loop, which it reads at the dispatch, and refuses one below the floor of the
+profile. The agent hands in its report with `mcp__pipeline__report_submit`.
 
 **Most correct, defined.** The most correct option is the one under which the product behaves as its reference says
 (the spec, the documented contract, the system the product mirrors) in every scenario the read found, the contrived

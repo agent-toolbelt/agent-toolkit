@@ -43,6 +43,12 @@ test('checkProfile refuses the purpose final-reveiw and passes final-review', ()
   expect(checkProfile(withPurposes(purposes)).staffing.purposes).toEqual(purposes)
 })
 
+// Catches a profile check that takes the key, so that the owner reads the walk drafts as staffed by the profile.
+test('checkProfile refuses the purpose walk-draft in staffing.purposes, whose runs take the model of the main loop', () => {
+  const profile = { ...PROFILE, staffing: { ...PROFILE.staffing, purposes: { 'walk-draft': 'opus' } } }
+  expect(() => checkProfile(profile)).toThrow('model of the main loop')
+})
+
 test('checkProfile refuses the first lane 0 and passes the first lane 1', () => {
   expect(() => checkProfile({ ...PROFILE, lanes: { first: 0 } })).toThrow(Refusal)
   expect(checkProfile({ ...PROFILE, lanes: { first: 1 } }).lanes).toEqual({ first: 1 })
