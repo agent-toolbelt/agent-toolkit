@@ -4,10 +4,11 @@ import { type Plan, planOf } from './plan'
 import type { Ports } from './ports'
 import { loadPrep, prepFolder } from './preps'
 import { CONSTRAINTS, type Project } from './project'
-import { bullets, numberText } from './records'
+import { bullets, numberText, readText } from './records'
 import { Refusal } from './refusal'
 import { isBlocking, newestReview, statusesOf } from './reportform'
 import { inForce, loadRulings, type Ruling, rulingLine, rulingsFile } from './rulings'
+import { NAME } from './schema'
 import type { Dispatch } from './types'
 
 /** The text of a slot that a run has no value for, so that one template serves each of its purposes. */
@@ -74,13 +75,14 @@ export function withCallSlots(
  * critical and important findings of the task's newest review. `items` holds the open lane items for a run outside a
  * task, which the minor pass applies. `range` is the git range of the task's commits on record, and `<base>..HEAD` for
  * a run outside a task or before the task has commits. `round` is the round of a fix or a rereview, and `rubric` the
- * rubric of a reviewer's purpose in the kit. The paths are absolute.
+ * rubric of a reviewer's purpose in the kit. The paths are absolute. A simplify angle adds `angle_text` and `files`
+ * from the slots `chunk` and `angle` of the call, which `given` holds.
  */
 export async function slotsFor(
   ports: Ports,
   project: Project,
   lane: LaneRef,
-  need: BriefNeed & { ref: string; commits: readonly string[] },
+  need: BriefNeed & { ref: string; commits: readonly string[]; given: Readonly<Record<string, string>> },
 ): Promise<Record<string, string>> {
   const { purpose, task } = need
   const { base, worktree } = lane.file
@@ -111,6 +113,7 @@ export async function slotsFor(
     task: NONE,
     title: NONE,
     worktree,
+    ...(purpose === 'simplify-angle' ? await angleSlotsOf(ports, project, lane, head, need.given) : {}),
   }
   if (task === undefined) return { ...slots, items: await itemsOf(ports, lane) }
 
@@ -246,4 +249,78 @@ async function findingsOf(
   }
   const blocking = findings.filter(isBlocking)
   return listOf(blocking.map(finding => `${finding.severity}: ${finding.title} (${finding.site}). Fix: ${finding.fix}`))
+}
+
+/**
+ * The slots of a simplify angle: `angle_text`, the text of the angle's file in the kit, and `files`, the files of the
+ * chunk that the range from the base to `head` added, changed or renamed and that the head holds. The list ends at the
+ * head of the brief's range, so the list and the range of the brief name one commit.
+ */
+async function angleSlotsOf(
+  ports: Ports,
+  project: Project,
+  lane: LaneRef,
+  head: string,
+  given: Readonly<Record<string, string>>,
+): Promise<Record<string, string>> {
+  const { angle, chunk } = given
+  if (angle === undefined || chunk === undefined) {
+    throw new Refusal('A simplify-angle needs the slots chunk and angle.', 'Call again with chunk and angle in slots.')
+  }
+  checkChunk(project, lane, chunk)
+  const angles = `${ports.pluginRoot}/kit/angles`
+  // The name check keeps the path of the angle inside the folder of the angles.
+  const text = NAME.test(angle) ? await readText(ports, `${angles}/${angle}.md`) : undefined
+  if (text === undefined) {
+    throw new Refusal(`The kit has no angle ${angle}.`, `Call again with the name of a file of ${angles}, without .md.`)
+  }
+
+  const { base, worktree } = lane.file
+  const range = `${base}..${head}`
+  // A literal pathspec keeps a folder such as src/[id] from matching as a glob, and -z keeps the bytes of a path that
+  // git would quote.
+  const diff = ['--literal-pathspecs', 'diff', '--name-only', '-z', '--diff-filter=d', range, '--', chunk]
+  const ran = await ports.host.run(['git', '-C', worktree, ...diff])
+  if (ran.exitCode !== 0) {
+    throw new Refusal(
+      `The worktree ${worktree} gives no diff of the range ${range} (${ran.stderr.trim()}).`,
+      'Check the worktree and the base in lane.yaml of the lane, then call again.',
+    )
+  }
+  const files = ran.stdout.split('\0').filter(path => path !== '')
+  if (files.length === 0) {
+    throw new Refusal(
+      `The range ${range} changed no file of the chunk ${chunk} that the head holds.`,
+      'Call again with a chunk in which the range changed a file.',
+    )
+  }
+  return { angle_text: text, files: bullets(files) }
+}
+
+/**
+ * Refuses a chunk outside the folders that a simplify round reviews: the chunks of the lane's code repository, or its
+ * sources where the profile names no chunks. The check reads the text of the path, so a `.` or `..` segment could reach
+ * a folder that the text does not name.
+ */
+function checkChunk(project: Project, lane: LaneRef, chunk: string): void {
+  const path = chunk.replace(/\/+$/, '')
+  if (path.split('/').some(segment => segment === '.' || segment === '..')) {
+    throw new Refusal(
+      `The chunk ${chunk} holds a . or .. segment.`,
+      'Call again with the path of the chunk from the top of the worktree.',
+    )
+  }
+  const { chunks = [], sources = [] } = project.profile.code.find(code => code.name === lane.file.code) ?? {}
+  const folders = chunks.length > 0 ? chunks : sources
+  const isInside = folders.some(folder => {
+    const top = folder.replace(/\/+$/, '')
+    return path === top || path.startsWith(`${top}/`)
+  })
+  if (!isInside) {
+    throw new Refusal(
+      `The chunk ${chunk} lies at or below no chunk of the code repository ${lane.file.code}: ` +
+        `${folders.length === 0 ? NONE : folders.join(', ')}.`,
+      'Call again with one of these folders or a path below one.',
+    )
+  }
 }

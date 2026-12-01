@@ -136,15 +136,20 @@ export const TOOLS: ToolDef[] = [
       'Prepares the run of a role agent of a lane or a prep, which is the one way to start one. Takes the filled ' +
       'brief file of the call as it stands, or else cuts the brief from the template file of the call, or else from ' +
       "the kit's template of the purpose. The kit has templates for these purposes of a lane: final-review, fix, " +
-      'fold, implement, minor-pass, outline, plan, rereview, review, spec, test-gate-scan and wave, and none for a ' +
-      'purpose of a prep. A cut fills each {{slot}} of the template from the records and from slots, the values of ' +
-      'the call that no record holds. The record slots of a lane and of a prep are code, folder, kit, notes, ' +
-      'owner_mark (the owner_mark of the profile, or the general definition of the owner mark), product, purpose, ' +
-      'ref and statuses. For a lane, code is one line with the code repository of the lane, its worktree, its ' +
-      'branch and its head, and the lane adds base, branch (the branch of lane.yaml, or else the branch that the ' +
-      'worktree holds), checks, commits, constraints, entry, findings, handover, head, items, lane, range, round, ' +
-      'rubric, rulings, spec, task, title and worktree. For a prep, code holds one line per code repository of the ' +
-      'profile with the branch and the head that its checkout holds, and the prep adds prep. A cut writes the brief ' +
+      'fold, implement, minor-pass, outline, plan, rereview, review, simplify-angle, spec, test-gate-scan and wave, ' +
+      'and none for a purpose of a prep. A cut fills each {{slot}} of the template from the records and from ' +
+      'slots, the values of the call that no record holds. The record slots of a lane and of a prep are code, ' +
+      'folder, kit, notes, owner_mark (the owner_mark of the profile, or the general definition of the owner ' +
+      'mark), product, purpose, ref and statuses. For a lane, code is one line with the code repository of the ' +
+      'lane, its worktree, its branch and its head, and the lane adds base, branch (the branch of lane.yaml, or ' +
+      'else the branch that the worktree holds), checks, commits, constraints, entry, findings, handover, head, ' +
+      'items, lane, range, round, rubric, rulings, spec, task, title and worktree. A cut of a simplify-angle needs ' +
+      'the call slots chunk and angle. chunk is a path from the top of the worktree at or below a folder of the ' +
+      "chunks of the lane's code repository, or of its sources where it names no chunks, and angle names a file " +
+      'kit/angles/<angle>.md of the plugin. The cut adds angle_text, the text of that file, and files, one line ' +
+      'per file of the chunk that the range from base to head added, changed or renamed and that head holds. For ' +
+      'a prep, code holds one line per code repository of the profile with the branch and the head that its ' +
+      'checkout holds, and the prep adds prep. A cut writes the brief ' +
       'into tasks/NN/brief.md for the first implement of a task, into tasks/NN/brief-<n>.md for implement/<n> from ' +
       'n 2 on, into scratch/briefs/ of the lane for each other purpose of a lane, and into briefs/ of the folder of ' +
       'the prep for a run of a prep, which the next prep_set commits. A run of a prep takes its reference and cuts ' +
@@ -168,6 +173,9 @@ export const TOOLS: ToolDef[] = [
       'Refuses a lane that closed. Refuses brief beside template or slots, a call slot that holds no text or a ' +
       'blank one, a call slot whose name a record slot holds, since it would replace a value of the records, and a ' +
       'purpose with no kit template for its lane or prep when the call gives neither brief nor template. Refuses ' +
+      'the cut of a simplify-angle with no chunk or no angle, with a chunk outside those folders or with a . or .. ' +
+      'segment, with an angle that the kit lacks, and with a chunk in which the range changed no file that the ' +
+      'head holds. Refuses ' +
       'while the staffing of the lane waits, a task purpose before plan_check passed or for a complete or dropped ' +
       'task, and a template slot that neither the records nor slots fill. A pass of plan_check holds for the text ' +
       'of plan.md that passed and the staffing that it saw, so a change of either after the pass needs plan_check ' +

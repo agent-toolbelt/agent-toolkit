@@ -13,82 +13,34 @@ fold and the fix wave.
 
 ## The range and the chunks
 
-- The base is the commit the plan started at. The head is the last task's head after its fix rounds, read once with
-  `git rev-parse` and written into every dispatch.
-- The files are the production files the range changed: `git diff --name-only <base>..<head>` kept to the source
-  trees, the `sources` of the lane's code repository under `code` in `project.yaml`, with the tests, the docs, the
-  scripts and the generated files left out. The tests the branch added belong to the test-gate scan, which runs after
-  the round.
-- A chunk is one folder of the `chunks` of that entry, split further when its changed files pass about 3,000 lines
-  together. One reviewer reads one chunk under one angle.
+- The range runs from the base of the lane, in `lane.yaml`, to the head of its worktree. The module reads the head
+  with `git rev-parse` at each dispatch, and the reviewers of the round start in one message before the fix wave, so
+  they share one head.
+- A chunk is a folder of the `chunks` of the lane's code repository under `code` in `project.yaml`, or of its
+  `sources` where the profile names no chunks, or a path below one. One reviewer reads one chunk under one angle. A
+  chunk whose changed files pass about 3,000 lines together is split by naming a folder or a file below it as `chunk`.
+- The module lists the files of the chunk that the range changed and that the head holds, and the reviewer leaves the
+  tests, the documents and the generated files of that list out. The tests the branch added belong to the test-gate
+  scan, which runs after the round.
 
 ## The reviewers
 
-- Four angles, one file each under `angles/` beside this skill: `altitude.md`, `efficiency.md`, `reuse.md` and
+- Four angles, one file each in `kit/angles/` of the plugin: `altitude.md`, `efficiency.md`, `reuse.md` and
   `simplification.md`. The angle file tells the reviewer what counts and what does not.
 - Each reviewer runs on the model that the profile staffs for `simplify-angle`, at or above the floor of opus,
   read-only in the lane's worktree, with no build, no test and no subagent. It reads its chunk's changed files in full,
   compares against the rest of the tree with a code graph, an LSP server or a similar code intelligence tool of the
   session, or grep, and hands in its report through `mcp__pipeline__report_submit`. The report lands in the lane as
   `reviews/simplify/simplify-angle-<n>.md`, where n is the last part of the reference of its dispatch.
-- Each reviewer starts through `mcp__pipeline__dispatch` with `lane`, `purpose: simplify-angle` and `brief`, the
-  absolute path of its filled brief under `scratch/briefs/` of the lane, because the kit has no template for the
-  purpose. Pass the prompt of the answer to the Agent tool with the agent type of the answer and no model. The brief is
-  the common brief below, then the angle file's text, then the chunk's file list, the range and the worktree path.
-  Nothing about the plan's intent, its tasks or its fix history goes into the brief: the diff defines the review.
+- Each reviewer starts through `mcp__pipeline__dispatch` with `lane`, `purpose: simplify-angle` and `slots` with
+  `chunk`, the path of the chunk from the top of the worktree, and `angle`, the name of the angle file without `.md`.
+  The module cuts the brief from `kit/brief-simplify-angle.md` with the angle text, the changed files of the chunk, the
+  range from the lane's base to the head, the branch and the worktree. It refuses a chunk outside the folders above,
+  an angle that the kit lacks and a chunk in which the range changed no file that the head holds. Pass the prompt of
+  the answer to the Agent tool with the agent type of the answer and no model. The brief holds nothing of the plan's
+  intent, its tasks or its fix history, since the diff defines the review.
 - Start every reviewer of the round in one message, up to the harness's concurrency limit, and wait for all of their
   reports before the fold.
-
-## The common brief
-
-Give each reviewer this text, with the placeholders filled:
-
-```
-You are one review agent of a code-quality round over the branch <branch> of <repository>, in the worktree
-<worktree> at <head>. Your working directory is that worktree. Treat it as read-only: do not edit, create or delete
-any file inside it. Your only output is the report that you hand in through mcp__pipeline__report_submit.
-
-Quality only. Flag altitude, efficiency, reuse and simplification issues as your angle defines them. Do not hunt for
-correctness bugs, security issues or style nits (formatting, naming, comment wording): other reviews hold those.
-Every finding names a concrete, mechanical fix that keeps the observable behavior identical, or carries the
-`behavior-change` flag when it cannot.
-
-Read your chunk's files in full, top to bottom: a finding depends on seeing the whole file. The range
-<base>..<head> is what the branch changed, and `git diff <base>..<head> -- <file>` shows the hunks. A finding sits on
-a line the range added or rewrote, or on a line the range's code now duplicates elsewhere in the tree. Before you
-claim that a helper exists or that nothing calls a function, look it up from the worktree with a code graph, an LSP
-server or a similar code intelligence tool of the session, or grep. Name the file and the symbol, or state that the
-search came back empty. Call git as `git -C <worktree>`, one command per call.
-
-Project conventions that bear on a fix: comments explain why, never what. Lists without a semantic order are
-alphabetical. Production code carries no mock-specific override. Behavior that a comment justifies with a reason that
-still holds is deliberate, so read the comments before you flag the code below them.
-
-Effort: small is one file, local, under about 30 changed lines and no new helper. Medium is several files, a helper
-extraction, or a signature change with few callers. Large is cross-cutting, a mechanism change, a new dependency
-edge, or anything a schema or a wire format touches.
-
-Hand in the report with mcp__pipeline__report_submit, the status done and the report as Markdown in text, in this
-shape. Give no findings list, because the controller folds the findings of the round and a minor one there would
-become a lane item:
-
-    # <chunk> / <angle> (<base>..<head>)
-
-    Files read: <list>
-    Findings: <count> (small <n>, medium <n>, large <n>)
-
-    ## F1. <one-line summary>
-    - File: `<path>:<line>` (every other site too, each with its line)
-    - Cost: what is duplicated, wasted or harder to maintain, in one or two sentences
-    - Fix: the simpler form, the existing helper, the cheaper alternative or the deeper change, concrete enough to
-      apply without re-deriving it, with the helper's file and symbol when one exists
-    - Effort: small | medium | large
-    - Flags: none | behavior-change | cross-chunk | needs-test
-
-    ## F2. ...
-
-End the report with the line REPORT COMPLETE.
-```
 
 ## The fold
 

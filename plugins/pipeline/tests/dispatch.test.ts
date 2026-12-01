@@ -825,6 +825,63 @@ test('dispatch refuses the call slot worktree, which the records fill, and slots
   await expect(dispatchIn(world, brief)).rejects.toThrow('reads no template and no slots')
 })
 
+const CHUNKED: Project = { ...PROJECT, profile: { ...PROFILE, code: [{ ...API, chunks: ['src/billing', 'src/orders'] }] } }
+const DIFF = ['git', '-C', '/work/shop-api', '--literal-pathspecs', 'diff', '--name-only', '-z', '--diff-filter=d']
+
+/**
+ * Lane 012 at the head 9f1c2d3e4b5a, with the simplify template and the angle reuse in the kit. The range changed two
+ * files of src/orders and none of src/billing. It also changed a file of docs and one of src/billing that the path
+ * src/orders/../billing reaches, so the refusals of those chunks come from their own checks and not from an empty list.
+ */
+async function simplifyAt(): Promise<World> {
+  const world = await laneAt('stage: simplify\ntasks: {}\n')
+  world.put('/plugin/kit/brief-simplify-angle.md', '{{chunk}} / {{angle}}\n{{files}}\n{{angle_text}}')
+  world.put('/plugin/kit/angles/reuse.md', 'Count a helper that the range writes again.\n')
+  world.script(['git', '-C', '/work/shop-api', 'rev-parse', 'HEAD'], { exitCode: 0, stdout: '9f1c2d3e4b5a\n', stderr: '' })
+  const range = [...DIFF, '7652c3e..9f1c2d3e4b5a', '--']
+  world.script([...range, 'src/orders'], { exitCode: 0, stdout: 'src/orders/list.ts\0src/orders/sort.ts\0', stderr: '' })
+  world.script([...range, 'docs'], { exitCode: 0, stdout: 'docs/guide.md\0', stderr: '' })
+  world.script([...range, 'src/orders/../billing'], { exitCode: 0, stdout: 'src/billing/tax.ts\0', stderr: '' })
+  return world
+}
+
+function angleOf(world: World, chunk: string, angle: string, project = CHUNKED): Promise<string> {
+  return dispatch(world.ports(), project, CALL, { lane: 12, purpose: 'simplify-angle', slots: { chunk, angle } })
+}
+
+// Catches a reviewer brief over the whole diff in place of its chunk, or with the text of another angle.
+test('a simplify-angle of lane 012 for src/orders and reuse cuts the changed files of src/orders and the reuse text into its brief', async () => {
+  const world = await simplifyAt()
+  const { ref } = parse(await angleOf(world, 'src/orders', 'reuse')) as { ref: string }
+  expect(await world.files.read(`${LANE}/scratch/briefs/${ref.replaceAll('/', '-')}.md`)).toBe(
+    'src/orders / reuse\n- src/orders/list.ts\n- src/orders/sort.ts\nCount a helper that the range writes again.\n',
+  )
+})
+
+// Catches a review of a folder outside the chunks of the code repository, of an angle that the kit lacks, of a path that
+// climbs out of its chunk, and of a chunk in which the range changed nothing, and checks of the slots that refuse a
+// filled brief, which wins over the template.
+test('a simplify-angle refuses the chunk docs, the angle speed, the chunk src/orders/../billing and src/billing, where the range changed no file, and passes a filled brief with no slots', async () => {
+  const world = await simplifyAt()
+  await expect(angleOf(world, 'docs', 'reuse')).rejects.toThrow('at or below no chunk')
+  await expect(angleOf(world, 'src/orders', 'speed')).rejects.toThrow('no angle speed')
+  await expect(angleOf(world, 'src/orders/../billing', 'reuse')).rejects.toThrow('segment')
+  await expect(angleOf(world, 'src/billing', 'reuse')).rejects.toThrow('changed no file')
+  world.put(`${LANE}/angle.md`, 'Review src/orders from the angle reuse.\n')
+  expect(await dispatchIn(world, { purpose: 'simplify-angle', brief: `${LANE}/angle.md` })).toMatchObject({
+    ref: '012/-/simplify-angle/1',
+  })
+})
+
+// Catches a profile with no chunks, which kit/project.yaml allows and the staffing estimate counts as one chunk, whose
+// simplify round could dispatch no angle.
+test('a simplify-angle under a profile with no chunks takes src/orders below the source folder src', async () => {
+  const world = await simplifyAt()
+  const unchunked: Project = { ...PROJECT, profile: { ...PROFILE, code: [{ ...API, chunks: [] }] } }
+  const { ref } = parse(await angleOf(world, 'src/orders', 'reuse', unchunked)) as { ref: string }
+  expect(await world.files.read(`${LANE}/scratch/briefs/${ref.replaceAll('/', '-')}.md`)).toContain('- src/orders/sort.ts')
+})
+
 const ON_LANE = { lane: 12, purpose: 'walk-draft', brief: `${PREP}/brief-walk.md` }
 const ON_PREP = { prep: 'batch-15', purpose: 'walk-draft', brief: `${PREP}/brief-walk.md` }
 

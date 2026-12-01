@@ -44,6 +44,7 @@ const LANE_TEMPLATES: Readonly<Record<string, string>> = {
   plan: 'brief-author.md',
   rereview: 'brief-reviewer.md',
   review: 'brief-reviewer.md',
+  'simplify-angle': 'brief-simplify-angle.md',
   spec: 'brief-author.md',
   'test-gate-scan': 'brief-reviewer.md',
   wave: 'brief-implementer.md',
@@ -317,6 +318,7 @@ async function cutBrief(
     round: run.round,
     ref: run.ref,
     commits: row?.commits ?? [],
+    given: request.slots,
   })
   const text = await templateOf(ports, request, LANE_TEMPLATES)
   await writeText(ports, path, fill(text, withCallSlots(records, request.slots)))

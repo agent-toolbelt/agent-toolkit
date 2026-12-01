@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Fails on a reference that nothing in the bundle defines. A rename of a skill or an agent leaves such references
 # behind, and `claude plugin validate` of one plugin folder cannot see a reference into another one. The script checks
-# three things:
+# four things:
 #
 # - each <plugin>:<name> of the three plugins names a skill folder or an agent file of that plugin,
 # - no Markdown file names a skill of the bundle bare, outside the name line of a frontmatter,
-# - each stage id of kit/stages.yaml stands as a code span in the root skill, which ties its rules to the ids.
+# - each stage id of kit/stages.yaml stands as a code span in the root skill, which ties its rules to the ids,
+# - each kit/<path> that a Markdown file of the pipeline skills names exists under plugins/pipeline/kit, as a file or
+#   as a folder such as kit/angles/.
 #
 # The skill names come from the folders at each run, so a new skill needs no edit here.
 #
@@ -199,5 +201,19 @@ if [[ $entry -gt 0 ]]; then
 else
   fault "$stages" 1 "no stage found in the list under stages:"
 fi
+
+# A path character before kit/ makes the token part of a longer path, such as toolkit/notes.md. The token ends at a
+# letter, a digit, an underscore or a hyphen, so the period that ends a sentence and the slash of a folder stay out of
+# it, while kit/brief-author.md.bak is checked whole.
+kit_token='(^|[^A-Za-z0-9_.-])kit/[A-Za-z0-9._/-]*[A-Za-z0-9_-]'
+while IFS= read -r hit; do
+  file=${hit%%:*}
+  rest=${hit#*:}
+  line=${rest%%:*}
+  [[ $rest =~ kit/([A-Za-z0-9._/-]*[A-Za-z0-9_-])$ ]] || continue
+  path=${BASH_REMATCH[1]}
+  [[ -e plugins/pipeline/kit/$path ]] || fault "$file" "$line" "kit/$path names no file of plugins/pipeline/kit"
+done < <(grep -rHnoE --include='*.md' "$kit_token" plugins/pipeline/skills)
+read_status "$!" 1 'the search for kit/<path>'
 
 exit "$failed"

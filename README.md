@@ -21,8 +21,9 @@ order of the stages, and twelve more skills hold the work of a stage or of the o
 `mcp__pipeline__dispatch` alone. A hooks module registers 20 tools under `mcp__pipeline__`. It keeps the records of a
 project under `pipeline/` in a product repository and commits them, sets the model of each dispatch from the staffing of
 the lane, or from the model of the main loop for the agent that drafts the items of an owner walk, and counts the tokens
-of each run. `seats/` holds the runner of the review seats, and `kit/` holds the brief templates, the rubrics and the
-templates of the project profile, the spec and the plan. The manifest names `conventions` as a dependency.
+of each run. `seats/` holds the runner of the review seats, and `kit/` holds the angle texts of a simplify round, the
+brief templates, the rubrics and the templates of the project profile, the spec and the plan. The manifest names
+`conventions` as a dependency.
 
 ## Install on a new machine
 
@@ -192,8 +193,11 @@ bash scripts/check-references.sh
 4. `claude plugin test plugins/<plugin>` runs the tests of `conventions` and of `pipeline`. It needs the CLI.
 5. `shellcheck` checks the seat scripts and the scripts in `scripts/`. It needs `shellcheck`.
 6. `check-references.sh` fails on a `<plugin>:<name>` that names no skill and no agent of that plugin, on a bare name
-   of a skill of the bundle in a Markdown file of the plugins or in this README, and on a stage id of
-   `kit/stages.yaml` that the root skill does not name in a code span. It needs `bash`, `find`, `grep` and `sed`.
+   of a skill of the bundle in a Markdown file of the plugins or in this README, on a stage id of `kit/stages.yaml`
+   that the root skill does not name in a code span, and on a `kit/<path>` that a skill of `pipeline` names and the
+   kit lacks, as a file or as a folder. The path ends at its last letter, digit, underscore or hyphen, so
+   `kit/angles/` is checked as the folder `kit/angles`, a period that ends a sentence stays out of the path, and
+   `kit/brief-author.md.bak` is checked whole. It needs `bash`, `find`, `grep` and `sed`.
 
 ## The smoke run
 
