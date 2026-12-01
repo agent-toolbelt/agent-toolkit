@@ -51,8 +51,9 @@ After a fast-forward merge that is the lane's HEAD.
 
 **What the close does.** It closes each register id in `delivers` of a complete task that the register holds as open
 or assigned, with the lane and the landed commit, and leaves an id in another state as it is. It files each lane item
-that is still open as a register item of the kind `residual`. It records the close in the lane's state with a journal
-line and commits the lane with the register files.
+that is still open as a register item of the kind `residual`. It ends each prepared dispatch of the lane, since no
+such run can start once the lane closed. It records the close in the lane's state with a journal line and commits the
+lane with the register files.
 
 **What it refuses.** It refuses a lane that closed already, and a lane with a task that is neither complete nor
 dropped, which you close first with `mcp__pipeline__task_close`. It refuses a lane with a complete task when its checks
