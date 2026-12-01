@@ -481,8 +481,8 @@ export function ended(
  * writer run gives back what its dispatch took in its task row. A task none of whose implement and fix runs started
  * goes back to open, where plan_check holds its detail to the new implementer and next_task names it again. An ended
  * fix of the round of its task sets that round back by one and the task to fixes, the state that asks for the round,
- * so a round that never started does not count toward the escalation. A task with a started writer run keeps its other
- * fields.
+ * so a round that never started does not count toward the escalation, and a ruling of the task recorded at that round
+ * counts for the round it goes back to. A task with a started writer run keeps its other fields.
  */
 export function endPrepared(state: State, digest?: string): { state: State; ended: string[] } {
   const dispatches = state.dispatches ?? {}
@@ -500,7 +500,14 @@ export function endPrepared(state: State, digest?: string): { state: State; ende
     const { task, purpose, n } = parseRef(ref)
     const row = task === undefined ? undefined : tasks[task]
     if (task === undefined || row === undefined || !WRITER_PURPOSES.includes(purpose)) continue
-    let given = purpose === 'fix' && n === row.round ? { ...row, state: 'fixes' as const, round: row.round - 1 } : row
+    let given = row
+    if (purpose === 'fix' && n === row.round) {
+      const round = row.round - 1
+      // A ruling recorded while the run was prepared came after the round before, which the next fix follows, and a
+      // ruled_round above the round would refuse that fix for want of a ruling that the task has.
+      const ruled = row.ruled_round !== undefined && row.ruled_round > round ? { ruled_round: round } : {}
+      given = { ...row, state: 'fixes', round, ...ruled }
+    }
     const hasStartedWriter = Object.entries(dispatches).some(
       ([key, dispatch]) => isWriterOf(key, task) && hasStarted(dispatch),
     )

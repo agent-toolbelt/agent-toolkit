@@ -573,6 +573,31 @@ test('a fix of task 7 is refused after staffing_apply ended its prepared impleme
   await expect(dispatchIn(world, { purpose: 'fix', task: 7 })).rejects.toThrow('no implement')
 })
 
+/** Task 7 at round 3 with a ruling after round 3, and implement/1 of the agent a1 started with its report on record. */
+const RULED_ROUND_3 = [
+  'stage: tasks',
+  'staffing: {state: applied, option: recommended}',
+  'tasks: {7: {state: fixes, class: design, round: 3, ruled_round: 3, commits: []}}',
+  'dispatches:',
+  `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1, ` +
+    `started_at: 2026-11-17T08:00:00Z, report: ${LANE}/tasks/07/report.md}`,
+  '',
+].join('\n')
+
+// Catches a give-back of fix/4 that leaves the ruling made during it at round 4, above the round 3 that the task goes
+// back to, so that the next fix/4 asks for a ruling that the task has.
+test('a fix of task 7 takes round 4 with no new ruling after staffing_apply ended fix/4, during which a ruling of task 7 came in', async () => {
+  const world = await laneAt(RULED_ROUND_3)
+  world.put(`${LANE}/plan.md`, TWO_OPTIONS_PLAN)
+  const ports = world.ports()
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'fix', task: 7 })
+  await addRuling(ports, PROJECT, CALL, { lane: 12, by: 'controller', task: 7, text: 'Sort by date', reason: 'r' })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'opus-review' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  expect(await dispatchIn(world, { purpose: 'fix', task: 7 })).toMatchObject({ ref: '012/07/fix/4' })
+})
+
 const FIRST_BRIEF = 'Sort the orders by a stable key.\n'
 const FIRST_REPORT = '---\nref: 012/07/implement/1\nstatus: needs-ruling\n---\n\nThe sort key needs a ruling.\n'
 const WAITING = [
