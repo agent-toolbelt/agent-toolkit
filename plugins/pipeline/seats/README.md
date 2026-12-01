@@ -70,8 +70,10 @@ with `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`.
 
 A report is complete when its last line that is not blank, with trailing spaces and carriage returns cut, reads
 `REVIEW COMPLETE`. The runner refuses an argument that it does not take, a missing block, report folder or template, a
-block with no repository folder or with a repository path outside the form above, and a launcher that is not installed,
-each with one stderr line that names the cause. On a 4 the stderr line names the code of the CLI and the report file.
+block with no repository folder or with a repository path outside the form above, a launcher that is not installed, and
+a report file that it cannot open for writing, each with one stderr line that names the cause. It opens the report file
+last, right before the CLI starts, so a report file after a 2 is from an earlier run, and after a 3 or a 4 it holds the
+output of this run. On a 4 the stderr line names the code of the CLI and the report file.
 
 ## The seat matrix
 

@@ -95,6 +95,9 @@ run="$launcher${model:+, $model}, $effort"
 # The block is read and the report redirected outside the subshell, so a relative path of either resolves from the
 # folder of the caller and not from the folder of the report.
 prompt="$(cat "$block")"
+# The last refusal before the CLI starts. A report file that the redirect below cannot open would fail before the CLI
+# and end as exit 4, and the controller would read the earlier report as the output of this run.
+{ : >"$out"; } 2>/dev/null || { echo "the report file $out cannot be opened for writing" >&2; exit 2; }
 status=0
 # errexit does not hold on the left of ||, so the && keeps a failed cd from starting the CLI in the caller's folder.
 (
