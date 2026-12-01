@@ -61,11 +61,31 @@ export async function writeYaml(ports: Ports, path: string, value: unknown): Pro
 
 export async function appendLine(ports: Ports, path: string, mapping: Record<string, unknown>): Promise<void> {
   let head = (await readText(ports, path)) ?? ''
-  const list = parse(head)
-  // An empty list prints in the flow form `[]`, which a block entry cannot follow, so the entry takes its place.
-  if (Array.isArray(list) && list.length === 0) head = ''
-  else if (head !== '' && !head.endsWith('\n')) head += '\n'
-  await writeText(ports, path, `${head}- ${printLine(mapping)}\n`)
+  if (head !== '' && !head.endsWith('\n')) head += '\n'
+  const line = `- ${printLine(mapping)}\n`
+  const trimmed = head.trimEnd()
+  const lastLine = trimmed.slice(trimmed.lastIndexOf('\n') + 1)
+  // A head whose last line is an entry of the block form written here takes the next entry after it, so a journal with
+  // entries costs no parse at each append.
+  if (!lastLine.startsWith('- ')) {
+    const list = parse(head)
+    // An empty list prints in the flow form `[]`, which a block entry cannot follow, so the entry takes its place.
+    if (Array.isArray(list) && list.length === 0) head = ''
+    else if (Array.isArray(list) && !parses(`${head}${line}`)) {
+      throw new Error(`The file ${path} holds a flow list with entries, which a block entry cannot follow.`)
+    }
+  }
+  await writeText(ports, path, `${head}${line}`)
+}
+
+// js-yaml throws on a block entry after a flow list, which a parse of the list alone does not show.
+function parses(text: string): boolean {
+  try {
+    parse(text)
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function splitHead(text: string): { head: unknown; body: string } {

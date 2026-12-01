@@ -6,6 +6,7 @@ import { World } from './support/fakes'
 
 const GIT_DIR = '/product/.git'
 const LOCK = '/product/.git/pipeline.lock'
+const GUARD = '/product/.git/pipeline.lock.takeover'
 
 test('withLock releases the lock when the commit of its work fails', async () => {
   const world = new World(1_000_000)
@@ -34,6 +35,55 @@ test('withLock takes over a lock folder of 121 seconds and runs its work', async
   world.folder(LOCK, 879_000)
 
   expect(await withLock(world.ports(), GIT_DIR, async () => 'ran')).toBe('ran')
+})
+
+// Catches a takeover that leaves its guard behind, so that the next stale lock waits for a guard that nobody holds.
+test('withLock removes its takeover guard once it took over a lock folder of 121 seconds', async () => {
+  const world = new World(1_000_000)
+  world.folder(LOCK, 879_000)
+
+  await withLock(world.ports(), GIT_DIR, async () => 'ran')
+
+  expect(world.stat(GUARD)).toBeUndefined()
+})
+
+// Another session holds the guard of a takeover. Catches two sessions that both remove a stale lock and both hold it.
+test('withLock leaves a stale lock to the session that holds its takeover guard and refuses after 6 seconds', async () => {
+  const world = new World(1_000_000)
+  world.folder(LOCK, 879_000)
+  world.folder(GUARD, 999_000)
+  await expect(withLock(world.ports(), GIT_DIR, async () => 'ran')).rejects.toBeInstanceOf(Refusal)
+  expect(world.now).toBe(1_006_000)
+  expect(world.stat(LOCK)?.kind).toBe('folder')
+})
+
+// Another session released the stale lock and made it again between the first read of its age and the guard. Catches a
+// takeover that removes the lock by that first read, which removes the lock of the other session.
+test('withLock leaves a lock that was made again before its takeover guard and refuses after 6 seconds', async () => {
+  const world = new World(1_000_000)
+  world.folder(LOCK, 879_000)
+  const ports = world.ports()
+  const host = {
+    run: async (argv: readonly string[], cwd?: string) => {
+      if (argv[0] === 'mkdir' && argv[1] === GUARD) world.folder(LOCK)
+      return ports.host.run(argv, cwd)
+    },
+  }
+
+  await expect(withLock({ ...ports, host }, GIT_DIR, async () => 'ran')).rejects.toBeInstanceOf(Refusal)
+
+  expect(world.stat(LOCK)?.kind).toBe('folder')
+})
+
+// A session ended inside a takeover. Catches a waiter that removes a stale guard by its path, which can remove the guard
+// that another waiter made in its place, so that both take over the lock.
+test('withLock refuses a stale lock whose takeover guard is 121 seconds old, names the guard and leaves both folders', async () => {
+  const world = new World(1_000_000)
+  world.folder(LOCK, 879_000)
+  world.folder(GUARD, 879_000)
+  await expect(withLock(world.ports(), GIT_DIR, async () => 'ran')).rejects.toThrow(GUARD)
+  expect(world.stat(LOCK)?.kind).toBe('folder')
+  expect(world.stat(GUARD)?.kind).toBe('folder')
 })
 
 test('withLock refuses after 6 seconds while a lock folder of 10 seconds stays, and runs no work', async () => {
