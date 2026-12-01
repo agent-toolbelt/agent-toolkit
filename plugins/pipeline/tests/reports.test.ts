@@ -531,3 +531,26 @@ test('item_set with task null and note null clears both on M-01, keeps its title
   ])
   expect(parse(answer)).toEqual({ id: 'M-01', state: 'open' })
 })
+
+// A minor pass closes each lane item with id and state alone. Catches a change that reads an absent key as null and so
+// clears the task and the note of each item that it closes.
+test('item_set with id and state fixed keeps the task and the note of M-01', async () => {
+  const world = laneAt('stage: tasks\ntasks: {}\n')
+  world.put(
+    `${LANE}/ledger/open-items.yaml`,
+    '- {id: M-01, task: 7, source: controller, title: Name the sort key, site: orders::sort_key, state: open, ' +
+      'note: Ask the owner}\n',
+  )
+  await setLaneItem(world.ports(), PROJECT, CALL, { lane: 12, id: 'M-01', state: 'fixed' })
+  expect(parse(await world.files.read(`${LANE}/ledger/open-items.yaml`))).toEqual([
+    {
+      id: 'M-01',
+      task: 7,
+      source: 'controller',
+      title: 'Name the sort key',
+      site: 'orders::sort_key',
+      state: 'fixed',
+      note: 'Ask the owner',
+    },
+  ])
+})
