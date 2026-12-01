@@ -12,7 +12,8 @@ const LAUNCHER = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
 /** A model as one argument of the command of a seat, with the square brackets of a context window mark. */
 export const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]*$/
 /** `MODEL` in words, for a refusal or a tool description. */
-export const MODEL_FORM = 'single word of digits, letters and the marks . _ : / @ [ ] -'
+export const MODEL_FORM =
+  'single word that starts with a digit or a letter and holds digits, letters and the marks . _ : / @ [ ] - alone'
 const ROW_KEYS: ReadonlyArray<keyof SeatRow> = ['effort', 'launcher', 'model', 'name', 'templates']
 /** The fix round that starts an agent on the escalation model, where the other rounds resume the implementer. */
 export const ESCALATION = 3
