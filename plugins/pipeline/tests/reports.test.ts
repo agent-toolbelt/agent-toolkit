@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { closeLane, closeTask } from '../hooks/core/closes'
+import { closeLane, closeTask, recordCheck } from '../hooks/core/closes'
 import type { Project } from '../hooks/core/project'
 import { splitHead } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
@@ -360,6 +360,19 @@ test('closeLane refuses landed 9f1c2d3e4b5a, where the gate full passed and then
 test('closeLane refuses the landed feature/api, which is no commit, though a pass of the gate full names it', async () => {
   const world = landingWith(['{at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: feature/api}'])
   await expect(closeLane(world.ports(), PROJECT, CALL, { lane: 12, landed: 'feature/api' })).rejects.toThrow('feature/api')
+})
+
+// Catches a close that counts a pass of the gate full under the command that gates.full held before a change, which
+// leaves out the check that the new command adds, and one that refuses the pass of the command that the profile holds.
+test('closeLane refuses landed 9f1c2d3e4b5a, whose gate full passed under make gate, once gates.full reads make gate-all, and closes it under make gate', async () => {
+  const world = landingWith([])
+  world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: landing, skill: s}\n  - {id: close-out, skill: s}\n')
+  const ports = world.ports()
+  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'pass', head: '9f1c2d3e4b5a' })
+  const changed: Project = { ...PROJECT, profile: { ...PROFILE, gates: { full: 'make gate-all' } } }
+  const close = { lane: 12, landed: '9f1c2d3e4b5a' }
+  await expect(closeLane(ports, changed, CALL, close)).rejects.toThrow('make gate-all')
+  expect(parse(await closeLane(ports, PROJECT, CALL, close))).toMatchObject({ landed: '9f1c2d3e4b5a' })
 })
 
 test("closeLane refuses the owner's ruling that a later one revises and passes with the later one", async () => {

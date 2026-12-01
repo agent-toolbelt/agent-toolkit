@@ -8,6 +8,11 @@ export type Check = {
   result: 'fail' | 'failed-run' | 'pass'
   /** The commit that the run checked. */
   head?: string
+  /**
+   * The command of `gates.full` that a run of the gate `full` ran, as the profile held it when check_record recorded
+   * the run.
+   */
+  command?: string
   note?: string
   /** The stage at which the run ran. A lane on record can hold checks without one. */
   stage?: string

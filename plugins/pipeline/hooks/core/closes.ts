@@ -63,11 +63,12 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   }
   const at = stamp(await ports.clock.now())
   const stage = given ?? state.stage
-  const check: Check = { at, kind, name, result, stage, head, note: textOf(input, 'note') }
+  const command = kind === 'gate' && name === FULL ? project.profile.gates.full : undefined
+  const check: Check = { at, kind, name, result, stage, head, command, note: textOf(input, 'note') }
 
   const earlier = state.checks ?? []
   await writeState(ports, lane, { ...state, checks: [...earlier, check] })
-  await journal(ports, lane, { event: 'check', kind, name, result, stage, head })
+  await journal(ports, lane, { event: 'check', kind, name, result, stage, head, command })
   return print({ check, next: await stepAfterCheck(ports, lane, state.stage, check) })
 }
 
@@ -140,16 +141,18 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   const complete = ids.filter(id => state.tasks[id]?.state === 'complete')
 
   let ruling: Ruling | undefined
+  const command = project.profile.gates.full
   // The checks hold their runs in the order of their records, so a later failure at the commit takes back a pass.
-  const newest = (state.checks ?? []).filter(check => isFullAt(check, landed)).at(-1)
+  const newest = (state.checks ?? []).filter(check => isFullAt(check, landed, command)).at(-1)
   if (complete.length > 0 && newest?.result !== 'pass') {
     const isOwners = (entry: Ruling): boolean => entry.by === 'owner' && (entry.words ?? '').trim() !== ''
     ruling = await rulingOf(ports, lane, textOf(input, 'ruling'), isOwners)
     if (ruling === undefined) {
+      const gate = `the gate ${FULL} (${command})`
       const found =
         newest === undefined
-          ? `The checks of ${label} hold no run of the gate ${FULL} at ${landed}`
-          : `The newest run of the gate ${FULL} at ${landed} in the checks of ${label} is ${newest.result}`
+          ? `The checks of ${label} hold no run of ${gate} at ${landed}`
+          : `The newest run of ${gate} at ${landed} in the checks of ${label} is ${newest.result}`
       throw new Refusal(
         `${found}, and the lane has complete tasks.`,
         `Run the gate ${FULL} at the landed commit and record it with check_record, or call again with a ruling of ` +
@@ -360,9 +363,16 @@ async function nextTask(ports: Ports, lane: LaneRef, tasks: State['tasks']): Pro
   })
 }
 
-function isFullAt(check: Check, landed: string): boolean {
+/**
+ * Whether `check` is a run of the gate full at `landed` under `command`. The owner changes gates.full to add a check
+ * that must hold before a landing, so a run under an earlier command does not count. A run that holds no command
+ * counts, since no record tells which command it ran and a refusal would block a lane that ran the gate under an
+ * unchanged profile.
+ */
+function isFullAt(check: Check, landed: string, command: string): boolean {
   const isFull = check.kind === 'gate' && check.name === FULL
-  return isFull && check.head !== undefined && isSameCommit(check.head, landed)
+  const isCommand = check.command === undefined || check.command === command
+  return isFull && isCommand && check.head !== undefined && isSameCommit(check.head, landed)
 }
 
 // A record can hold a commit abbreviated, so two names match when the shorter one starts the longer one.

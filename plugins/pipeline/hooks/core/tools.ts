@@ -97,9 +97,10 @@ export const TOOLS: ToolDef[] = [
       'fix and a new run, after a failed run of a gate or a scan a new run, and after a failed run of a seat a line ' +
       'to the owner, who says when the seat runs again. status and lane_stage weigh the checks of the current ' +
       'stage. A check with no stage counts at each stage until a later run of the same kind and name replaces it. ' +
-      'lane_close takes the newest run of the gate full with head at the landed commit, which needs to be a pass. ' +
-      'Refuses a lane that closed, and a stage that the kind of the lane lacks, before it records anything. It makes ' +
-      'no commit, and the next commit of the lane takes the records along.',
+      'A run of the gate full also records the command of gates.full that the profile holds. lane_close takes the ' +
+      'newest run of the gate full with head at the landed commit under the command that gates.full holds at the ' +
+      'close, which needs to be a pass. Refuses a lane that closed, and a stage that the kind of the lane lacks, ' +
+      'before it records anything. It makes no commit, and the next commit of the lane takes the records along.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -305,7 +306,9 @@ export const TOOLS: ToolDef[] = [
       'Closes a lane whose tasks are each complete or dropped, at the commit that landed it, and refuses a lane that ' +
       'closed already, and a landed that is no commit of 7 to 40 lowercase hex digits. A lane with a complete task ' +
       'needs the newest run of the gate full at that commit in its checks to be a pass, or a ruling of the owner ' +
-      "with words, and a close by such a ruling gets a journal line marked for the owner's eye. " +
+      "with words, and a close by such a ruling gets a journal line marked for the owner's eye. It counts a run of " +
+      'the gate full only under the command that gates.full of the profile holds at the close, or a run with no ' +
+      'command on record. ' +
       'Closes each register id in delivers of a complete task that the register holds as open or assigned with the ' +
       'lane and the commit, and leaves an id in another state as it is. Files each open lane item as a register ' +
       'item of the kind residual, ends each prepared dispatch of the lane, records the close in the state with a ' +
