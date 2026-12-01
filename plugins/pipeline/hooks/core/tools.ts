@@ -2,7 +2,7 @@ import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, OUTCOMES, recordCheck
 import { dispatch, parseRef, runOf } from './dispatch'
 import { sendInbox } from './inbox'
 import { LANE_KINDS, moveStage, openLane } from './lanes'
-import { EFFORTS, TEMPLATES } from './models'
+import { EFFORTS, MODEL_FORM, TEMPLATES } from './models'
 import { checkPlan } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { PREP_STATES, setPrep } from './preps'
@@ -622,10 +622,10 @@ export const TOOLS: ToolDef[] = [
       'tree diff itself into that folder and answers the runs alone, and it refuses another base, since the blocks ' +
       'take HEAD as the base. The launcher, the model and the effort of a seat come from its row, and a call with ' +
       'no project has the one row default with the launcher default and the effort max. Before it writes anything, ' +
-      'it refuses a row that the matrix lacks, a model of the call that is no single word of digits, letters and ' +
-      'the marks . _ : / @ [ ] -, a call whose rows run none of its templates, and a launcher that is no ' +
-      'executable file in ~/.claude/seat-launchers/, with a line that names it and the launchers that are ' +
-      'installed. It makes no commit, and the next commit of the lane takes its files along.',
+      `it refuses a row that the matrix lacks, a model of the call that is no ${MODEL_FORM}, a call whose rows run ` +
+      'none of its templates, and a launcher that is no executable file in ~/.claude/seat-launchers/, with a line ' +
+      'that names it and the launchers that are installed. It makes no commit, and the next commit of the lane ' +
+      'takes its files along.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -675,9 +675,8 @@ export const TOOLS: ToolDef[] = [
           type: 'string',
           description:
             'The model that goes to the launcher of each seat of the call. Without it the model of the row, and ' +
-            'with launcher and no model the launcher sets its own. Refused when it is no single word of digits, ' +
-            'letters and the marks . _ : / @ [ ] -, since the launcher would read a model such as --some-flag as a ' +
-            'flag of its own.',
+            `with launcher and no model the launcher sets its own. Refused when it is no ${MODEL_FORM}, since the ` +
+            'launcher would read a model such as --some-flag as a flag of its own.',
         },
         focus: {
           type: 'string',

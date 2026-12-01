@@ -24,7 +24,6 @@ test('setItem refuses closed without both a lane and a commit, and with both wri
   const { id } = await putItem(
     ports,
     PROJECT,
-    CALL,
     {
       kind: 'defect',
       title: 'The order list jumps when it reloads',
@@ -51,8 +50,13 @@ test('setItem refuses to take the lane from a closed item and takes a note that 
   const world = new World(Date.parse('2026-11-17T02:00Z'))
   world.folder('/product/.git')
   const ports = world.ports()
-  const item = { kind: 'defect', title: 'Totals round twice', body: 'The invoice differs.', origin: 'controller' }
-  const { id } = await putItem(ports, PROJECT, CALL, item, null)
+  const item = {
+    kind: 'defect',
+    title: 'Totals round twice',
+    body: 'The invoice differs.',
+    origin: 'controller',
+  } as const
+  const { id } = await putItem(ports, PROJECT, item, null)
   const close = { id, note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' }
   await setItem(ports, PROJECT, CALL, close)
 
@@ -69,8 +73,13 @@ test("setItem refuses a drop without the owner's words and drops the item with t
   const world = new World(Date.parse('2026-11-17T02:00Z'))
   world.folder('/product/.git')
   const ports = world.ports()
-  const item = { kind: 'idea', title: 'Sort the orders by price', body: 'They sort by date.', origin: 'controller' }
-  const { id } = await putItem(ports, PROJECT, CALL, item, null)
+  const item = {
+    kind: 'idea',
+    title: 'Sort the orders by price',
+    body: 'They sort by date.',
+    origin: 'controller',
+  } as const
+  const { id } = await putItem(ports, PROJECT, item, null)
   const drop = { id, note: 'The owner dropped it', state: 'dropped' }
 
   await expect(setItem(ports, PROJECT, CALL, drop)).rejects.toBeInstanceOf(Refusal)
@@ -84,10 +93,10 @@ test('the register index lists the open item and leaves the closed and the dropp
   const world = new World(Date.parse('2026-11-17T02:00Z'))
   world.folder('/product/.git')
   const ports = world.ports()
-  const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' }
-  await putItem(ports, PROJECT, CALL, { ...item, title: 'Totals round twice' }, null)
-  await putItem(ports, PROJECT, CALL, { ...item, title: 'The tax line is blank' }, null)
-  await putItem(ports, PROJECT, CALL, { ...item, title: 'The date is off by one' }, null)
+  const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' } as const
+  await putItem(ports, PROJECT, { ...item, title: 'Totals round twice' }, null)
+  await putItem(ports, PROJECT, { ...item, title: 'The tax line is blank' }, null)
+  await putItem(ports, PROJECT, { ...item, title: 'The date is off by one' }, null)
   const close = { id: 'R-0002', note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' }
   await setItem(ports, PROJECT, CALL, close)
   await setItem(ports, PROJECT, CALL, { id: 'R-0003', note: 'Dropped', state: 'dropped', words: 'leave it' })
@@ -99,8 +108,9 @@ test('the register index lists the open item and leaves the closed and the dropp
   expect(index).not.toContain('R-0003')
 })
 
-test("putItem refuses an owner item from a role agent and records the owner's words from the main loop", async () => {
+test("addItem refuses an owner item from a role agent and records the owner's words from the main loop", async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
+  world.folder('/product/.git')
   const ports = world.ports()
   const item = {
     kind: 'request',
@@ -110,21 +120,22 @@ test("putItem refuses an owner item from a role agent and records the owner's wo
     words: 'give me a CSV export of the orders',
   }
 
-  await expect(putItem(ports, PROJECT, { ...CALL, agentId: 'a1' }, item, null)).rejects.toBeInstanceOf(Refusal)
-  await putItem(ports, PROJECT, CALL, item, null)
+  await expect(addItem(ports, PROJECT, { ...CALL, agentId: 'a1' }, item, null)).rejects.toBeInstanceOf(Refusal)
+  await addItem(ports, PROJECT, CALL, item, null)
 
   expect((await loadHeads(ports, PROJECT)).map(head => head.origin)).toEqual([
     { by: 'owner', at: '2026-11-17T02:00Z', lane: null, words: 'give me a CSV export of the orders' },
   ])
 })
 
-test('putItem refuses words for the origin agent and takes the item of that origin without words', async () => {
+test('addItem refuses words for the origin agent and takes the item of that origin without words', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
+  world.folder('/product/.git')
   const ports = world.ports()
   const item = { kind: 'idea', title: 'Cache the price table', body: 'Each request reads it again.', origin: 'agent' }
 
-  await expect(putItem(ports, PROJECT, CALL, { ...item, words: 'cache it' }, null)).rejects.toBeInstanceOf(Refusal)
-  await putItem(ports, PROJECT, CALL, item, null)
+  await expect(addItem(ports, PROJECT, CALL, { ...item, words: 'cache it' }, null)).rejects.toBeInstanceOf(Refusal)
+  await addItem(ports, PROJECT, CALL, item, null)
 
   expect((await loadHeads(ports, PROJECT)).map(head => head.origin.words)).toEqual([null])
 })
@@ -182,8 +193,8 @@ test('register_add, register_set, ruling_add and inbox_send refuse a text of spa
   // The binding gives the note of inbox_send its sender, so that the call reaches the check of its text.
   await bind(ports, CALL, PROJECT, { lane: 11 })
   const blank = ' \n '
-  const item = { kind: 'defect', title: 'Totals round twice', body: 'They differ.', origin: 'controller' }
-  await putItem(ports, PROJECT, CALL, item, null)
+  const item = { kind: 'defect', title: 'Totals round twice', body: 'They differ.', origin: 'controller' } as const
+  await putItem(ports, PROJECT, item, null)
 
   await expect(addItem(ports, PROJECT, CALL, { ...item, title: blank }, null)).rejects.toBeInstanceOf(Refusal)
   await expect(addItem(ports, PROJECT, CALL, { ...item, body: blank }, null)).rejects.toBeInstanceOf(Refusal)

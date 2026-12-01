@@ -3,6 +3,11 @@ import { parse, print, printLine } from './yaml'
 
 const FENCE = '---\n'
 
+// Relative to the product repository, as writeAndCommit takes it.
+export const LANES = 'pipeline/lanes'
+/** The state file of a lane, relative to the folder of the lane. */
+export const STATE = 'ledger/state.yaml'
+
 /** The time of a record: UTC to the minute, as in `2026-11-16T21:55Z`. */
 export function stamp(ms: number): string {
   return `${new Date(ms).toISOString().slice(0, 16)}Z`
@@ -127,4 +132,9 @@ export function bullets(lines: readonly string[]): string {
 
 export function numberText(number: number): string {
   return String(number).padStart(3, '0')
+}
+
+export function numberOfLane(name: string): number | undefined {
+  const digits = /^(\d+)-/.exec(name)?.[1]
+  return digits === undefined ? undefined : Number(digits)
 }

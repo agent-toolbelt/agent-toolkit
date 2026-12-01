@@ -6,14 +6,17 @@ import {
   appendLine,
   digestOf,
   entryLine,
+  LANES,
   lastLine,
   mustRun,
   nextId,
+  numberOfLane,
   numberText,
   readList,
   readText,
   readYaml,
   stamp,
+  STATE,
   writeText,
   writeYaml,
 } from './records'
@@ -28,9 +31,6 @@ export type LaneRef = { number: number; folder: string; file: LaneFile }
 
 export const LANE_KINDS: ReadonlyArray<LaneFile['kind']> = ['hotfix', 'plan']
 
-// Relative to the product repository, as writeAndCommit takes them.
-const LANES = 'pipeline/lanes'
-const STATE = 'ledger/state.yaml'
 const JOURNAL = 'ledger/journal.yaml'
 /** The folder of the notes that other lanes and preps send, relative to the folder of a lane. */
 export const INBOX = 'ledger/inbox'
@@ -74,11 +74,6 @@ export async function lanesOf(ports: Ports, project: Project): Promise<LaneRef[]
     if (read.value !== undefined) found.push(read.value)
   }
   return found
-}
-
-function numberOfLane(name: string): number | undefined {
-  const digits = /^(\d+)-/.exec(name)?.[1]
-  return digits === undefined ? undefined : Number(digits)
 }
 
 export async function readState(ports: Ports, lane: LaneRef): Promise<State> {

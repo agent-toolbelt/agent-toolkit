@@ -20,7 +20,7 @@ import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { numberText, stamp } from './records'
 import { Refusal } from './refusal'
-import { changeItem, isTakeable, itemStates, writeIndex } from './registry'
+import { changeItem, isTakeable, type ItemChange, itemStates, writeIndex } from './registry'
 import { isDone, newestDispatch, newestReview, reportHeadOf } from './reportform'
 import { fileOpenItems } from './reports'
 import { forTheEye, loadRulings, type Ruling, rulingsFile } from './rulings'
@@ -144,11 +144,11 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
         continue
       }
       const target = { lane: lane.number }
-      const change = { id, note: `delivered by ${label}`, state: 'closed', target, commit: landed }
-      for (const path of (await changeItem(ports, project, call, change)).paths) paths.add(path)
+      const change: ItemChange = { note: `delivered by ${label}`, state: 'closed', target, commit: landed }
+      for (const path of (await changeItem(ports, project, id, change)).paths) paths.add(path)
       changed += 1
     }
-    const { filed, paths: filedPaths } = await fileOpenItems(ports, project, call, lane)
+    const { filed, paths: filedPaths } = await fileOpenItems(ports, project, lane)
     for (const path of filedPaths) paths.add(path)
     if (changed + filed.length > 0) paths.add(await writeIndex(ports, project))
     const current = await readState(ports, lane)

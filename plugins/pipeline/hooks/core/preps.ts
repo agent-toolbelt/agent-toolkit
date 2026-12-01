@@ -2,9 +2,9 @@ import { writeAndCommit } from './commit'
 import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
-import { readYaml, writeYaml } from './records'
+import { LANES, numberOfLane, readYaml, STATE, writeYaml } from './records'
 import { Refusal } from './refusal'
-import { changeItem, isTakeable, loadHeads, writeIndex } from './registry'
+import { changeItem, isTakeable, type ItemChange, loadHeads, writeIndex } from './registry'
 import { checkName, isMapping, isText, NAME, textOf } from './schema'
 import type { PrepFile } from './types'
 import { print } from './yaml'
@@ -99,7 +99,7 @@ export async function setPrep(ports: Ports, project: Project, call: Call, input:
     const earlier = await loadPrep(ports, project, name)
     const before = earlier?.scope ?? []
     const paths = [prepFolder(name)]
-    if (scope !== undefined) paths.push(...(await moveScope(ports, project, call, name, before, scope)))
+    if (scope !== undefined) paths.push(...(await moveScope(ports, project, name, before, scope)))
     const numberOf = (row: Row): number | null =>
       row.lane !== undefined ? row.lane : (earlier?.lanes.find(entry => entry.name === row.name)?.lane ?? null)
     const prep: PrepFile = {
@@ -147,7 +147,6 @@ export async function linkLane(
 async function moveScope(
   ports: Ports,
   project: Project,
-  call: Call,
   name: string,
   before: readonly string[],
   after: readonly string[],
@@ -169,9 +168,11 @@ async function moveScope(
 
   const paths: string[] = []
   for (const id of entering) {
-    const input = { id, note: `scope of ${name}`, state: 'assigned', target: { prep: name } }
-    paths.push(...(await changeItem(ports, project, call, input)).paths)
+    const change: ItemChange = { note: `scope of ${name}`, state: 'assigned', target: { prep: name } }
+    paths.push(...(await changeItem(ports, project, id, change)).paths)
   }
+  // The loop writes register items alone, so the answer for a lane holds for the whole call.
+  const openLanes = new Map<number, boolean>()
   for (const id of before.filter(id => !after.includes(id))) {
     const head = heads.get(id)
     // An item that a lane closed or that another target took over since it entered keeps its state.
@@ -179,12 +180,13 @@ async function moveScope(
     // An item that an open lane holds stays assigned, so that it does not read as open while the lane works on it. A
     // lane that closed or does not read can no longer take the item up, so the item opens with no target.
     const lane = head.target.lane
-    const isHeld = lane !== null && (await isLaneOpen(ports, project, lane))
-    const change = isHeld
-      ? { state: head.state, target: { prep: null } }
-      : { state: 'open', target: { prep: null, lane: null } }
-    const input = { id, note: `left the scope of ${name}`, ...change }
-    paths.push(...(await changeItem(ports, project, call, input)).paths)
+    if (lane !== null && !openLanes.has(lane)) openLanes.set(lane, await isLaneOpen(ports, project, lane))
+    const isHeld = lane !== null && openLanes.get(lane) === true
+    const note = `left the scope of ${name}`
+    const change: ItemChange = isHeld
+      ? { note, state: head.state, target: { prep: null } }
+      : { note, state: 'open', target: { prep: null, lane: null } }
+    paths.push(...(await changeItem(ports, project, id, change)).paths)
   }
   if (paths.length > 0) paths.push(await writeIndex(ports, project))
   return paths
@@ -193,10 +195,10 @@ async function moveScope(
 // lanes.ts imports this module, so the lane is found and read through the files, as laneOf and readState find and read
 // it there.
 async function isLaneOpen(ports: Ports, project: Project, number: number): Promise<boolean> {
-  const lanes = `${project.product}/pipeline/lanes`
-  const name = (await ports.files.list(lanes)).find(entry => Number(/^(\d+)-/.exec(entry)?.[1]) === number)
+  const lanes = `${project.product}/${LANES}`
+  const name = (await ports.files.list(lanes)).find(entry => numberOfLane(entry) === number)
   if (name === undefined) return false
-  const state = await readYaml(ports, `${lanes}/${name}/ledger/state.yaml`).catch(() => undefined)
+  const state = await readYaml(ports, `${lanes}/${name}/${STATE}`).catch(() => undefined)
   return isMapping(state) && state['closed'] === undefined
 }
 

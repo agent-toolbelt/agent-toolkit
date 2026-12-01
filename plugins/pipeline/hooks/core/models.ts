@@ -11,6 +11,8 @@ export const TEMPLATES = ['adversarial', 'regular'] as const
 const LAUNCHER = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
 /** A model as one argument of the command of a seat, with the square brackets of a context window mark. */
 export const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]*$/
+/** `MODEL` in words, for a refusal or a tool description. */
+export const MODEL_FORM = 'single word of digits, letters and the marks . _ : / @ [ ] -'
 const ROW_KEYS: ReadonlyArray<keyof SeatRow> = ['effort', 'launcher', 'model', 'name', 'templates']
 /** The fix round that starts an agent on the escalation model, where the other rounds resume the implementer. */
 export const ESCALATION = 3
@@ -203,10 +205,7 @@ function checkSeats(rows: readonly SeatRow[]): void {
       throw new Refusal(`The seat effort ${effort} is none of ${EFFORTS.join(', ')}.`, FIX)
     }
     if (model !== undefined && !MODEL.test(model)) {
-      throw new Refusal(
-        `${label} names the model ${model}, which is no single word of digits, letters and the marks . _ : / @ [ ] -.`,
-        FIX,
-      )
+      throw new Refusal(`${label} names the model ${model}, which is no ${MODEL_FORM}.`, FIX)
     }
     if (templates === undefined) continue
     const other = templates.find(template => !TEMPLATES.some(known => known === template))

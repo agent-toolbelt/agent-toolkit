@@ -46,8 +46,13 @@ test('setPrep writes the register index with the item that enters its scope as a
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')
   const ports = world.ports()
-  const item = { kind: 'defect', title: 'Totals round twice', body: 'The invoice differs.', origin: 'controller' }
-  await putItem(ports, PROJECT, CALL, item, null)
+  const item = {
+    kind: 'defect',
+    title: 'Totals round twice',
+    body: 'The invoice differs.',
+    origin: 'controller',
+  } as const
+  await putItem(ports, PROJECT, item, null)
 
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: ['R-0001'] })
 
@@ -58,9 +63,9 @@ test('setPrep keeps a closed item of its scope and refuses a closed item that en
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')
   const ports = world.ports()
-  const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' }
+  const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' } as const
   for (const title of ['Totals round twice', 'The tax line is blank', 'The date is off by one']) {
-    await putItem(ports, PROJECT, CALL, { ...item, title }, null)
+    await putItem(ports, PROJECT, { ...item, title }, null)
   }
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: ['R-0001'] })
   const close = { note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' }
@@ -97,9 +102,9 @@ test('setPrep keeps R-0001 assigned to lane 12 when it leaves the scope, and ope
   world.put(`${LANE_12}/lane.yaml`, 'lane: 12\nkind: plan\n')
   world.put(`${LANE_12}/ledger/state.yaml`, 'stage: tasks\ntasks: {}\n')
   const ports = world.ports()
-  const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' }
-  await putItem(ports, PROJECT, CALL, { ...item, title: 'Totals round twice' }, null)
-  await putItem(ports, PROJECT, CALL, { ...item, title: 'The tax line is blank' }, null)
+  const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' } as const
+  await putItem(ports, PROJECT, { ...item, title: 'Totals round twice' }, null)
+  await putItem(ports, PROJECT, { ...item, title: 'The tax line is blank' }, null)
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: ['R-0001', 'R-0002'] })
 
   await setItem(ports, PROJECT, CALL, { id: 'R-0001', note: 'taken up by lane 012', target: { lane: 12 } })
@@ -119,8 +124,13 @@ test('setPrep opens R-0001 with no target when it leaves the scope and lane 12, 
   const closed = 'closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T07:00Z}\n'
   world.put(`${LANE_12}/ledger/state.yaml`, `stage: tasks\ntasks: {}\n${closed}`)
   const ports = world.ports()
-  const item = { kind: 'defect', title: 'Totals round twice', body: 'The invoice differs.', origin: 'controller' }
-  await putItem(ports, PROJECT, CALL, item, null)
+  const item = {
+    kind: 'defect',
+    title: 'Totals round twice',
+    body: 'The invoice differs.',
+    origin: 'controller',
+  } as const
+  await putItem(ports, PROJECT, item, null)
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: ['R-0001'] })
   await setItem(ports, PROJECT, CALL, { id: 'R-0001', note: 'taken up by lane 012', target: { lane: 12 } })
 

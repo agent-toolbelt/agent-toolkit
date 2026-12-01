@@ -16,9 +16,9 @@ import { changePrep, prepFolder, prepOf } from './preps'
 import type { Project } from './project'
 import { nextId, numberText, stamp, writeText } from './records'
 import { Refusal } from './refusal'
-import { putItem } from './registry'
+import { type NewItem, putItem } from './registry'
 import { isBlocking, isDone, reportName, reportText, statusesOf } from './reportform'
-import { isMapping, isText, textOf } from './schema'
+import { isMapping, isText, neededText, textOf } from './schema'
 import type { Dispatch, Finding, LaneItem, ReportHead, Role, State } from './types'
 import { print } from './yaml'
 
@@ -109,7 +109,6 @@ export async function setLaneItem(ports: Ports, project: Project, call: Call, in
 export async function fileOpenItems(
   ports: Ports,
   project: Project,
-  call: Call,
   lane: LaneRef,
 ): Promise<{ filed: LaneItem[]; paths: string[] }> {
   const items = await readLaneItems(ports, lane)
@@ -121,7 +120,7 @@ export async function fileOpenItems(
       kept.push(item)
       continue
     }
-    const change = await putItem(ports, project, call, residualOf(lane, item), lane.number)
+    const change = await putItem(ports, project, residualOf(lane, item), lane.number)
     paths.push(...change.paths)
     const done: LaneItem = { ...item, state: 'filed', register: change.id }
     kept.push(done)
@@ -292,7 +291,7 @@ async function addItems(ports: Ports, project: Project, lane: LaneRef, points: r
   })
 }
 
-function residualOf(lane: LaneRef, item: LaneItem): Input {
+function residualOf(lane: LaneRef, item: LaneItem): NewItem {
   const task = item.task === undefined ? '' : ` of task ${item.task}`
   const source = item.source === CONTROLLER ? 'the controller added it' : `it came from a report of ${item.source}`
   const lines = [
@@ -304,7 +303,8 @@ function residualOf(lane: LaneRef, item: LaneItem): Input {
   if (item.note !== undefined) lines.push(`Note: ${item.note}`)
   return {
     kind: 'residual',
-    title: item.title,
+    // A person can edit the lane items file by hand, so the title gets the check that register_add gives a title.
+    title: neededText(item, 'title', 'The title of an item'),
     body: lines.join('\n\n'),
     origin: item.source === CONTROLLER ? 'controller' : 'agent',
   }

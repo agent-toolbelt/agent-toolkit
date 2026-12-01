@@ -1,5 +1,5 @@
 import { laneOf, type LaneRef, openState, REVIEW_COPIES, REVIEWED, trackedReviewPath } from './lanes'
-import { MODEL, TEMPLATES } from './models'
+import { MODEL, MODEL_FORM, TEMPLATES } from './models'
 import type { Call, Input, Ports } from './ports'
 import { findProject, type Project, projectIn } from './project'
 import { mustRun, nameStamp, numberText, readText, stamp, writeText } from './records'
@@ -100,7 +100,7 @@ async function setupOf(ports: Ports, input: Input, project: Project | undefined)
   // run-seat.sh hands the model to the launcher behind --model, where a value such as --some-flag reads as a flag.
   if (model !== undefined && !MODEL.test(model)) {
     throw new Refusal(
-      `The model ${model} is no single word of digits, letters and the marks . _ : / @ [ ] -.`,
+      `The model ${model} is no ${MODEL_FORM}.`,
       'Call again with the model as one word, or without model.',
     )
   }
