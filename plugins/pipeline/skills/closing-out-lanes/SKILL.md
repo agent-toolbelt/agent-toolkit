@@ -17,10 +17,10 @@ lane names its worktree and its code repository, and the `path` of that reposito
 as `git -C <worktree> branch --show-current` prints it, because `lane.yaml` holds a branch only when
 `mcp__pipeline__lane_open` got one. `landing` of `project.yaml` names how the lane lands.
 
-**A fast-forward merge.** The lane lands by a fast-forward merge alone, as the owner ordered on 2026-11-02, so the
-default branch takes the commits that the gate and the reviews read and gets no merge commit. Before the merge, check
-that the checkout at `<code path>` has the default branch checked out, because the merge goes into the branch that the
-checkout holds. Then merge with `git -C <code path> merge --ff-only <lane branch>`.
+**A fast-forward merge.** The lane lands by a fast-forward merge alone, because a fast-forward merge gives the default
+branch the commits that the gate and the reviews read, with no merge commit. Before the merge, check that the checkout
+at `<code path>` has the default branch checked out, because the merge goes into the branch that the checkout holds.
+Then merge with `git -C <code path> merge --ff-only <lane branch>`.
 
 **When the base moved.** When `git -C <worktree> merge-base --is-ancestor <default branch> HEAD` fails, another lane
 landed first and the merge cannot go fast forward. Close each task of the lane that is neither complete nor dropped with

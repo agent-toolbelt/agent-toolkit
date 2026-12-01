@@ -155,14 +155,13 @@ not hold, ask the owner a blocking question that states the cost first, because 
 **Inbox notes when you differ.** Send `mcp__pipeline__inbox_send` only for a ruling that adds to, answers or differs
 from the default of the other lane, because the owner wants a note only where the lanes differ.
 
-**No new session.** Ask for no new session. The owner said on 2026-09-28 to just continue, and the records hold the
-state of each lane.
+**No new session.** Ask for no new session and continue the work, because the records hold the state of each lane.
 
-**Short output.** Write one to three lines per message unless the owner asks for more, to save tokens, as the owner
-asked on 2026-11-13.
+**Short output.** Write one to three lines per message unless the owner asks for more, because short messages save
+tokens.
 
-**A blocking question ends the turn.** A question whose default costs hours is the whole final message of a turn, so
-the owner sees it. A question that did not block cost about seven hours on 2026-11-11.
+**A blocking question ends the turn.** A question whose default costs hours is the whole final message of a turn, so the
+owner sees it. A question that did not block cost about seven hours.
 
 **A refused command goes first.** Put a refused command, as typed, into the first line of your next message, and go on
-with the rest of the work. A refusal that stopped the work cost eight hours on 2026-09-30.
+with the rest of the work. A refusal that stopped the work cost eight hours.

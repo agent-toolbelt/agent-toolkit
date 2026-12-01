@@ -30,8 +30,8 @@ per message gets one clear answer.
 ledgers and the register. The project takes its name from the folder name of that path.
 
 **The product repository is the code repository.** Stop when the path that the owner gave is a code repository of the
-profile and the owner did not confirm that it holds the records. Plans and ledgers stay out of a code repository, as the
-owner ruled on 2026-10-23, so ask once whether the owner means it, and call nothing until the owner confirms it.
+profile and the owner did not confirm that it holds the records. Plans and ledgers stay out of a code repository, so ask
+once whether the owner means it, and call nothing until the owner confirms it.
 
 **The Fable limit of a lane.** Ask for `fable_limit`, the tokens that one lane can spend on Fable-type models. Beside
 the question, show what a typical lane uses in the same unit by `staffing.estimates` of the profile. Under the staffing

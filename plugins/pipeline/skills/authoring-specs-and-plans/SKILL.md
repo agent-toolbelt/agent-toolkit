@@ -28,12 +28,12 @@ starts it, and a second `spec`, `outline`, `plan` and `fold` resume it.
 context, one lane after another: the `spec` dispatch of the first lane starts it, and the first `spec` dispatch of each
 further lane resumes it. The reason: one controller runs these lanes, and they share most of their context, the index,
 the rulings and the seams, so one author reads that context once, where an author per lane would read it once each. A
-measurement of 2026-11-13 shows the cost: twelve spec authors, each for one part of the specs of one batch, used 200,000
-to 348,000 tokens each, about three million tokens together. Dispatch the specs one lane after another and never two at
-a time, because the one author takes one run at a time, and start with the lane whose changes the other lanes read, so
-one hand writes both sides of each seam. Each lane then gets a plan author of its own: the first `outline` dispatch of
-the lane starts it, and `plan` and `fold` resume it. The reason: a plan reads the spec of its own lane and shares no
-read with the plan of another lane, so the plan authors run side by side.
+measurement shows the cost: twelve spec authors, each for one part of the specs of one batch, used 200,000 to 348,000
+tokens each, about three million tokens together. Dispatch the specs one lane after another and never two at a time,
+because the one author takes one run at a time, and start with the lane whose changes the other lanes read, so one hand
+writes both sides of each seam. Each lane then gets a plan author of its own: the first `outline` dispatch of the lane
+starts it, and `plan` and `fold` resume it. The reason: a plan reads the spec of its own lane and shares no read with
+the plan of another lane, so the plan authors run side by side.
 
 **A lane that shares little context with the other lanes of its prep** gets a spec author of its own, and the owner
 decides that with the cost of one more author in view. Dispatch its `spec` with `fresh: true`, behind the specs of the

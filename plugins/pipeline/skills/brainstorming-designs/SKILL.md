@@ -40,8 +40,8 @@ nothing that you could not have read.
 
 A research step that costs agents is a run of a role agent of the prep, such as a reader through
 `mcp__pipeline__dispatch` with `prep` and the purpose `read`. Before such a step, show the owner the names of what the
-run will look at (the files, the modules, the outside sources or the records) and wait for the owner's answer. The owner
-ordered this on 2026-09-29, so the owner can cut a source or add one before agents are spent on it.
+run will look at (the files, the modules, the outside sources or the records) and wait for the owner's answer, so the
+owner can cut a source or add one before agents are spent on it.
 
 The kit's brief templates take the records of a lane, so the dispatch of a prep needs `brief`: write the brief into the
 folder of the prep, name its output file under `notes/` in it, and pass its absolute path. Pass the prompt of the answer
