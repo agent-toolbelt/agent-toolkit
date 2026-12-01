@@ -175,11 +175,13 @@ export function checkProfile(raw: unknown): Profile {
   checkSeats(profile.seats)
   // A lane holds the name of its code repository alone, so of two repositories of one name it would find the first.
   const codeNames = new Set<string>()
-  for (const { name } of profile.code) {
+  for (const { name, path } of profile.code) {
     if (codeNames.has(name)) {
       throw new Refusal(`Two code repositories have the name ${name}, so a lane could not tell them apart.`, FIX)
     }
     codeNames.add(name)
+    // A relative path resolves against the product repository, so a blank one names the product repository itself.
+    if (path.trim() === '') throw new Refusal(`The code repository ${name} has a blank path.`, FIX)
   }
   // The YAML core schema reads .nan and .inf as numbers, and an estimate or a limit of NaN makes the comparison of an
   // option with the limit false, so the option would apply without the owner's words.

@@ -49,7 +49,8 @@ Fable use wait for the owner's words, because the owner then rules on the staffi
 Show the rest of the profile once, as the YAML that the call will hold, and ask for one confirmation: the code
 repositories with their names, paths, default branches, sources and chunks, `gates.full`, `landing`, the seat matrix
 `seats` with one row per launcher, model and effort of the review seats, the `staffing` block and the first lane number.
-A change that the owner names goes into the YAML, and the owner confirms the result.
+A code path is absolute, or relative to the product repository. A change that the owner names goes into the YAML, and
+the owner confirms the result.
 
 **The owner mark.** In the same message, ask for the optional key `owner_mark`: the product's own definition, in words,
 of the questions that stay with the owner. The collectors of open items and the controller of an owner walk read it in
@@ -73,14 +74,15 @@ project's permanent rules for its implementers and reviewers, because each brief
 checkout or in another checkout, or does not parse in another checkout, or whose other branch holds
 `pipeline/project.yaml` in its commit, a product path in no checkout with a working tree, such as a bare repository or a
 path inside `.git`, a product path below the top of its checkout, a product checkout with a detached HEAD, a product
-path or a code path that is no absolute path or is in no git repository, and a profile with a missing key, a key that
-the plugin does not know, a value of the wrong type, a role or a purpose that the plugin does not know, a seat matrix
-with no row, a seat row with a template that the plugin does not know, with a name that another row has or that is no
-word of lowercase letters, digits and hyphens, with a launcher that is no plain file name, with an effort other than
-`max` or `xhigh` or with a model that is no single word, a model below the floor or of no known family, two code
-repositories of one name, a `fable_limit` or an estimate below zero or no finite number, such as `.nan` or `.inf`, or a
-first lane below 1. The refusal names the branch, the key, the model, the name or the path. Correct a value that you
-read from the repository yourself, and take a value that the owner gave back to the owner. Then call again.
+path that is no absolute path or is in no git repository, a blank code path, a code path in no git repository, and a
+profile with a missing key, a key that the plugin does not know, a value of the wrong type, a role or a purpose that the
+plugin does not know, a seat matrix with no row, a seat row with a template that the plugin does not know, with a name
+that another row has or that is no word of lowercase letters, digits and hyphens, with a launcher that is no plain file
+name, with an effort other than `max` or `xhigh` or with a model that is no single word, a model below the floor or of
+no known family, two code repositories of one name, a `fable_limit` or an estimate below zero or no finite number, such
+as `.nan` or `.inf`, or a first lane below 1. The refusal names the branch, the key, the model, the name or the path.
+Correct a value that you read from the repository yourself, and take a value that the owner gave back to the owner. Then
+call again.
 
 **No remote and no push.** The skill creates no remote and pushes nothing, because a push leaves the machine and waits
 for the owner's word for that act.

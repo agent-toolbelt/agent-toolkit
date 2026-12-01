@@ -6,6 +6,7 @@ import {
   boundOf,
   branchWithProfile,
   checkedProject,
+  codePathOf,
   INIT,
   ledgerOf,
   missingCodePaths,
@@ -109,7 +110,7 @@ export async function useProduct(ports: Ports, call: Call, input: Input): Promis
     project: project.profile.project,
     product: ledger.product,
     branch: ledger.branch,
-    code: project.profile.code.map(({ name, path, branch }) => ({ name, path, branch })),
+    code: project.profile.code.map(code => ({ name: code.name, path: codePathOf(project, code), branch: code.branch })),
     missing: await missingCodePaths(ports, project),
     unchecked: before.unchecked,
   })

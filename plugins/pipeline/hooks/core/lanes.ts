@@ -1,7 +1,7 @@
 import { gitDirOf, writeAndCommit } from './commit'
 import type { Call, Input, Ports } from './ports'
 import { linkLane } from './preps'
-import { bind, PROFILE_PATH, type Project } from './project'
+import { bind, codePathOf, PROFILE_PATH, type Project } from './project'
 import {
   appendLine,
   digestOf,
@@ -164,11 +164,12 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
       'Call again with the name of a code repository of pipeline/project.yaml.',
     )
   }
-  const codeGitDir = await gitDirOf(ports, code.path)
+  const codePath = codePathOf(project, code)
+  const codeGitDir = await gitDirOf(ports, codePath)
   if (codeGitDir === undefined || (await gitDirOf(ports, worktree)) !== codeGitDir) {
     throw new Refusal(
-      `The path ${worktree} is no worktree of the code repository ${code.name} at ${code.path}.`,
-      `Call again with a worktree of ${code.path}.`,
+      `The path ${worktree} is no worktree of the code repository ${code.name} at ${codePath}.`,
+      `Call again with a worktree of ${codePath}.`,
     )
   }
   // A lane whose worktree lies below the top of its checkout fails review point 1.
@@ -356,7 +357,7 @@ export function pathOf(lane: LaneRef): string {
 }
 
 /** The row of the profile for the lane's code repository, found by the name that lane.yaml holds. */
-function codeOf(project: Project, lane: LaneRef): Profile['code'][number] | undefined {
+export function codeOf(project: Project, lane: LaneRef): Profile['code'][number] | undefined {
   return project.profile.code.find(code => code.name === lane.file.code)
 }
 

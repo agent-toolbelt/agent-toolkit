@@ -1,7 +1,7 @@
 import { gitDirOf, writeAndCommit } from './commit'
 import { checkProfile } from './models'
 import type { Call, Input, Ports } from './ports'
-import { HEADS, headRefOf, mustRun, readYaml, revParse, stamp, writeText, writeYaml } from './records'
+import { HEADS, headRefOf, mustRun, readYaml, resolvePath, revParse, stamp, writeText, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { writeIndex } from './registry'
 import { isMapping, pathOfInput, textOf } from './schema'
@@ -190,26 +190,35 @@ export function projectNameOf(product: string): string {
 
 type Code = Profile['code'][number]
 
+/**
+ * The path of the code repository `code`, resolved against the product repository, since git would read a relative
+ * path from the folder of the session.
+ */
+export function codePathOf(project: Project, code: Code): string {
+  return resolvePath(project.product, code.path)
+}
+
 async function missingCode(ports: Ports, project: Project): Promise<Code[]> {
   const missing: Code[] = []
   for (const code of project.profile.code) {
-    if (!code.path.startsWith('/') || (await gitDirOf(ports, code.path)) === undefined) missing.push(code)
+    if ((await gitDirOf(ports, codePathOf(project, code))) === undefined) missing.push(code)
   }
   return missing
 }
 
-/** The paths of the code repositories of `project` that are no absolute path in a git repository. */
+/** The resolved paths of the code repositories of `project` that are in no git repository. */
 export async function missingCodePaths(ports: Ports, project: Project): Promise<string[]> {
-  return (await missingCode(ports, project)).map(code => code.path)
+  return (await missingCode(ports, project)).map(code => codePathOf(project, code))
 }
 
-/** Refuses a code path of `project` that is no absolute path in a git repository, with `tool` in the next step. */
+/** Refuses a code path of `project` that is in no git repository, with `tool` in the next step. */
 export async function checkCodePaths(ports: Ports, project: Project, tool: string): Promise<void> {
   const [missing] = await missingCode(ports, project)
   if (missing === undefined) return
   throw new Refusal(
-    `The path ${missing.path} of the code repository ${missing.name} is no absolute path in a git repository.`,
-    `Call ${tool} again with the absolute path of a git repository for each code repository.`,
+    `The path ${codePathOf(project, missing)} of the code repository ${missing.name} is in no git repository.`,
+    `Call ${tool} again with the path of a git repository for each code repository, absolute or relative to the ` +
+      'product repository.',
   )
 }
 

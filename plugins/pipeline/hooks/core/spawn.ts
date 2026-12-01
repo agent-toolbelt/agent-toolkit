@@ -4,7 +4,7 @@ import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep, prepOf } from './preps'
 import type { Project } from './project'
-import { readText, stampToSecond } from './records'
+import { fromRecord, readText, stampToSecond } from './records'
 import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
 import { projectOfCall } from './selection'
@@ -79,12 +79,22 @@ async function decide(
       `Spawn the agent type ${PREFIX}${record.role}.`,
     )
   }
+  // A brief that the module cut names absolute paths of the place of its cut, as the spec, the constraints and the
+  // folder of the lane, so its agent would read and write at the old place after a move of the product repository.
+  if (record.checkout !== undefined && record.checkout !== project.product) {
+    throw new Refusal(
+      `The dispatch ${ref} was cut in the checkout ${record.checkout}, and the records lie in ${project.product} ` +
+        'now, so its brief names paths of the old place.',
+      'Call dispatch for the run again, which cuts its brief at the new place, then spawn the prompt of that answer.',
+    )
+  }
+  const brief = fromRecord(project.product, record.brief)
   // After a give-back the next dispatch takes the same reference and can name another brief, and the prompt of the
   // earlier answer would send the agent to the brief of the ended run.
-  if (prompt.split('\n', 1)[0] !== promptOf(ref, record.brief)) {
+  if (prompt.split('\n', 1)[0] !== promptOf(ref, brief)) {
     throw new Refusal(
       `The first line of the prompt differs from the one of the dispatch ${ref} on record, which names the brief ` +
-        `${record.brief}, as the prompt of an earlier dispatch of the same reference does.`,
+        `${brief}, as the prompt of an earlier dispatch of the same reference does.`,
       `Spawn the prompt of the newest answer of dispatch for ${ref}, with its first line as it stands.`,
     )
   }

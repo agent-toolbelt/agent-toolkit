@@ -55,7 +55,7 @@ const STRINGS = { type: 'array', items: { type: 'string' } }
 /** The fields of a row of code in project_init and profile_set. */
 const CODE_ROW = {
   name: { type: 'string' },
-  path: { type: 'string', description: 'The absolute path.' },
+  path: { type: 'string', description: 'The absolute path, or the path relative to the product repository.' },
   branch: { type: 'string', description: 'The default branch.' },
   sources: { ...STRINGS, description: 'The source folders.' },
   chunks: { ...STRINGS, description: 'The folders that a simplify round reviews as one chunk each.' },
@@ -182,7 +182,8 @@ export const TOOLS: ToolDef[] = [
       'n 2 on, into scratch/briefs/ of the lane for each other purpose of a lane, and into briefs/ of the folder of ' +
       'the prep for a run of a prep, which the next prep_set commits. A run of a prep takes its reference and cuts ' +
       'its brief under the lock before its record, so a refused cut records no run. Records the dispatch as ' +
-      'prepared with its role, model and brief, sets the task of an implement or a fix to running, adds a journal ' +
+      'prepared with its role, its model, its brief and the checkout of the records, sets the task of an implement ' +
+      'or a fix to running, adds a journal ' +
       'line for a lane and binds the session to the lane or the prep. It makes no commit, and the next commit of ' +
       'the folder of the lane ' +
       'or the prep takes the records along. A fix takes the next round: rounds 1 and 2 resume the ' +
@@ -212,7 +213,10 @@ export const TOOLS: ToolDef[] = [
       'again. A dispatch of a task purpose records the digest of the text whose pass it read, and the spawn of its ' +
       'prepared run is refused unless that pass holds for the current text. A pass of plan_check for another text ' +
       'ends the run, and the controller dispatches it again. The spawn of a start is refused while its model ' +
-      'ranks below the floor of the profile at the spawn, and a model of no known family passes. Refuses a writer ' +
+      'ranks below the floor of the profile at the spawn, and a model of no known family passes. The spawn refuses ' +
+      'a run that was dispatched while the records lay in another checkout, as before a move of the product ' +
+      'repository, since its brief names paths of the old place. The controller then dispatches the run again. ' +
+      'Refuses a writer ' +
       'run, which is a run of the role ' +
       'implementer, while another writer run reads as prepared or started in the worktree of the lane, in the lane ' +
       'or in another open lane with the same worktree, unless the call gives reason. Refuses an implement or a fix ' +
@@ -682,8 +686,9 @@ export const TOOLS: ToolDef[] = [
       'selection of the same product keeps the binding. ' +
       'A product of the session that does not read now, as after a move of the product repository, gives way with no ' +
       'check of its runs, and the answer names its path under unchecked. Answers the name of the project, the ' +
-      'checkout of the records under product, the product branch under branch, the code repositories with name, path ' +
-      'and branch, and under missing the code paths that are no absolute path in a git repository.',
+      'checkout of the records under product, the product branch under branch, the code repositories with name, ' +
+      'branch and the path resolved against the product repository, and under missing the resolved code paths that ' +
+      'are in no git repository.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -973,8 +978,10 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'status',
     description:
-      'Answers where a lane, a prep or the project stands. For a lane: its stage, the HEAD of its worktree, its ' +
-      "tasks by state with the fix round of each open task, what waits for a ruling or for the owner's words, the " +
+      'Answers where a lane, a prep or the project stands. For a lane: its stage, the HEAD of its worktree, the path ' +
+      'of its code repository resolved against the product repository under code_path (null where the profile names ' +
+      'no such repository, as for a closed lane whose code repository left the profile), its tasks by state with ' +
+      "the fix round of each open task, what waits for a ruling or for the owner's words, the " +
       "inbox notes that the lane had not seen, its open lane items, its use, the rulings marked for the owner's eye " +
       'under eye and the journal lines marked for it under eye_journal, the next step and the stages of its kind. ' +
       'The next step after a failed run of a gate, a scan or a seat comes from the newest run of each at the current ' +

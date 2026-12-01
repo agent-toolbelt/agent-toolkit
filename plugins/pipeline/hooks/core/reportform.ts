@@ -1,5 +1,5 @@
 import type { Ports } from './ports'
-import { bullets, joinHead, readText, splitHead } from './records'
+import { bullets, fromRecord, joinHead, readText, splitHead } from './records'
 import type { Dispatch, Finding, ReportHead } from './types'
 
 type Status = ReportHead['status']
@@ -66,6 +66,7 @@ export function newestDispatch(
 /** The head of the report of the review or rereview of `task` that was dispatched last and has a report. */
 export async function newestReview(
   ports: Ports,
+  product: string,
   dispatches: Readonly<Record<string, Dispatch>>,
   task: number,
 ): Promise<ReportHead | undefined> {
@@ -75,5 +76,5 @@ export async function newestReview(
     return Number(of) === task && VERDICT_PURPOSES.includes(purpose ?? '')
   }
   const report = newestDispatch(dispatches, (ref, dispatch) => dispatch.report !== undefined && isVerdict(ref))?.report
-  return report === undefined ? undefined : reportHeadOf(ports, report)
+  return report === undefined ? undefined : reportHeadOf(ports, fromRecord(product, report))
 }

@@ -177,6 +177,33 @@ test('closeTask refuses task 7 whose fix/1 was dispatched after the approval of 
   await expect(closeAfter([['implement/1', 'done'], ['review/1', 'approved'], ['fix/1', 'done']])).rejects.toThrow('dispatched before')
 })
 
+/** Task 7 with its implement/1 and its review/1 started, the review dispatched after the implement. */
+const REVIEWING_7 = [
+  'stage: tasks',
+  'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
+  'dispatches:',
+  `  012/07/implement/1: {state: started, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a7}`,
+  `  012/07/review/1: {state: started, role: reviewer, model: opus, brief: ${LANE}/scratch/briefs/r.md, agent: r7}`,
+  '',
+].join('\n')
+
+// The owner moved the product repository after the runs of task 7 handed in their reports. Catches a record that holds
+// the absolute path of a report, which the close then looks for at the old place.
+test('task_close of task 7 passes at /moved/product on the reports that report_submit wrote at /product', async () => {
+  const world = laneAt(REVIEWING_7)
+  const ports = world.ports()
+  await submitReport(ports, PROJECT, CALL, { ref: '012/07/implement/1', status: 'done', text: 'Task 7 is done.' })
+  await submitReport(ports, PROJECT, CALL, { ref: '012/07/review/1', status: 'approved', text: 'The key is stable.' })
+  world.folder('/moved')
+  await world.host.run(['mv', '/product', '/moved/product'])
+  productAt(world, '/moved/product')
+  const moved: Project = { ...PROJECT, product: '/moved/product', gitDir: '/moved/product/.git' }
+  expect(parse(await closeTask(ports, moved, CALL, { lane: 12, task: 7, outcome: 'complete' }))).toMatchObject({
+    task: 7,
+    state: 'complete',
+  })
+})
+
 // review/2 of task 7 asks for fixes, and the approval of review/1, which review/2 followed, comes in after it.
 // Catches a late approval of an older review that replaces the newer verdict in the task state.
 test('a late approval of review/1 of task 7 after the needs-fixes of review/2 leaves task 7 at fixes', async () => {

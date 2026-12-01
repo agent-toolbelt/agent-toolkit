@@ -170,3 +170,30 @@ export function kitOf(ports: Ports): string {
 export function hasDotSegment(path: string): boolean {
   return path.split('/').some(segment => segment === '.' || segment === '..')
 }
+
+/**
+ * `path` as it stands where it starts with `/`, and else `base` joined with `path`, with each `.` segment dropped and
+ * each `..` segment taking the segment before it away.
+ */
+export function resolvePath(base: string, path: string): string {
+  if (path.startsWith('/')) return path
+  const segments: string[] = []
+  for (const segment of `${base}/${path}`.split('/')) {
+    if (segment === '..') segments.pop()
+    else if (segment !== '' && segment !== '.') segments.push(segment)
+  }
+  return `/${segments.join('/')}`
+}
+
+/**
+ * A path as a record holds it: relative to the product repository for a file inside it, so that the record still names
+ * the file after a move of the repository, and absolute for a file outside it.
+ */
+export function toRecord(product: string, path: string): string {
+  return path.startsWith(`${product}/`) ? path.slice(product.length + 1) : path
+}
+
+/** The absolute path of a path that a record holds, which `toRecord` wrote. */
+export function fromRecord(product: string, stored: string): string {
+  return resolvePath(product, stored)
+}

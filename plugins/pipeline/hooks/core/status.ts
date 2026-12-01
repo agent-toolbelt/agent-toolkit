@@ -1,5 +1,6 @@
 import { stepAfterCheck } from './closes'
 import {
+  codeOf,
   failedChecks,
   isTaskClosed,
   type LaneRef,
@@ -14,7 +15,7 @@ import {
 import { limitTokens } from './models'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
-import { bind, boundOf, type Project } from './project'
+import { bind, boundOf, codePathOf, type Project } from './project'
 import { numberText, revParse } from './records'
 import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
@@ -88,11 +89,14 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
   const stages = stagesOf(await loadStages(ports), lane.file.kind)
   const items = (await readLaneItems(ports, lane)).filter(item => item.state === 'open')
   const eye = await forTheEye(ports, lane)
+  // A closed lane can name a code repository that left the profile after its close.
+  const code = codeOf(project, lane)
   return print({
     lane: lane.number,
     name: lane.file.name,
     stage: state.stage,
     head: (await revParse(ports, lane.file.worktree, ['--short', 'HEAD'])) ?? null,
+    code_path: code === undefined ? null : codePathOf(project, code),
     closed: state.closed,
     tasks: tasksByState(state.tasks),
     fix_rounds: fixRounds(state.tasks),

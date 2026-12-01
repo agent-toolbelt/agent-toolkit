@@ -23,8 +23,18 @@ export type Dispatch = {
   state: 'ended' | 'prepared' | 'started'
   role: Role
   model: string
-  /** The absolute path of the brief that the prompt of the run names. */
+  /**
+   * The path of the brief that the prompt of the run names: relative to the product repository for a file inside it,
+   * and absolute for a file outside it.
+   */
   brief: string
+  /**
+   * The checkout of the records in which the dispatch cut its brief, absolute. The spawn compares it with the checkout
+   * of the records now, and no reader resolves a path against it, so a move of the product repository makes each run
+   * prepared before the move fail at its spawn on purpose. A dispatch on record can lack it, and its spawn skips the
+   * comparison.
+   */
+  checkout?: string
   /** The agent of a run that started, or the agent that a prepared resume continues. */
   agent?: string
   /**
@@ -33,7 +43,10 @@ export type Dispatch = {
    * runs of one state file alone, so this time ranks the runs of several lanes against one another.
    */
   started_at?: string
-  /** The absolute path of the report of the run, once one came in. A run can end with its turn and no report. */
+  /**
+   * The path of the report of the run, once one came in: relative to the product repository for a file inside it, and
+   * absolute for a file outside it. A run can end with its turn and no report.
+   */
   report?: string
   /** The SHA-256 of the text of plan.md that the brief of a run of a task purpose was cut from. */
   plan_digest?: string
@@ -131,7 +144,14 @@ export type Profile = {
   /** The branch of the product repository that holds the records. */
   product_branch: string
   lanes: { first: number }
-  code: Array<{ name: string; path: string; branch: string; sources: string[]; chunks: string[] }>
+  code: Array<{
+    name: string
+    /** The checkout of the code repository: absolute, or relative to the product repository. */
+    path: string
+    branch: string
+    sources: string[]
+    chunks: string[]
+  }>
   gates: { full: string }
   landing: { merge: string; push: string }
   seats: SeatRow[]

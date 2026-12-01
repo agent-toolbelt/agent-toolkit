@@ -56,7 +56,9 @@ needs no `reason` for it.
 
 A new dispatch of an ended run can take its reference again, so spawn the prompt of the new answer. The spawn refuses a
 prompt whose first line differs from the one of the dispatch on record, as the first line of the ended run's prompt
-does, since it names the brief of that run.
+does, since it names the brief of that run. The spawn also refuses a run that was dispatched before a move of the
+product repository, because its brief names paths of the old place. Dispatch that run again, which cuts its brief at the
+new place, and spawn the prompt of that answer.
 
 **One writer.** One implementer works in the worktree at a time, and reviewers and readers can run beside it, because a
 commit of one agent can sweep the change of another. `mcp__pipeline__dispatch` refuses a run of the purpose `fix`,

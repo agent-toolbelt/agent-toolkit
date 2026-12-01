@@ -3,7 +3,7 @@ import type { Need } from './models'
 import { type Plan, planOf } from './plan'
 import type { Ports } from './ports'
 import { loadPrep, prepPath } from './preps'
-import { CONSTRAINTS, type Project } from './project'
+import { CONSTRAINTS, codePathOf, type Project } from './project'
 import { bullets, hasDotSegment, kitOf, NOTES, numberText, readText, revParse } from './records'
 import { Refusal } from './refusal'
 import { loadHeads } from './registry'
@@ -136,7 +136,7 @@ export async function slotsFor(
     ...slots,
     checks: listOf(plan.blocks.get(task)?.checks ?? []),
     entry,
-    findings: await findingsOf(ports, lane, need.dispatches, task),
+    findings: await findingsOf(ports, project, lane, need.dispatches, task),
     range: rangeOf(log, need.commits) ?? range,
     task: String(task),
     title: plan.outline?.tasks.find(row => row.id === task)?.title ?? NONE,
@@ -158,9 +158,10 @@ export async function prepSlotsFor(
   need: { purpose: string; ref: string; n: number },
 ): Promise<Record<string, string>> {
   const lines = await allInOrder(
-    project.profile.code.map(async ({ name, path }) => {
+    project.profile.code.map(async code => {
+      const path = codePathOf(project, code)
       const { branch, head } = await checkoutOf(ports, path)
-      return `${name}: the checkout ${path} on the branch ${branch} at ${head}`
+      return `${code.name}: the checkout ${path} on the branch ${branch} at ${head}`
     }),
   )
   const folder = prepPath(project, prep)
@@ -320,11 +321,12 @@ async function itemsOf(ports: Ports, lane: LaneRef): Promise<string> {
 
 async function findingsOf(
   ports: Ports,
+  project: Project,
   lane: LaneRef,
   dispatches: Readonly<Record<string, Dispatch>>,
   task: number,
 ): Promise<string> {
-  const findings = (await newestReview(ports, dispatches, task))?.findings ?? []
+  const findings = (await newestReview(ports, project.product, dispatches, task))?.findings ?? []
   if (!Array.isArray(findings)) {
     throw new Error(`The newest review of task ${task} of lane ${numberText(lane.number)} holds no list of findings.`)
   }

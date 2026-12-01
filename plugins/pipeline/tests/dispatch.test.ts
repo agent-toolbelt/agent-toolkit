@@ -5,6 +5,7 @@ import { laneOf, readState } from '../hooks/core/lanes'
 import { checkPlan } from '../hooks/core/plan'
 import type { Ports } from '../hooks/core/ports'
 import type { Project } from '../hooks/core/project'
+import { fromRecord } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import { submitReport } from '../hooks/core/reports'
 import { addRuling } from '../hooks/core/rulings'
@@ -93,7 +94,7 @@ test('a review of task 7 passes on the plan that plan_check passed and is refuse
 async function briefOf(world: World, input: Record<string, unknown>): Promise<string | undefined> {
   const { ref } = await dispatchIn(world, input)
   const state = await readState(world.ports(), await laneOf(world.ports(), PROJECT, 12))
-  return world.files.read(state.dispatches[String(ref)]?.brief ?? '')
+  return world.files.read(fromRecord('/product', state.dispatches[String(ref)]?.brief ?? ''))
 }
 
 // A mapping where the list belongs stands for a hand edit gone wrong, which a brief must not read as no entries.
@@ -730,6 +731,23 @@ test('the spawn of an implement of task 7 dispatched under one pass is denied af
   })
 })
 
+// The owner moved the product repository between the dispatch of implement/1 and its spawn, and the brief that the
+// dispatch cut names the spec, the constraints and the lane folder at /product. Catches a spawn that starts the agent
+// on that brief, which then reads and writes at the old place, also where the prompt names the brief at the new place.
+test('the spawn of implement/1 after a move of /product to /moved/product is refused with its cut at /product named', async () => {
+  const world = await laneAt(CHECKED_7)
+  await dispatchIn(world, { purpose: 'implement', task: 7 })
+  world.folder('/moved')
+  await world.host.run(['mv', '/product', '/moved/product'])
+  productAt(world, '/moved/product')
+  const prompt = 'Dispatch 012/07/implement/1. Read your brief at ' +
+    '/moved/product/pipeline/lanes/012-batch-15-api/tasks/07/brief.md and follow it.'
+  const spawn = { subagentType: 'pipeline:implementer', prompt, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(world.ports(), { ...CALL, cwd: '/moved/product' }, spawn)).toEqual({
+    deny: expect.stringContaining('was cut in the checkout /product,'),
+  })
+})
+
 /** Task 7 waits for its first fix round after implement/1 of the agent a1 started and ended. */
 const FIXES_7 = [
   'stage: tasks',
@@ -857,6 +875,21 @@ test('the spawn of a read of prep batch-15 prepared on claude-sonnet-5 is denied
   const prompt = `Dispatch batch-15/-/read/1. Read your brief at ${PREP}/r.md and follow it.`
   const spawn = { subagentType: 'pipeline:reader', prompt, parentModel: 'claude-opus-5-5' }
   expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ deny: expect.stringContaining('floor opus') })
+})
+
+// The controller wrote the brief in /product-briefs, a folder beside the product repository whose name starts with the
+// same text. Catches a check for a path inside the product repository that compares the text with no slash after it,
+// which records the brief as -briefs/collect.md, so that the spawn compares the prompt with a file that does not exist.
+// The spawn reads the record, so the test fails whether the answer of the dispatch reads the record or the input.
+test('a collect of the prep batch-15 with the brief /product-briefs/collect.md answers a prompt that names that path and that the spawn takes', async () => {
+  const world = await laneAt('stage: open\ntasks: {}\n')
+  world.put(`${PREP}/prep.yaml`, 'prep: batch-15\nstate: collect\nscope: []\nlanes: []\nnext: null\n')
+  world.put('/product-briefs/collect.md', 'Collect the open items of the register.\n')
+  const collect = { prep: 'batch-15', purpose: 'collect', brief: '/product-briefs/collect.md' }
+  const { prompt } = parse(await dispatch(world.ports(), PROJECT, CALL, collect)) as { prompt: string }
+  expect(prompt).toBe('Dispatch batch-15/-/collect/1. Read your brief at /product-briefs/collect.md and follow it.')
+  const spawn = { subagentType: 'pipeline:reader', prompt, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(world.ports(), CALL, spawn)).toMatchObject({ ref: 'batch-15/-/collect/1' })
 })
 
 const MARK = 'A question on prices stays with the owner.'

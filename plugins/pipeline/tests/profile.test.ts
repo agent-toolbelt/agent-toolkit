@@ -72,6 +72,12 @@ test('checkProfile refuses a reviewer estimate of -1, a fix_rate NaN, a fable_li
   expect(checkProfile({ ...PROFILE, code: [API, { ...API, name: 'web' }] }).code).toHaveLength(2)
 })
 
+// Once a code path can be relative, a blank one resolves to the product repository itself. Catches a profile that
+// takes such a path, so that the product repository passes as the checkout of the code.
+test('checkProfile refuses the blank path of the code repository api', () => {
+  expect(() => checkProfile({ ...PROFILE, code: [{ ...API, path: ' ' }] })).toThrow('blank path')
+})
+
 // A launcher is a name in the folder of the owner's launchers, so the path of a script is no launcher.
 test('checkProfile refuses the launcher /home/me/launch.sh and the effort high and passes spare with xhigh', () => {
   const withSeats = (launcher: string, effort: string) => ({ ...PROFILE, seats: [{ name: 'main', launcher, effort }] })
@@ -166,12 +172,16 @@ test('initProject leaves none of its files behind when its commit fails', async 
   ])
 })
 
-test('initProject refuses a relative product path and a relative code path', async () => {
-  const ports = productWorld().ports()
+test('initProject refuses a relative product path and a code path in no git repository', async () => {
+  const world = productWorld()
+  world.script(['git', '-C', '/product/shop-api', 'rev-parse'], { exitCode: 128, stdout: '', stderr: 'fatal\n' })
+  const ports = world.ports()
   const code = [{ name: 'api', path: 'shop-api', branch: 'main', sources: ['src'], chunks: [] }]
 
   await expect(initProject(ports, CALL, { ...INIT, product: 'product' })).rejects.toBeInstanceOf(Refusal)
-  await expect(initProject(ports, CALL, { ...INIT, code })).rejects.toBeInstanceOf(Refusal)
+  await expect(initProject(ports, CALL, { ...INIT, code })).rejects.toThrow(
+    'The path /product/shop-api of the code repository api is in no git repository.',
+  )
 })
 
 test('initProject writes a project.yaml that does not parse again with the first lane 1', async () => {

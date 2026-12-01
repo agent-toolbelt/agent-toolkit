@@ -25,7 +25,7 @@ import type { Call, Input, Ports } from './ports'
 import { changePrep, checkPrepName, loadPrep, prepPath } from './preps'
 import { bind, type Project } from './project'
 import { OTHER, ROLE_OF, ROLES, WALK_DRAFT } from './purposes'
-import { kitOf, numberText, readText, writeText } from './records'
+import { fromRecord, kitOf, numberText, readText, toRecord, writeText } from './records'
 import { Refusal } from './refusal'
 import { newestDispatch, numberedName, TASK_PURPOSES } from './reportform'
 import { hasTaskRuling, loadRulings, type Ruling, rulingsFile } from './rulings'
@@ -300,7 +300,8 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   const kept = ended(dispatches, ref => overridden.has(ref))
   // The pass above holds for the text that the brief came from, so its digest names that text.
   const digest = isTaskPurpose ? state.plan_checked : undefined
-  await writeState(ports, lane, { ...state, tasks, dispatches: added(kept, run, role, path, digest) })
+  const brief = toRecord(project.product, path)
+  await writeState(ports, lane, { ...state, tasks, dispatches: added(kept, run, role, brief, project.product, digest) })
   // A late report of the agent of a retaken run would otherwise land as the report of the retry.
   const earlier = dispatches[run.ref]?.agent
   if (earlier !== undefined) await forgetRun(ports, project.product, earlier, run.ref)
@@ -313,7 +314,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
     ...(first === undefined ? {} : { reason: request.reason, eye: true }),
   }
   await journal(ports, lane, line)
-  return answerOf(run, role, path)
+  return answerOf(run, role, fromRecord(project.product, brief))
 }
 
 async function cutBrief(
@@ -476,8 +477,9 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
       'brief' in source
         ? { path: source.brief }
         : await cutPrepBrief(ports, project, name, file.scope ?? [], request, source, run)
-    answer = answerOf(run, request.role, path, common)
-    return { ...file, dispatches: added(dispatches, run, request.role, path) }
+    const brief = toRecord(project.product, path)
+    answer = answerOf(run, request.role, fromRecord(project.product, brief), common)
+    return { ...file, dispatches: added(dispatches, run, request.role, brief, project.product) }
   })
   return answer
 }
@@ -628,18 +630,23 @@ function startOf(dispatch: Dispatch): number {
   return Number.isNaN(ms) ? -Infinity : ms
 }
 
-// A dispatch that replaces one of its reference moves to the end as well, since the order of the map tells the newest.
+/**
+ * `brief` is the path of the brief as the record holds it, and `checkout` the checkout of the records in which the
+ * dispatch cut it. A dispatch that replaces one of its reference moves to the end as well, since the order of the map
+ * tells the newest.
+ */
 function added(
   dispatches: Readonly<Record<string, Dispatch>>,
   run: Prepared,
   role: Role,
   brief: string,
+  checkout: string,
   planDigest?: string,
 ): Record<string, Dispatch> {
   const next = { ...dispatches }
   delete next[run.ref]
   const digest = planDigest === undefined ? {} : { plan_digest: planDigest }
-  next[run.ref] = { state: 'prepared', role, model: run.model, brief, ...agentOf(run), ...digest }
+  next[run.ref] = { state: 'prepared', role, model: run.model, brief, checkout, ...agentOf(run), ...digest }
   return next
 }
 
@@ -682,7 +689,11 @@ export function promptOf(ref: string, brief: string): string {
   return `Dispatch ${ref}. Read your brief at ${brief} and follow it.`
 }
 
-/** `common` is the path of the common brief of the collectors, for the dispatch that wrote it. */
+/**
+ * `brief` is the absolute path that the record of the run resolves to, so the prompt matches the first line that the
+ * spawn rebuilds from the record. `common` is the path of the common brief of the collectors, for the dispatch that
+ * wrote it.
+ */
 function answerOf(run: Prepared, role: Role, brief: string, common?: string): string {
   return print({
     ref: run.ref,

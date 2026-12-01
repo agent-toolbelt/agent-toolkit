@@ -129,6 +129,17 @@ test('openLane refuses the code repository api that project.yaml no longer names
   expect(await ports.files.list('/product/pipeline/lanes')).toEqual([])
 })
 
+// Catches a relative code path handed to git as it stands, which git reads from the folder of the session.
+test('lane_open resolves the code path ../shop-api of the profile against /product and opens lane 012 in /shop-api', async () => {
+  const world = await laneWorld(STAGES)
+  const code = [{ ...CODE[0], path: '../shop-api' }]
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, code, lanes: { first: 12 } }))
+  world.script(['git', '-C', '/shop-api', 'rev-parse'], { exitCode: 0, stdout: '/shop-api/.git\n', stderr: '' })
+  world.script(['git', '-C', '/shop-api', 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: '/shop-api\n', stderr: '' })
+  const project = { ...LANE_PROJECT, profile: { code, lanes: { first: 12 } } as unknown as Profile }
+  expect(parse(await openLane(world.ports(), project, CALL, { ...LANE, worktree: '/shop-api' }))).toMatchObject({ lane: 12 })
+})
+
 test('moveStage lets a plan lane skip b only with its reason on record and moves a hotfix lane past b', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   productAt(world)

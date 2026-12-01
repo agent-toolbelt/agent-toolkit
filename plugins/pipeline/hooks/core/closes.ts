@@ -18,7 +18,7 @@ import {
 import { planOf, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
-import { numberText, stamp } from './records'
+import { fromRecord, numberText, stamp } from './records'
 import { Refusal } from './refusal'
 import { changeItem, isTakeable, type ItemChange, itemStates, writeIndex } from './registry'
 import { isDone, newestDispatch, newestReview, reportHeadOf } from './reportform'
@@ -88,7 +88,7 @@ export async function closeTask(ports: Ports, project: Project, call: Call, inpu
     )
   }
   // A close that the records do not support passes with a ruling, and the journal marks it for the owner's eye.
-  const isByRuling = outcome === 'dropped' || (await checkCompleteClose(ports, lane, state, task, ruling))
+  const isByRuling = outcome === 'dropped' || (await checkCompleteClose(ports, project, lane, state, task, ruling))
 
   return writeAndCommit(ports, project, async ports => {
     // Another session can close the lane or the task while the checks above run, and its close stands.
@@ -290,19 +290,20 @@ async function rulingOf(
  */
 async function checkCompleteClose(
   ports: Ports,
+  project: Project,
   lane: LaneRef,
   state: State,
   task: number,
   ruling: Ruling | undefined,
 ): Promise<boolean> {
   const label = `task ${task} of lane ${numberText(lane.number)}`
-  if (!(await hasDoneReport(ports, state, task))) {
+  if (!(await hasDoneReport(ports, project.product, state, task))) {
     throw new Refusal(
       `The ${label} has no report of its implementer with the status done or done-with-concerns.`,
       'Dispatch the implementer of the task, or drop the task with a ruling.',
     )
   }
-  const review = await newestReview(ports, state.dispatches ?? {}, task)
+  const review = await newestReview(ports, project.product, state.dispatches ?? {}, task)
   // The map holds the dispatches in their order, so a verdict at a lower index judged work that a later run changed.
   const entries = Object.entries(state.dispatches ?? {})
   const lastOf = (purposes: readonly string[], needsReport: boolean): number =>
@@ -339,12 +340,12 @@ async function checkCompleteClose(
 
 // The newest report of an implement or a fix speaks for the task. A run of other can name the task but carries none of
 // its contract, so it stays out.
-async function hasDoneReport(ports: Ports, state: State, task: number): Promise<boolean> {
+async function hasDoneReport(ports: Ports, product: string, state: State, task: number): Promise<boolean> {
   const report = newestDispatch(state.dispatches ?? {}, (ref, dispatch) => {
     const { task: of, purpose } = parseRef(ref)
     return of === task && (purpose === 'implement' || purpose === 'fix') && dispatch.report !== undefined
   })?.report
-  return report !== undefined && isDone((await reportHeadOf(ports, report))?.status)
+  return report !== undefined && isDone((await reportHeadOf(ports, fromRecord(product, report)))?.status)
 }
 
 async function missingCommit(ports: Ports, lane: LaneRef, commits: readonly string[]): Promise<string | undefined> {

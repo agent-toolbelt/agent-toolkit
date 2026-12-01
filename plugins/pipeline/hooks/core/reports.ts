@@ -16,7 +16,7 @@ import {
 import type { Call, Input, Ports } from './ports'
 import { changePrep, prepOf, prepPath } from './preps'
 import type { Project } from './project'
-import { NOTES, nextId, numberText, stamp, writeText } from './records'
+import { fromRecord, NOTES, nextId, numberText, stamp, toRecord, writeText } from './records'
 import { Refusal } from './refusal'
 import { type NewItem, putItem } from './registry'
 import { isBlocking, isDone, reportName, reportText, statusesOf, TASK_PURPOSES } from './reportform'
@@ -142,7 +142,7 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
   const state = await openState(ports, lane, nextStep)
   const folder = task === undefined ? `${lane.folder}/${REVIEW_FOLDERS[purpose] ?? REVIEWS}` : taskFolder(lane, task)
   const path = `${folder}/${reportName(purpose, n)}`
-  const dispatch = openDispatch(state.dispatches?.[ref], ref)
+  const dispatch = openDispatch(project, state.dispatches?.[ref], ref)
   await writeText(ports, path, await reportOf(ports, call, dispatch, report))
 
   const minor = findings.filter(finding => finding.severity === 'minor')
@@ -175,7 +175,8 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
             commits: [...new Set([...row.commits, ...commits])],
           },
         }
-  const dispatches = { ...state.dispatches, [ref]: { ...dispatch, state: 'ended' as const, report: path } }
+  const recorded = { ...dispatch, state: 'ended' as const, report: toRecord(project.product, path) }
+  const dispatches = { ...state.dispatches, [ref]: recorded }
   await writeState(ports, lane, { ...state, tasks, dispatches })
   const file = path.slice(lane.folder.length + 1)
   const ids = items.length === 0 ? undefined : items.map(item => item.id)
@@ -189,13 +190,13 @@ async function prepReport(ports: Ports, project: Project, call: Call, name: stri
   const { ref } = report
   const { purpose, n } = parseRef(ref)
   const path = `${prepPath(project, name)}/${NOTES}/${reportName(purpose, n)}`
-  const dispatch = openDispatch((await prepOf(ports, project, name)).dispatches?.[ref], ref)
+  const dispatch = openDispatch(project, (await prepOf(ports, project, name)).dispatches?.[ref], ref)
   await writeText(ports, path, await reportOf(ports, call, dispatch, report))
   await changePrep(ports, project, name, file => ({
     ...file,
     dispatches: {
       ...file.dispatches,
-      [ref]: { ...(file.dispatches?.[ref] ?? dispatch), state: 'ended', report: path },
+      [ref]: { ...(file.dispatches?.[ref] ?? dispatch), state: 'ended', report: toRecord(project.product, path) },
     },
   }))
   return print({ path })
@@ -227,14 +228,15 @@ async function refOfCall(ports: Ports, project: Project, call: Call, input: Inpu
  * The dispatch of `ref`, or a refusal when no dispatch has the reference or when a report of the dispatch is on record.
  * A dispatch that ended with its turn and has no report on record takes its first one.
  */
-function openDispatch(dispatch: Dispatch | undefined, ref: string): Dispatch {
+function openDispatch(project: Project, dispatch: Dispatch | undefined, ref: string): Dispatch {
   if (dispatch === undefined) {
     throw new Refusal(`No dispatch has the reference ${ref}.`, 'Take the reference from the answer of dispatch.')
   }
   // A second report would add its minor findings again and could move an approved task back to review.
   if (dispatch.report !== undefined) {
     throw new Refusal(
-      `The dispatch ${ref} has its report ${dispatch.report} on record, and a dispatch takes one report.`,
+      `The dispatch ${ref} has its report ${fromRecord(project.product, dispatch.report)} on record, and a ` +
+        'dispatch takes one report.',
       'Leave the report on record as it is. A role agent hands what it adds to the controller in its answer, and ' +
         'the controller dispatches a new run for work that the report leaves open.',
     )
