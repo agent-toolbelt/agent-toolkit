@@ -25,11 +25,12 @@ When a run of the loop ended with no report in the folder of the task, hand in t
 with `mcp__pipeline__report_submit` and the `ref` of its dispatch, or dispatch the run again when the answer holds none.
 
 `mcp__pipeline__task_close` answers the next task, the lowest open one whose dependencies are complete, and the inbox
-notes that the lane had not seen. It refuses a close as `complete` with no done report of the implementer, with no
-approving newest review or with a commit of the task that the worktree lacks below its HEAD. A ruling for the task
-stands in for the approving review, and a close as `dropped` needs one. Such a call carries the id of the ruling as
-`ruling`. The journal marks a close by a ruling for the owner's eye. It refuses a task that is complete or dropped
-already, so the first close of a task stands.
+notes that the lane had not seen. It refuses a close as `complete` unless the newest report of an implement or a fix
+of the task is done or done-with-concerns, the newest report of a review or rereview of the task approves, and the
+worktree holds each commit of the task below its HEAD. The newest report is the one of the run dispatched last among
+those that handed one in. A ruling for the task stands in for the approving review, and a close as `dropped` needs
+one. Such a call carries the id of the ruling as `ruling`. The journal marks a close by a ruling for the owner's eye. It
+refuses a task that is complete or dropped already, so the first close of a task stands.
 
 **One writer.** One implementer works in the worktree at a time, and reviewers and readers can run beside it, because a
 commit swept another agent's change on 2026-10-21. So dispatch no second run of the purpose `fix`, `implement`,

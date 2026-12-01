@@ -239,9 +239,9 @@ async function rulingOf(
 }
 
 /**
- * Refuses a complete close of a task with no done report from the newest implement run that handed one in, with a
- * commit that the worktree lacks, or whose review or rereview dispatched last does not approve it while `ruling` is
- * undefined. Answers whether the ruling stood in for that review.
+ * Refuses a complete close of a task whose newest report of an implement or a fix is not done, with a commit that the
+ * worktree lacks, or whose newest report of a review or rereview does not approve it while `ruling` is undefined. Both
+ * take the run dispatched last among those with a report. Answers whether the ruling stood in for that review.
  */
 async function checkCompleteClose(
   ports: Ports,
@@ -276,16 +276,16 @@ async function checkCompleteClose(
   return !isApproved
 }
 
-// The implement run with the highest number that handed in a report speaks for the task, so a done first run does not
-// outlast a later run that handed in blocked.
+// The newest report of an implement or a fix speaks for the task, by the order of the map as for the newest review. A
+// run of other can name the task but carries none of its contract, so it stays out.
 async function hasDoneReport(ports: Ports, state: State, task: number): Promise<boolean> {
-  let newest: { n: number; report: string } | undefined
-  for (const [ref, { report }] of Object.entries(state.dispatches ?? {})) {
-    const { task: of, purpose, n } = parseRef(ref)
-    if (of !== task || purpose !== 'implement' || report === undefined) continue
-    if (newest === undefined || n > newest.n) newest = { n, report }
-  }
-  return newest !== undefined && isDone((await reportHeadOf(ports, newest.report))?.status)
+  const report = Object.entries(state.dispatches ?? {})
+    .reverse()
+    .find(([ref, dispatch]) => {
+      const { task: of, purpose } = parseRef(ref)
+      return of === task && (purpose === 'implement' || purpose === 'fix') && dispatch.report !== undefined
+    })?.[1].report
+  return report !== undefined && isDone((await reportHeadOf(ports, report))?.status)
 }
 
 async function missingCommit(ports: Ports, lane: LaneRef, commits: readonly string[]): Promise<string | undefined> {

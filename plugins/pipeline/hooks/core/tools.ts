@@ -711,13 +711,13 @@ export const TOOLS: ToolDef[] = [
     name: 'task_close',
     description:
       'Closes a task of a lane as complete or dropped, adds a journal line and commits the lane. Refuses a lane ' +
-      'that closed, and a task that is complete or dropped. A close as complete reads the report of the newest ' +
-      'implement run of the task that has one, which needs the status done or done-with-concerns, and the verdict ' +
-      'of the review or rereview of the task dispatched last, which needs to be approved. It also needs each commit ' +
-      'of the task below the HEAD of the worktree, and a ruling for the task stands in for the approving verdict. A ' +
-      "drop needs such a ruling. A close by a ruling gets a journal line marked for the owner's eye. Answers the " +
-      'inbox entries that the lane had not seen, each with a journal line, and the next task: the lowest open one ' +
-      'whose dependencies are complete.',
+      'that closed, and a task that is complete or dropped. A close as complete reads the newest report of an ' +
+      'implement or a fix of the task, which needs the status done or done-with-concerns, and the newest report of ' +
+      'a review or rereview of the task, which needs to be approved. Newest means the run dispatched last among ' +
+      'those that handed in a report. It also needs each commit of the task below the HEAD of the worktree, and a ' +
+      'ruling for the task stands in for the approving verdict. A drop needs such a ruling. A close by a ruling gets ' +
+      "a journal line marked for the owner's eye. Answers the inbox entries that the lane had not seen, each with a " +
+      'journal line, and the next task: the lowest open one whose dependencies are complete.',
     inputSchema: {
       type: 'object',
       properties: {

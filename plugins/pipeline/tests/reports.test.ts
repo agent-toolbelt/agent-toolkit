@@ -129,14 +129,15 @@ test('closeTask refuses task 7 with no approving review, and passes with a rulin
 })
 
 /**
- * Lane 012 with task 7 running and a started dispatch `012/07/<run>` for each `[run, status]` of `reports`, whose
- * reports go in through the main loop in that order. Answers the complete close of task 7 after them.
+ * Lane 012 with task 7 running and a started dispatch `012/07/<run>` for each `[run, status]` of `reports`, an
+ * implementer for an implement or a fix and a reviewer otherwise, whose reports go in through the main loop in that
+ * order. Answers the complete close of task 7 after them.
  */
 async function closeAfter(reports: ReadonlyArray<readonly [string, string]>): Promise<string> {
   const dispatches = Object.fromEntries(
     reports.map(([run]) => [
       `012/07/${run}`,
-      { state: 'started', role: run.startsWith('implement/') ? 'implementer' : 'reviewer', model: 'opus', brief: `${LANE}/b.md` },
+      { state: 'started', role: /^(fix|implement)\//.test(run) ? 'implementer' : 'reviewer', model: 'opus', brief: `${LANE}/b.md` },
     ]),
   )
   const task = { state: 'running', class: 'design', round: 0, commits: [] }
@@ -159,9 +160,14 @@ test('closeTask takes the verdict of the review or rereview of task 7 that was d
 })
 
 // Catches a close on the done report of implement/1 after implement/2 handed in blocked.
-test('closeTask takes the report of the implement of task 7 with the highest run number that has a report', async () => {
+test('closeTask takes the report of the implement or fix of task 7 that was dispatched last and has a report', async () => {
   await expect(closeAfter([['implement/1', 'done'], ['implement/2', 'blocked'], ['review/1', 'approved']])).rejects.toThrow('no report of its implementer')
   await closeAfter([['implement/1', 'blocked'], ['implement/2', 'done'], ['review/1', 'approved']])
+})
+
+// Catches a close that reads the implement runs alone and refuses task 7 after its fix round handed in done.
+test('closeTask takes the done report of fix/1 of task 7 after implement/1 handed in blocked', async () => {
+  await closeAfter([['implement/1', 'blocked'], ['fix/1', 'done'], ['review/1', 'approved']])
 })
 
 // Task 7 has a done report and no review, and K-001 carries no mark of its own. The full gate passed at the landed
