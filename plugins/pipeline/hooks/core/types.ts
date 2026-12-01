@@ -157,6 +157,8 @@ export type Profile = {
     branch: string
     sources: string[]
     chunks: string[]
+    /** The file of rules of the code repository, relative to the product repository, which each lane brief names. */
+    constraints?: string
   }>
   gates: { full: string }
   landing: { merge: string; push: string }

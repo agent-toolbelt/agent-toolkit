@@ -30,7 +30,10 @@ const LANE = '/product/pipeline/lanes/012-batch-15-api'
 /** The SHA-256 of the plan.md that `laneAt` puts, which a pass of plan_check writes as plan_checked. */
 const PLAN_SHA = '82eb01fc4987ae796eaf5fe66aa2f227c955ab54981bf945922e6e509a3a0d9f'
 
-/** Lane 012 of a project at `state`, with an entry for task 7 and the templates of the author, fix and implementer. */
+/**
+ * Lane 012 of a project at `state`, with an entry for task 7, the templates of the author, fix and implementer, and the
+ * two wrapper templates of a lane run with a supplied brief.
+ */
 async function laneAt(state: string): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   productAt(world)
@@ -46,6 +49,8 @@ async function laneAt(state: string): Promise<World> {
   world.put('/plugin/kit/brief-author.md', 'Dispatch {{ref}}.\n')
   world.put('/plugin/kit/brief-fix.md', 'Dispatch {{ref}}.\n')
   world.put('/plugin/kit/brief-implementer.md', '{{rulings}}\n')
+  world.put('/plugin/kit/brief-wrapper.md', 'Dispatch {{ref}}.\n')
+  world.put('/plugin/kit/brief-wrapper-implementer.md', 'Dispatch {{ref}}.\n')
   return world
 }
 
@@ -128,6 +133,64 @@ test('fill refuses a template slot with no value by its name and fills a templat
   expect(() => fill('{{entry}} {{round}}', { entry: 'x' })).toThrow(Refusal)
   expect(() => fill('{{entry}} {{round}}', { entry: 'x' })).toThrow('{{round}}')
   expect(fill('{{entry}} {{round}}', { entry: 'x', round: '2' })).toBe('x 2')
+})
+
+const API_WITH_RULES = {
+  name: 'api',
+  path: '/work/shop-api',
+  branch: 'main',
+  sources: ['src'],
+  chunks: [],
+  constraints: 'docs/api.md',
+}
+
+// The worktree holds CLAUDE.md and no AGENTS.md, and the profile names the constraints file docs/api.md of api.
+// Catches a brief that names an instruction file that the worktree lacks, or leaves out the constraints file of the
+// code repository, which the agent then never reads.
+test('the brief of implement/1 of task 7 names /work/shop-api/CLAUDE.md and /product/docs/api.md as its instruction files', async () => {
+  const world = await laneAt(CHECKED_7)
+  world.put('/work/shop-api/CLAUDE.md', '# Rules of the api\n')
+  world.put('/product/docs/api.md', '# Constraints of the api\n')
+  world.put('/plugin/kit/brief-implementer.md', '{{instructions}}\n')
+  const project = { ...PROJECT, profile: { ...PROFILE, code: [API_WITH_RULES] } }
+  await dispatch(world.ports(), project, CALL, { lane: 12, purpose: 'implement', task: 7 })
+  expect(await world.files.read(`${LANE}/tasks/07/brief.md`)).toBe('- /work/shop-api/CLAUDE.md\n- /product/docs/api.md\n')
+})
+
+// Catches a brief that names a constraints file of the profile that the product repository lacks, which the agent then
+// fails to read in the middle of its run.
+test('an implement of task 7 is refused with docs/api.md named while the product repository lacks the constraints file of api', async () => {
+  const world = await laneAt(CHECKED_7)
+  world.put('/plugin/kit/brief-implementer.md', '{{instructions}}\n')
+  const project = { ...PROJECT, profile: { ...PROFILE, code: [API_WITH_RULES] } }
+  await expect(dispatch(world.ports(), project, CALL, { lane: 12, purpose: 'implement', task: 7 })).rejects.toThrow('docs/api.md')
+})
+
+// The controller hands the review of task 7 a brief of its own, and the worktree holds AGENTS.md. Catches a supplied
+// lane brief that reaches the agent with no section on the worktree and no instruction files, so that its git commands
+// run in the folder where it started.
+test('a review of task 7 with the brief /product-briefs/review.md answers a prompt that names its wrapper, which names the worktree, its AGENTS.md and that brief', async () => {
+  const world = await laneAt(CHECKED_7)
+  world.put('/product-briefs/review.md', 'Review task 7.\n')
+  world.put('/work/shop-api/AGENTS.md', '# Rules of the api\n')
+  world.put('/plugin/kit/brief-wrapper.md', '{{worktree}}\n{{instructions}}\n{{brief}}\n')
+  const { prompt } = await dispatchIn(world, { purpose: 'review', task: 7, brief: '/product-briefs/review.md' })
+  const wrapper = `${LANE}/scratch/wrappers/review-07-1.md`
+  expect(prompt).toBe(`Dispatch 012/07/review/1. Read your brief at ${wrapper} and follow it.`)
+  expect(await world.files.read(wrapper)).toBe('/work/shop-api\n- /work/shop-api/AGENTS.md\n/product-briefs/review.md\n')
+})
+
+// The controller cuts the read of lane 012 from a template of its own, which the module cannot check for the rules of
+// the worktree. Catches a run cut from a template of the call that reaches the agent with no wrapper, as a check of a
+// supplied brief alone would leave it.
+test('a read of lane 012 cut from the template /product-briefs/read.md answers a prompt that names its wrapper, which names the cut brief', async () => {
+  const world = await laneAt('stage: open\ntasks: {}\n')
+  world.put('/product-briefs/read.md', 'Read {{worktree}}.\n')
+  world.put('/plugin/kit/brief-wrapper.md', '{{brief}}\n')
+  const { prompt } = await dispatchIn(world, { purpose: 'read', template: '/product-briefs/read.md' })
+  const wrapper = `${LANE}/scratch/wrappers/read-1.md`
+  expect(prompt).toBe(`Dispatch 012/-/read/1. Read your brief at ${wrapper} and follow it.`)
+  expect(await world.files.read(wrapper)).toBe(`${LANE}/scratch/briefs/012---read-1.md\n`)
 })
 
 // Task 7 after its first fix round, whose implementer ran as the agent a1.
@@ -365,6 +428,35 @@ test('an outline starts an author where only the spec author ran, in a prep of t
   expect(await dispatchIn(world, { purpose: 'outline' })).toMatchObject({ action: 'start' })
 })
 
+// The spec author of a prep of two lanes writes the specs of lanes on other code repositories, and the outline author
+// works on its own lane. Catches a spec author started in the worktree of its first lane, and an outline author
+// started in the folder of the session.
+test('the spawn of spec/1 of lane 012 in the two-lane prep batch-15 names no folder, and the spawn of its outline/1 names /work/batch-15-12', async () => {
+  const author = (brief: string): Dispatch => ({ state: 'prepared', role: 'author', model: 'opus', brief })
+  const world = prepsAt({
+    'batch-15': [
+      { lane: 12, state: stateOf({ '012/-/spec/1': author('/product/s.md'), '012/-/outline/1': author('/product/o.md') }) },
+      { lane: null, name: 'batch-15-web' },
+    ],
+  })
+  productAt(world)
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
+  const spawn = (purpose: string, brief: string) => ({
+    subagentType: 'pipeline:author',
+    prompt: `Dispatch 012/-/${purpose}/1. Read your brief at ${brief} and follow it.`,
+    parentModel: 'claude-opus-5-5',
+  })
+  expect(await decideSpawn(world.ports(), CALL, spawn('spec', '/product/s.md'))).toEqual({
+    ref: '012/-/spec/1',
+    attempt: 1,
+    product: '/product',
+    model: 'opus',
+  })
+  expect(await decideSpawn(world.ports(), CALL, spawn('outline', '/product/o.md'))).toMatchObject({
+    cwd: '/work/batch-15-12',
+  })
+})
+
 const FENCE = '```'
 const CHECKED_PLAN = [
   `${FENCE}yaml`,
@@ -464,7 +556,13 @@ test('a fresh fix of task 7 whose implementer ran on claude-sonnet-5 below the f
   const world = await laneAt(SONNET_FIX_1)
   const { prompt } = await dispatchIn(world, { purpose: 'fix', task: 7, fresh: true })
   const spawn = { subagentType: 'pipeline:implementer', prompt: String(prompt), parentModel: 'claude-opus-5-5' }
-  expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ ref: '012/07/fix/2', attempt: 1, product: '/product', model: 'opus' })
+  expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({
+    ref: '012/07/fix/2',
+    attempt: 1,
+    product: '/product',
+    model: 'opus',
+    cwd: '/work/shop-api',
+  })
 })
 
 const WEB = '/product/pipeline/lanes/013-batch-15-web'
@@ -768,6 +866,7 @@ test('a spawn of a dispatch is denied for the agent type of another role and pas
     attempt: 1,
     product: '/product',
     model: 'opus',
+    cwd: '/work/shop-api',
   })
 })
 
@@ -781,7 +880,13 @@ test('the spawn of an implement of task 7 passes on the plan that it was cut fro
   world.put(`${LANE}/plan.md`, '### Task 7: Stable sort key for the order list\n\nSort the orders by the order date.\n')
   expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ deny: expect.stringContaining('plan_check') })
   world.put(`${LANE}/plan.md`, checked)
-  expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ ref: '012/07/implement/1', attempt: 1, product: '/product', model: 'opus' })
+  expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({
+    ref: '012/07/implement/1',
+    attempt: 1,
+    product: '/product',
+    model: 'opus',
+    cwd: '/work/shop-api',
+  })
 })
 
 const EDITED_PLAN = CHECKED_PLAN.replace('touches: ["orders::sort_key"]', 'touches: ["orders::sort_date"]')
@@ -950,29 +1055,21 @@ test('a pass of plan_check of the same text keeps the prepared fix/1 of task 7, 
   expect(await dispatchIn(world, { purpose: 'fix', task: 7 })).toMatchObject({ ref: '012/07/fix/1' })
 })
 
-// Catches a spawn that reads the reference of the prompt alone, so that the prompt of the fix/1 that staffing_apply
-// ended resumes a1 on fix-a.md after fix/1 was dispatched again with fix-b.md.
-test('the spawn of the prompt of an ended fix/1 of task 7 with the brief fix-a.md is denied once fix/1 is dispatched again with fix-b.md, whose prompt passes', async () => {
+// Both dispatches of fix/1 name the one wrapper fix-07-1.md. Catches a wrapper that the second dispatch keeps from the
+// first, so that the agent of attempt 2 reads fix-a.md, the brief of the attempt that staffing_apply ended.
+test('the wrapper of fix/1 of task 7 names fix-b.md once fix/1, dispatched with fix-a.md and ended, is dispatched again with fix-b.md', async () => {
   const world = await laneAt(FIXES_7)
   world.put(`${LANE}/plan.md`, TWO_OPTIONS_PLAN)
   world.put(`${LANE}/fix-a.md`, 'Make the sort key stable.\n')
   world.put(`${LANE}/fix-b.md`, 'Make the sort key stable and keep the CSV export.\n')
+  world.put('/plugin/kit/brief-wrapper-implementer.md', '{{brief}}\n')
   const ports = world.ports()
   await checkPlan(ports, PROJECT, CALL, { lane: 12 })
-  const first = await dispatchIn(world, { purpose: 'fix', task: 7, brief: `${LANE}/fix-a.md` })
+  await dispatchIn(world, { purpose: 'fix', task: 7, brief: `${LANE}/fix-a.md` })
   await apply(ports, PROJECT, CALL, { lane: 12, option: 'opus-review' })
   await checkPlan(ports, PROJECT, CALL, { lane: 12 })
-  const second = await dispatchIn(world, { purpose: 'fix', task: 7, brief: `${LANE}/fix-b.md` })
-  const spawn = (prompt: unknown): Promise<unknown> =>
-    decideSpawn(ports, CALL, {
-      subagentType: 'pipeline:implementer',
-      prompt: String(prompt),
-      resumeAgentId: 'a1',
-      parentModel: 'claude-opus-5-5',
-    })
-
-  expect(await spawn(first.prompt)).toEqual({ deny: expect.stringContaining(`names the brief ${LANE}/fix-b.md`) })
-  expect(await spawn(second.prompt)).toEqual({ ref: '012/07/fix/1', attempt: 2, product: '/product' })
+  await dispatchIn(world, { purpose: 'fix', task: 7, brief: `${LANE}/fix-b.md` })
+  expect(await world.files.read(`${LANE}/scratch/wrappers/fix-07-1.md`)).toBe(`${LANE}/fix-b.md\n`)
 })
 
 // fix/1 of task 7 was cut from the kit, given back by a staffing change and dispatched again, so the prompts of both

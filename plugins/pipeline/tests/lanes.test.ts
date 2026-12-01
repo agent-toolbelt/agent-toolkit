@@ -91,6 +91,15 @@ test('openLane refuses a folder below the top of the worktree and opens the lane
   expect(await ports.files.list('/product/pipeline/lanes')).toEqual(['012-batch-15-api'])
 })
 
+// Catches a worktree whose space splits the cd and git -C commands of the lane briefs into two arguments, so that the
+// first command of each role agent fails, and which the seats of the lane refuse at each review point.
+test('lane_open refuses the worktree /work/shop api, whose path holds a space, and opens no lane', async () => {
+  const world = await laneWorld(STAGES)
+  checkout(world, '/work/shop api')
+  await expect(openLane(world.ports(), LANE_PROJECT, CALL, { ...LANE, worktree: '/work/shop api' })).rejects.toThrow('/work/shop api')
+  expect(await world.files.list('/product/pipeline/lanes')).toEqual([])
+})
+
 test('openLane starts a hotfix lane at the first stage of the kit that hotfix lanes do not skip', async () => {
   const world = await laneWorld('stages:\n  - {id: a, skill: s, skip: [hotfix]}\n  - {id: b, skill: s}\n')
   const ports = world.ports()

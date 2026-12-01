@@ -30,6 +30,18 @@ of this round.
 5. The constraints of the product: {{constraints}}
 6. The commits of the task so far: `{{range}}` in {{worktree}}.
 
+## The worktree
+
+The worktree {{worktree}} is a git checkout, whatever the environment section of your context says about a git
+repository. Run your first command as `cd {{worktree}} && git rev-parse --show-toplevel`. When it prints another path
+than {{worktree}} or fails, end the run with `blocked` and give the output in the text. Run each other command in the
+worktree as `cd {{worktree}} && <command>` and each git command as `git -C {{worktree}} <command>`, since a command can
+start in another folder.
+
+Read the instruction files of the code repository before your work, since their rules hold in the worktree:
+
+{{instructions}}
+
 ## Before your first edit
 
 Check each finding against the tree. A finding whose fix would change the contract of the entry ends the run with
@@ -47,9 +59,9 @@ goes green. A failing test is evidence about the code, so the fix goes into the 
 
 ## Commits
 
-You are the one writer of the worktree. Commit by path, one logical change per commit: `git add -- <paths>`, then
-`git commit -m <subject> -- <paths>`. The second command alone fails for a new file. Push nothing, and change no commit
-of an earlier run.
+You are the one writer of the worktree. Commit by path, one logical change per commit:
+`git -C {{worktree}} add -- <paths>`, then `git -C {{worktree}} commit -m <subject> -- <paths>`. The second command
+alone fails for a new file. Push nothing, and change no commit of an earlier run.
 
 ## Your limits
 

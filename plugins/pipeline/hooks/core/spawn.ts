@@ -1,5 +1,5 @@
 import { withRecords } from './commit'
-import { promptOf, RUN, runOf, staffingWaits } from './dispatch'
+import { promptOf, RUN, runOf, sharedPrepOf, staffingWaits } from './dispatch'
 import {
   attemptOf,
   givenBack,
@@ -27,9 +27,12 @@ import type { Dispatch, Profile } from './types'
 
 /**
  * `product` is the checkout of the records in which the decision claimed the dispatch. The record and the release of
- * the start go there, since a project_use of the session can run while the engine starts the agent.
+ * the start go there, since a project_use of the session can run while the engine starts the agent. `cwd` is the
+ * folder that the start of the agent runs in, the worktree of its lane.
  */
-export type SpawnDecision = { deny: string } | { ref: string; attempt: number; product: string; model?: string }
+export type SpawnDecision =
+  | { deny: string }
+  | { ref: string; attempt: number; product: string; model?: string; cwd?: string }
 
 /**
  * The project of a start, and its lane where the lane was open and took the record. `isRecorded` is false where the
@@ -43,8 +46,11 @@ type Started = Exclude<SpawnDecision, { deny: string }>
 type Spawn = { ref: string; role: string; prompt: string; resumeAgentId: string | undefined; parentModel: string }
 /** What the checks of a spawn write for its dispatch: the claim of the start, or the end of a run that cannot start. */
 type Outcome = { record: Dispatch; decision: Started } | { record: Dispatch; refusal: Refusal }
-/** What the checks of a spawn read from its lane. A run of a prep has no staffing to wait for and no plan. */
-type LaneFacts = { isWaiting: boolean; isPlanStale: boolean }
+/**
+ * What the checks of a spawn read from its lane, with `cwd`, the folder of a start of its run. A run of a prep has no
+ * staffing to wait for, no plan and no worktree.
+ */
+type LaneFacts = { isWaiting: boolean; isPlanStale: boolean; cwd?: string }
 
 const PREFIX = 'pipeline:'
 const PROMPT = /^Dispatch ([^\s/]+\/[^\s/]+\/[^\s/]+\/\d+)/
@@ -133,7 +139,9 @@ async function outcomeInLane(
       isTaskRun &&
       (!(await hasPlanPass(state, await readText(locked, `${lane.folder}/${PLAN}`))) ||
         record?.plan_digest !== state.plan_checked)
-    const outcome = outcomeOf(project, spawn, record, { isWaiting: state.staffing?.state === 'waiting', isPlanStale })
+    const isWaiting = state.staffing?.state === 'waiting'
+    const cwd = await startFolderOf(locked, project, lane, ref)
+    const outcome = outcomeOf(project, spawn, record, { isWaiting, isPlanStale, cwd })
     const dispatches = { ...state.dispatches, [ref]: outcome.record }
     if ('decision' in outcome) {
       await writeState(locked, lane, { ...state, dispatches })
@@ -145,6 +153,16 @@ async function outcomeInLane(
     await journal(locked, lane, { event: 'dispatch-moved', ref, checkout: outcome.record.checkout })
     return outcome
   })
+}
+
+/**
+ * The worktree of the lane, which a start of a role agent runs in, so that its bare commands reach the code of the
+ * lane. A spec in a lane of a prep that hands over more than one lane starts in the folder of the session, since the
+ * later resumes of its author write the specs of lanes on other code repositories.
+ */
+async function startFolderOf(ports: Ports, project: Project, lane: LaneRef, ref: string): Promise<string | undefined> {
+  const isSharedSpec = parseRef(ref).purpose === 'spec' && (await sharedPrepOf(ports, project, lane)) !== undefined
+  return isSharedSpec ? undefined : lane.file.worktree
 }
 
 async function outcomeInPrep(ports: Ports, project: Project, name: string, spawn: Spawn): Promise<Outcome> {
@@ -212,9 +230,11 @@ function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined,
   }
   const claimed: Dispatch = { ...record, state: 'starting' }
   const decision = { ref, attempt, product: project.product }
+  // The engine keeps the folder of the first start for a resume.
   if (record.agent !== undefined) return { record: claimed, decision }
+  const start = facts.cwd === undefined ? decision : { ...decision, cwd: facts.cwd }
   if (record.model === INHERIT) {
-    return { record: claimed, decision: { ...decision, model: heldToFloor(parentModel, project.profile, ref) } }
+    return { record: claimed, decision: { ...start, model: heldToFloor(parentModel, project.profile, ref) } }
   }
   // The floor can rise between the dispatch and the spawn.
   if (startFloorFault(record.model, project.profile) !== undefined) {
@@ -224,7 +244,7 @@ function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined,
       'Dispatch the run again, and where the staffing of its lane names that model, propose the staffing again.',
     )
   }
-  return { record: claimed, decision: { ...decision, model: record.model } }
+  return { record: claimed, decision: { ...start, model: record.model } }
 }
 
 /** The parent's model for the start of `ref`, held to the floor as the dispatch holds the model of the main loop. */

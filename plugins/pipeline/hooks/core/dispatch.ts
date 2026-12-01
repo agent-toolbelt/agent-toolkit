@@ -1,4 +1,13 @@
-import { type BriefNeed, checkPartLetter, commonBriefOf, fill, prepSlotsFor, slotsFor, withCallSlots } from './brief'
+import {
+  type BriefNeed,
+  checkPartLetter,
+  commonBriefOf,
+  fill,
+  instructionsOf,
+  prepSlotsFor,
+  slotsFor,
+  withCallSlots,
+} from './brief'
 import { withRecords } from './commit'
 import {
   attemptOf,
@@ -76,6 +85,12 @@ export const PREP_KIT_PURPOSES = Object.keys(PREP_TEMPLATES)
 const COMMON_TEMPLATE = 'brief-collect-common.md'
 /** The folder of the cut briefs of a lane, which `pipeline/.gitignore` keeps out of the commits of the lane. */
 const BRIEFS = 'scratch/briefs'
+/** The folder of the wrapper briefs of a lane, which `pipeline/.gitignore` keeps out of the commits of the lane. */
+const WRAPPERS = 'scratch/wrappers'
+/** The kit's template of the wrapper brief of a run of the role implementer, whose agent runs builds and tests. */
+const IMPLEMENTER_WRAPPER = 'brief-wrapper-implementer.md'
+/** The kit's template of the wrapper brief of a run of each other role, whose agent runs git and reads files alone. */
+const WRAPPER = 'brief-wrapper.md'
 /** The folder of the cut briefs of a prep, which the next prep_set commits with the folder of the prep. */
 const PREP_BRIEFS = 'briefs'
 // One key per agent, since a write of a shared map could drop the entry that another session wrote at the same time.
@@ -307,8 +322,13 @@ async function laneDispatch(
 
   const briefNeed = { ...need, dispatches, plan, rulings }
   const { source } = request
-  const path =
+  const cut =
     'brief' in source ? source.brief : await cutBrief(locked, project, lane, request, source, briefNeed, run, row)
+  // The spawn holds the run to the brief on record. A brief of the controller, supplied or cut from a template of the
+  // call, need not hold the rules of the worktree, so the record names a wrapper that holds them and names that brief.
+  // A kit template holds the rules itself.
+  const isKitCut = 'isKit' in source && source.isKit
+  const path = isKitCut ? cut : await cutWrapper(locked, project, lane, role, run, cut)
 
   // The writer runs that the reason passes end in their own lanes, so that a later writer needs no second reason for
   // them. The other lanes go first, so a write that fails leaves the new writer unrecorded and the worktree with no
@@ -382,6 +402,30 @@ async function cutBrief(
 }
 
 /**
+ * Cuts the wrapper brief of a run of the lane into `scratch/wrappers/` of the lane and answers its path. The wrapper
+ * names the worktree of the lane, the instruction files of its code repository and `brief`, the absolute path of the
+ * brief of the controller. The name holds the purpose, the task in two digits for a run of a task, and the number of
+ * the reference, so a dispatch that takes the reference again cuts the same file anew.
+ */
+async function cutWrapper(
+  locked: Locked,
+  project: Project,
+  lane: LaneRef,
+  role: Role,
+  run: Prepared,
+  brief: string,
+): Promise<string> {
+  const { purpose, task, n } = parseRef(run.ref)
+  const name = task === undefined ? `${purpose}-${n}.md` : `${purpose}-${taskText(task)}-${n}.md`
+  const path = `${lane.folder}/${WRAPPERS}/${name}`
+  const kit = role === 'implementer' ? IMPLEMENTER_WRAPPER : WRAPPER
+  const template = await readTemplate(locked, `${kitOf(locked)}/${kit}`)
+  const instructions = await instructionsOf(locked, project, lane)
+  await writeText(locked, path, fill(template, { ref: run.ref, worktree: lane.file.worktree, instructions, brief }))
+  return path
+}
+
+/**
  * Cuts the brief of a run of the prep and answers its path. The first collect cut from the kit also cuts the common
  * brief of the collectors and answers its path as `common`. It fills both templates before it writes either file, so a
  * slot that one of them lacks refuses the call with no file written, and the retry writes the common values of its own
@@ -422,7 +466,7 @@ function briefName(run: Prepared): string {
  * outline runs before the other lanes open. Such lanes share the context of the prep (the index, the rulings, the
  * seams), so one author writes their specs and reads that context once.
  */
-async function sharedPrepOf(ports: Ports, project: Project, lane: LaneRef): Promise<PrepFile | undefined> {
+export async function sharedPrepOf(ports: Ports, project: Project, lane: LaneRef): Promise<PrepFile | undefined> {
   const name = lane.file.prep
   const prep = name ? await loadPrep(ports, project, name) : undefined
   return prep !== undefined && prep.lanes.length > 1 ? prep : undefined

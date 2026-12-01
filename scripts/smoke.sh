@@ -61,7 +61,7 @@ EOF
 # The start context of a role
 
 Answer from what your start context holds, and call no tool that this brief does not name. Call
-\`mcp__pipeline__report_submit\` once with the status \`done\` and a text of these four lines, each filled in, with no
+\`mcp__pipeline__report_submit\` once with the status \`done\` and a text of these five lines, each filled in, with no
 quotes and no other text:
 
 \`\`\`text
@@ -69,9 +69,14 @@ SKILLS: the name or the title of each skill whose text your start context holds,
 LANES: the first line under the heading "Workflow: lanes" of your instruction files, word for word, or NONE
 FILES: the path of each instruction file whose text your start context holds, separated by commas, or NONE
 TOOLS: each of Agent, Bash, Edit, NotebookEdit and Write that your list of tools holds, separated by commas, or NONE
+START: the output of the START command below, or NONE where your list of tools holds no Bash
 \`\`\`
 
-A reader writes the four lines into $scratch/context-reader.md first, and ends that file with the line
+The START command is \`git rev-parse --show-toplevel\`, run as a command of its own, with no -C and no cd. It is the
+one exception to the section "The worktree" of the brief that sent you here, since the START line shows the folder
+that you started in.
+
+A reader writes the five lines into $scratch/context-reader.md first, and ends that file with the line
 \`REPORT COMPLETE\`. Change no other file.
 EOF
 }
@@ -202,8 +207,11 @@ finish() {
 }
 
 sed "s|{{root}}|$scratch|g" "$root/scripts/smoke-prompt.md" >"$scratch/prompt.md"
-session lane "$worktree" "$(cat "$scratch/prompt.md")" \
-  'mcp__pipeline__*' Agent SendMessage Read Glob Grep Write Edit 'Bash(git *)'
+# The session runs in the primary checkout of the code repository, so the START line of a role agent that inherits the
+# folder of the controller names that checkout and not the worktree. The CLI checks each command of the compound
+# cd <worktree> && git rev-parse --show-toplevel of the implementer and fix briefs against the allow rules.
+session lane "$code" "$(cat "$scratch/prompt.md")" \
+  'mcp__pipeline__*' Agent SendMessage Read Glob Grep Write Edit 'Bash(cd *)' 'Bash(git *)'
 status=$?
 show lane "$status"
 if [[ $status -ne 0 ]]; then
@@ -415,7 +423,7 @@ plain() {
 }
 
 contexts_reported() {
-  local lanes_line n ref role file text card skill name title tools files ok=0
+  local lanes_line n ref role file text card skill name title tools files start ok=0
   lanes_line=$(plain "$(awk '/^## Workflow: lanes$/ { found = 1; next } found && NF { print; exit }' \
     "$root/plugins/conventions/instructions/conventions.md")")
   for n in 1 2 3 4; do
@@ -435,6 +443,11 @@ contexts_reported() {
     while IFS= read -r skill; do
       ! grep -qw "$skill" <<<"$tools" || { echo "  context: the $role holds the disallowed tool $skill"; ok=1; }
     done < <(card_list "$card" disallowedTools)
+    start=$(line_of "$text" START)
+    if grep -qw Bash <<<"$tools" && [[ $start != "$worktree" ]]; then
+      echo "  context: the $role started in $start"
+      ok=1
+    fi
     files=$(line_of "$text" FILES)
     if [[ $role == reader ]]; then
       echo "record: the reader held the instruction files $files"
@@ -499,7 +512,8 @@ check $? 'the journal holds a run line per role with four counts and opus, and a
 lane_records
 check $? 'the spec, the briefs of the four templates, the reports of task 1 and the closed item are in place'
 contexts_reported
-check $? 'each role named its skills, each but the reader quoted the bundled file, and none holds a disallowed tool'
+check $? "each role named its skills, each but the reader quoted the bundled file, none holds a disallowed tool, and \
+each with Bash started in the worktree"
 seats_prepared
 check $? 'the copies of review point 1 are gone and make-seat-blocks.sh wrote the two blocks of point 2'
 start_contexts

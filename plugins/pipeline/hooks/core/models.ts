@@ -1,5 +1,6 @@
 import type { Option } from './plan'
 import { PURPOSES, ROLES, WALK_DRAFT } from './purposes'
+import { hasDotSegment } from './records'
 import { Refusal } from './refusal'
 import { isMapping, NAME, TYPES } from './schema'
 import type { Profile, Role, SeatRow } from './types'
@@ -52,7 +53,16 @@ const PROFILE: ShapeOf<Profile> = {
   project: 'string',
   product_branch: 'string',
   lanes: { first: 'integer' },
-  code: [{ name: 'string', path: 'string', branch: 'string', sources: ['string'], chunks: ['string'] }],
+  code: [
+    {
+      name: 'string',
+      path: 'string',
+      branch: 'string',
+      sources: ['string'],
+      chunks: ['string'],
+      'constraints?': 'string',
+    },
+  ],
   gates: { full: 'string' },
   landing: { merge: 'string', push: 'string' },
   seats: [{ name: 'string', launcher: 'string', effort: 'string', 'model?': 'string', 'templates?': ['string'] }],
@@ -175,13 +185,25 @@ export function checkProfile(raw: unknown): Profile {
   checkSeats(profile.seats)
   // A lane holds the name of its code repository alone, so of two repositories of one name it would find the first.
   const codeNames = new Set<string>()
-  for (const { name, path } of profile.code) {
+  for (const { name, path, constraints } of profile.code) {
     if (codeNames.has(name)) {
       throw new Refusal(`Two code repositories have the name ${name}, so a lane could not tell them apart.`, FIX)
     }
     codeNames.add(name)
     // A relative path resolves against the product repository, so a blank one names the product repository itself.
     if (path.trim() === '') throw new Refusal(`The code repository ${name} has a blank path.`, FIX)
+    // A cut joins the path to the product repository and hands the file to each agent of a lane as the rules of the
+    // code repository. An absolute path or a .. segment would hand it a file from elsewhere, and a blank path names the
+    // product repository itself.
+    if (
+      constraints !== undefined &&
+      (constraints.trim() === '' || constraints.startsWith('/') || hasDotSegment(constraints))
+    ) {
+      throw new Refusal(
+        `The constraints ${constraints} of the code repository ${name} leaves the product repository.`,
+        FIX,
+      )
+    }
   }
   // The YAML core schema reads .nan and .inf as numbers, and an estimate or a limit of NaN makes the comparison of an
   // option with the limit false, so the option would apply without the owner's words.

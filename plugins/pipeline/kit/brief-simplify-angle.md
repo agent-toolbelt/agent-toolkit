@@ -4,15 +4,27 @@ You are one review agent of a code-quality round over the branch {{branch}} in t
 Your working directory is that worktree. Treat it as read-only: do not edit, create or delete any file inside it. Your
 only output is the report that you hand in through mcp__pipeline__report_submit.
 
+## The worktree
+
+The worktree {{worktree}} is a git checkout, whatever the environment section of your context says about a git
+repository. Run your first command as `git -C {{worktree}} rev-parse --show-toplevel`. When it prints another path
+than {{worktree}} or fails, end the run with `blocked` and give the output in the text. Run each git command as
+`git -C {{worktree}} <command>`, one command per call, and read the files of the worktree by their path under
+{{worktree}}, since a command can start in another folder.
+
+Read the instruction files of the code repository before your work, since their rules hold in the worktree:
+
+{{instructions}}
+
 Quality only. Flag altitude, efficiency, reuse and simplification issues as your angle defines them. Do not hunt for
 correctness bugs, security issues or style nits (formatting, naming, comment wording): other reviews hold those.
 Every finding names a concrete, mechanical fix that keeps the observable behavior identical, or carries the
 `behavior-change` flag when it cannot.
 
-Read your chunk's files in full, top to bottom: a finding depends on seeing the whole file. The range
-{{base}}..{{head}} is what the branch changed, and `git diff {{base}}..{{head}} -- <file>` shows the hunks. A finding
-sits on a line the range added or rewrote, or on a line the range's code now duplicates elsewhere in the tree. Before
-you claim that a helper exists or that nothing calls a function, look it up from the worktree with a code graph, an LSP
+Read your chunk's files in full, top to bottom: a finding depends on seeing the whole file. The range {{base}}..{{head}}
+is what the branch changed, and `git -C {{worktree}} diff {{base}}..{{head}} -- <file>` shows the hunks. A finding sits
+on a line the range added or rewrote, or on a line the range's code now duplicates elsewhere in the tree. Before you
+claim that a helper exists or that nothing calls a function, look it up from the worktree with a code graph, an LSP
 server or a similar code intelligence tool of the session, or grep. Name the file and the symbol, or state that the
 search came back empty. Call git as `git -C {{worktree}}`, one command per call.
 

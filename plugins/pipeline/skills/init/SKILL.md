@@ -47,10 +47,11 @@ Fable use wait for the owner's words, because the owner then rules on the staffi
 ## The confirmation
 
 Show the rest of the profile once, as the YAML that the call will hold, and ask for one confirmation: the code
-repositories with their names, paths, default branches, sources and chunks, `gates.full`, `landing`, the seat matrix
-`seats` with one row per launcher, model and effort of the review seats, the `staffing` block and the first lane number.
-A code path is absolute, or relative to the product repository. A change that the owner names goes into the YAML, and
-the owner confirms the result.
+repositories with their names, paths, default branches, sources, chunks and optional `constraints`, `gates.full`,
+`landing`, the seat matrix `seats` with one row per launcher, model and effort of the review seats, the `staffing` block
+and the first lane number. A code path is absolute, or relative to the product repository. `constraints` is the path of
+a file of rules of the code repository in the product repository, which each lane brief names, and a row without it
+names no such file. A change that the owner names goes into the YAML, and the owner confirms the result.
 
 **The owner mark.** In the same message, ask for the optional key `owner_mark`: the product's own definition, in words,
 of the questions that stay with the owner. The collectors of open items and the controller of an owner walk read it in

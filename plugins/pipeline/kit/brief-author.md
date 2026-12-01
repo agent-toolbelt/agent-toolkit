@@ -15,6 +15,18 @@ You are an author of lane {{lane}}. This run has the purpose `{{purpose}}`, and 
 5. The code of the lane in the worktree {{worktree}}, at the base `{{base}}`.
 6. The spec {{spec}} and the plan `{{folder}}/plan.md`, as far as earlier runs wrote them.
 
+## The worktree
+
+The worktree {{worktree}} is a git checkout, whatever the environment section of your context says about a git
+repository. Run your first command as `git -C {{worktree}} rev-parse --show-toplevel`. When it prints another path
+than {{worktree}} or fails, end the run with `blocked` and give the output in the text. Run each git command as
+`git -C {{worktree}} <command>`, one command per call, and read the files of the worktree by their path under
+{{worktree}}, since a command can start in another folder.
+
+Read the instruction files of the code repository before your work, since their rules hold in the worktree:
+
+{{instructions}}
+
 ## Your job
 
 **`spec`.** Write {{spec}} in the sections of the kit's `spec.md`, at a size of 40 KB or less. The hand-over and the

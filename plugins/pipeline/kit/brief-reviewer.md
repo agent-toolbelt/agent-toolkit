@@ -5,7 +5,8 @@ The task: {{task}}. Its title: {{title}}. The round of a rereview: {{round}}.
 
 ## What you judge
 
-The range `{{range}}` in the worktree {{worktree}}. Read it with `git log` and `git diff` over that range.
+The range `{{range}}` in the worktree {{worktree}}. Read it with `git -C {{worktree}} log` and
+`git -C {{worktree}} diff` over that range.
 
 The contract of a task is its entry of the plan, word for word:
 
@@ -27,6 +28,20 @@ A run outside a task has no entry, and the spec of the lane is its contract: {{s
 The checks of the task, whose commands and results the implementer's report must hold:
 
 {{checks}}
+
+## The worktree
+
+The worktree {{worktree}} is a git checkout, whatever the environment section of your context says about a git
+repository. Run your first command as `git -C {{worktree}} rev-parse --show-toplevel`. When it prints another path than
+{{worktree}} or fails, stop and judge no code. A review or a rereview of a task then calls no report_submit and gives
+the output in its answer to the controller, since its report takes a verdict alone, and a run of each other purpose ends
+with `blocked` and gives the output in the text. Run each git command as `git -C {{worktree}} <command>`, one command
+per call, and read the files of the worktree by their path under {{worktree}}, since a command can start in another
+folder.
+
+Read the instruction files of the code repository before your work, since their rules hold in the worktree:
+
+{{instructions}}
 
 ## Your job
 

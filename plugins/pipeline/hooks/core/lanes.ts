@@ -17,6 +17,8 @@ import {
   readList,
   readText,
   readYaml,
+  REPO,
+  REPO_FORM,
   stamp,
   STATE,
   unreadableLane,
@@ -175,6 +177,12 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
   const name = input['name'] as string
   const kind = input['kind'] as LaneFile['kind']
   const worktree = pathOfInput(input, 'worktree')
+  if (!REPO.test(worktree)) {
+    throw new Refusal(
+      `The worktree ${worktree} is no ${REPO_FORM}, so the commands of the lane briefs and the seats cannot name it.`,
+      'Call again with a worktree whose path has that form.',
+    )
+  }
   checkName(name)
   const code = project.profile.code.find(entry => entry.name === input['code'])
   if (code === undefined) {

@@ -177,6 +177,15 @@ export function numberOfLane(name: string): number | undefined {
   return digits === undefined ? undefined : Number(digits)
 }
 
+/**
+ * A repository path as run-seat.sh and the lane briefs take it. The seat starts in the folder of its report, from which
+ * a relative path names another folder. The path stands unquoted in the allow rules of the seat and in the `cd` and
+ * `git -C` commands of a lane brief, which a space or a quote breaks.
+ */
+export const REPO = /^\/[A-Za-z0-9._+/@-]*$/
+/** `REPO` in words, for a refusal or a tool description. */
+export const REPO_FORM = 'path that starts with / and holds letters, digits and the marks . _ + / @ - alone'
+
 export function kitOf(ports: Ports): string {
   return `${ports.pluginRoot}/kit`
 }

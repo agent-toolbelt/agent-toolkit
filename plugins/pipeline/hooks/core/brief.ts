@@ -27,6 +27,8 @@ const RUBRICS: Readonly<Record<string, string>> = {
 }
 // Any text between double braces is a slot, so a misspelt slot is refused and does not reach the agent as it stands.
 const SLOT = /\{\{([^{}]*)\}\}/g
+/** The instruction files of a code repository at the top of its worktree, in the order that a brief names them. */
+const INSTRUCTION_FILES = ['AGENTS.md', 'CLAUDE.md']
 // The name that the part brief gives the output file of a part. The index, a report and a copy such as
 // requirements-a-backup.md share the folder, and the index agent would count each of them as a part.
 const PART_FILE = /^requirements-[a-z]\.md$/
@@ -77,11 +79,12 @@ export function withCallSlots(
  *
  * `branch` is the branch of `lane.yaml`, or else the branch that the worktree holds, and `head` is the head of the
  * worktree. `commits` holds the subjects of the worktree's log since the base, newest first. `findings` holds the
- * critical and important findings of the task's newest review. `items` holds the open lane items for a run outside a
- * task, which the minor pass applies. `range` is the git range of the task's commits on record, and `<base>..HEAD` for
- * a run outside a task or before the task has commits. `round` is the round of a fix or a rereview, and `rubric` the
- * rubric of a reviewer's purpose in the kit. The paths are absolute. A simplify angle adds `angle_text` and `files`
- * from the slots `chunk` and `angle` of the call, which `given` holds.
+ * critical and important findings of the task's newest review. `instructions` holds the files that `instructionsOf`
+ * names. `items` holds the open lane items for a run outside a task, which the minor pass applies. `range` is the git
+ * range of the task's commits on record, and `<base>..HEAD` for a run outside a task or before the task has commits.
+ * `round` is the round of a fix or a rereview, and `rubric` the rubric of a reviewer's purpose in the kit. The paths are
+ * absolute. A simplify angle adds `angle_text` and `files` from the slots `chunk` and `angle` of the call, which `given`
+ * holds.
  */
 export async function slotsFor(
   locked: Locked,
@@ -91,10 +94,11 @@ export async function slotsFor(
 ): Promise<Record<string, string>> {
   const { purpose, task } = need
   const { base, worktree } = lane.file
-  const [log, recorded, { branch, head }] = await allInOrder([
+  const [log, recorded, { branch, head }, instructions] = await allInOrder([
     logOf(locked, lane),
     need.rulings ?? loadRulings(locked, rulingsFile(lane)),
     checkoutOf(locked, worktree, lane.file.branch),
+    instructionsOf(locked, project, lane),
   ])
   const rulings = inForce(recorded, task)
   const rubric = RUBRICS[purpose]
@@ -111,6 +115,7 @@ export async function slotsFor(
     findings: NONE,
     handover: (await handoverOf(locked, project, lane)) ?? NONE,
     head,
+    instructions,
     items: NONE,
     lane: numberText(lane.number),
     range,
@@ -142,6 +147,33 @@ export async function slotsFor(
     task: String(task),
     title: plan.outline?.tasks.find(row => row.id === task)?.title ?? NONE,
   }
+}
+
+/**
+ * The instruction files of the code repository of the lane, one `- ` line each, or `none`: AGENTS.md and CLAUDE.md of
+ * the worktree where they exist, then the constraints file that the code row of the profile names in the product
+ * repository. A constraints file that the product repository lacks refuses the cut, since the agent would fail to read
+ * it in the middle of its run.
+ */
+export async function instructionsOf(ports: Ports, project: Project, lane: LaneRef): Promise<string> {
+  const { code, worktree } = lane.file
+  const paths: string[] = []
+  for (const name of INSTRUCTION_FILES) {
+    const path = `${worktree}/${name}`
+    if (await ports.files.exists(path)) paths.push(path)
+  }
+  const constraints = project.profile.code.find(entry => entry.name === code)?.constraints
+  if (constraints === undefined) return listOf(paths)
+  const path = `${project.product}/${constraints}`
+  // A read, since exists answers true for a folder.
+  await ports.files.read(path).catch(() => {
+    throw new Refusal(
+      `The profile names the constraints file ${constraints} of the code repository ${code}, which the product ` +
+        'repository lacks as a file.',
+      'Add the file, or clear constraints of the row with profile_set, then call again.',
+    )
+  })
+  return listOf([...paths, path])
 }
 
 /**

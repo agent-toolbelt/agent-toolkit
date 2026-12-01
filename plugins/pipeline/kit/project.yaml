@@ -5,7 +5,10 @@ project: ""
 # The number of the first lane, which project_init sets to 1 when the owner names none.
 lanes: {first: 1}
 # One entry per code repository: its name, its path (absolute, or relative to the product repository), its default
-# branch, its source folders and the folders that a simplify round reviews as one chunk each.
+# branch, its source folders and the folders that a simplify round reviews as one chunk each. An entry can also hold
+# `constraints`, the path of a file of rules of the code repository in the product repository, which each lane brief
+# names. Such an entry reads:
+#   {name: api, path: ../api, branch: main, sources: [src], chunks: [], constraints: docs/api.md}
 code:
   - {name: "", path: "", branch: "", sources: [], chunks: []}
 # The command of the full gate, from the documents of the code repository.

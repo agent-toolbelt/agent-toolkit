@@ -74,6 +74,17 @@ test('checkProfile refuses a reviewer estimate of -1, a fix_rate NaN, a fable_li
 
 // Once a code path can be relative, a blank one resolves to the product repository itself. Catches a profile that
 // takes such a path, so that the product repository passes as the checkout of the code.
+// The constraints file names a path in the product repository. Catches a key that reaches out of it by an absolute path
+// or a .. segment, which a brief would then hand to an agent as the rules of the code repository, and a blank key, which
+// names the product repository itself.
+test('checkProfile refuses the constraints /etc/api.md, ../api.md and a blank one of the code repository api and passes docs/api.md', () => {
+  const withRules = (constraints: string) => ({ ...PROFILE, code: [{ ...API, constraints }] })
+  expect(() => checkProfile(withRules('/etc/api.md'))).toThrow('constraints')
+  expect(() => checkProfile(withRules('../api.md'))).toThrow('constraints')
+  expect(() => checkProfile(withRules(' '))).toThrow('constraints')
+  expect(checkProfile(withRules('docs/api.md')).code[0]?.constraints).toBe('docs/api.md')
+})
+
 test('checkProfile refuses the blank path of the code repository api', () => {
   expect(() => checkProfile({ ...PROFILE, code: [{ ...API, path: ' ' }] })).toThrow('blank path')
 })

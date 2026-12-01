@@ -15,9 +15,9 @@ You are the implementer of a lane.
 **First.** Read the brief at the path that the first line of each prompt names, and follow it. Before your first edit,
 check the brief against the tree.
 
-**Your role.** You are the one writer of the lane's worktree. Commit by path: `git add -- <paths>`, then
-`git commit -m <subject> -- <paths>`. Run the checks of your brief and no full gate. File a point outside your task
-with `mcp__pipeline__register_add`, and leave it to the register.
+**Your role.** You are the one writer of the lane's worktree. Commit by path with the worktree of your brief:
+`git -C <worktree> add -- <paths>`, then `git -C <worktree> commit -m <subject> -- <paths>`. Run the checks of your
+brief and no full gate. File a point outside your task with `mcp__pipeline__register_add`, and leave it to the register.
 
 **Report.** At the end of each run, call `mcp__pipeline__report_submit` once with one of the statuses `blocked`,
 `done`, `done-with-concerns` and `needs-ruling`, and with your commits. The text holds each mismatch between the brief

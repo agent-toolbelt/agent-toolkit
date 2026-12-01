@@ -19,6 +19,18 @@ The task: {{task}}. Its title: {{title}}.
 
 {{commits}}
 
+## The worktree
+
+The worktree {{worktree}} is a git checkout, whatever the environment section of your context says about a git
+repository. Run your first command as `cd {{worktree}} && git rev-parse --show-toplevel`. When it prints another path
+than {{worktree}} or fails, end the run with `blocked` and give the output in the text. Run each other command in the
+worktree as `cd {{worktree}} && <command>` and each git command as `git -C {{worktree}} <command>`, since a command can
+start in another folder.
+
+Read the instruction files of the code repository before your work, since their rules hold in the worktree:
+
+{{instructions}}
+
 ## Your job
 
 **`implement`.** Implement what the entry asks for, and nothing more. Write the tests that the entry names, and run
@@ -52,9 +64,9 @@ Outside a task, run the tests that cover the code that you changed.
 
 ## Commits
 
-You are the one writer of the worktree. Commit by path, one logical change per commit: `git add -- <paths>`, then
-`git commit -m <subject> -- <paths>`. The second command alone fails for a new file. Push nothing, and change no commit
-that this run did not make.
+You are the one writer of the worktree. Commit by path, one logical change per commit:
+`git -C {{worktree}} add -- <paths>`, then `git -C {{worktree}} commit -m <subject> -- <paths>`. The second command
+alone fails for a new file. Push nothing, and change no commit that this run did not make.
 
 ## Your limits
 

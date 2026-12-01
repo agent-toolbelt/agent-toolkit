@@ -321,9 +321,10 @@ export const register: Register = on => {
       })
       if ('deny' in decision) return { deny: decision.deny }
 
-      // A resume keeps the model of its agent, and the engine ignores a model that a hook sets on one.
-      const { ref, attempt, product, model: staffed } = decision
-      const started = await next(staffed === undefined ? e : { ...e, model: staffed }).catch(async (error: unknown) => {
+      // A resume keeps the model and the folder of its agent's first start, and the engine ignores a rewrite of either.
+      const { ref, attempt, product, model: staffed, cwd } = decision
+      const start = staffed === undefined ? e : { ...e, model: staffed, ...(cwd === undefined ? {} : { cwd }) }
+      const started = await next(start).catch(async (error: unknown) => {
         await release($, ports, product, ref, attempt)
         throw error
       })

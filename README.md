@@ -207,15 +207,17 @@ bash scripts/smoke.sh <launcher>
 ```
 
 `<launcher>` is a script that starts the CLI with the owner's credentials and model routing. The script makes a scratch
-code repository with one worktree on a branch of its own and an empty product repository in a folder of `mktemp -d`.
-It starts one headless session on opus in the worktree, with the three plugin folders and the prompt
-`scripts/smoke-prompt.md`. The session sets up a project that staffs each role on opus under a Fable limit of zero,
-adds a register item and runs one lane of the kind `plan` from its spec to its close. The lane has one task, which adds
-a line to `NOTES.md`. One author writes the spec, the outline and the plan, and the task gets an implementer, a review
-whose brief orders a fix, a fix round that resumes the implementer and a rereview. A reader answers one question, one
-run per role reports what its start context holds, and the lane lands by a fast-forward merge and closes. The session
-starts no seat. The script then runs the `make-seat-blocks.sh` command of review point 2 that the session got, and it
-starts two sessions at the same time that add five register items each.
+code repository with one worktree on a branch of its own and an empty product repository in a folder of `mktemp -d`. It
+starts one headless session on opus in the primary checkout of the code repository, with the three plugin folders and
+the prompt `scripts/smoke-prompt.md`. The runs that report their start context show the folder in which each role agent
+started, which tells a start in the worktree of the lane from one in the folder of the session. The session sets up a
+project that staffs each role on opus under a Fable limit of zero, adds a register item and runs one lane of the kind
+`plan` from its spec to its close. The lane has one task, which adds a line to `NOTES.md`. One author writes the spec,
+the outline and the plan, and the task gets an implementer, a review whose brief orders a fix, a fix round that resumes
+the implementer and a rereview. A reader answers one question, one run per role reports what its start context holds,
+and the lane lands by a fast-forward merge and closes. The session starts no seat. The script then runs the
+`make-seat-blocks.sh` command of review point 2 that the session got, and it starts two sessions at the same time that
+add five register items each.
 
 The script checks these points, one printed line each:
 
@@ -228,8 +230,9 @@ The script checks these points, one printed line each:
    and review, and the register item is closed with the lane and the landed commit.
 6. Each role agent named the skills that its definition preloads and holds no tool that its definition disallows. Each
    role agent but the reader, and the session itself, quoted the section "Workflow: lanes" of the bundled instruction
-   file. The script prints the instruction files that the reader named and its quote of that section, and does not fail
-   on them.
+   file. Each role agent whose tools hold Bash printed the worktree of the lane as the top of the checkout that it
+   started in. The script prints the instruction files that the reader named and its quote of that section, and does
+   not fail on them.
 7. The copies of review point 1 left the worktree, and `make-seat-blocks.sh` wrote the two blocks of point 2.
 8. The run of each role gave its start context, which the script prints as `cache_write` plus `in`. The engine sums
    these counts over the requests of a run, so the figure holds the start context and the one or two tool calls that

@@ -5,7 +5,7 @@ import type { Locked } from './lock'
 import { MODEL, MODEL_FORM, TEMPLATES } from './models'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
-import { mustRun, nameStamp, numberText, readText, stamp, writeText } from './records'
+import { mustRun, nameStamp, numberText, readText, REPO, REPO_FORM, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { textOf } from './schema'
 import { projectFor, projectOfCall } from './selection'
@@ -25,13 +25,6 @@ type Setup = { seats: Seat[]; focus: string | undefined }
 const WORKING_TREE = 'working-tree'
 /** The stage of kit/stages.yaml at which review point 2 runs. */
 const POINT_TWO = 'branch-review'
-/**
- * A repository path as run-seat.sh takes it. The seat starts in the folder of its report, from which a relative path
- * names another folder, and the path stands unquoted in the allow rules of the seat, which a space or a quote breaks.
- */
-const REPO = /^\/[A-Za-z0-9._+/@-]*$/
-/** `REPO` in words, for a refusal or a tool description. */
-export const REPO_FORM = 'path that starts with / and holds letters, digits and the marks . _ + / @ - alone'
 /** The seat matrix of a call outside a project, which has no profile. */
 const DEFAULT_MATRIX: readonly SeatRow[] = [{ name: 'default', launcher: 'default', effort: 'max' }]
 /** The order of the seats of a row in an answer. */

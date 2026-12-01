@@ -86,6 +86,20 @@ test('a spawn records the agent and the model that the engine answered', async (
   })
 })
 
+// Catches a start of a role agent of a lane in the folder of the session, from which its bare commands reach another
+// repository.
+test('a start of implement/1 of lane 012 reaches the engine with the worktree /work/shop-api as its folder', async ($, on) => {
+  const world = await laneWith('applied')
+  let cwd: string | undefined
+  on('agent.spawn', (_, e) => {
+    cwd = e.cwd
+    return { model: 'claude-opus-5-5', agentId: 'a1' }
+  })
+  beneath(on, world)
+  await $.agent.spawn(IMPLEMENT)
+  expect(cwd).toBe('/work/shop-api')
+})
+
 // Two Agent calls of one message can carry the prompt of one dispatch, and the engine can run their hooks at once.
 test('two starts of one dispatch at once start one agent and deny the other', async ($, on) => {
   const world = await laneWith('applied')
@@ -357,25 +371,29 @@ const WALK_DISPATCH = { tool: 'mcp__pipeline__dispatch', lane: 12, purpose: 'wal
 const WALK_DRAFT: AgentSpawnInput = {
   ...IMPLEMENT,
   tool_use_id: 'toolu_walk',
-  prompt: `Dispatch 012/-/walk-draft/1. Read your brief at ${WALK_BRIEF} and follow it.`,
+  prompt: `Dispatch 012/-/walk-draft/1. Read your brief at ${LANE}/scratch/wrappers/walk-draft-1.md and follow it.`,
   description: 'Draft the walk',
   subagentType: 'pipeline:reader',
 }
 
 /**
  * Lane 012 of `laneWith`, with the brief of a walk and a main loop that /model shows as the label Opus 5.5, which
- * passes the floor check of the dispatch since no family ranks it.
+ * passes the floor check of the dispatch since no family ranks it. `on` answers the wrapper template that a lane run
+ * with a supplied brief takes, since the hook reads the kit in the folder of the plugin, which the world does not hold.
  */
-async function walkWorld(): Promise<World> {
+async function walkWorld(on: On): Promise<World> {
   const world = await laneWith('applied')
   world.sessionModel = 'Opus 5.5'
   world.put(WALK_BRIEF, 'Draft the items of the walk behind the first one.\n')
+  const wrapper = /\/kit\/brief-wrapper\.md$/
+  on('fs.exists', { path: wrapper }, () => ({ value: true }))
+  on('fs.read', { path: wrapper }, () => ({ value: 'Dispatch {{ref}}.\n' }))
   return world
 }
 
 // Catches a walk-draft that reaches the engine on the text of /model, which the engine does not take as a model.
 test('a walk-draft dispatched under the label Opus 5.5 starts on the parent model claude-opus-5-5', async ($, on) => {
-  const world = await walkWorld()
+  const world = await walkWorld(on)
   let model: string | undefined
   on('agent.spawn', (_, e) => {
     model = e.model
@@ -396,7 +414,7 @@ test('a walk-draft under the parent model claude-sonnet-4-6 is denied below the 
   $,
   on,
 ) => {
-  const world = await walkWorld()
+  const world = await walkWorld(on)
   let isStarted = false
   on('agent.spawn', () => {
     isStarted = true
@@ -416,7 +434,7 @@ test('a walk-draft under the parent model claude-sonnet-4-6 is denied below the 
 // that refuses a model of no known family, as a check by floorFault alone does, and a mark for the owner's eye on a
 // start on the exact model that the spawn staffed, which no family ranks.
 test('a walk-draft under the parent model gpt-6.2-sol, which no family ranks, starts on that model with no mark', async ($, on) => {
-  const world = await walkWorld()
+  const world = await walkWorld(on)
   let model: string | undefined
   on('agent.spawn', (_, e) => {
     model = e.model

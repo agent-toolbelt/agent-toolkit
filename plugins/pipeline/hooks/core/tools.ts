@@ -9,11 +9,12 @@ import { PREP_STATES, setPrep } from './preps'
 import { setProfile } from './profile'
 import { boundOf, initProject, type Project } from './project'
 import { PURPOSES, ROLES } from './purposes'
+import { REPO_FORM } from './records'
 import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
 import { REPORT_STATUSES } from './reportform'
 import { ITEM_STATES, SEVERITIES, setLaneItem, submitReport } from './reports'
 import { addRuling, RULERS } from './rulings'
-import { POINTS, REPO_FORM, SEAT_CHOICES, seatCommands } from './seats'
+import { POINTS, SEAT_CHOICES, seatCommands } from './seats'
 import { projectOfCall, useProduct } from './selection'
 import { apply, propose } from './staffing'
 import { statusText } from './status'
@@ -59,6 +60,11 @@ const CODE_ROW = {
   branch: { type: 'string', description: 'The default branch.' },
   sources: { ...STRINGS, description: 'The source folders.' },
   chunks: { ...STRINGS, description: 'The folders that a simplify round reviews as one chunk each.' },
+  constraints: {
+    type: 'string',
+    description:
+      'The path of a file of rules of the code repository in the product repository, which each lane brief names.',
+  },
 }
 
 /** The fields of a row of seats in project_init and profile_set. */
@@ -164,7 +170,10 @@ export const TOOLS: ToolDef[] = [
       'repository of the ' +
       'lane, its worktree, its branch and its head, and the lane adds base, branch (the branch of lane.yaml, or ' +
       'else the branch that the worktree holds), checks, commits, constraints, entry, findings, handover, head, ' +
-      'items, lane, range, round, rubric, rulings, spec, task, title and worktree. A cut of a simplify-angle needs ' +
+      'instructions, items, lane, range, round, rubric, rulings, spec, task, title and worktree. instructions holds ' +
+      'one line - <path> per instruction file of the code repository of the lane: AGENTS.md and CLAUDE.md of the ' +
+      'worktree where they exist, then the file that constraints of the code row of the profile names in the product ' +
+      'repository, or none. A cut of a simplify-angle needs ' +
       'the call slots chunk and angle. chunk is a path from the top of the worktree at or below a folder of the ' +
       "chunks of the lane's code repository, or of its sources where it names no chunks, and angle names a file " +
       'kit/angles/<angle>.md of the plugin. The cut adds angle_text, the text of that file, and files, one line ' +
@@ -181,6 +190,14 @@ export const TOOLS: ToolDef[] = [
       'collect leaves that file as it is, and a collect with brief or template leaves it alone. A collect cut from ' +
       'the kit refuses a call slot letter that is not one lowercase letter before it writes either file, since ' +
       'part_files lists the output file of a part by that letter. ' +
+      'A run of a lane with brief, or cut from the template of the call, gets a wrapper brief in scratch/wrappers/ ' +
+      'of the lane, named <purpose>-<task in two digits>-<n>.md for a run of a task and <purpose>-<n>.md otherwise, ' +
+      'which the dispatch cuts from kit/brief-wrapper-implementer.md for a run of the role implementer and from ' +
+      'kit/brief-wrapper.md for each other role. The wrapper names the worktree, the instruction files and the ' +
+      'brief of the call or of the cut, the record names the wrapper as the brief of the run, and so does the ' +
+      'prompt, since the module cannot check a brief of the controller for the rules of the worktree. A run cut ' +
+      "from the kit's template gets no wrapper, since the kit's templates hold those rules, and a run of a prep " +
+      'keeps its brief as it stands. ' +
       'A cut writes the brief ' +
       'into tasks/NN/brief.md for the first implement of a task, into tasks/NN/brief-<n>.md for implement/<n> from ' +
       'n 2 on, into scratch/briefs/ of the lane for each other purpose of a lane, and into briefs/ of the folder of ' +
@@ -213,7 +230,8 @@ export const TOOLS: ToolDef[] = [
       'purpose with no kit template for its lane or prep when the call gives neither brief nor template. Refuses ' +
       'the cut of a simplify-angle with no chunk or no angle, with a chunk outside those folders or with a . or .. ' +
       'segment, with an angle that the kit lacks, and with a chunk in which the range changed no file that the ' +
-      'head holds. Refuses ' +
+      'head holds. Refuses a run of a lane while the file that constraints of its code row names is no file of the ' +
+      'product repository, as a missing file or a folder. Refuses ' +
       'while the staffing of the lane waits, a task purpose before plan_check passed or for a complete or dropped ' +
       'task, and a template slot that neither the records nor slots fill. A pass of plan_check holds for the text ' +
       'of plan.md that passed and the staffing that it saw, so a change of either after the pass needs plan_check ' +
@@ -247,10 +265,13 @@ export const TOOLS: ToolDef[] = [
       'common. The prompt goes to the Agent tool with the agent type and no model. Its first line names the ' +
       'reference, from attempt 2 on the attempt, and the brief, and the spawn refuses a prompt whose first line is ' +
       'not the one of the dispatch on record for that reference, such as the prompt of an earlier attempt that a ' +
-      'later dispatch of the same reference replaced. A writer dispatch is refused, with reason or without, while ' +
-      'another lane of the worktree with a writer run is held by another process, since the reason would end a run ' +
-      'that the controller of that lane does not know of. The spawn of a run of a lane is refused while another ' +
-      'process holds the lane, and a spawn on a free lane takes its lease for the session.' +
+      'later dispatch of the same reference replaced. The spawn starts the agent of a run of a lane in the ' +
+      'worktree of the lane, and a resume keeps the folder of its first start. A spec of a lane of a prep that ' +
+      'hands over more than one lane starts in the folder of the session, since the later resumes of its author ' +
+      'write the specs of lanes on other code repositories. A writer dispatch is refused, with reason or without, ' +
+      'while another lane of the worktree with a writer run is held by another process, since the reason would end ' +
+      'a run that the controller of that lane does not know of. The spawn of a run of a lane is refused while ' +
+      'another process holds the lane, and a spawn on a free lane takes its lease for the session.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -266,14 +287,16 @@ export const TOOLS: ToolDef[] = [
         brief: {
           type: 'string',
           description:
-            'The absolute path of a filled brief file, which the dispatch takes as it stands. It wins over each ' +
-            'template, and the call then gives no template and no slots.',
+            'The absolute path of a filled brief file, which the dispatch takes as it stands. A run of a lane reads ' +
+            'it through its wrapper brief. It wins over each template, and the call then gives no template and no ' +
+            'slots.',
         },
         template: {
           type: 'string',
           description:
             "The absolute path of a template file with {{slot}} placeholders, which wins over the kit's template. " +
-            'Needed, where the call gives no brief, for a purpose with no kit template for its lane or prep.',
+            'Needed, where the call gives no brief, for a purpose with no kit template for its lane or prep. A run ' +
+            'of a lane reads the brief cut from it through its wrapper brief.',
         },
         slots: {
           type: 'object',
@@ -407,8 +430,9 @@ export const TOOLS: ToolDef[] = [
         worktree: {
           type: 'string',
           description:
-            'The absolute path of the worktree of that code repository that the lane works in. It is the top of its ' +
-            'checkout, and the call refuses a folder below it.',
+            'The absolute path of the worktree of that code repository that the lane works in, a ' +
+            `${REPO_FORM}, since the lane briefs and the seats name it unquoted. It is the top of its checkout, and ` +
+            'the call refuses a folder below it and a path of another form before any other check.',
         },
         base: {
           type: 'string',
@@ -561,7 +585,8 @@ export const TOOLS: ToolDef[] = [
       'name on record changes the fields that it ' +
       'gives, a list field that it gives (chunks, sources, templates) replaces that list, and a row of a new name ' +
       'follows the rows on record and needs the fields that project_init needs. code_remove and seats_remove take ' +
-      'names. null clears a key that can be empty, as the model or the templates of a seat row, or an entry of ' +
+      'names. null clears a key that can be empty, as the constraints of a code row, the model or the templates of ' +
+      'a seat row, or an entry of ' +
       'staffing.classes or staffing.purposes, and it clears owner_mark whether or not the profile holds it. ' +
       'staffing.fable_models_add and staffing.fable_models_remove change the Fable-type model patterns by entry. ' +
       'The result passes the full profile check of project_init. Refuses an input that the tool does not take, ' +
@@ -600,7 +625,11 @@ export const TOOLS: ToolDef[] = [
         code: {
           type: 'array',
           description: 'Code repositories as rows by name.',
-          items: { type: 'object', properties: CODE_ROW, required: ['name'] },
+          items: {
+            type: 'object',
+            properties: { ...CODE_ROW, constraints: { ...CODE_ROW.constraints, type: ['string', 'null'] } },
+            required: ['name'],
+          },
         },
         code_remove: { ...STRINGS, description: 'The names of the code repositories that leave the profile.' },
         gates: { type: 'object', description: 'The keys of gates that change, as full.' },
