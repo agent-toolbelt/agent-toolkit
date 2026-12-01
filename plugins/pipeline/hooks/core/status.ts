@@ -1,6 +1,6 @@
 import { stepAfterCheck } from './closes'
 import {
-  failedCheck,
+  failedChecks,
   isTaskClosed,
   type LaneRef,
   laneOf,
@@ -230,7 +230,7 @@ async function nextStep(ports: Ports, lane: LaneRef, state: State, stage: Stage 
       'then dispatch its next run.'
     )
   }
-  const failed = failedCheck(state.checks ?? [], state.stage)
+  const [failed] = failedChecks(state.checks ?? [], state.stage)
   // A session that takes the lane up again never saw the answer of check_record, so the status gives the same step.
   if (failed !== undefined) return stepAfterCheck(ports, lane, state.stage, failed)
   if (stage === undefined) return `Move ${label} to a stage of its kind with lane_stage.`

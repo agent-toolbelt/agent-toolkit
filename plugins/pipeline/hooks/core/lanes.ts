@@ -230,10 +230,12 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
         "Call again with reason, which the journal marks for the owner's eye.",
       )
     }
-    const failed = failedCheck(state.checks ?? [], state.stage)
-    if (reason === undefined && failed !== undefined) {
+    const failed = failedChecks(state.checks ?? [], state.stage)
+    if (reason === undefined && failed.length > 0) {
+      const names = failed.map(check => `the ${check.kind} ${check.name}`)
+      const listed = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
       throw new Refusal(
-        `The newest run of the ${failed.kind} ${failed.name} at the stage ${state.stage} of lane ` +
+        `The newest ${failed.length === 1 ? 'run' : 'runs'} of ${listed} at the stage ${state.stage} of lane ` +
           `${numberText(lane.number)} failed.`,
         'Run it again and record a pass with check_record, or call again with reason, which the journal marks for ' +
           "the owner's eye.",
@@ -243,9 +245,9 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
     // removal that fails keeps the lane at its stage, and the next move tries it again.
     await removeReviewCopies(ports, lane)
     await writeState(ports, lane, { ...state, stage: to })
-    // One reason lifts both refusals, so the line and the answer name the failed check that it passed, which a reason
+    // One reason lifts both refusals, so the line and the answer name each failed check that it passed, which a reason
     // for a skip would otherwise hide.
-    const passed = failed === undefined ? {} : { failed_check: { kind: failed.kind, name: failed.name } }
+    const passed = failed.length === 0 ? {} : { failed_checks: failed.map(({ kind, name }) => ({ kind, name })) }
     const line: Record<string, unknown> = { event: 'stage', from: state.stage, to }
     if (reason !== undefined) Object.assign(line, { reason, eye: true }, passed)
     await journal(ports, lane, line)
@@ -370,19 +372,19 @@ export async function openState(ports: Ports, lane: LaneRef, nextStep?: string):
 }
 
 /**
- * The first of the newest runs of each gate, scan and seat at `stage` whose result is not a pass. A later run stands in
- * for an earlier one, so a fail that a pass followed is done with. A check without a stage counts at each stage, so a
- * failure among the older records of a lane stays in view and a move past it still needs a reason, until a later run
- * of the same gate, scan or seat at any stage replaces it.
+ * The newest runs of each gate, scan and seat at `stage` whose result is not a pass. A later run stands in for an
+ * earlier one, so a fail that a pass followed is done with. A check without a stage counts at each stage, so a failure
+ * among the older records of a lane stays in view and a move past it still needs a reason, until a later run of the
+ * same gate, scan or seat at any stage replaces it.
  */
-export function failedCheck(checks: readonly Check[], stage: string): Check | undefined {
+export function failedChecks(checks: readonly Check[], stage: string): Check[] {
   const newest = new Map<string, Check>()
   for (const check of checks) {
     const key = `${check.kind}/${check.name}`
     if (check.stage === undefined || check.stage === stage) newest.set(key, check)
     else if (newest.get(key)?.stage === undefined) newest.delete(key)
   }
-  return [...newest.values()].find(check => check.result !== 'pass')
+  return [...newest.values()].filter(check => check.result !== 'pass')
 }
 
 /** The row of the task in the state of the lane, or a refusal when the lane holds no such task. */

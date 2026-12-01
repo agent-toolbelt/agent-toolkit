@@ -295,12 +295,12 @@ export const TOOLS: ToolDef[] = [
       'last line of spec.md that is not blank is SPEC COMPLETE, and one that leaves or skips the stage plan until ' +
       'plan_check passed for the current text of plan.md and the last such line of plan.md is PLAN COMPLETE, so a ' +
       'change of plan.md after the pass needs plan_check again. No reason lifts these two refusals. A ' +
-      "move with a reason gets a journal line marked for the owner's eye, and where the reason passed a failed " +
-      'check, the line and the answer name its kind and name under failed_check. Each move deletes the copies ' +
-      "spec.md and plan.md that seat_commands wrote into pipeline-review/ of the lane's worktree for review point " +
-      '1, and the folder when nothing else is in it. In a worktree that tracks a path in that folder it deletes ' +
-      'nothing. Refuses a lane that closed. Answers the stage, its skill, the stages of the kind and the inbox ' +
-      'entries that the lane had not seen, each with a journal line.',
+      "move with a reason gets a journal line marked for the owner's eye, and where the reason passed failed " +
+      'checks, the line and the answer list the kind and the name of each under failed_checks. Each move deletes the ' +
+      "copies spec.md and plan.md that seat_commands wrote into pipeline-review/ of the lane's worktree for review " +
+      'point 1, and the folder when nothing else is in it. In a worktree that tracks a path in that folder it ' +
+      'deletes nothing. Refuses a lane that closed. Answers the stage, its skill, the stages of the kind and the ' +
+      'inbox entries that the lane had not seen, each with a journal line.',
     inputSchema: {
       type: 'object',
       properties: {

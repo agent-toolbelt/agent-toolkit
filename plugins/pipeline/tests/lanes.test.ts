@@ -189,19 +189,21 @@ test('moveStage refuses to leave a stage whose newest run of the gate full faile
   expect((await readState(ports, await laneOf(ports, PROJECT, 12))).stage).toBe('b')
 })
 
-// Catches a move whose reason passes a failed check and leaves the check out of the line for the owner's eye and out
-// of the answer, so neither the owner nor the controller learns that a check failed.
-test('moveStage with a reason past the failed gate full names the gate on its journal line and in its answer', async () => {
+// Catches a move whose reason passes failed checks and leaves one of them out of the line for the owner's eye and out
+// of the answer, so neither the owner nor the controller learns that it failed.
+test('moveStage with a reason past the failed gate full and the failed seat regular-default names both on its journal line and in its answer', async () => {
   const ports = atStage('stage: a\n').ports()
   await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'fail' })
+  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'seat', name: 'regular-default', result: 'failed-run' })
 
-  const answer = await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b', reason: 'The owner takes the gate later.' })
+  const answer = await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b', reason: 'The owner takes both later.' })
 
-  const failedCheck = { kind: 'gate', name: 'full' }
-  expect(parse(answer)).toMatchObject({ stage: 'b', failed_check: failedCheck })
+  const failedChecks = [{ kind: 'gate', name: 'full' }, { kind: 'seat', name: 'regular-default' }]
+  expect(parse(answer)).toMatchObject({ stage: 'b', failed_checks: failedChecks })
   expect(await readYaml(ports, `${LANE_FOLDER}/ledger/journal.yaml`)).toMatchObject([
     { event: 'check' },
-    { event: 'stage', from: 'a', to: 'b', eye: true, failed_check: failedCheck },
+    { event: 'check' },
+    { event: 'stage', from: 'a', to: 'b', eye: true, failed_checks: failedChecks },
   ])
 })
 
