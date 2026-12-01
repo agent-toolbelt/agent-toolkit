@@ -174,4 +174,6 @@ tokens.
 owner sees it. A question that did not block cost about seven hours.
 
 **A refused command goes first.** Put a refused command, as typed, into the first line of your next message, and go on
-with the rest of the work. A refusal that stopped the work cost eight hours.
+with the rest of the work. A refusal that stopped the work cost eight hours. The output of a failed check of the
+worktree in the answer of a role agent is no refused command: it stops each lane of that worktree, as
+`pipeline:driving-task-loops` says.

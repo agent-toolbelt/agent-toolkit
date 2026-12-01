@@ -122,10 +122,12 @@ result of the command.
 
 **A failed check of the worktree.** The first command of each lane brief checks that the worktree of the lane is the top
 of its checkout. When that check prints another path or fails, an implementer hands in `blocked` with the output, and a
-review or a rereview of a task answers with no report and the output in its answer. Stop that task for the owner and
-name the output in the first line of your next message, and go on with the next task that does not depend on it.
-Dispatch no run of the task again until the owner repaired the worktree or the worktree that `lane.yaml` of the lane
-records, because a new run fails the same check. Such a `blocked` report is no refused command for you to run.
+review or a rereview of a task answers with no report and the output in its answer. Each task of the lane runs in that
+worktree, and so does each task of an open lane whose `lane.yaml` names the same worktree, so each of their runs would
+fail the same check. Stop the task loop of the lane and of each such lane, and dispatch none of their runs until the
+owner repaired the worktree or the worktree that `lane.yaml` records. Name the output in the first line of your next
+message, and go on with work that does not run in that worktree, such as another lane or an owner item. Such a
+`blocked` report is no refused command for you to run.
 
 ## The minor pass
 
@@ -139,4 +141,6 @@ and the reason as `note`. `mcp__pipeline__lane_close` files each item that is st
 
 - `tasks` ends when each task is complete or dropped, and `minor-pass` ends when `mcp__pipeline__item_set` recorded each
   item of the report. Then call `mcp__pipeline__lane_stage` with the next stage.
+- A failed check of the worktree stops the task loop of each open lane of that worktree until the owner repaired it, as
+  the section on stopped tasks says.
 - A question that only the owner can answer stops the lane as the whole final message of a turn.
