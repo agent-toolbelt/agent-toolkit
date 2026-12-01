@@ -10,7 +10,7 @@ import { submitReport } from '../hooks/core/reports'
 import { addRuling } from '../hooks/core/rulings'
 import { decideSpawn, recordSpawn } from '../hooks/core/spawn'
 import { apply, propose } from '../hooks/core/staffing'
-import type { Dispatch, PrepFile, Profile } from '../hooks/core/types'
+import type { Dispatch, PrepFile, Profile, State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
@@ -19,7 +19,7 @@ import { PLAN_7_AND_8 } from './support/plans'
 import { type PrepLane, putPrep } from './support/preps'
 import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
-import { laneState } from './support/records'
+import { laneState, writeLane } from './support/records'
 
 // The third fix round runs on a Fable-type model.
 const PROFILE: Profile = { ...BASE, staffing: { ...BASE.staffing, escalation: 'claude-fable-5-2' } }
@@ -499,23 +499,18 @@ test('an implement is refused while a writer of another lane is prepared in its 
   expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'dispatch', ref: '012/07/implement/1', reason, eye: true })
 })
 
-/** The state of lane 013 with its implementer 013/02/implement/1 at `state`. */
-const writer013 = (state: string): string =>
-  [
-    'stage: tasks',
-    'tasks: {2: {state: running, class: design, round: 0, commits: []}}',
-    'dispatches:',
-    `  013/02/implement/1: {state: ${state}, role: implementer, model: opus, brief: ${WEB}/tasks/02/brief.md}`,
-    '',
-  ].join('\n')
-
-// The controller of lane 013 dispatches a writer into the shared worktree while this dispatch waits for the lock.
-// Catches a writer check that reads the other lanes before the lock, which lets two writers into one worktree.
-test('an implement of lane 012 behind a dispatch of 013/02/implement/1 into /work/shop-api is refused with that run named', async () => {
-  const world = await beside013('/work/shop-api')
-  world.put(`${WEB}/ledger/state.yaml`, writer013('ended'))
-  const ports = behindLock(world, () => world.put(`${WEB}/ledger/state.yaml`, writer013('prepared')))
-  await expect(dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })).rejects.toThrow('013/02/implement/1')
+// profile_set of another session takes back the pass of plan_check of lane 012 right after the implement of task 7
+// releases the lock. Catches a dispatch that checks in an earlier span of the lock than the one that records the run,
+// as a check of the writers of the worktree before that span, which writes the pass back or records after the
+// take-back.
+test('an implement of task 7 before a take-back of the pass of lane 012 that follows its lock leaves no plan_checked and the take-back last in the journal', async () => {
+  const world = await laneAt(CHECKED_7)
+  const takeBack = { event: 'profile', plan_check: 'run it again, since the profile changed after it passed' }
+  const takenBack = (state: State): State => ({ ...state, plan_checked: undefined })
+  const ports = behindLock(world, () => writeLane(world, LANE, takenBack, takeBack))
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
+  expect((await laneState(world, LANE)).plan_checked).toBeUndefined()
+  expect(await lastJournalLine(world, LANE)).toMatchObject(takeBack)
 })
 
 // Lane 013 works in /work/shop-web, and its implementer 013/02/implement/1 is prepared.

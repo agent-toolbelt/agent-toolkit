@@ -4,10 +4,11 @@ import type { Profile, State } from '../hooks/core/types'
 import { recordTurn } from '../hooks/core/usage'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { lastJournalLine } from './support/journal'
 import { behindLock } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
-import { laneState } from './support/records'
+import { laneState, writeLane } from './support/records'
 
 const PROFILE: Profile = { ...BASE, staffing: { ...BASE.staffing, fable_limit: 2000000 } }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
@@ -76,14 +77,18 @@ test('a turn of a1 adds cache writes, input and output to fable_use on a Fable-t
   expect(await fableUseAfterTurnOn('claude-opus-5-5')).toBe(0)
 })
 
-// profile_set of another session takes back the pass of plan_check of lane 012 while the turn of a1 waits for the lock.
-// Catches a turn record that read the state before the lock and writes the pass back.
-test('the turn of a1 behind a take-back of the pass of lane 012 leaves the state without plan_checked', async () => {
+// profile_set of another session takes back the pass of plan_check of lane 012 right after the turn of a1 releases the
+// lock. Catches a turn record that reads the state in an earlier span of the lock than the one that writes it, which
+// writes the pass back or counts after the take-back.
+test('the turn of a1 before a take-back of the pass of lane 012 that follows its lock leaves no plan_checked and the take-back last in the journal', async () => {
   const world = await laneWithRun()
   const state = await world.files.read(`${LANE}/ledger/state.yaml`)
   world.put(`${LANE}/ledger/state.yaml`, `plan_checked: 82eb01fc\n${state}`)
-  const ports = behindLock(world, () => world.put(`${LANE}/ledger/state.yaml`, state))
+  const takeBack = { event: 'profile', plan_check: 'run it again, since the profile changed after it passed' }
+  const takenBack = (lane: State): State => ({ ...lane, plan_checked: undefined })
+  const ports = behindLock(world, () => writeLane(world, LANE, takenBack, takeBack))
   const call = { sessionId: 'session-1', cwd: '/product' }
   await recordTurn(ports, await projectFor(world.ports(), call), call, { agentId: 'a1', durationMs: 4000, reason: 'answer' })
   expect((await laneState(world, LANE)).plan_checked).toBeUndefined()
+  expect(await lastJournalLine(world, LANE)).toMatchObject(takeBack)
 })

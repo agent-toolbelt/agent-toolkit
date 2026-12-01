@@ -10,13 +10,14 @@ import { setLaneItem, submitReport } from '../hooks/core/reports'
 import { addRuling } from '../hooks/core/rulings'
 import { decideSpawn, recordSpawn } from '../hooks/core/spawn'
 import { apply, propose } from '../hooks/core/staffing'
+import type { Check } from '../hooks/core/types'
 import { print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
 import { behindLock } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
-import { laneState } from './support/records'
+import { laneState, writeLane } from './support/records'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
@@ -38,7 +39,6 @@ const reviewedState = (task7: string): string =>
     '',
   ].join('\n')
 const APPROVED_STATE = reviewedState('approved')
-const DROPPED_STATE = reviewedState('dropped')
 const CLOSED_STATE = [
   'stage: a',
   'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
@@ -137,14 +137,18 @@ test('the spawn of the prepared implementer of task 7 is denied once task 7 is d
   expect(await decideSpawn(ports, CALL, spawn)).toEqual({ deny: expect.stringContaining('No prepared dispatch') })
 })
 
-// Another session drops task 7 while this close waits for the lock.
-// Catches a close that checks the task before the lock alone and writes complete over the drop.
-test('closeTask refuses task 7 when another session dropped it while the close waited for the lock, and leaves it dropped', async () => {
+// Another session records a failed run of the gate unit in lane 012 right after the close of task 7 releases the lock.
+// Catches a close that checks the task in an earlier span of the lock than the one that writes the close, which writes
+// over that run or after it.
+test('closeTask of task 7 before a failed run of the gate unit that follows its lock leaves the run in the checks and last in the journal', async () => {
   const { world } = await lane012()
   world.put(`${LANE}/tasks/07/report.md`, '---\nstatus: done\n---\n')
   world.put(`${LANE}/tasks/07/review.md`, '---\nstatus: approved\n---\n')
   world.put(STATE, APPROVED_STATE)
-  const ports = behindLock(world, () => world.put(STATE, DROPPED_STATE))
-  await expect(closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'complete' })).rejects.toThrow('dropped already')
-  expect((await laneState(world, LANE)).tasks[7]?.state).toBe('dropped')
+  const fail: Check = { at: '2026-11-17T09:00Z', kind: 'gate', name: 'unit', result: 'fail' }
+  const line = { event: 'check', kind: 'gate', name: 'unit', result: 'fail' }
+  const ports = behindLock(world, () => writeLane(world, LANE, state => ({ ...state, checks: [fail] }), line))
+  await closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'complete' })
+  expect((await laneState(world, LANE)).checks).toEqual([fail])
+  expect(await lastJournalLine(world, LANE)).toMatchObject(line)
 })
