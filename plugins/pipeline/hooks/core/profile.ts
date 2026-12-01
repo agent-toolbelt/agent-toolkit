@@ -1,5 +1,5 @@
 import { writeAndCommit } from './commit'
-import { endedOf, journal, type LaneRef, lanesOf, pathOf, readState, writeState } from './lanes'
+import { endedOf, journal, type LaneRef, laneStateOrRefusal, lanesOf, pathOf, readState, writeState } from './lanes'
 import type { Locked } from './lock'
 import { checkProfile, rowFields } from './models'
 import { addRemove, changedPaths, mergeMapping, type Named, namesOf, patchRows } from './patch'
@@ -205,17 +205,11 @@ async function changeOpenLanes(
   const held: LaneRef[] = []
   const written: LaneRef[] = []
   if (!isReread && !isRestaffed) return { rechecked, ended, held, written }
-  const reach = isRestaffed ? 'the pass of plan_check, the prepared runs and the staffing' : 'the pass of plan_check'
+  const taken = isRestaffed ? 'the pass of plan_check, the prepared runs and the staffing' : 'the pass of plan_check'
+  const reach = `the change reaches ${taken} of each open lane, so the call changed nothing`
   const staffingOfLane = staffingUnder(locked, project)
   for (const lane of lanes) {
-    const state = await readState(locked, lane).catch((error: unknown) => {
-      const fault = (error instanceof Error ? error.message : String(error)).split('\n')[0]
-      throw new Refusal(
-        `The state ledger/state.yaml of lane ${numberText(lane.number)} does not read (${fault}), and the change ` +
-          `reaches ${reach} of each open lane.`,
-        'Repair ledger/state.yaml of the lane by hand, then call profile_set again. The call changed nothing.',
-      )
-    })
+    const state = await laneStateOrRefusal(locked, lane, reach)
     if (state.closed !== undefined) continue
     const isTaken = isReread && state.plan_checked !== undefined
     const end = restaffedState(state, isRestaffed, isTaken)

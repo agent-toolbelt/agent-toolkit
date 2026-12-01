@@ -131,6 +131,23 @@ test('setPrep keeps R-0001 assigned to lane 12 when it leaves the scope, and ope
   ])
 })
 
+// Lane 12 took R-0001 up, and a hand edit left its state a text that does not parse.
+// Catches a scope removal that reads such a lane as closed, and so opens the item R-0001 that lane 12 may still hold.
+test('setPrep refuses scope_remove of R-0001, which lane 12 holds, with lane 012 named while the state of lane 12 does not parse', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  productAt(world)
+  world.put(`${LANE_12}/lane.yaml`, 'lane: 12\nkind: plan\n')
+  world.put(`${LANE_12}/ledger/state.yaml`, 'stage: tasks\ntasks: {}\n')
+  const ports = world.ports()
+  const item = { kind: 'defect', title: 'Totals round twice', body: 'The invoice differs.', origin: 'controller' } as const
+  await putItem(ports, PROJECT, item, null)
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0001'] })
+  await setItem(ports, PROJECT, CALL, { id: 'R-0001', note: 'taken up by lane 012', target: { lane: 12 } })
+  world.put(`${LANE_12}/ledger/state.yaml`, 'stage: [tasks\n')
+  await expect(setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_remove: ['R-0001'] })).rejects.toThrow('lane 012')
+  expect((await loadHeads(ports, PROJECT)).map(head => head.state)).toEqual(['assigned'])
+})
+
 // Lane 12 took R-0001 up and closed without delivering it.
 // Catches an item left assigned to a closed lane, which can no longer take it up.
 test('setPrep opens R-0001 with no target when it leaves the scope and lane 12, which holds it, has closed', async () => {

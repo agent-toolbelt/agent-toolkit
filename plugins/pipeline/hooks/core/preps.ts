@@ -3,7 +3,7 @@ import type { Locked } from './lock'
 import { addRemove, changedPaths, namesOf, patchRows } from './patch'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
-import { LANES, numberOfLane, readYaml, STATE, writeYaml } from './records'
+import { LANES, numberOfLane, numberText, readYaml, STATE, unreadableLane, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { changeItem, isTakeable, type ItemChange, loadHeads, writeIndex } from './registry'
 import { checkInputNames, checkName, clearableTextOf, isMapping, isText, NAME } from './schema'
@@ -203,7 +203,7 @@ async function moveScope(
     // An item that a lane closed or that another target took over since it entered keeps its state.
     if (head?.state !== 'assigned' || head.target.prep !== name) continue
     // An item that an open lane holds stays assigned, so that it does not read as open while the lane works on it. A
-    // lane that closed or does not read can no longer take the item up, so the item opens with no target.
+    // lane that closed or is gone can no longer take the item up, so the item opens with no target.
     const lane = head.target.lane
     if (lane !== null && !openLanes.has(lane)) openLanes.set(lane, await isLaneOpen(locked, project, lane))
     const isHeld = lane !== null && openLanes.get(lane) === true
@@ -218,13 +218,18 @@ async function moveScope(
 }
 
 // lanes.ts imports this module, so the lane is found and read through the files, as laneOf and readState find and read
-// it there.
+// it there. No session is half way through lane_open while this call holds the lock, so a state that does not read is a
+// fault of the file.
 async function isLaneOpen(locked: Locked, project: Project, number: number): Promise<boolean> {
   const lanes = `${project.product}/${LANES}`
   const name = (await locked.files.list(lanes)).find(entry => numberOfLane(entry) === number)
   if (name === undefined) return false
-  const state = await readYaml(locked, `${lanes}/${name}/${STATE}`).catch(() => undefined)
-  return isMapping(state) && state['closed'] === undefined
+  const reach = 'the item may still belong to that lane'
+  const state = await readYaml(locked, `${lanes}/${name}/${STATE}`).catch((error: unknown) => {
+    throw unreadableLane(number, STATE, error, reach)
+  })
+  if (!isMapping(state)) throw unreadableLane(number, STATE, `The lane ${numberText(number)} has no ${STATE}.`, reach)
+  return state['closed'] === undefined
 }
 
 // The schema check of the adapter stops at the top level of an input, so the fields of a row are checked here.

@@ -488,8 +488,9 @@ async function beside013(worktree: string): Promise<World> {
 }
 
 // Lanes 012 and 013 share the worktree /work/shop-api, and the implementer 013/02/implement/1 is prepared.
-// Catches a second writer in one worktree, a check keyed on the lane or on started runs alone, and a check that holds
-// back a reviewer.
+// Catches a second writer in one worktree, a check keyed on the lane or on started runs alone, a check that holds
+// back a reviewer, a reason that leaves the writer of the other lane prepared, which that lane's controller can still
+// start beside the new one, and one that ends it and leaves task 2 running with no implementer.
 test('an implement is refused while a writer of another lane is prepared in its worktree, passes with a reason for the eye, and a review passes', async () => {
   const world = await beside013('/work/shop-api')
   await expect(dispatchIn(world, { purpose: 'implement', task: 7 })).rejects.toThrow('013/02/implement/1')
@@ -497,6 +498,17 @@ test('an implement is refused while a writer of another lane is prepared in its 
   const reason = 'The implementer of 013/02 will not start.'
   expect(await dispatchIn(world, { purpose: 'implement', task: 7, reason })).toMatchObject({ ref: '012/07/implement/1' })
   expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'dispatch', ref: '012/07/implement/1', reason, eye: true })
+  const web = await laneState(world, WEB)
+  expect(web.dispatches['013/02/implement/1']?.state).toBe('ended')
+  expect(web.tasks[2]?.state).toBe('open')
+})
+
+// Under the lock no session is half way through lane_open, so a state that does not read is a fault. Catches a writer
+// check that reads such a lane as one with no writer, and so lets a second writer into the worktree.
+test('an implement of lane 012 is refused with lane 013 named while the state of lane 013 in its worktree does not parse', async () => {
+  const world = await beside013('/work/shop-api')
+  world.put(`${WEB}/ledger/state.yaml`, 'stage: [tasks\n')
+  await expect(dispatchIn(world, { purpose: 'implement', task: 7 })).rejects.toThrow('lane 013')
 })
 
 // profile_set of another session takes back the pass of plan_check of lane 012 right after the implement of task 7

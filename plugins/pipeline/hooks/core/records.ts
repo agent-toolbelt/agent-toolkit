@@ -1,4 +1,5 @@
 import type { Ports, Ran } from './ports'
+import { Refusal } from './refusal'
 import { parse, print, printLine } from './yaml'
 
 const FENCE = '---\n'
@@ -156,6 +157,19 @@ export function bullets(lines: readonly string[]): string {
 
 export function numberText(number: number): string {
   return String(number).padStart(3, '0')
+}
+
+/**
+ * The refusal of a call that meets `file` of lane `number` in a form that does not read, where `reach` says what the
+ * call needs from that lane. A lane folder whose open broke off can hold such a file.
+ */
+export function unreadableLane(number: number, file: string, fault: unknown, reach: string): Refusal {
+  const first = (fault instanceof Error ? fault.message : String(fault)).split('\n')[0]
+  return new Refusal(
+    `The ${file === STATE ? 'state' : 'file'} ${file} of lane ${numberText(number)} does not read (${first}), and ` +
+      `${reach}.`,
+    `Repair ${file} of the lane by hand, or remove the folder of a lane that never finished opening, then call again.`,
+  )
 }
 
 export function numberOfLane(name: string): number | undefined {

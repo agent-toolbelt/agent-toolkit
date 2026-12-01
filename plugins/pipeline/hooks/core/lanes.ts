@@ -18,6 +18,7 @@ import {
   readYaml,
   stamp,
   STATE,
+  unreadableLane,
   writeText,
   writeYaml,
 } from './records'
@@ -62,7 +63,12 @@ export async function lanesOf(ports: Ports, project: Project): Promise<LaneRef[]
   const reads = await Promise.allSettled(
     (await ports.files.list(lanes)).map(async (name): Promise<LaneRef | undefined> => {
       const number = numberOfLane(name)
-      const file = number === undefined ? undefined : await readYaml(ports, `${lanes}/${name}/lane.yaml`)
+      const file =
+        number === undefined
+          ? undefined
+          : await readYaml(ports, `${lanes}/${name}/lane.yaml`).catch((error: unknown) => {
+              throw unreadableLane(number, 'lane.yaml', error, 'the call reads each lane of the product')
+            })
       return number !== undefined && file !== undefined
         ? { number, folder: `${lanes}/${name}`, file: file as LaneFile }
         : undefined
@@ -88,6 +94,13 @@ export async function readState(locked: Locked, lane: LaneRef): Promise<State> {
     throw new Error(`The lane ${numberText(lane.number)} has no ${STATE}.`)
   }
   return state as State
+}
+
+/** The state of the lane, or a refusal that names the lane and `reach`, what the call needs from that state. */
+export async function laneStateOrRefusal(locked: Locked, lane: LaneRef, reach: string): Promise<State> {
+  return readState(locked, lane).catch((error: unknown) => {
+    throw unreadableLane(lane.number, STATE, error, reach)
+  })
 }
 
 export async function writeState(locked: Locked, lane: LaneRef, state: State): Promise<void> {
@@ -493,11 +506,7 @@ export function ended(
  * of a dispatch covers plan.md alone, and such a run would start on the model of the old staffing once plan_check
  * passed the same text again. A pass of plan_check gives the digest of the text that it passes, since the spawn denies
  * a run cut from another text, and a writer run left prepared would hold back the next writer of its task. Each ended
- * writer run gives back what its dispatch took in its task row. A task none of whose implement and fix runs started
- * goes back to open, where plan_check holds its detail to the new implementer and next_task names it again. An ended
- * fix of the round of its task sets that round back by one and the task to fixes, the state that asks for the round,
- * so a round that never started does not count toward the escalation, and a ruling of the task recorded at that round
- * counts for the round it goes back to. A task with a started writer run keeps its other fields.
+ * writer run gives back what its dispatch took in its task row, through `givenBack`.
  */
 export function endPrepared(state: State, digest?: string): { state: State; ended: string[] } {
   const dispatches = state.dispatches ?? {}
@@ -509,7 +518,19 @@ export function endPrepared(state: State, digest?: string): { state: State; ende
     .filter(([ref, dispatch]) => isEnding(ref, dispatch))
     .map(([ref]) => ref)
   if (refs.length === 0) return { state, ended: [] }
+  return { state: givenBack({ ...state, dispatches: ended(dispatches, isEnding) }, refs), ended: refs }
+}
 
+/**
+ * Gives back what the writer runs among `refs`, which end before they started, took in their task rows. A task none of
+ * whose implement and fix runs started goes back to open, where plan_check holds its detail to the new implementer and
+ * next_task names it again. An ended fix of the round of its task sets that round back by one and the task to fixes,
+ * the state that asks for the round, so a round that never started does not count toward the escalation, and a ruling
+ * of the task recorded at that round counts for the round it goes back to. A task with a started writer run keeps its
+ * other fields.
+ */
+export function givenBack(state: State, refs: readonly string[]): State {
+  const dispatches = state.dispatches ?? {}
   const tasks = { ...state.tasks }
   for (const ref of refs) {
     const { task, purpose, n } = parseRef(ref)
@@ -529,7 +550,7 @@ export function endPrepared(state: State, digest?: string): { state: State; ende
     if (!hasStartedWriter) given = { ...given, state: 'open' }
     tasks[task] = given
   }
-  return { state: { ...state, tasks, dispatches: ended(dispatches, isEnding) }, ended: refs }
+  return { ...state, tasks }
 }
 
 export function endedOf(refs: readonly string[]): { ended?: readonly string[] } {

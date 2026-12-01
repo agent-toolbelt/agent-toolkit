@@ -2,6 +2,7 @@ import { type BriefNeed, checkPartLetter, commonBriefOf, fill, prepSlotsFor, slo
 import { withRecords } from './commit'
 import {
   ended,
+  givenBack,
   hasPlanPass,
   hasStarted,
   isTaskClosed,
@@ -9,6 +10,7 @@ import {
   journal,
   type LaneRef,
   laneOf,
+  laneStateOrRefusal,
   lanesOf,
   openState,
   PLAN,
@@ -99,6 +101,8 @@ type Request = {
 type Prepared = { ref: string; model: string; agent?: string; round?: number }
 /** A run of the role implementer that reads as prepared or started. */
 type Writer = { ref: string; state: Dispatch['state'] }
+/** A lane of the worktree with the state that the dispatch read and the writer runs in it. */
+type LaneWriters = { lane: LaneRef; state: State; writers: Writer[] }
 
 function headOf(scope: string, task: number | undefined, purpose: string): string {
   return `${scope}/${task === undefined ? '-' : taskText(task)}/${purpose}/`
@@ -280,8 +284,8 @@ async function laneDispatch(locked: Locked, project: Project, lane: LaneRef, req
     prep !== undefined,
     prepLanes,
   )
-  const writers = role === 'implementer' ? await writersAt(locked, project, lane, dispatches, run.ref) : []
-  const first = writers[0]
+  const lanesWithWriters = role === 'implementer' ? await writersAt(locked, project, lane, state, run.ref) : []
+  const first = lanesWithWriters[0]?.writers[0]
   if (first !== undefined && request.reason === undefined) {
     throw new Refusal(
       `The writer run ${first.ref} is ${first.state} in the worktree ${lane.file.worktree}, and one writer works in ` +
@@ -296,19 +300,33 @@ async function laneDispatch(locked: Locked, project: Project, lane: LaneRef, req
   const path =
     'brief' in source ? source.brief : await cutBrief(locked, project, lane, request, source, briefNeed, run, row)
 
-  const isRunning = row !== undefined && task !== undefined && isWriter
+  // The writer runs that the reason passes end in their own lanes, so that a later writer needs no second reason for
+  // them. The other lanes go first, so a write that fails leaves the new writer unrecorded and the worktree with no
+  // second writer.
+  const own = lanesWithWriters.find(entry => entry.lane.number === lane.number)
+  for (const other of lanesWithWriters) {
+    if (other === own) continue
+    await writeState(locked, other.lane, writersEnded(other.state, other.writers))
+    const refs = other.writers.map(writer => writer.ref)
+    await journal(locked, other.lane, {
+      event: 'dispatch-override',
+      ref: run.ref,
+      ended: refs,
+      reason: request.reason,
+      eye: true,
+    })
+  }
+  const kept = own === undefined ? state : writersEnded(state, own.writers)
+  const keptRow = task === undefined ? undefined : kept.tasks[task]
+  const isRunning = keptRow !== undefined && task !== undefined && isWriter
   const tasks = isRunning
-    ? { ...state.tasks, [task]: { ...row, state: 'running' as const, round: run.round ?? row.round } }
-    : state.tasks
-  // The writer runs of this lane that the reason overrides end, so that a later writer needs no second reason for them.
-  // A writer of another lane keeps its state, since a dispatch writes the state of its own lane alone.
-  const overridden = new Set(writers.map(writer => writer.ref))
-  const kept = ended(dispatches, ref => overridden.has(ref))
+    ? { ...kept.tasks, [task]: { ...keptRow, state: 'running' as const, round: run.round ?? keptRow.round } }
+    : kept.tasks
   // The pass above holds for the text that the brief came from, so its digest names that text.
   const digest = isTaskPurpose ? state.plan_checked : undefined
   const brief = toRecord(project.product, path)
-  const dispatched = added(kept, run, role, brief, project.product, digest)
-  await writeState(locked, lane, { ...state, tasks, dispatches: dispatched })
+  const dispatched = added(kept.dispatches ?? {}, run, role, brief, project.product, digest)
+  await writeState(locked, lane, { ...kept, tasks, dispatches: dispatched })
   // A late report of the agent of a retaken run would otherwise land as the report of the retry.
   const earlier = dispatches[run.ref]?.agent
   if (earlier !== undefined) await forgetRun(locked, project.product, earlier, run.ref)
@@ -435,27 +453,42 @@ function checkDependencies(state: State, blocks: Plan['blocks'], rulings: readon
 }
 
 /**
- * The writer runs in the worktree of `lane`: those of the lane but the one of `ref`, which the dispatch takes again,
- * and then those of each other open lane of the product whose `lane.yaml` names the same worktree. A commit of one
- * writer can sweep the change of another, also across lanes.
+ * The lanes of the worktree of `lane` that hold writer runs, each with its state and those runs: first the lane, with
+ * its runs but the one of `ref`, which the dispatch takes again, and then each other open lane of the product whose
+ * `lane.yaml` names the same worktree. A commit of one writer can sweep the change of another, also across lanes.
  */
 async function writersAt(
   locked: Locked,
   project: Project,
   lane: LaneRef,
-  dispatches: Readonly<Record<string, Dispatch>>,
+  state: State,
   ref: string,
-): Promise<Writer[]> {
-  const writers = writersOf(dispatches).filter(writer => writer.ref !== ref)
+): Promise<LaneWriters[]> {
+  const found: LaneWriters[] = [
+    { lane, state, writers: writersOf(state.dispatches ?? {}).filter(writer => writer.ref !== ref) },
+  ]
   const others = (await lanesOf(locked, project)).filter(
     other => other.number !== lane.number && other.file.worktree === lane.file.worktree,
   )
-  // A lane that another session opens has its lane.yaml before its state, and no writer yet.
-  const states = await Promise.all(others.map(other => readState(locked, other).catch(() => undefined)))
-  for (const state of states) {
-    if (state !== undefined && state.closed === undefined) writers.push(...writersOf(state.dispatches ?? {}))
+  for (const other of others) {
+    // No session is half way through lane_open while this call holds the lock, so a state that does not read is a
+    // fault of the file.
+    const otherState = await laneStateOrRefusal(locked, other, 'a writer of the worktree may run in that lane')
+    if (otherState.closed === undefined) {
+      found.push({ lane: other, state: otherState, writers: writersOf(otherState.dispatches ?? {}) })
+    }
   }
-  return writers
+  return found.filter(entry => entry.writers.length > 0)
+}
+
+/**
+ * `state` with the runs `writers` ended. A writer that never started took its task row for nothing, so each prepared
+ * one gives that row back.
+ */
+function writersEnded(state: State, writers: readonly Writer[]): State {
+  const refs = new Set(writers.map(writer => writer.ref))
+  const prepared = writers.filter(writer => writer.state === 'prepared').map(writer => writer.ref)
+  return givenBack({ ...state, dispatches: ended(state.dispatches ?? {}, ref => refs.has(ref)) }, prepared)
 }
 
 function writersOf(dispatches: Readonly<Record<string, Dispatch>>): Writer[] {

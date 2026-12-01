@@ -64,8 +64,11 @@ new place, and spawn the prompt of that answer.
 commit of one agent can sweep the change of another. `mcp__pipeline__dispatch` refuses a run of the purpose `fix`,
 `implement`, `minor-pass` or `wave`, or of `other` with the role implementer, while another such run is prepared or
 started in the worktree, in this lane or in another lane that shares the worktree. When that run will not start or
-ended without its record, call again with `reason`. The journal marks the dispatch for the owner's eye, and a run of
-this lane that the reason overrides ends.
+ended without its record, call again with `reason`. The journal marks the dispatch for the owner's eye. Each run that
+the reason passes ends, also a run of another lane, whose journal then gets a line with the mark for the owner's eye,
+and a prepared run that it ends gives its task back as a change of the staffing does. A lane folder whose `lane.yaml`
+does not read, or a lane of the worktree whose state does not read, stops the dispatch with or without `reason` until
+the owner repairs the file or removes the folder of a lane that never finished opening.
 
 **No pre-check.** The implementer checks its brief against the tree before its first edit, and no run of its own checks
 the brief before the implementer starts, because 207 of 207 pre-checks found mismatches at 11% of the cached input.

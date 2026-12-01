@@ -219,8 +219,13 @@ export const TOOLS: ToolDef[] = [
       'Refuses a writer ' +
       'run, which is a run of the role ' +
       'implementer, while another writer run reads as prepared or started in the worktree of the lane, in the lane ' +
-      'or in another open lane with the same worktree, unless the call gives reason. Refuses an implement or a fix ' +
-      'while a task that its task depends on is not complete. A dropped one counts as complete with a ruling for ' +
+      'or in another open lane with the same worktree, unless the call gives reason. A reason ends each writer run ' +
+      'that it passes, in this lane and in each other lane of the worktree, and the journal of each such lane marks ' +
+      "the dispatch for the owner's eye. A prepared run that it ends gives back what its dispatch took in its task " +
+      'row: a task none of whose writer runs started goes back to open, and a fix round that never started gives ' +
+      'its round back. Refuses a writer run, with reason or without, while the lane.yaml of a lane or the state of ' +
+      'another lane of the worktree does not read, since a writer may run in that lane. Refuses an implement or a ' +
+      'fix while a task that its task depends on is not complete. A dropped one counts as complete with a ruling for ' +
       'the task, and reason does not lift this refusal. Refuses a fix of a task that has no implement on record ' +
       'that started or waits to start, since an implement that ended before it started did none of the work, and ' +
       'a review or a rereview of a task while the newest implement or fix of the task has no report. ' +
@@ -272,8 +277,9 @@ export const TOOLS: ToolDef[] = [
           type: 'string',
           description:
             'Why a writer dispatch goes ahead while a writer run of the worktree reads as prepared or started, for a ' +
-            'run that will not start or that ended without its record. A run of the same lane that the reason ' +
-            "overrides ends. The journal marks the dispatch for the owner's eye.",
+            'run that will not start or that ended without its record. Each writer run that the reason passes ends, ' +
+            'in this lane and in each other lane of the worktree, and the journal of each such lane marks the ' +
+            "dispatch for the owner's eye.",
         },
       },
       required: ['purpose'],
@@ -471,7 +477,9 @@ export const TOOLS: ToolDef[] = [
       'which stays assigned to that lane. lanes takes rows by name: a row of a name on record changes the fields ' +
       'that it gives, and a row of a new name needs handover. lanes_remove takes names. null or a blank text in next ' +
       'clears the next step. Refuses scope, an input that the tool does not take, a remove of an id or a name that ' +
-      'the prep lacks, and an id or a name that the call both gives and removes. Commits the folder of the prep with ' +
+      'the prep lacks, an id or a name that the call both gives and removes, and the removal of an id from the scope ' +
+      'while the state of the lane that holds it does not read, since the item may still belong to that lane. ' +
+      'Commits the folder of the prep with ' +
       'the changed register files and answers the name of the prep and the paths that changed, such as ' +
       'lanes.<name>.handover.',
     inputSchema: {
