@@ -267,7 +267,9 @@ async function checkCompleteClose(
     throw new Refusal(
       `${review === undefined ? `The ${label} has no review` : `The newest review of ${label} is ${review.status}`}, ` +
         'and a complete close needs an approving one.',
-      `Dispatch a rereview, or record a ruling for task ${task} with ruling_add and call again with its id as ruling.`,
+      `Bring task ${task} to an approving review through the task loop of pipeline:driving-task-loops, where a ` +
+        `review that asks for fixes takes a fix round and its rereview, or record a ruling for task ${task} with ` +
+        'ruling_add and call again with its id as ruling.',
     )
   }
   const missing = await missingCommit(ports, lane, state.tasks[task]?.commits ?? [])
