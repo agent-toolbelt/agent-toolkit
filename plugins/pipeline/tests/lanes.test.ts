@@ -117,8 +117,8 @@ test('openLane whose commit fails leaves no folder of the lane, so the retry tak
   expect(await ports.files.list('/product/pipeline/lanes')).toEqual(['012-batch-15-api'])
 })
 
-// Review Focus 5. project.yaml lost api after the call read the profile, as a profile_set of another session removes it
-// while the lane waits for the lock. Catches a lane that opens on a code repository that the profile no longer names.
+// project.yaml lost api after the call read the profile, as a profile_set of another session removes it while the lane
+// waits for the lock. Catches a lane that opens on a code repository that the profile no longer names.
 test('openLane refuses the code repository api that project.yaml no longer names when the lane takes the lock', async () => {
   const world = await laneWorld(STAGES)
   world.put('/product/pipeline/project.yaml', print({ ...PROFILE, code: [], lanes: { first: 12 } }))

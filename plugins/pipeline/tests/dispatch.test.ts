@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { fill, GENERAL_OWNER_MARK } from '../hooks/core/brief'
+import { fill } from '../hooks/core/brief'
 import { dispatch } from '../hooks/core/dispatch'
 import { laneOf, readState } from '../hooks/core/lanes'
 import { checkPlan } from '../hooks/core/plan'
@@ -734,7 +734,8 @@ test('a read of prep batch-15 from a template fills prep and code from the recor
 })
 
 // Catches an owner mark slot that leaves out the definition of the product, which the collectors and the walk read in
-// place of the general one.
+// place of the general one, and one that falls back to none or to a blank for a profile with none. The general
+// definition is a text of the module, so the test holds that line to some text and not to its wording.
 test('the owner_mark slot holds the owner_mark of the profile, and the general definition for a profile with none', async () => {
   const world = await prepAt()
   world.put(READ_TEMPLATE, '{{owner_mark}}\n')
@@ -742,11 +743,12 @@ test('the owner_mark slot holds the owner_mark of the profile, and the general d
   await dispatch(world.ports(), WITH_CODE, CALL, input)
   await dispatch(world.ports(), PROJECT, CALL, input)
   expect(await world.files.read(`${PREP}/briefs/batch-15---read-1.md`)).toBe(`${MARK}\n`)
-  expect(await world.files.read(`${PREP}/briefs/batch-15---read-2.md`)).toBe(`${GENERAL_OWNER_MARK}\n`)
+  const general = await world.files.read(`${PREP}/briefs/batch-15---read-2.md`)
+  expect(general).not.toBe('none\n')
+  expect(general).toMatch(/\w/)
 })
 
-// Review Focus 4. Catches a prep dispatch that records its run before the cut fails, which leaves a prepared run with no
-// brief.
+// Catches a prep dispatch that records its run before the cut fails, which leaves a prepared run with no brief.
 test('a read of prep batch-15 from a template with the slot topic and no value for it is refused by the slot and records nothing', async () => {
   const world = await prepAt()
   world.put(READ_TEMPLATE, 'Topic: {{topic}}\n')

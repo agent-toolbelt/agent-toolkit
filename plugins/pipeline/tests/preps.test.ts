@@ -168,9 +168,9 @@ test('prep_set with scope_add R-0002 keeps R-0001 in the scope of batch-15 and a
   expect((await loadHeads(ports, PROJECT)).map(head => head.state)).toEqual(['assigned', 'assigned'])
 })
 
-// Review Focus 3. Catches a remove of an id that the scope lacks, which the call would skip while the caller reads the
-// scope as changed, a call in the old form that would change nothing, and an input that the tool does not take, which
-// the adapter lets through and the call would pass over.
+// Catches a remove of an id that the scope lacks, which the call would skip while the caller reads the scope as
+// changed, a call in the old form that would change nothing, and an input that the tool does not take, which the
+// adapter lets through and the call would pass over.
 test('prep_set refuses scope_remove of R-0009, which the scope lacks, the whole list scope and the input lanes_add, and leaves the scope and the register as they were', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')
@@ -202,8 +202,8 @@ test('a lanes row of batch-15-api with a new handover keeps its lane 12, and lan
   expect((await prepOf(ports)).lanes).toEqual([{ name: 'batch-15-api', handover: 'handover-api-2.md', lane: 12 }])
 })
 
-// Review Focus 2. Catches a new row with no handover, which the author's brief would read as a hand-over file that does
-// not exist. The rows form takes a partial row for a name on record, so the check of a new row is its own.
+// Catches a new row with no handover, which the author's brief would read as a hand-over file that does not exist. The
+// rows form takes a partial row for a name on record, so the check of a new row is its own.
 test('prep_set refuses the new lanes row batch-15-ios with no handover and leaves prep.yaml as it was', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')

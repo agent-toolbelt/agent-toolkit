@@ -13,7 +13,7 @@ import type { Dispatch } from './types'
 /** The text of a slot that a run has no value for, so that one template serves each of its purposes. */
 const NONE = 'none'
 /** The owner mark of a profile with no `owner_mark` of its own. */
-export const GENERAL_OWNER_MARK =
+const GENERAL_OWNER_MARK =
   'the owner keeps a question whose answer changes a core decision of the product, or a contract that an outside ' +
   'party acts on.'
 const RUBRICS: Readonly<Record<string, string>> = {

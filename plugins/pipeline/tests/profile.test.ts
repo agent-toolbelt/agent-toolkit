@@ -249,8 +249,7 @@ test('profile_set with the reviewer claude-fable-5-2 keeps the other roles and a
   expect(answer).toEqual({ changed: ['staffing.roles.reviewer'] })
 })
 
-// Review Focus 1. Catches a null that the patch writes into a key that cannot be empty, and one that leaves the
-// owner_mark in place.
+// Catches a null that the patch writes into a key that cannot be empty, and one that leaves the owner_mark in place.
 test('profile_set refuses staffing.floor null and leaves project.yaml as it was, and clears owner_mark with null', async () => {
   const world = await setUp()
   const before = await world.files.read('/product/pipeline/project.yaml')
@@ -260,9 +259,9 @@ test('profile_set refuses staffing.floor null and leaves project.yaml as it was,
   expect(await profileOf(world)).not.toHaveProperty('owner_mark')
 })
 
-// Review Focus 1. Catches a misspelt key that the patch writes beside the key it meant or drops in the merge with no
-// word, an input in the shape of project.yaml that the call would pass over, and a whole list in place of the add and
-// remove forms, which would replace the patterns.
+// Catches a misspelt key that the patch writes beside the key it meant or drops in the merge with no word, an input in
+// the shape of project.yaml that the call would pass over, and a whole list in place of the add and remove forms, which
+// would replace the patterns.
 test('profile_set refuses the key staffing.flor with a value and with null, the input lanes and the whole list staffing.fable_models, and leaves project.yaml as it was', async () => {
   const world = await setUp()
   const before = await world.files.read('/product/pipeline/project.yaml')
@@ -290,9 +289,9 @@ test('profile_set adds the code repository web after api and maps its git folder
   expect(await world.store.get('projects')).toMatchObject({ '/work/shop-web/.git': '/product' })
 })
 
-// Review Focus 5. Catches a removal that leaves the open lane 012 with a code repository that the profile no longer
-// names, a removed repository whose sessions still reach the product through the map, and a prune of the map that
-// takes the entry of another product along.
+// Catches a removal that leaves the open lane 012 with a code repository that the profile no longer names, a removed
+// repository whose sessions still reach the product through the map, and a prune of the map that takes the entry of
+// another product along.
 test('profile_set refuses code_remove of api, which open lane 012 names, and removes web, which closed lane 011 names, with its map entry', async () => {
   const world = await setUp({ ...SET_UP, code: [API, WEB] })
   withLanes(world)
