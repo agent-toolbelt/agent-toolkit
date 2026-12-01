@@ -1,3 +1,4 @@
+import { withRecords } from './commit'
 import { runOf } from './dispatch'
 import { journal, laneOf, parseRef, readState, writeState } from './lanes'
 import { isFable, limitTokens } from './models'
@@ -50,22 +51,22 @@ export async function recordTurn(ports: Ports, project: Project | undefined, cal
   else await countInPrep(ports, project, bound.prep, source, turn)
 }
 
-// Only the session of the lane writes its journal and its state, and the adapter runs the writes of a session in
-// sequence, so the count takes no lock.
 async function countInLane(ports: Ports, project: Project, number: number, source: Source, turn: Turn): Promise<void> {
   const lane = await laneOf(ports, project, number)
-  const state = await readState(ports, lane)
-  // The close made the last commit of the lane, so a record written after it would stay out of each commit.
-  if (state.closed !== undefined) return
-  const counter = counterOf(source, state.dispatches)
-  const next: State = {
-    ...state,
-    dispatches: ended(state.dispatches ?? {}, source),
-    usage: added(state.usage, counter, turn.usage),
-  }
-  if (counter !== 'controller') next.fable_use = (state.fable_use ?? 0) + fableUse(turn, project.profile)
-  await writeState(ports, lane, next)
-  await journal(ports, lane, lineOf(source, turn))
+  await withRecords(ports, project, async locked => {
+    const state = await readState(locked, lane)
+    // The close made the last commit of the lane, so a record written after it would stay out of each commit.
+    if (state.closed !== undefined) return
+    const counter = counterOf(source, state.dispatches)
+    const next: State = {
+      ...state,
+      dispatches: ended(state.dispatches ?? {}, source),
+      usage: added(state.usage, counter, turn.usage),
+    }
+    if (counter !== 'controller') next.fable_use = (state.fable_use ?? 0) + fableUse(turn, project.profile)
+    await writeState(locked, lane, next)
+    await journal(locked, lane, lineOf(source, turn))
+  })
 }
 
 async function countInPrep(ports: Ports, project: Project, name: string, source: Source, turn: Turn): Promise<void> {

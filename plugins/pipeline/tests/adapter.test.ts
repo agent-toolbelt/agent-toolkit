@@ -284,7 +284,8 @@ test('a start on another model whose lane closed after the record of the start g
   expect(session.appended()).toEqual([])
 })
 
-// A lock folder of 10 seconds stands for a lane opening of the prep in another session, which holds prep.yaml.
+// A lock folder of 10 seconds stands for a lane opening of the prep in another session, which holds prep.yaml. The
+// handler of the start makes it, so the lock comes after the decision and before the record.
 test('a start whose record fails on a held lock keeps the started agent and tells the controller', async ($, on) => {
   const world = await laneWith('applied')
   world.put(
@@ -300,8 +301,10 @@ test('a start whose record fails on a held lock keeps the started agent and tell
       '',
     ].join('\n'),
   )
-  world.folder('/product/.git/pipeline.lock', world.now - 10_000)
-  on('agent.spawn', () => ({ model: 'claude-opus-5-5', agentId: 'r1' }))
+  on('agent.spawn', () => {
+    world.folder('/product/.git/pipeline.lock', world.now - 10_000)
+    return { model: 'claude-opus-5-5', agentId: 'r1' }
+  })
   const session = mock.session(on)
   beneath(on, world)
 

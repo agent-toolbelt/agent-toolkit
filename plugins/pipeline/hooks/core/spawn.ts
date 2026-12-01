@@ -1,5 +1,7 @@
+import { withRecords } from './commit'
 import { promptOf, RUN, runOf, staffingWaits } from './dispatch'
 import { hasPlanPass, type LaneRef, laneOf, openState, PLAN, parseRef, readState, writeState } from './lanes'
+import { type Locked, withLock } from './lock'
 import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep, prepOf } from './preps'
@@ -69,7 +71,9 @@ async function decide(
     )
   }
   const project = await projectOfCall(ports, call)
-  const { record, isWaiting, isPlanStale } = await recordOf(ports, project, ref)
+  const { record, isWaiting, isPlanStale } = await withLock(ports, project.gitDir, locked =>
+    recordOf(locked, project, ref),
+  )
   if (record?.state !== 'prepared') {
     throw new Refusal(`No prepared dispatch has the reference ${ref}.`, 'Call dispatch for the run, then spawn it.')
   }
@@ -150,22 +154,22 @@ async function holderOf(ports: Ports, project: Project, ref: string): Promise<{ 
  * where plan_check passed an edit of plan.md after the dispatch, since the brief came from the text before the edit.
  */
 async function recordOf(
-  ports: Ports,
+  locked: Locked,
   project: Project,
   ref: string,
 ): Promise<{ record: Dispatch | undefined; isWaiting: boolean; isPlanStale: boolean }> {
-  const holder = await holderOf(ports, project, ref)
+  const holder = await holderOf(locked, project, ref)
   if ('prep' in holder) {
-    const record = (await prepOf(ports, project, holder.prep)).dispatches?.[ref]
+    const record = (await prepOf(locked, project, holder.prep)).dispatches?.[ref]
     return { record, isWaiting: false, isPlanStale: false }
   }
   const { lane } = holder
-  const state = await openState(ports, lane)
+  const state = await openState(locked, lane)
   const record = state.dispatches?.[ref]
   const isTaskRun = TASK_PURPOSES.includes(parseRef(ref).purpose)
   const isPlanStale =
     isTaskRun &&
-    (!(await hasPlanPass(state, await readText(ports, `${lane.folder}/${PLAN}`))) ||
+    (!(await hasPlanPass(state, await readText(locked, `${lane.folder}/${PLAN}`))) ||
       record?.plan_digest !== state.plan_checked)
   return { record, isWaiting: state.staffing?.state === 'waiting', isPlanStale }
 }
@@ -191,11 +195,16 @@ export async function recordSpawn(
 
   let agent: string | undefined
   if ('lane' in holder) {
-    const state = await readState(ports, holder.lane)
-    // The agent runs already, so a refusal would only fail the hook, and a lane that closed takes no record of it.
-    if (state.closed !== undefined) return { project }
-    const record = started(state.dispatches?.[ref])
-    await writeState(ports, holder.lane, { ...state, dispatches: { ...state.dispatches, [ref]: record } })
+    const { lane } = holder
+    const record = await withRecords(ports, project, async locked => {
+      const state = await readState(locked, lane)
+      // The agent runs already, so a refusal would only fail the hook, and a lane that closed takes no record of it.
+      if (state.closed !== undefined) return undefined
+      const marked = started(state.dispatches?.[ref])
+      await writeState(locked, lane, { ...state, dispatches: { ...state.dispatches, [ref]: marked } })
+      return marked
+    })
+    if (record === undefined) return { project }
     agent = record.agent
   } else {
     const file = await changePrep(ports, project, holder.prep, prep => ({

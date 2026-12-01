@@ -1,4 +1,5 @@
 import { type BriefNeed, checkPartLetter, commonBriefOf, fill, prepSlotsFor, slotsFor, withCallSlots } from './brief'
+import { withRecords } from './commit'
 import {
   ended,
   hasPlanPass,
@@ -19,6 +20,7 @@ import {
   WRITER_PURPOSES,
   writeState,
 } from './lanes'
+import type { Locked } from './lock'
 import { ESCALATION, INHERIT, modelFor, type Need, startFloorFault } from './models'
 import { type Option, optionOfStaffing, type Plan, RECOMMENDED, readPlan, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
@@ -162,7 +164,7 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
 
   if ('lane' in holder) {
     const lane = await laneOf(ports, project, holder.lane)
-    const answer = await laneDispatch(ports, project, lane, request)
+    const answer = await withRecords(ports, project, locked => laneDispatch(locked, project, lane, request))
     await bind(ports, call, project, { lane: lane.number })
     return answer
   }
@@ -204,14 +206,18 @@ async function mainLoopModel(ports: Ports, profile: Profile): Promise<void> {
   )
 }
 
-async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, request: Request): Promise<string> {
+/**
+ * Prepares a run of the lane under the lock of the caller, so that the checks of the state, of the plan and of the
+ * writers of the worktree hold until the record of the run.
+ */
+async function laneDispatch(locked: Locked, project: Project, lane: LaneRef, request: Request): Promise<string> {
   const { purpose, role, task } = request
   const label = `lane ${numberText(lane.number)}`
-  const state = await openState(ports, lane)
+  const state = await openState(locked, lane)
   if (state.staffing?.state === 'waiting') throw staffingWaits(label)
   const isTaskPurpose = TASK_PURPOSES.includes(purpose)
   // One read serves the pass, the dependencies and the brief, so each of them works from the text whose digest passed.
-  const text = isTaskPurpose ? await readText(ports, `${lane.folder}/${PLAN}`) : undefined
+  const text = isTaskPurpose ? await readText(locked, `${lane.folder}/${PLAN}`) : undefined
   if (isTaskPurpose && !(await hasPlanPass(state, text))) {
     throw new Refusal(
       `The plan of ${label} has not passed plan_check, or it or its staffing changed after the pass.`,
@@ -249,7 +255,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
     }
   }
   const isWriter = WRITER_PURPOSES.includes(purpose)
-  const rulings = isWriter ? await loadRulings(ports, rulingsFile(lane)) : undefined
+  const rulings = isWriter ? await loadRulings(locked, rulingsFile(lane)) : undefined
   // An implement and a fix are task purposes, so their plan passed above and is defined here.
   if (rulings !== undefined && plan !== undefined && task !== undefined) {
     checkDependencies(state, plan.blocks, rulings, task)
@@ -261,8 +267,8 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   // A spec depends on the runs of the prep's lanes, whose spec author it resumes where its own lane has none. An
   // outline, a plan and a fold depend only on the count of the prep's rows, and the other runs on nothing of the prep.
   const isAuthorPart = AUTHOR_PARTS.includes(purpose)
-  const prep = isAuthorPart ? await sharedPrepOf(ports, project, lane) : undefined
-  const prepLanes = prep !== undefined && purpose === 'spec' ? await dispatchesOfLanes(ports, project, prep) : []
+  const prep = isAuthorPart ? await sharedPrepOf(locked, project, lane) : undefined
+  const prepLanes = prep !== undefined && purpose === 'spec' ? await dispatchesOfLanes(locked, project, prep) : []
   const run = prepare(
     project.profile,
     option,
@@ -274,7 +280,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
     prep !== undefined,
     prepLanes,
   )
-  const writers = role === 'implementer' ? await writersAt(ports, project, lane, dispatches, run.ref) : []
+  const writers = role === 'implementer' ? await writersAt(locked, project, lane, dispatches, run.ref) : []
   const first = writers[0]
   if (first !== undefined && request.reason === undefined) {
     throw new Refusal(
@@ -288,7 +294,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   const briefNeed = { ...need, dispatches, plan, rulings }
   const { source } = request
   const path =
-    'brief' in source ? source.brief : await cutBrief(ports, project, lane, request, source, briefNeed, run, row)
+    'brief' in source ? source.brief : await cutBrief(locked, project, lane, request, source, briefNeed, run, row)
 
   const isRunning = row !== undefined && task !== undefined && isWriter
   const tasks = isRunning
@@ -301,10 +307,11 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   // The pass above holds for the text that the brief came from, so its digest names that text.
   const digest = isTaskPurpose ? state.plan_checked : undefined
   const brief = toRecord(project.product, path)
-  await writeState(ports, lane, { ...state, tasks, dispatches: added(kept, run, role, brief, project.product, digest) })
+  const dispatched = added(kept, run, role, brief, project.product, digest)
+  await writeState(locked, lane, { ...state, tasks, dispatches: dispatched })
   // A late report of the agent of a retaken run would otherwise land as the report of the retry.
   const earlier = dispatches[run.ref]?.agent
-  if (earlier !== undefined) await forgetRun(ports, project.product, earlier, run.ref)
+  if (earlier !== undefined) await forgetRun(locked, project.product, earlier, run.ref)
   const line = {
     event: 'dispatch',
     ref: run.ref,
@@ -313,12 +320,12 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
     ...agentOf(run),
     ...(first === undefined ? {} : { reason: request.reason, eye: true }),
   }
-  await journal(ports, lane, line)
+  await journal(locked, lane, line)
   return answerOf(run, role, fromRecord(project.product, brief))
 }
 
 async function cutBrief(
-  ports: Ports,
+  locked: Locked,
   project: Project,
   lane: LaneRef,
   request: Request,
@@ -333,7 +340,7 @@ async function cutBrief(
     purpose === 'implement' && task !== undefined
       ? `${taskFolder(lane, task)}/${numberedName('brief', n)}`
       : `${lane.folder}/${BRIEFS}/${briefName(run)}`
-  const records = await slotsFor(ports, project, lane, {
+  const records = await slotsFor(locked, project, lane, {
     ...need,
     round: run.round,
     ref: run.ref,
@@ -341,8 +348,8 @@ async function cutBrief(
     commits: row?.commits ?? [],
     given: request.slots,
   })
-  const text = await readTemplate(ports, source.template)
-  await writeText(ports, path, fill(text, withCallSlots(records, request.slots)))
+  const text = await readTemplate(locked, source.template)
+  await writeText(locked, path, fill(text, withCallSlots(records, request.slots)))
   return path
 }
 
@@ -395,14 +402,14 @@ async function sharedPrepOf(ports: Ports, project: Project, lane: LaneRef): Prom
 
 /** The dispatches of the prep's lanes that have a number, in the order of its rows. */
 async function dispatchesOfLanes(
-  ports: Ports,
+  locked: Locked,
   project: Project,
   prep: PrepFile,
 ): Promise<Array<Readonly<Record<string, Dispatch>>>> {
   const lanes: Array<Readonly<Record<string, Dispatch>>> = []
   for (const { lane: number } of prep.lanes) {
     if (number === null) continue
-    const state = await readState(ports, await laneOf(ports, project, number))
+    const state = await readState(locked, await laneOf(locked, project, number))
     lanes.push(state.dispatches ?? {})
   }
   return lanes
@@ -430,22 +437,21 @@ function checkDependencies(state: State, blocks: Plan['blocks'], rulings: readon
 /**
  * The writer runs in the worktree of `lane`: those of the lane but the one of `ref`, which the dispatch takes again,
  * and then those of each other open lane of the product whose `lane.yaml` names the same worktree. A commit of one
- * writer can sweep the change of another, also across lanes. The check takes no lock, so two sessions can still pass
- * it at the same moment.
+ * writer can sweep the change of another, also across lanes.
  */
 async function writersAt(
-  ports: Ports,
+  locked: Locked,
   project: Project,
   lane: LaneRef,
   dispatches: Readonly<Record<string, Dispatch>>,
   ref: string,
 ): Promise<Writer[]> {
   const writers = writersOf(dispatches).filter(writer => writer.ref !== ref)
-  const others = (await lanesOf(ports, project)).filter(
+  const others = (await lanesOf(locked, project)).filter(
     other => other.number !== lane.number && other.file.worktree === lane.file.worktree,
   )
   // A lane that another session opens has its lane.yaml before its state, and no writer yet.
-  const states = await Promise.all(others.map(other => readState(ports, other).catch(() => undefined)))
+  const states = await Promise.all(others.map(other => readState(locked, other).catch(() => undefined)))
   for (const state of states) {
     if (state !== undefined && state.closed === undefined) writers.push(...writersOf(state.dispatches ?? {}))
   }

@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import { closeTask, recordCheck } from '../hooks/core/closes'
 import { dispatch } from '../hooks/core/dispatch'
 import { sendInbox } from '../hooks/core/inbox'
-import { type LaneRef, laneOf, moveStage, readState } from '../hooks/core/lanes'
+import { moveStage } from '../hooks/core/lanes'
 import { checkPlan } from '../hooks/core/plan'
 import type { Ports } from '../hooks/core/ports'
 import { bind, type Project } from '../hooks/core/project'
@@ -13,8 +13,10 @@ import { apply, propose } from '../hooks/core/staffing'
 import { print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
+import { behindLock } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
+import { laneState } from './support/records'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
@@ -55,7 +57,7 @@ const OPEN_STATE = [
 ].join('\n')
 
 /** Lane 012 with no state file yet, the brief file of a read, and the session bound to lane 11. */
-async function lane012(): Promise<{ world: World; ports: Ports; lane: LaneRef }> {
+async function lane012(): Promise<{ world: World; ports: Ports }> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   productAt(world)
   world.put('/product/pipeline/project.yaml', print(PROFILE))
@@ -68,7 +70,7 @@ async function lane012(): Promise<{ world: World; ports: Ports; lane: LaneRef }>
   world.put('/product/brief.md', 'Read the order list.\n')
   const ports = world.ports()
   await bind(ports, CALL, PROJECT, { lane: 11 })
-  return { world, ports, lane: await laneOf(ports, PROJECT, 12) }
+  return { world, ports }
 }
 
 // Catches a lane writer that changes or commits a lane after its close, and a prepared run that starts after it.
@@ -102,11 +104,11 @@ test('each lane writer refuses lane 012, which closed, and leaves its records as
 // Lane 012 is open, task 7 is complete with no commit, and 012/07/other/1 is a started run of the role implementer.
 // Catches a late report that reopens a closed task or adds a commit to it that no close checked.
 test('a done report of an other run of task 7 leaves the row of task 7 as it was and puts its commit into the journal line', async () => {
-  const { world, ports, lane } = await lane012()
+  const { world, ports } = await lane012()
   world.put(STATE, OPEN_STATE)
 
   await submitReport(ports, PROJECT, CALL, { ref: '012/07/other/1', status: 'done', text: 'Done.', commits: ['9f1c2d3e4b5a'] })
-  expect((await readState(ports, lane)).tasks[7]).toEqual({ state: 'complete', class: 'design', round: 0, commits: [] })
+  expect((await laneState(world, LANE)).tasks[7]).toEqual({ state: 'complete', class: 'design', round: 0, commits: [] })
   expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'report', ref: '012/07/other/1', commits: ['9f1c2d3e4b5a'] })
 })
 
@@ -135,17 +137,14 @@ test('the spawn of the prepared implementer of task 7 is denied once task 7 is d
   expect(await decideSpawn(ports, CALL, spawn)).toEqual({ deny: expect.stringContaining('No prepared dispatch') })
 })
 
-// Another session drops task 7 while this close checks the commit of the task, between the first read and the lock.
+// Another session drops task 7 while this close waits for the lock.
 // Catches a close that checks the task before the lock alone and writes complete over the drop.
-test('closeTask refuses task 7 when another session dropped it after the first read, and leaves it dropped', async () => {
-  const { world, ports, lane } = await lane012()
+test('closeTask refuses task 7 when another session dropped it while the close waited for the lock, and leaves it dropped', async () => {
+  const { world } = await lane012()
   world.put(`${LANE}/tasks/07/report.md`, '---\nstatus: done\n---\n')
   world.put(`${LANE}/tasks/07/review.md`, '---\nstatus: approved\n---\n')
   world.put(STATE, APPROVED_STATE)
-  world.script(['git', '-C', '/work/shop-api', 'merge-base'], () => {
-    world.put(STATE, DROPPED_STATE)
-    return { exitCode: 0, stdout: '', stderr: '' }
-  })
+  const ports = behindLock(world, () => world.put(STATE, DROPPED_STATE))
   await expect(closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'complete' })).rejects.toThrow('dropped already')
-  expect((await readState(ports, lane)).tasks[7]?.state).toBe('dropped')
+  expect((await laneState(world, LANE)).tasks[7]?.state).toBe('dropped')
 })

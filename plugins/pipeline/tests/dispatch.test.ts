@@ -1,7 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { fill } from '../hooks/core/brief'
 import { dispatch } from '../hooks/core/dispatch'
-import { laneOf, readState } from '../hooks/core/lanes'
 import { checkPlan } from '../hooks/core/plan'
 import type { Ports } from '../hooks/core/ports'
 import type { Project } from '../hooks/core/project'
@@ -15,10 +14,12 @@ import type { Dispatch, PrepFile, Profile } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
+import { behindLock } from './support/lock'
 import { PLAN_7_AND_8 } from './support/plans'
 import { type PrepLane, putPrep } from './support/preps'
 import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
+import { laneState } from './support/records'
 
 // The third fix round runs on a Fable-type model.
 const PROFILE: Profile = { ...BASE, staffing: { ...BASE.staffing, escalation: 'claude-fable-5-2' } }
@@ -93,7 +94,7 @@ test('a review of task 7 passes on the plan that plan_check passed and is refuse
 /** The text of the brief that a dispatch of lane 012 with `input` writes. */
 async function briefOf(world: World, input: Record<string, unknown>): Promise<string | undefined> {
   const { ref } = await dispatchIn(world, input)
-  const state = await readState(world.ports(), await laneOf(world.ports(), PROJECT, 12))
+  const state = await laneState(world, LANE)
   return world.files.read(fromRecord('/product', state.dispatches[String(ref)]?.brief ?? ''))
 }
 
@@ -402,7 +403,7 @@ test('the staffing, the plan check, a ruling, a dispatch and a spawn of a lane m
   await recordSpawn(ports, CALL, '012/07/implement/1', 'a1', 'opus')
 
   expect(steps).toEqual([])
-  const state = await readState(ports, await laneOf(ports, PROJECT, 12))
+  const state = await laneState(world, LANE)
   expect(state.dispatches['012/07/implement/1']?.state).toBe('started')
 })
 
@@ -432,7 +433,7 @@ test('a fresh fix takes its round again while the resume of the round has not st
   const crashed = await laneAt(afterFix1('started'))
   const reason = 'The resume of fix/1 ended without its record.'
   expect(await dispatchIn(crashed, { ...fresh, reason })).toMatchObject({ ref: '012/07/fix/2', action: 'start' })
-  const state = await readState(crashed.ports(), await laneOf(crashed.ports(), PROJECT, 12))
+  const state = await laneState(crashed, LANE)
   expect(state.dispatches['012/07/fix/1']).toEqual({ state: 'ended', role: 'implementer', model: 'opus', brief: `${LANE}/fix-1.md`, agent: 'a1' })
 })
 
@@ -496,6 +497,25 @@ test('an implement is refused while a writer of another lane is prepared in its 
   const reason = 'The implementer of 013/02 will not start.'
   expect(await dispatchIn(world, { purpose: 'implement', task: 7, reason })).toMatchObject({ ref: '012/07/implement/1' })
   expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'dispatch', ref: '012/07/implement/1', reason, eye: true })
+})
+
+/** The state of lane 013 with its implementer 013/02/implement/1 at `state`. */
+const writer013 = (state: string): string =>
+  [
+    'stage: tasks',
+    'tasks: {2: {state: running, class: design, round: 0, commits: []}}',
+    'dispatches:',
+    `  013/02/implement/1: {state: ${state}, role: implementer, model: opus, brief: ${WEB}/tasks/02/brief.md}`,
+    '',
+  ].join('\n')
+
+// The controller of lane 013 dispatches a writer into the shared worktree while this dispatch waits for the lock.
+// Catches a writer check that reads the other lanes before the lock, which lets two writers into one worktree.
+test('an implement of lane 012 behind a dispatch of 013/02/implement/1 into /work/shop-api is refused with that run named', async () => {
+  const world = await beside013('/work/shop-api')
+  world.put(`${WEB}/ledger/state.yaml`, writer013('ended'))
+  const ports = behindLock(world, () => world.put(`${WEB}/ledger/state.yaml`, writer013('prepared')))
+  await expect(dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })).rejects.toThrow('013/02/implement/1')
 })
 
 // Lane 013 works in /work/shop-web, and its implementer 013/02/implement/1 is prepared.
@@ -1114,7 +1134,7 @@ test('a walk-draft of lane 012 with task 7 is refused and records no dispatch', 
   const world = await laneAt(CHECKED_7)
   world.put(`${PREP}/brief-walk.md`, 'Draft the items of the walk behind the first one.\n')
   await expect(dispatch(world.ports(), PROJECT, CALL, { ...ON_LANE, task: 7 })).rejects.toThrow('takes no task')
-  expect((await readState(world.ports(), await laneOf(world.ports(), PROJECT, 12))).dispatches).toBeUndefined()
+  expect((await laneState(world, LANE)).dispatches).toBeUndefined()
 })
 
 // The floor of PROFILE is opus. Catches a walk draft on a model that the staffing rules refuse for each role agent.

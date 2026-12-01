@@ -4,8 +4,10 @@ import type { Profile, State } from '../hooks/core/types'
 import { recordTurn } from '../hooks/core/usage'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { behindLock } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
+import { laneState } from './support/records'
 
 const PROFILE: Profile = { ...BASE, staffing: { ...BASE.staffing, fable_limit: 2000000 } }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
@@ -72,4 +74,16 @@ test('a turn end of a1 with no report ends its started dispatch', async () => {
 test('a turn of a1 adds cache writes, input and output to fable_use on a Fable-type model, and nothing on opus', async () => {
   expect(await fableUseAfterTurnOn('claude-fable-5-2')).toBe(24432)
   expect(await fableUseAfterTurnOn('claude-opus-5-5')).toBe(0)
+})
+
+// profile_set of another session takes back the pass of plan_check of lane 012 while the turn of a1 waits for the lock.
+// Catches a turn record that read the state before the lock and writes the pass back.
+test('the turn of a1 behind a take-back of the pass of lane 012 leaves the state without plan_checked', async () => {
+  const world = await laneWithRun()
+  const state = await world.files.read(`${LANE}/ledger/state.yaml`)
+  world.put(`${LANE}/ledger/state.yaml`, `plan_checked: 82eb01fc\n${state}`)
+  const ports = behindLock(world, () => world.put(`${LANE}/ledger/state.yaml`, state))
+  const call = { sessionId: 'session-1', cwd: '/product' }
+  await recordTurn(ports, await projectFor(world.ports(), call), call, { agentId: 'a1', durationMs: 4000, reason: 'answer' })
+  expect((await laneState(world, LANE)).plan_checked).toBeUndefined()
 })

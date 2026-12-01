@@ -1,4 +1,5 @@
 import { gitDirOf, writeAndCommit } from './commit'
+import type { Locked } from './lock'
 import { checkProfile } from './models'
 import type { Call, Input, Ports } from './ports'
 import { HEADS, headRefOf, mustRun, readYaml, resolvePath, revParse, stamp, writeText, writeYaml } from './records'
@@ -47,6 +48,18 @@ export async function projectAt(ports: Ports, path: string): Promise<Project> {
 /** `ledger` with the checked profile of its checkout of the records. */
 export async function checkedProject(ports: Ports, ledger: Ledger): Promise<Project> {
   return { ...ledger, profile: checkProfile(await readYaml(ports, `${ledger.product}/${PROFILE_PATH}`)) }
+}
+
+/**
+ * The checked profile in the checkout of the records of `ledger`, read under the product lock, for a decision that a
+ * profile_set of another session can take back while the call waits for the lock.
+ */
+export async function profileIn(locked: Locked, ledger: Ledger): Promise<Profile> {
+  const file = `${ledger.product}/${PROFILE_PATH}`
+  const raw = await readYaml(locked, file).catch((error: unknown) => {
+    throw unreadProfile(file, firstLineOf(error))
+  })
+  return checkProfile(raw)
 }
 
 /** A checkout that `git worktree list --porcelain` lists, with its branch where it is on one. */
@@ -106,12 +119,7 @@ export async function ledgerOf(ports: Ports, path: string, repaired?: string): P
   // A profile file that does not read can be the one of the checkout of the records, which the refusals below and the
   // refusal of a missing profile would hide.
   const [first] = unread
-  if (first !== undefined) {
-    throw new Refusal(
-      `The profile ${first.file} does not read (${first.fault}).`,
-      `Correct ${first.file} by hand, then call again.`,
-    )
-  }
+  if (first !== undefined) throw unreadProfile(first.file, first.fault)
   const branch = profiled.find(checkout => checkout.named !== undefined)?.named
   if (branch !== undefined) {
     throw new Refusal(
@@ -125,6 +133,10 @@ export async function ledgerOf(ports: Ports, path: string, repaired?: string): P
       'no branch.',
     'Add product_branch with the branch that holds the records to that file by hand, then call again.',
   )
+}
+
+function unreadProfile(file: string, fault: string): Refusal {
+  return new Refusal(`The profile ${file} does not read (${fault}).`, `Correct ${file} by hand, then call again.`)
 }
 
 // js-yaml puts a snippet of the file below the first line of its message.

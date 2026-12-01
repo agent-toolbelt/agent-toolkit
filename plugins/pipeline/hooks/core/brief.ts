@@ -1,4 +1,5 @@
 import { chunkFoldersOf, type LaneRef, readLaneItems } from './lanes'
+import type { Locked } from './lock'
 import type { Need } from './models'
 import { type Plan, planOf } from './plan'
 import type { Ports } from './ports'
@@ -83,7 +84,7 @@ export function withCallSlots(
  * from the slots `chunk` and `angle` of the call, which `given` holds.
  */
 export async function slotsFor(
-  ports: Ports,
+  locked: Locked,
   project: Project,
   lane: LaneRef,
   need: BriefNeed & { ref: string; n: number; commits: readonly string[]; given: Readonly<Record<string, string>> },
@@ -91,16 +92,16 @@ export async function slotsFor(
   const { purpose, task } = need
   const { base, worktree } = lane.file
   const [log, recorded, { branch, head }] = await allInOrder([
-    logOf(ports, lane),
-    need.rulings ?? loadRulings(ports, rulingsFile(lane)),
-    checkoutOf(ports, worktree, lane.file.branch),
+    logOf(locked, lane),
+    need.rulings ?? loadRulings(locked, rulingsFile(lane)),
+    checkoutOf(locked, worktree, lane.file.branch),
   ])
   const rulings = inForce(recorded, task)
   const rubric = RUBRICS[purpose]
   const range = `${base}..HEAD`
   const code = bullets([`${lane.file.code}: the worktree ${worktree} on the branch ${branch} at ${head}`])
   const slots: Record<string, string> = {
-    ...sharedSlots(ports, project, lane.folder, { purpose, ref: need.ref, n: need.n }, code),
+    ...sharedSlots(locked, project, lane.folder, { purpose, ref: need.ref, n: need.n }, code),
     base,
     branch,
     checks: NONE,
@@ -108,23 +109,23 @@ export async function slotsFor(
     constraints: `${project.product}/${CONSTRAINTS}`,
     entry: NONE,
     findings: NONE,
-    handover: (await handoverOf(ports, project, lane)) ?? NONE,
+    handover: (await handoverOf(locked, project, lane)) ?? NONE,
     head,
     items: NONE,
     lane: numberText(lane.number),
     range,
     round: need.round === undefined ? NONE : String(need.round),
-    rubric: rubric === undefined ? NONE : `${kitOf(ports)}/${rubric}`,
+    rubric: rubric === undefined ? NONE : `${kitOf(locked)}/${rubric}`,
     rulings: listOf(rulings.map(rulingLine)),
     spec: `${lane.folder}/spec.md`,
     task: NONE,
     title: NONE,
     worktree,
-    ...(purpose === 'simplify-angle' ? await angleSlotsOf(ports, project, lane, head, need.given) : {}),
+    ...(purpose === 'simplify-angle' ? await angleSlotsOf(locked, project, lane, head, need.given) : {}),
   }
-  if (task === undefined) return { ...slots, items: await itemsOf(ports, lane) }
+  if (task === undefined) return { ...slots, items: await itemsOf(locked, lane) }
 
-  const plan = need.plan ?? (await planOf(ports, lane))
+  const plan = need.plan ?? (await planOf(locked, lane))
   const entry = plan.entries.get(task)
   if (entry === undefined) {
     throw new Refusal(
@@ -136,7 +137,7 @@ export async function slotsFor(
     ...slots,
     checks: listOf(plan.blocks.get(task)?.checks ?? []),
     entry,
-    findings: await findingsOf(ports, project, lane, need.dispatches, task),
+    findings: await findingsOf(locked, project, lane, need.dispatches, task),
     range: rangeOf(log, need.commits) ?? range,
     task: String(task),
     title: plan.outline?.tasks.find(row => row.id === task)?.title ?? NONE,
@@ -314,8 +315,8 @@ async function handoverOf(ports: Ports, project: Project, lane: LaneRef): Promis
   return name && row !== undefined ? `${prepPath(project, name)}/${row.handover}` : undefined
 }
 
-async function itemsOf(ports: Ports, lane: LaneRef): Promise<string> {
-  const open = (await readLaneItems(ports, lane)).filter(item => item.state === 'open')
+async function itemsOf(locked: Locked, lane: LaneRef): Promise<string> {
+  const open = (await readLaneItems(locked, lane)).filter(item => item.state === 'open')
   return listOf(open.map(item => `${item.id}: ${item.title} (${item.site})`))
 }
 

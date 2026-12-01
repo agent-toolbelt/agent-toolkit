@@ -990,7 +990,7 @@ export const TOOLS: ToolDef[] = [
       'limit, of the role agents on all models, and of the main loop. For a prep: its state, its scope, its lanes, ' +
       "its runs that have not ended, the rulings marked for the owner's eye under eye and its next step. Each row " +
       'of lanes holds name, lane, stage and closed, a boolean. A row that names no lane has lane and stage null, and ' +
-      'a lane whose records do not read yet, as while another session opens it, has stage null and closed false. ' +
+      'a lane whose records do not read has stage null and closed false. ' +
       'Without lane and prep: the open lanes with their stages, the preps that are not handed over with their ' +
       'states and next steps, and the register items that are neither closed nor dropped, by kind. A call of the ' +
       'main loop that names a lane binds the session to it, and for a lane that has not closed it takes up the new ' +

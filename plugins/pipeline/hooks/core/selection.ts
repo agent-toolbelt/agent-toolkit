@@ -1,5 +1,6 @@
 import { RUN } from './dispatch'
 import { laneOf, readState } from './lanes'
+import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { prepOf } from './preps'
 import {
@@ -164,10 +165,12 @@ async function readLeniently(ports: Ports, path: string): Promise<Before | undef
 async function checkRuns(ports: Ports, call: Call, old: Project): Promise<void> {
   const bound = await boundOf(ports, call, old)
   if (bound === undefined) return
-  const [label, dispatches] =
+  const label = 'lane' in bound ? `lane ${numberText(bound.lane)}` : `prep ${bound.prep}`
+  const dispatches = await withLock(ports, old.gitDir, async locked =>
     'lane' in bound
-      ? [`lane ${numberText(bound.lane)}`, (await readState(ports, await laneOf(ports, old, bound.lane))).dispatches]
-      : [`prep ${bound.prep}`, (await prepOf(ports, old, bound.prep)).dispatches]
+      ? (await readState(locked, await laneOf(locked, old, bound.lane))).dispatches
+      : (await prepOf(locked, old, bound.prep)).dispatches,
+  )
   const open = Object.entries(dispatches ?? {}).find(([, run]) => run.state !== 'ended')
   if (open === undefined) return
   const [ref, run] = open

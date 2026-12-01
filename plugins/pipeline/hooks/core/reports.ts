@@ -13,8 +13,9 @@ import {
   writeLaneItems,
   writeState,
 } from './lanes'
+import type { Locked } from './lock'
 import type { Call, Input, Ports } from './ports'
-import { changePrep, prepOf, prepPath } from './preps'
+import { changePrep, prepPath } from './preps'
 import type { Project } from './project'
 import { fromRecord, NOTES, nextId, numberText, stamp, toRecord, writeText } from './records'
 import { Refusal } from './refusal'
@@ -86,7 +87,6 @@ export async function submitReport(ports: Ports, project: Project, call: Call, i
 
 export async function setLaneItem(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
-  await openState(ports, lane)
   const state = input['state'] as LaneItem['state'] | undefined
   const id = textOf(input, 'id')
   const fields: Fields = {
@@ -97,23 +97,25 @@ export async function setLaneItem(ports: Ports, project: Project, call: Call, in
     // textOf answers undefined for null, which would keep the note that the null clears.
     note: input['note'] === null ? null : textOf(input, 'note'),
   }
-  const item =
-    id === undefined ? await newItem(ports, project, lane, fields) : await changedItem(ports, lane, id, fields)
-  await journal(ports, lane, { event: 'item', id: item.id, state: item.state })
-  return print({ id: item.id, state: item.state })
+  return withRecords(ports, project, async locked => {
+    await openState(locked, lane)
+    const item = id === undefined ? await newItem(locked, lane, fields) : await changedItem(locked, lane, id, fields)
+    await journal(locked, lane, { event: 'item', id: item.id, state: item.state })
+    return print({ id: item.id, state: item.state })
+  })
 }
 
 /**
- * Files each open lane item as a register item of the kind residual and marks it filed, with no lock and no commit, so
- * that the close of the lane runs it inside its own lock. Answers the filed items and the changed register paths,
- * relative to the product repository.
+ * Files each open lane item as a register item of the kind residual and marks it filed, with no commit, so that the
+ * close of the lane commits the files. Answers the filed items and the changed register paths, relative to the product
+ * repository.
  */
 export async function fileOpenItems(
-  ports: Ports,
+  locked: Locked,
   project: Project,
   lane: LaneRef,
 ): Promise<{ filed: LaneItem[]; paths: string[] }> {
-  const items = await readLaneItems(ports, lane)
+  const items = await readLaneItems(locked, lane)
   const kept: LaneItem[] = []
   const filed: LaneItem[] = []
   const paths: string[] = []
@@ -122,13 +124,13 @@ export async function fileOpenItems(
       kept.push(item)
       continue
     }
-    const change = await putItem(ports, project, residualOf(lane, item), lane.number)
+    const change = await putItem(locked, project, residualOf(lane, item), lane.number)
     paths.push(...change.paths)
     const done: LaneItem = { ...item, state: 'filed', register: change.id }
     kept.push(done)
     filed.push(done)
   }
-  if (filed.length > 0) await writeLaneItems(ports, lane, kept)
+  if (filed.length > 0) await writeLaneItems(locked, lane, kept)
   return { filed, paths }
 }
 
@@ -139,50 +141,53 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
     call.agentId === undefined
       ? undefined
       : 'Put the report into your answer to the controller, since the lane takes no more records.'
-  const state = await openState(ports, lane, nextStep)
   const folder = task === undefined ? `${lane.folder}/${REVIEW_FOLDERS[purpose] ?? REVIEWS}` : taskFolder(lane, task)
   const path = `${folder}/${reportName(purpose, n)}`
-  const dispatch = openDispatch(project, state.dispatches?.[ref], ref)
-  await writeText(ports, path, await reportOf(ports, call, dispatch, report))
 
-  const minor = findings.filter(finding => finding.severity === 'minor')
-  const points = minor.map(
-    ({ title, site, fix }): Point => ({ task, source: purpose, title, site, fix, state: 'open' }),
-  )
-  const items = points.length === 0 ? [] : await addItems(ports, project, lane, points)
+  return withRecords(ports, project, async locked => {
+    const state = await openState(locked, lane, nextStep)
+    const dispatch = openDispatch(project, state.dispatches?.[ref], ref)
+    await writeText(locked, path, await reportOf(locked, call, dispatch, report))
 
-  const row = task === undefined ? undefined : state.tasks[task]
-  // A report that comes in after the close of its task leaves the row as the close wrote it, so the task neither
-  // reopens nor gains a commit that its close did not see. The journal line keeps those commits.
-  const isLate = row !== undefined && isTaskClosed(row.state)
-  // The state of a task follows the runs that work on it, those of TASK_PURPOSES, and among them the one dispatched
-  // last. A report of another purpose, such as a read, and a report of a run that a later such run followed add their
-  // commits and leave the state as it is.
-  const refs = Object.keys(state.dispatches ?? {})
-  const isFollowed = refs.slice(refs.indexOf(ref) + 1).some(key => {
-    const later = parseRef(key)
-    return later.task === task && TASK_PURPOSES.includes(later.purpose)
+    const minor = findings.filter(finding => finding.severity === 'minor')
+    const points = minor.map(
+      ({ title, site, fix }): Point => ({ task, source: purpose, title, site, fix, state: 'open' }),
+    )
+    const items = points.length === 0 ? [] : await addItemsLocked(locked, lane, points)
+
+    const row = task === undefined ? undefined : state.tasks[task]
+    // A report that comes in after the close of its task leaves the row as the close wrote it, so the task neither
+    // reopens nor gains a commit that its close did not see. The journal line keeps those commits.
+    const isLate = row !== undefined && isTaskClosed(row.state)
+    // The state of a task follows the runs that work on it, those of TASK_PURPOSES, and among them the one dispatched
+    // last. A report of another purpose, such as a read, and a report of a run that a later such run followed add their
+    // commits and leave the state as it is.
+    const refs = Object.keys(state.dispatches ?? {})
+    const isFollowed = refs.slice(refs.indexOf(ref) + 1).some(key => {
+      const later = parseRef(key)
+      return later.task === task && TASK_PURPOSES.includes(later.purpose)
+    })
+    const movesState = TASK_PURPOSES.includes(purpose) && !isFollowed
+    const tasks =
+      task === undefined || row === undefined || isLate
+        ? state.tasks
+        : {
+            ...state.tasks,
+            [task]: {
+              ...row,
+              state: movesState ? (taskStateAfter(dispatch.role, status) ?? row.state) : row.state,
+              commits: [...new Set([...row.commits, ...commits])],
+            },
+          }
+    const recorded = { ...dispatch, state: 'ended' as const, report: toRecord(project.product, path) }
+    const dispatches = { ...state.dispatches, [ref]: recorded }
+    await writeState(locked, lane, { ...state, tasks, dispatches })
+    const file = path.slice(lane.folder.length + 1)
+    const ids = items.length === 0 ? undefined : items.map(item => item.id)
+    const late = isLate && commits.length > 0 ? commits : undefined
+    await journal(locked, lane, { event: 'report', ref, status, file, items: ids, commits: late })
+    return print({ path, items: ids })
   })
-  const movesState = TASK_PURPOSES.includes(purpose) && !isFollowed
-  const tasks =
-    task === undefined || row === undefined || isLate
-      ? state.tasks
-      : {
-          ...state.tasks,
-          [task]: {
-            ...row,
-            state: movesState ? (taskStateAfter(dispatch.role, status) ?? row.state) : row.state,
-            commits: [...new Set([...row.commits, ...commits])],
-          },
-        }
-  const recorded = { ...dispatch, state: 'ended' as const, report: toRecord(project.product, path) }
-  const dispatches = { ...state.dispatches, [ref]: recorded }
-  await writeState(ports, lane, { ...state, tasks, dispatches })
-  const file = path.slice(lane.folder.length + 1)
-  const ids = items.length === 0 ? undefined : items.map(item => item.id)
-  const late = isLate && commits.length > 0 ? commits : undefined
-  await journal(ports, lane, { event: 'report', ref, status, file, items: ids, commits: late })
-  return print({ path, items: ids })
 }
 
 // A prep keeps no lane items, so the minor findings of its run stay in the head of the report.
@@ -190,15 +195,12 @@ async function prepReport(ports: Ports, project: Project, call: Call, name: stri
   const { ref } = report
   const { purpose, n } = parseRef(ref)
   const path = `${prepPath(project, name)}/${NOTES}/${reportName(purpose, n)}`
-  const dispatch = openDispatch(project, (await prepOf(ports, project, name)).dispatches?.[ref], ref)
-  await writeText(ports, path, await reportOf(ports, call, dispatch, report))
-  await changePrep(ports, project, name, file => ({
-    ...file,
-    dispatches: {
-      ...file.dispatches,
-      [ref]: { ...(file.dispatches?.[ref] ?? dispatch), state: 'ended', report: toRecord(project.product, path) },
-    },
-  }))
+  await changePrep(ports, project, name, async file => {
+    const dispatch = openDispatch(project, file.dispatches?.[ref], ref)
+    await writeText(ports, path, await reportOf(ports, call, dispatch, report))
+    const recorded = { ...dispatch, state: 'ended' as const, report: toRecord(project.product, path) }
+    return { ...file, dispatches: { ...file.dispatches, [ref]: recorded } }
+  })
   return print({ path })
 }
 
@@ -258,7 +260,7 @@ function taskStateAfter(role: Role, status: ReportHead['status']): TaskState | u
   return role === 'implementer' && isDone(status) ? 'review' : undefined
 }
 
-async function newItem(ports: Ports, project: Project, lane: LaneRef, fields: Fields): Promise<LaneItem> {
+async function newItem(locked: Locked, lane: LaneRef, fields: Fields): Promise<LaneItem> {
   const { task, title, site, state, note } = fields
   if (title === undefined || site === undefined) {
     throw new Refusal('A new lane item needs title and site.', 'Call again with both, or with the id of an item.')
@@ -271,13 +273,13 @@ async function newItem(ports: Ports, project: Project, lane: LaneRef, fields: Fi
     state: state ?? 'open',
     note: note ?? undefined,
   }
-  const [item] = await addItems(ports, project, lane, [point])
+  const [item] = await addItemsLocked(locked, lane, [point])
   if (item === undefined) throw new Error(`The lane item ${title} was not added.`)
   return item
 }
 
-async function changedItem(ports: Ports, lane: LaneRef, id: string, fields: Fields): Promise<LaneItem> {
-  const items = await readLaneItems(ports, lane)
+async function changedItem(locked: Locked, lane: LaneRef, id: string, fields: Fields): Promise<LaneItem> {
+  const items = await readLaneItems(locked, lane)
   const earlier = items.find(entry => entry.id === id)
   if (earlier === undefined) {
     throw new Refusal(
@@ -293,22 +295,22 @@ async function changedItem(ports: Ports, lane: LaneRef, id: string, fields: Fiel
     task: fields.task === null ? undefined : (fields.task ?? earlier.task),
     note: fields.note === null ? undefined : (fields.note ?? earlier.note),
   }
-  await writeLaneItems(ports, lane, items.map(entry => (entry.id === id ? item : entry)))
+  await writeLaneItems(locked, lane, items.map(entry => (entry.id === id ? item : entry)))
   return item
 }
 
-/** Adds the points as lane items, each with the next id, and answers them. */
-async function addItems(ports: Ports, project: Project, lane: LaneRef, points: readonly Point[]): Promise<LaneItem[]> {
-  // Under the lock, as each allocation of a number, so that two calls cannot hand out the same id.
-  return withRecords(ports, project, async () => {
-    const items = await readLaneItems(ports, lane)
-    const added: LaneItem[] = []
-    for (const point of points) {
-      added.push({ id: nextId([...items, ...added].map(item => item.id), 'M-', 2, 1), ...point })
-    }
-    await writeLaneItems(ports, lane, [...items, ...added])
-    return added
-  })
+/**
+ * Adds the points as lane items, each with the next id, and answers them. The lock of the caller covers the allocation,
+ * so that two calls cannot hand out the same id.
+ */
+async function addItemsLocked(locked: Locked, lane: LaneRef, points: readonly Point[]): Promise<LaneItem[]> {
+  const items = await readLaneItems(locked, lane)
+  const added: LaneItem[] = []
+  for (const point of points) {
+    added.push({ id: nextId([...items, ...added].map(item => item.id), 'M-', 2, 1), ...point })
+  }
+  await writeLaneItems(locked, lane, [...items, ...added])
+  return added
 }
 
 function residualOf(lane: LaneRef, item: LaneItem): NewItem {

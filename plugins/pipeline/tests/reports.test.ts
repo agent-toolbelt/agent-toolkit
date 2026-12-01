@@ -7,18 +7,24 @@ import { setLaneItem, submitReport } from '../hooks/core/reports'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
+import { behindLock } from './support/lock'
 import { PLAN_7_AND_8 } from './support/plans'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
+import { laneState } from './support/records'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 
-/** Lane 012 at `state`, with the plan that a close reads and the git directory that the lock of a close needs. */
+/**
+ * Lane 012 at `state`, with the plan and the profile `PROFILE` that a close reads and the git directory that the lock
+ * of a close needs.
+ */
 function laneAt(state: string): World {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   productAt(world)
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
   world.put(
     `${LANE}/lane.yaml`,
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
@@ -360,18 +366,20 @@ test("closeLane refuses landed with no full gate passed there, and passes with t
   expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'lane-close', ruling: 'K-002', eye: true })
 })
 
-/** Lane 012 at landing with task 7 complete and the runs of the gate full of `checks`, as YAML flow mappings. */
+/** The state of lane 012 at landing with task 7 complete and the runs of the gate full of `checks`, in flow form. */
+function landingState(checks: readonly string[]): string {
+  return [
+    'stage: landing',
+    'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
+    'dispatches: {}',
+    'checks:',
+    ...checks.map(check => `  - ${check}`),
+    '',
+  ].join('\n')
+}
+
 function landingWith(checks: readonly string[]): World {
-  return laneAt(
-    [
-      'stage: landing',
-      'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
-      'dispatches: {}',
-      'checks:',
-      ...checks.map(check => `  - ${check}`),
-      '',
-    ].join('\n'),
-  )
+  return laneAt(landingState(checks))
 }
 
 // Catches a close that takes any earlier pass of the gate full at the landed commit over a later failure there.
@@ -397,10 +405,46 @@ test('closeLane refuses landed 9f1c2d3e4b5a, whose gate full passed under make g
   world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: landing, skill: s}\n  - {id: close-out, skill: s}\n')
   const ports = world.ports()
   await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'pass', head: '9f1c2d3e4b5a' })
-  const changed: Project = { ...PROJECT, profile: { ...PROFILE, gates: { full: 'make gate-all' } } }
   const close = { lane: 12, landed: '9f1c2d3e4b5a' }
-  await expect(closeLane(ports, changed, CALL, close)).rejects.toThrow('make gate-all')
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, gates: { full: 'make gate-all' } }))
+  await expect(closeLane(ports, PROJECT, CALL, close)).rejects.toThrow('make gate-all')
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
   expect(parse(await closeLane(ports, PROJECT, CALL, close))).toMatchObject({ landed: '9f1c2d3e4b5a' })
+})
+
+// Another session closes lane 012 while the report of a7 waits for the lock. Catches a report that read the open state
+// before the lock and writes it back after the close, which opens the lane again.
+test('the report of a7 behind the close of lane 012 is refused, writes no report and leaves the close in the state', async () => {
+  const world = await twoRuns()
+  const closed = `${TWO_RUNS}closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T09:00Z}\n`
+  const ports = behindLock(world, () => world.put(`${LANE}/ledger/state.yaml`, closed))
+  const report = { status: 'done', text: 'Task 7 is done.' }
+  await expect(submitReport(ports, PROJECT, { ...CALL, agentId: 'a7' }, report)).rejects.toThrow('closed at')
+  expect(await world.files.exists(`${LANE}/tasks/07/report.md`)).toBe(false)
+  expect((await laneState(world, LANE)).closed).toEqual({ landed: '9f1c2d3e4b5a', at: '2026-11-17T09:00Z' })
+})
+
+// Another session records a failed run of the gate full at the landed commit while lane_close waits for the lock.
+// Catches a gate check that read the checks before the lock and closes on a pass that a later failure took back.
+test('lane_close of 9f1c2d3e4b5a behind a failed run of the gate full there is refused and lane 012 stays open', async () => {
+  const pass = '{at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a}'
+  const fail = '{at: 2026-11-17T08:30Z, kind: gate, name: full, result: fail, head: 9f1c2d3e4b5a}'
+  const world = landingWith([pass])
+  const ports = behindLock(world, () => world.put(`${LANE}/ledger/state.yaml`, landingState([pass, fail])))
+  await expect(closeLane(ports, PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' })).rejects.toThrow('is fail')
+  expect((await laneState(world, LANE)).closed).toBeUndefined()
+})
+
+// profile_set of another session changes gates.full to make gate-all while lane_close waits for the lock. Catches a gate
+// check on the profile that the call read before the lock, which closes on a pass of a command that no longer holds and
+// so lands a lane whose new gate never ran.
+test('lane_close of 9f1c2d3e4b5a behind a change of gates.full to make gate-all is refused though the gate full passed under make gate', async () => {
+  const pass = '{at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a, command: make gate}'
+  const world = landingWith([pass])
+  const changed = print({ ...PROFILE, gates: { full: 'make gate-all' } })
+  const ports = behindLock(world, () => world.put('/product/pipeline/project.yaml', changed))
+  await expect(closeLane(ports, PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' })).rejects.toThrow('make gate-all')
+  expect((await laneState(world, LANE)).closed).toBeUndefined()
 })
 
 test("closeLane refuses the owner's ruling that a later one revises and passes with the later one", async () => {

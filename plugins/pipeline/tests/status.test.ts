@@ -40,11 +40,13 @@ async function laneAtPointOne(): Promise<World> {
 }
 
 /**
- * The prep batch-15 with lane 012 at spec, lane 013 closed at close-out, lane 014 that another session opens and the
- * row batch-15-web with no lane, in that order, and the prep's rulings K-001 for the owner's eye and K-002.
+ * The prep batch-15 with lane 012 at spec, lane 013 closed at close-out, lane 014 with no state file and the row
+ * batch-15-web with no lane, in that order, the prep's rulings K-001 for the owner's eye and K-002, and the git folder
+ * that the lock of a status needs.
  */
 async function prepBatch15(): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
+  world.folder('/product/.git')
   putPrep(world, PROJECT.product, 'batch-15', [
     { lane: 12, state: 'stage: spec\ntasks: {}\ndispatches: {}\n' },
     {
@@ -54,7 +56,6 @@ async function prepBatch15(): Promise<World> {
     { lane: 14, state: 'stage: spec\ntasks: {}\ndispatches: {}\n' },
     { lane: null, name: 'batch-15-web' },
   ])
-  // openLane links the row of the prep before it writes the state of the lane.
   await world.host.run(['rm', '-f', '/product/pipeline/lanes/014-batch-15-14/ledger/state.yaml'])
   world.put(
     '/product/pipeline/preps/batch-15/rulings.yaml',
@@ -170,8 +171,8 @@ test('status of lane 12 answers the marked journal line of a start on another mo
   ])
 })
 
-// Catches the gap that sends two skills to read prep.yaml and rulings.yaml by hand, and a status that fails while
-// another session opens lane 14 of the prep.
+// Catches the gap that sends two skills to read prep.yaml and rulings.yaml by hand, and a status that fails on lane 14
+// of the prep, whose records do not read.
 test('status of a prep answers each lane row with its stage and closed state and the rulings for the eye', async () => {
   const ports = (await prepBatch15()).ports()
   const status = parse(await statusText(ports, PROJECT, CALL, { prep: 'batch-15' }))

@@ -1,11 +1,12 @@
 import { expect, test } from 'claude-code/testing'
-import { laneOf, readState } from '../hooks/core/lanes'
 import { checkPlan } from '../hooks/core/plan'
 import type { Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
+import { print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
+import { laneState } from './support/records'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
@@ -25,11 +26,15 @@ type Fixture = {
 /** Task 7 of the class design in the state of the lane, at the state `state`. */
 const taskAt = (state: string): string => `{7: {state: ${state}, class: design, round: 0, commits: []}}`
 
-/** Lane 012 under the applied option recommended, with R-0001 closed, R-0002 open and a plan of task 7. */
+/**
+ * Lane 012 under the applied option recommended, with R-0001 closed, R-0002 open, a plan of task 7 and the profile
+ * `PROFILE` that a check reads.
+ */
 function worldWith(fixture: Fixture): World {
   const { detail, delivers, rowClass = 'design', blockClass = 'design', tasks = '{}', dispatches = '{}' } = fixture
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   productAt(world)
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
   world.put(`${LANE}/lane.yaml`, 'lane: 12\nkind: plan\n')
   world.put(
     `${LANE}/ledger/state.yaml`,
@@ -135,8 +140,7 @@ test('checkPlan refuses detail contract under an opus implementer and passes det
   await expect(checkPlan(contract.ports(), PROJECT, CALL, { lane: 12 })).rejects.toBeInstanceOf(Refusal)
   await checkPlan(full.ports(), PROJECT, CALL, { lane: 12 })
 
-  const lane = await laneOf(full.ports(), PROJECT, 12)
-  expect((await readState(full.ports(), lane)).tasks).toEqual({
+  expect((await laneState(full, LANE)).tasks).toEqual({
     7: { state: 'open', class: 'design', round: 0, commits: [] },
   })
 })
@@ -167,8 +171,8 @@ test('checkPlan writes the class of the block into an open task and leaves a run
   await checkPlan(open.ports(), PROJECT, CALL, { lane: 12 })
   await checkPlan(running.ports(), PROJECT, CALL, { lane: 12 })
 
-  expect((await readState(open.ports(), await laneOf(open.ports(), PROJECT, 12))).tasks[7]?.class).toBe('docs')
-  expect((await readState(running.ports(), await laneOf(running.ports(), PROJECT, 12))).tasks[7]?.class).toBe('design')
+  expect((await laneState(open, LANE)).tasks[7]?.class).toBe('docs')
+  expect((await laneState(running, LANE)).tasks[7]?.class).toBe('design')
 })
 
 /** A task of the class design at the state `state`, as YAML text. */
@@ -204,12 +208,12 @@ test('checkPlan removes an open task that the plan no longer holds, also one who
       '- {id: K-002, at: 2026-11-17T07:10Z, by: controller, text: Sort by the order date, reason: b, revises: K-001}\n',
   )
   await checkPlan(stale.ports(), PROJECT, CALL, { lane: 12 })
-  expect(Object.keys((await readState(stale.ports(), await laneOf(stale.ports(), PROJECT, 12))).tasks)).toEqual(['7'])
+  expect(Object.keys((await laneState(stale, LANE)).tasks)).toEqual(['7'])
   await expect(checkPlan(ran.ports(), PROJECT, CALL, { lane: 12 })).rejects.toThrow('Task 8:')
   await expect(checkPlan(named.ports(), PROJECT, CALL, { lane: 12 })).rejects.toThrow('Task 9:')
   await expect(checkPlan(ruled.ports(), PROJECT, CALL, { lane: 12 })).rejects.toThrow('Task 9:')
   await checkPlan(revised.ports(), PROJECT, CALL, { lane: 12 })
-  expect(Object.keys((await readState(revised.ports(), await laneOf(revised.ports(), PROJECT, 12))).tasks)).toEqual(['7'])
+  expect(Object.keys((await laneState(revised, LANE)).tasks)).toEqual(['7'])
 })
 
 const BROKEN_8 = ['### Task 8: Sort', '', `${FENCE}yaml`, 'task: 8', 'class: design', FENCE, ''].join('\n')
@@ -230,5 +234,5 @@ test('checkPlan takes back the pass of lane 012 when a later check of its plan f
   await checkPlan(world.ports(), PROJECT, CALL, { lane: 12 })
   world.put(`${LANE}/plan.md`, outlineOf([7, 9]) + entryOf(7, 7))
   await expect(checkPlan(world.ports(), PROJECT, CALL, { lane: 12 })).rejects.toThrow('Task 9:')
-  expect((await readState(world.ports(), await laneOf(world.ports(), PROJECT, 12))).plan_checked).toBeUndefined()
+  expect((await laneState(world, LANE)).plan_checked).toBeUndefined()
 })

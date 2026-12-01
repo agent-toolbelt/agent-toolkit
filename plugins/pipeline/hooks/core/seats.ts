@@ -1,4 +1,6 @@
+import { withRecords } from './commit'
 import { laneOf, type LaneRef, openState, REVIEW_COPIES, REVIEWED, trackedReviewPath } from './lanes'
+import type { Locked } from './lock'
 import { MODEL, MODEL_FORM, TEMPLATES } from './models'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
@@ -56,21 +58,33 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
   if (lane !== undefined && point !== undefined && !ofRange) {
     const project = await projectOfCall(ports, call)
     const ref = await laneOf(ports, project, lane)
-    const state = await openState(ports, ref)
-    // The worktree is the repository of each block of the lane, so it takes the check of a repo before any write.
-    const { worktree } = ref.file
-    if (!REPO.test(worktree)) {
-      throw new Refusal(
-        `The worktree ${worktree} of lane ${numberText(lane)} is no ${REPO_FORM}, so run-seat.sh refuses the blocks ` +
-          'that name it.',
-        'Tell the owner that no seat can review the lane in this worktree, and ask how to review it.',
-      )
+    const openSetup = async (locked: Locked): Promise<{ state: State; setup: Setup }> => {
+      const state = await openState(locked, ref)
+      // The worktree is the repository of each block of the lane, so it takes the check of a repo before any write.
+      const { worktree } = ref.file
+      if (!REPO.test(worktree)) {
+        throw new Refusal(
+          `The worktree ${worktree} of lane ${numberText(lane)} is no ${REPO_FORM}, so run-seat.sh refuses the ` +
+            'blocks that name it.',
+          'Tell the owner that no seat can review the lane in this worktree, and ask how to review it.',
+        )
+      }
+      return { state, setup: await setupOf(locked, input, project) }
     }
-    const setup = await setupOf(ports, input, project)
-    if (point === 1) return answer(setup, await pointOne(ports, ref, setup))
-    const folder = `${ref.folder}/reviews/point-2`
-    const range = [ref.file.worktree, ref.file.base, await pointTwoHead(ports, state, folder)]
-    return answer(setup, await branchCommands(ports, setup, range, folder, 'point2'))
+    // The folder reviews/ of the lane is no ignored scratch, and a later commit of the lane folder takes the blocks
+    // along, so they take the check of the checkout as each record does.
+    if (point === 1) {
+      return withRecords(ports, project, async locked => {
+        const { setup } = await openSetup(locked)
+        return answer(setup, await pointOne(locked, ref, setup))
+      })
+    }
+    return withRecords(ports, project, async locked => {
+      const { state, setup } = await openSetup(locked)
+      const folder = `${ref.folder}/reviews/point-2`
+      const range = [ref.file.worktree, ref.file.base, await pointTwoHead(locked, state, folder)]
+      return answer(setup, await branchCommands(locked, setup, range, folder, 'point2'))
+    })
   }
 
   if (repo !== undefined && head === WORKING_TREE && !ofLane) {

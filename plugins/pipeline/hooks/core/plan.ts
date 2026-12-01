@@ -1,3 +1,4 @@
+import { withRecords } from './commit'
 import {
   endedOf,
   endPrepared,
@@ -10,9 +11,10 @@ import {
   taskText,
   writeState,
 } from './lanes'
+import type { Locked } from './lock'
 import { isFable, modelFor } from './models'
 import type { Call, Input, Ports } from './ports'
-import type { Project } from './project'
+import { type Project, profileIn } from './project'
 import { ROLES } from './purposes'
 import { bullets, digestOf, numberText, readText } from './records'
 import { Refusal } from './refusal'
@@ -121,9 +123,15 @@ export function optionOfStaffing(staffing: NonNullable<State['staffing']>): Opti
 
 export async function checkPlan(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
+  return withRecords(ports, project, locked => checkPlanLocked(locked, project, lane))
+}
+
+async function checkPlanLocked(locked: Locked, project: Project, lane: LaneRef): Promise<string> {
   const label = `lane ${numberText(lane.number)}`
-  const { profile } = project
-  const state = await openState(ports, lane)
+  const state = await openState(locked, lane)
+  // profile_set of another session can change the staffing or gates.full while the call waits for the lock, so the
+  // check reads the profile on record in its span.
+  const profile = await profileIn(locked, project)
   const { staffing } = state
   if (staffing?.state !== 'applied') {
     throw new Refusal(
@@ -133,7 +141,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
     )
   }
   const option = optionOfStaffing(staffing)
-  const text = await planTextOf(ports, lane)
+  const text = await planTextOf(locked, lane)
   const digest = await digestOf(text)
   // A pass ends each prepared task run cut from another text, which the spawn would deny and which, as a writer run,
   // would hold back the next writer of its task. The checks read the tasks as the ending gives them back, so a task
@@ -141,7 +149,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
   const { state: given, ended } = endPrepared(state, digest)
   const plan = readPlan(text)
   const known = new Set([...plan.entries.keys(), ...(plan.outline?.tasks.map(row => row.id) ?? [])])
-  const items = await itemStates(ports, project)
+  const items = await itemStates(locked, project)
   const blocks = [...plan.blocks.values()].sort((a, b) => a.task - b.task)
 
   const faults = [...plan.faults]
@@ -177,7 +185,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
   // or got a dispatch or a ruling in force has records that name it, so its entry has to stay: a ruling matches its
   // task by the id alone and would hold for a later task of the same id until a later ruling revises it. The entries
   // decide here, so a task whose block is broken gets the faults of its block alone.
-  const rulings = await loadRulings(ports, rulingsFile(lane))
+  const rulings = await loadRulings(locked, rulingsFile(lane))
   const removed: number[] = []
   for (const id of taskIds(given.tasks)) {
     if (plan.entries.has(id)) continue
@@ -200,7 +208,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
     if (state.plan_checked !== undefined) {
       const next: State = { ...state }
       delete next.plan_checked
-      await writeState(ports, lane, next)
+      await writeState(locked, lane, next)
     }
     const list = bullets(byTask(faults))
     throw new Refusal(
@@ -231,8 +239,8 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
       state: task.state,
     }
   })
-  await writeState(ports, lane, { ...given, tasks, plan_checked: digest })
-  await journal(ports, lane, { event: 'plan-check', added, removed, ...endedOf(ended) })
+  await writeState(locked, lane, { ...given, tasks, plan_checked: digest })
+  await journal(locked, lane, { event: 'plan-check', added, removed, ...endedOf(ended) })
   return print({ tasks: rows, ...endedOf(ended) })
 }
 

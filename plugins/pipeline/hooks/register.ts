@@ -6,6 +6,7 @@ import type {
   ToolCallInput,
   ToolCallResult,
 } from 'claude-code'
+import { withRecords } from './core/commit'
 import { journal, readState } from './core/lanes'
 import { rank } from './core/models'
 import type { Call, Input, Ports } from './core/ports'
@@ -186,9 +187,11 @@ async function markModel(
   if (lane === undefined || started.model === staffed) return
   const ranked = rank(started.model, project.profile)
   if (ranked !== undefined && ranked === rank(staffed, project.profile)) return
-  if ((await readState(ports, lane)).closed !== undefined) return
-  const line = { event: 'spawn', ref, agent: started.agentId, staffed, model: started.model, eye: true }
-  await journal(ports, lane, line)
+  await withRecords(ports, project, async locked => {
+    if ((await readState(locked, lane)).closed !== undefined) return
+    const line = { event: 'spawn', ref, agent: started.agentId, staffed, model: started.model, eye: true }
+    await journal(locked, lane, line)
+  })
 }
 
 function agentText(started: Started): string {

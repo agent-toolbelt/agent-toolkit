@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { recordCheck } from '../hooks/core/closes'
-import { laneOf, moveStage, openLane, readState } from '../hooks/core/lanes'
+import { moveStage, openLane } from '../hooks/core/lanes'
 import { initProject, type Project } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
@@ -10,6 +10,7 @@ import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
+import { laneState } from './support/records'
 
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const STAGES = 'stages:\n  - {id: a, skill: s}\n  - {id: b, skill: s, skip: [hotfix]}\n  - {id: c, skill: s}\n'
@@ -96,7 +97,7 @@ test('openLane starts a hotfix lane at the first stage of the kit that hotfix la
 
   await openLane(ports, LANE_PROJECT, CALL, { ...LANE, kind: 'hotfix' })
 
-  expect((await readState(ports, await laneOf(ports, LANE_PROJECT, 12))).stage).toBe('b')
+  expect((await laneState(world, LANE_FOLDER)).stage).toBe('b')
 })
 
 test('openLane whose commit fails leaves no folder of the lane, so the retry takes the same number', async () => {
@@ -157,7 +158,7 @@ test('moveStage lets a plan lane skip b only with its reason on record and moves
   expect(await readYaml(ports, '/product/pipeline/lanes/012-batch-15-api/ledger/journal.yaml')).toMatchObject([
     { from: 'a', to: 'c', reason: 'The owner ruled b out.', eye: true },
   ])
-  expect(await readState(ports, await laneOf(ports, PROJECT, 13))).toEqual({ stage: 'c' })
+  expect(await laneState(world, '/product/pipeline/lanes/013-fix-totals')).toEqual({ stage: 'c' })
 })
 
 // The worktree is the owner's code checkout, so a move takes the two copies that seat_commands wrote and nothing else.
@@ -205,12 +206,13 @@ function atStage(state: string): World {
 
 // Catches a move past a failure that leaves no record of the skip.
 test('moveStage refuses to leave a stage whose newest run of the gate full failed, and moves once a pass follows', async () => {
-  const ports = atStage('stage: a\n').ports()
+  const world = atStage('stage: a\n')
+  const ports = world.ports()
   await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'fail' })
   await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })).rejects.toThrow(Refusal)
   await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'pass' })
   await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })
-  expect((await readState(ports, await laneOf(ports, PROJECT, 12))).stage).toBe('b')
+  expect((await laneState(world, LANE_FOLDER)).stage).toBe('b')
 })
 
 // Catches a move whose reason passes failed checks and leaves one of them out of the line for the owner's eye and out
@@ -259,7 +261,7 @@ test('check_record refuses a failed gate full under the stage b, which a hotfix 
 
   const failed = { lane: 12, kind: 'gate', name: 'full', result: 'fail', stage: 'b' }
   await expect(recordCheck(ports, PROJECT, CALL, failed)).rejects.toThrow('A lane of the kind hotfix has no stage b')
-  expect((await readState(ports, await laneOf(ports, PROJECT, 12))).checks).toBeUndefined()
+  expect((await laneState(world, LANE_FOLDER)).checks).toBeUndefined()
 })
 
 // The state of lane 012 holds a failed run of the gate full from before a check had a stage.
@@ -299,7 +301,7 @@ test('moveStage out of spec needs SPEC COMPLETE as the last line of spec.md, wit
   ).rejects.toThrow('stage spec')
   world.put(`${LANE_FOLDER}/spec.md`, '# Spec\n\nSPEC COMPLETE\r\n\n')
   await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'outline' })
-  expect((await readState(ports, await laneOf(ports, PROJECT, 12))).stage).toBe('outline')
+  expect((await laneState(world, LANE_FOLDER)).stage).toBe('outline')
 })
 
 // Catches a move out of plan or past it with no plan check, with a plan that does not end with its line or that

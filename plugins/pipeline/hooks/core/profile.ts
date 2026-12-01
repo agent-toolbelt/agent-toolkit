@@ -1,5 +1,6 @@
 import { writeAndCommit } from './commit'
 import { endedOf, journal, type LaneRef, lanesOf, pathOf, readState, writeState } from './lanes'
+import type { Locked } from './lock'
 import { checkProfile, rowFields } from './models'
 import { addRemove, changedPaths, mergeMapping, type Named, namesOf, patchRows } from './patch'
 import type { Call, Input, Ports } from './ports'
@@ -159,10 +160,10 @@ function listOf<T>(value: unknown): T[] {
 
 // An open lane finds its code repository in the profile by its name. A lane whose state does not read may still be
 // open.
-async function checkOpenLanes(ports: Ports, lanes: readonly LaneRef[], codeRemove: readonly string[]): Promise<void> {
+async function checkOpenLanes(locked: Locked, lanes: readonly LaneRef[], codeRemove: readonly string[]): Promise<void> {
   for (const lane of lanes) {
     if (!codeRemove.includes(lane.file.code)) continue
-    const state = await readState(ports, lane).catch(() => undefined)
+    const state = await readState(locked, lane).catch(() => undefined)
     if (state?.closed !== undefined) continue
     throw new Refusal(
       `The open lane ${numberText(lane.number)} names the code repository ${lane.file.code}, so the profile keeps it.`,
@@ -193,7 +194,7 @@ function touches(path: string, key: string): boolean {
  * opening that lane, so the fault lies in the file.
  */
 async function changeOpenLanes(
-  ports: Ports,
+  locked: Locked,
   project: Project,
   lanes: readonly LaneRef[],
   isReread: boolean,
@@ -205,9 +206,9 @@ async function changeOpenLanes(
   const written: LaneRef[] = []
   if (!isReread && !isRestaffed) return { rechecked, ended, held, written }
   const reach = isRestaffed ? 'the pass of plan_check, the prepared runs and the staffing' : 'the pass of plan_check'
-  const staffingOfLane = staffingUnder(ports, project)
+  const staffingOfLane = staffingUnder(locked, project)
   for (const lane of lanes) {
-    const state = await readState(ports, lane).catch((error: unknown) => {
+    const state = await readState(locked, lane).catch((error: unknown) => {
       const fault = (error instanceof Error ? error.message : String(error)).split('\n')[0]
       throw new Refusal(
         `The state ledger/state.yaml of lane ${numberText(lane.number)} does not read (${fault}), and the change ` +
@@ -223,14 +224,14 @@ async function changeOpenLanes(
     const isHeld = staffing?.state === 'waiting'
     if (!isTaken && end.ended.length === 0 && !isHeld) continue
     if (isHeld) end.state.staffing = staffing
-    await writeState(ports, lane, end.state)
+    await writeState(locked, lane, end.state)
     // The line of a hold takes the event of the lines of staffing_propose and staffing_apply, so a reader of the
     // journal finds each change of the staffing under one event.
     const line: Record<string, unknown> = isHeld
       ? { event: 'staffing', state: 'waiting', option: staffing.option, estimate: staffing.estimate, reason: HELD }
       : { event: 'profile' }
     if (isTaken) line['plan_check'] = RECHECK
-    await journal(ports, lane, { ...line, ...endedOf(end.ended) })
+    await journal(locked, lane, { ...line, ...endedOf(end.ended) })
     if (isTaken) rechecked.push(lane)
     if (isHeld) held.push(lane)
     ended.push(...end.ended)

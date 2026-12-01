@@ -1,4 +1,4 @@
-import { writeAndCommit } from './commit'
+import { withRecords, writeAndCommit } from './commit'
 import {
   checkOpen,
   ended,
@@ -15,9 +15,10 @@ import {
   taskRow,
   writeState,
 } from './lanes'
+import type { Locked } from './lock'
 import { planOf, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
-import type { Project } from './project'
+import { type Project, profileIn } from './project'
 import { fromRecord, numberText, stamp } from './records'
 import { Refusal } from './refusal'
 import { changeItem, isTakeable, type ItemChange, itemStates, writeIndex } from './registry'
@@ -50,27 +51,31 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   const name = textOf(input, 'name')
   if (name === undefined) throw new Refusal('A check needs the name of what ran.', 'Call again with name.')
   const head = textOf(input, 'head')
-  const state = await openState(ports, lane)
   const given = textOf(input, 'stage')
-  if (given !== undefined) {
-    // A check counts at its own stage alone, so a stage that the kind lacks would hide a failed run at each stage.
-    const ids = stagesOf(await loadStages(ports), lane.file.kind).map(entry => entry.id)
-    if (!ids.includes(given)) {
-      throw new Refusal(
-        `A lane of the kind ${lane.file.kind} has no stage ${given}, so a check at it would count at no stage.`,
-        `Call again with stage as one of ${ids.join(', ')}, or without stage for the stage ${state.stage} of the lane.`,
-      )
+  const { check, laneStage } = await withRecords(ports, project, async locked => {
+    const state = await openState(locked, lane)
+    if (given !== undefined) {
+      // A check counts at its own stage alone, so a stage that the kind lacks would hide a failed run at each stage.
+      const ids = stagesOf(await loadStages(locked), lane.file.kind).map(entry => entry.id)
+      if (!ids.includes(given)) {
+        throw new Refusal(
+          `A lane of the kind ${lane.file.kind} has no stage ${given}, so a check at it would count at no stage.`,
+          `Call again with stage as one of ${ids.join(', ')}, or without stage for the stage ${state.stage} of the ` +
+            'lane.',
+        )
+      }
     }
-  }
-  const at = stamp(await ports.clock.now())
-  const stage = given ?? state.stage
-  const command = isFullGate({ kind, name }) ? project.profile.gates.full : undefined
-  const check: Check = { at, kind, name, result, stage, head, command, note: textOf(input, 'note') }
+    const at = stamp(await locked.clock.now())
+    const stage = given ?? state.stage
+    const command = isFullGate({ kind, name }) ? project.profile.gates.full : undefined
+    const check: Check = { at, kind, name, result, stage, head, command, note: textOf(input, 'note') }
 
-  const earlier = state.checks ?? []
-  await writeState(ports, lane, { ...state, checks: [...earlier, check] })
-  await journal(ports, lane, { event: 'check', kind, name, result, stage, head, command })
-  return print({ check, next: await stepAfterCheck(ports, lane, state.stage, check) })
+    const earlier = state.checks ?? []
+    await writeState(locked, lane, { ...state, checks: [...earlier, check] })
+    await journal(locked, lane, { event: 'check', kind, name, result, stage, head, command })
+    return { check, laneStage: state.stage }
+  })
+  return print({ check, next: await stepAfterCheck(ports, lane, laneStage, check) })
 }
 
 export async function closeTask(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
@@ -78,32 +83,30 @@ export async function closeTask(ports: Ports, project: Project, call: Call, inpu
   const task = input['task'] as number
   const outcome = input['outcome'] as Outcome
   const label = `task ${task} of lane ${numberText(lane.number)}`
-  const state = await readState(ports, lane)
-  openRow(state, lane, task)
-  const ruling = await rulingOf(ports, lane, textOf(input, 'ruling'), entry => entry.task === task)
-  if (outcome === 'dropped' && ruling === undefined) {
-    throw new Refusal(
-      `A drop of ${label} needs a ruling for the task.`,
-      `Record a ruling for task ${task} with ruling_add, then call again with its id as ruling.`,
-    )
-  }
-  // A close that the records do not support passes with a ruling, and the journal marks it for the owner's eye.
-  const isByRuling = outcome === 'dropped' || (await checkCompleteClose(ports, project, lane, state, task, ruling))
 
-  return writeAndCommit(ports, project, async ports => {
-    // Another session can close the lane or the task while the checks above run, and its close stands.
-    const current = await readState(ports, lane)
-    const tasks = { ...current.tasks, [task]: { ...openRow(current, lane, task), state: outcome } }
+  return writeAndCommit(ports, project, async locked => {
+    const state = await readState(locked, lane)
+    const row = openRow(state, lane, task)
+    const ruling = await rulingOf(locked, lane, textOf(input, 'ruling'), entry => entry.task === task)
+    if (outcome === 'dropped' && ruling === undefined) {
+      throw new Refusal(
+        `A drop of ${label} needs a ruling for the task.`,
+        `Record a ruling for task ${task} with ruling_add, then call again with its id as ruling.`,
+      )
+    }
+    // A close that the records do not support passes with a ruling, and the journal marks it for the owner's eye.
+    const isByRuling = outcome === 'dropped' || (await checkCompleteClose(locked, project, lane, state, task, ruling))
+    const tasks = { ...state.tasks, [task]: { ...row, state: outcome } }
     // A prepared run of the task could still start after the close and counts as a writer of the worktree until it
     // ends, so the close ends it.
     const isPreparedRun = (ref: string, dispatch: Dispatch): boolean =>
       dispatch.state === 'prepared' && parseRef(ref).task === task
-    const dispatches = current.dispatches === undefined ? {} : { dispatches: ended(current.dispatches, isPreparedRun) }
-    await writeState(ports, lane, { ...current, tasks, ...dispatches })
+    const dispatches = state.dispatches === undefined ? {} : { dispatches: ended(state.dispatches, isPreparedRun) }
+    await writeState(locked, lane, { ...state, tasks, ...dispatches })
     const line = { event: 'task-close', task, outcome, ...(isByRuling ? { ruling: ruling?.id, eye: true } : {}) }
-    await journal(ports, lane, line)
-    const inbox = await takeNew(ports, lane)
-    const next = await nextTask(ports, lane, tasks)
+    await journal(locked, lane, line)
+    const inbox = await takeNew(locked, lane)
+    const next = await nextTask(locked, lane, tasks)
     return {
       paths: [pathOf(lane)],
       subject: `${outcome === 'complete' ? 'Close' : 'Drop'} task ${task} of lane ${numberText(lane.number)}`,
@@ -123,51 +126,32 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
       'Call again with landed as git rev-parse prints the commit that landed the lane.',
     )
   }
-  const state = await readState(ports, lane)
-  if (state.closed !== undefined) {
-    await forgetLane(ports, project.product, lane.number)
-    throw new Refusal(
-      `The ${label} closed already at ${state.closed.at} with the landed commit ${state.closed.landed}.`,
-      'Leave the lane as it is, and open a new lane for work that is left.',
-    )
-  }
-  const ids = taskIds(state.tasks)
-  const open = ids.filter(id => !isTaskClosed(state.tasks[id]?.state))
-  if (open.length > 0) {
-    throw new Refusal(
-      `The tasks ${open.join(', ')} of ${label} are neither complete nor dropped.`,
-      'Close each of them with task_close, then call again.',
-    )
-  }
-  const complete = ids.filter(id => state.tasks[id]?.state === 'complete')
-
-  let ruling: Ruling | undefined
-  const command = project.profile.gates.full
-  // The checks hold their runs in the order of their records, so a later failure at the commit takes back a pass.
-  const newest = (state.checks ?? []).findLast(check => isFullAt(check, landed, command))
-  if (complete.length > 0 && newest?.result !== 'pass') {
-    const isOwners = (entry: Ruling): boolean => entry.by === 'owner' && (entry.words ?? '').trim() !== ''
-    ruling = await rulingOf(ports, lane, textOf(input, 'ruling'), isOwners)
-    if (ruling === undefined) {
-      const gate = `the gate ${FULL} (${command})`
-      const found =
-        newest === undefined
-          ? `The checks of ${label} hold no run of ${gate} at ${landed}`
-          : `The newest run of ${gate} at ${landed} in the checks of ${label} is ${newest.result}`
+  const closed = await writeAndCommit(ports, project, async locked => {
+    const state = await readState(locked, lane)
+    if (state.closed !== undefined) {
+      // The work has written nothing yet, so the refusal leaves nothing to put back.
+      await forgetLane(locked, project.product, lane.number)
       throw new Refusal(
-        `${found}, and the lane has complete tasks.`,
-        `Run the gate ${FULL} at the landed commit and record it with check_record, or call again with a ruling of ` +
-          "the owner's words as ruling.",
+        `The ${label} closed already at ${state.closed.at} with the landed commit ${state.closed.landed}.`,
+        'Leave the lane as it is, and open a new lane for work that is left.',
       )
     }
-  }
-  const blocks = complete.length === 0 ? undefined : (await planOf(ports, lane)).blocks
-  const delivers = [...new Set(complete.flatMap(task => blocks?.get(task)?.delivers ?? []))]
+    const ids = taskIds(state.tasks)
+    const open = ids.filter(id => !isTaskClosed(state.tasks[id]?.state))
+    if (open.length > 0) {
+      throw new Refusal(
+        `The tasks ${open.join(', ')} of ${label} are neither complete nor dropped.`,
+        'Close each of them with task_close, then call again.',
+      )
+    }
+    const complete = ids.filter(id => state.tasks[id]?.state === 'complete')
+    const ruling = complete.length === 0 ? undefined : await gateRuling(locked, project, lane, state, landed, input)
+    const blocks = complete.length === 0 ? undefined : (await planOf(locked, lane)).blocks
+    const delivers = [...new Set(complete.flatMap(task => blocks?.get(task)?.delivers ?? []))]
 
-  const closed = await writeAndCommit(ports, project, async ports => {
     const paths = new Set([pathOf(lane)])
     // A drop carries the owner's words and a close by another lane its commit, so the close writes over neither.
-    const held = await itemStates(ports, project)
+    const held = await itemStates(locked, project)
     const notClosed: Record<string, string> = {}
     let changed = 0
     for (const id of delivers) {
@@ -178,20 +162,19 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
       }
       const target = { lane: lane.number }
       const change: ItemChange = { note: `delivered by ${label}`, state: 'closed', target, commit: landed }
-      for (const path of (await changeItem(ports, project, id, change)).paths) paths.add(path)
+      for (const path of (await changeItem(locked, project, id, change)).paths) paths.add(path)
       changed += 1
     }
-    const { filed, paths: filedPaths } = await fileOpenItems(ports, project, lane)
+    const { filed, paths: filedPaths } = await fileOpenItems(locked, project, lane)
     for (const path of filedPaths) paths.add(path)
-    if (changed + filed.length > 0) paths.add(await writeIndex(ports, project))
-    const current = await readState(ports, lane)
+    if (changed + filed.length > 0) paths.add(await writeIndex(locked, project))
     // A prepared run can no longer start once its lane closed, so the close ends it.
-    const dispatches = ended(current.dispatches ?? {}, (_, dispatch) => dispatch.state === 'prepared')
-    await writeState(ports, lane, { ...current, dispatches, closed: { landed, at: stamp(await ports.clock.now()) } })
-    await journal(ports, lane, { event: 'lane-close', landed, ...(ruling ? { ruling: ruling.id, eye: true } : {}) })
+    const dispatches = ended(state.dispatches ?? {}, (_, dispatch) => dispatch.state === 'prepared')
+    await writeState(locked, lane, { ...state, dispatches, closed: { landed, at: stamp(await locked.clock.now()) } })
+    await journal(locked, lane, { event: 'lane-close', landed, ...(ruling ? { ruling: ruling.id, eye: true } : {}) })
     // An append takes a journal whose earlier entry broke as long as its last line is an entry, so the answer reads the
     // journal before the commit, where a fault puts the records back and the lane stays open for a retry.
-    const eye = await forTheEye(ports, lane).catch((error: unknown) => {
+    const eye = await forTheEye(locked, lane).catch((error: unknown) => {
       const fault = (error instanceof Error ? error.message : String(error)).split('\n')[0]
       throw new Refusal(
         `The journal ledger/journal.yaml or the rulings ledger/rulings.yaml of ${label} do not read as a list ` +
@@ -202,7 +185,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     return {
       paths: [...paths],
       subject: `Close lane ${numberText(lane.number)} ${lane.file.name}`,
-      answer: { filed, notClosed, eye, usage: current.usage ?? {} },
+      answer: { filed, notClosed, eye, usage: state.usage ?? {} },
     }
   })
 
@@ -216,6 +199,40 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     ...closed.eye,
     usage: closed.usage,
   })
+}
+
+/**
+ * Refuses the close of a lane with complete tasks whose newest run of the gate full at `landed` under the command of
+ * gates.full is not a pass, unless the call names a ruling of the owner's words, which it then answers.
+ */
+async function gateRuling(
+  locked: Locked,
+  project: Project,
+  lane: LaneRef,
+  state: State,
+  landed: string,
+  input: Input,
+): Promise<Ruling | undefined> {
+  const label = `lane ${numberText(lane.number)}`
+  // profile_set of another session can change the gate while the close waits for the lock, so the close reads the gate
+  // from the profile on record in its span.
+  const command = (await profileIn(locked, project)).gates.full
+  // The checks hold their runs in the order of their records, so a later failure at the commit takes back a pass.
+  const newest = (state.checks ?? []).findLast(check => isFullAt(check, landed, command))
+  if (newest?.result === 'pass') return undefined
+  const isOwners = (entry: Ruling): boolean => entry.by === 'owner' && (entry.words ?? '').trim() !== ''
+  const ruling = await rulingOf(locked, lane, textOf(input, 'ruling'), isOwners)
+  if (ruling !== undefined) return ruling
+  const gate = `the gate ${FULL} (${command})`
+  const found =
+    newest === undefined
+      ? `The checks of ${label} hold no run of ${gate} at ${landed}`
+      : `The newest run of ${gate} at ${landed} in the checks of ${label} is ${newest.result}`
+  throw new Refusal(
+    `${found}, and the lane has complete tasks.`,
+    `Run the gate ${FULL} at the landed commit and record it with check_record, or call again with a ruling of the ` +
+      "owner's words as ruling.",
+  )
 }
 
 /** The next step after `check`, a run of the lane while it stands at `stage`. */

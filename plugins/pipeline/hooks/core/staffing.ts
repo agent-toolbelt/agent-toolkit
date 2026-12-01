@@ -1,3 +1,4 @@
+import { withRecords } from './commit'
 import {
   chunkFoldersOf,
   endedOf,
@@ -10,10 +11,11 @@ import {
   readState,
   writeState,
 } from './lanes'
+import type { Locked } from './lock'
 import { floorFault, isFable, limitTokens, modelFor, type Need } from './models'
 import { implementerOf, type Option, optionOfStaffing, type Outline, planOf, RECOMMENDED } from './plan'
 import type { Call, Input, Ports } from './ports'
-import type { Project } from './project'
+import { type Project, profileIn } from './project'
 import { ROLE_OF } from './purposes'
 import { bullets, numberText } from './records'
 import { Refusal } from './refusal'
@@ -68,86 +70,95 @@ function fableEstimate(
 
 export async function propose(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
-  await openState(ports, lane)
   const label = `lane ${numberText(lane.number)}`
-  const outline = await outlineOf(ports, lane)
-  const recommended = outline.options.find(option => option.name === RECOMMENDED)
-  if (recommended === undefined) {
-    throw new Refusal(
-      `The outline of ${label} has no option ${RECOMMENDED}, which holds the staffing of the profile.`,
-      `Have the author add {name: ${RECOMMENDED}} to the options of the outline, then call again.`,
-    )
-  }
-  // The proposal offers each option to the owner, so each one meets the floor.
-  for (const option of outline.options) checkFloor(project.profile, option)
-  const estimateOf = await estimator(ports, project, lane, outline)
-  const limit = project.profile.staffing.fable_limit
-  const ours = estimateOf(recommended)
-  const verdict = ours <= limit ? 'applied' : 'waiting'
+  return withRecords(ports, project, async locked => {
+    await openState(locked, lane)
+    // profile_set of another session can change the staffing while the call waits for the lock, so the call reads the
+    // profile on record in its span.
+    const current: Project = { ...project, profile: await profileIn(locked, project) }
+    const outline = await outlineOf(locked, lane)
+    const recommended = outline.options.find(option => option.name === RECOMMENDED)
+    if (recommended === undefined) {
+      throw new Refusal(
+        `The outline of ${label} has no option ${RECOMMENDED}, which holds the staffing of the profile.`,
+        `Have the author add {name: ${RECOMMENDED}} to the options of the outline, then call again.`,
+      )
+    }
+    // The proposal offers each option to the owner, so each one meets the floor.
+    for (const option of outline.options) checkFloor(current.profile, option)
+    const estimateOf = await estimator(locked, current, lane, outline)
+    const limit = current.profile.staffing.fable_limit
+    const ours = estimateOf(recommended)
+    const verdict = ours <= limit ? 'applied' : 'waiting'
 
-  const line: Record<string, unknown> = { event: 'staffing', state: verdict, option: RECOMMENDED, estimate: ours }
-  if (verdict === 'applied') line['eye'] = true
-  const staffing = recordOf(recommended, verdict, ours)
-  const { recheck, replaced, ended } = await restaff(ports, lane, staffing, line)
-  return print({
-    options: outline.options.map(option => ({
-      option: option.name,
-      classes: option.classes,
-      tasks: option.tasks,
-      estimate: estimateOf(option),
-    })),
-    limit,
-    state: verdict,
-    // The owner may have applied another option with words, which this write takes the place of.
-    replaced: replaced === undefined ? undefined : { option: replaced.option, words: replaced.words },
-    ...(recheck ? { plan_check: RECHECK } : {}),
-    ...endedOf(ended),
+    const line: Record<string, unknown> = { event: 'staffing', state: verdict, option: RECOMMENDED, estimate: ours }
+    if (verdict === 'applied') line['eye'] = true
+    const staffing = recordOf(recommended, verdict, ours)
+    const { recheck, replaced, ended } = await restaff(locked, lane, staffing, line)
+    return print({
+      options: outline.options.map(option => ({
+        option: option.name,
+        classes: option.classes,
+        tasks: option.tasks,
+        estimate: estimateOf(option),
+      })),
+      limit,
+      state: verdict,
+      // The owner may have applied another option with words, which this write takes the place of.
+      replaced: replaced === undefined ? undefined : { option: replaced.option, words: replaced.words },
+      ...(recheck ? { plan_check: RECHECK } : {}),
+      ...endedOf(ended),
+    })
   })
 }
 
 export async function apply(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
-  await openState(ports, lane)
   const label = `lane ${numberText(lane.number)}`
   const name = input['option'] as string
   const words = textOf(input, 'words')
-  const { profile } = project
-  const outline = await outlineOf(ports, lane)
-  const option = outline.options.find(entry => entry.name === name)
-  if (option === undefined) {
-    throw new Refusal(
-      `The outline of ${label} has no option ${name}.`,
-      `Call again with an option of the outline: ${outline.options.map(entry => entry.name).join(', ')}.`,
-    )
-  }
-  checkFloor(profile, option)
-  const estimate = (await estimator(ports, project, lane, outline))(option)
-  const limit = profile.staffing.fable_limit
-  if (estimate > limit && words === undefined) {
-    throw new Refusal(
-      `The option ${name} takes an estimated ${estimate} tokens on Fable-type models, above the limit ${limit} ` +
-        'of a lane.',
-      "Show the owner the proposal, then call again with the owner's words as typed.",
-    )
-  }
+  return withRecords(ports, project, async locked => {
+    await openState(locked, lane)
+    // profile_set of another session can change the staffing while the call waits for the lock, so the call reads the
+    // profile on record in its span.
+    const profile = await profileIn(locked, project)
+    const outline = await outlineOf(locked, lane)
+    const option = outline.options.find(entry => entry.name === name)
+    if (option === undefined) {
+      throw new Refusal(
+        `The outline of ${label} has no option ${name}.`,
+        `Call again with an option of the outline: ${outline.options.map(entry => entry.name).join(', ')}.`,
+      )
+    }
+    checkFloor(profile, option)
+    const estimate = (await estimator(locked, { ...project, profile }, lane, outline))(option)
+    const limit = profile.staffing.fable_limit
+    if (estimate > limit && words === undefined) {
+      throw new Refusal(
+        `The option ${name} takes an estimated ${estimate} tokens on Fable-type models, above the limit ${limit} ` +
+          'of a lane.',
+        "Show the owner the proposal, then call again with the owner's words as typed.",
+      )
+    }
 
-  const line: Record<string, unknown> = { event: 'staffing', state: 'applied', option: name, estimate, words }
-  // With the owner's words on record the owner chose the option, and without them the owner has yet to see it.
-  if (words === undefined) line['eye'] = true
-  const { recheck, ended } = await restaff(ports, lane, { ...recordOf(option, 'applied', estimate), words }, line)
-  const tasks = outline.tasks.map(({ id: task, class: taskClass }) => ({
-    task,
-    class: taskClass,
-    implementer: implementerOf(profile, option, task, taskClass),
-    reviewer: modelFor(profile, option, { role: 'reviewer', purpose: 'review', taskClass, task }),
-  }))
-  return print({
-    option: name,
-    estimate,
-    limit,
-    tasks,
-    ...(recheck ? { plan_check: RECHECK } : {}),
-    ...endedOf(ended),
+    const line: Record<string, unknown> = { event: 'staffing', state: 'applied', option: name, estimate, words }
+    // With the owner's words on record the owner chose the option, and without them the owner has yet to see it.
+    if (words === undefined) line['eye'] = true
+    const { recheck, ended } = await restaff(locked, lane, { ...recordOf(option, 'applied', estimate), words }, line)
+    const tasks = outline.tasks.map(({ id: task, class: taskClass }) => ({
+      task,
+      class: taskClass,
+      implementer: implementerOf(profile, option, task, taskClass),
+      reviewer: modelFor(profile, option, { role: 'reviewer', purpose: 'review', taskClass, task }),
+    }))
+    return print({
+      option: name,
+      estimate,
+      limit,
+      tasks,
+      ...(recheck ? { plan_check: RECHECK } : {}),
+      ...endedOf(ended),
+    })
   })
 }
 
@@ -171,18 +182,18 @@ function checkFloor(profile: Profile, option: Option): void {
 
 /** The detail of each entry follows the staffing, so a plan checked under another staffing needs the check again. */
 async function restaff(
-  ports: Ports,
+  locked: Locked,
   lane: LaneRef,
   staffing: Staffing,
   line: Record<string, unknown>,
 ): Promise<{ recheck: boolean; replaced: Staffing | undefined; ended: string[] }> {
-  const state = await readState(ports, lane)
+  const state = await readState(locked, lane)
   const isChanged = !sameStaffing(state.staffing, staffing)
   const recheck = state.plan_checked !== undefined && isChanged
   const { state: kept, ended } = restaffedState(state, isChanged, recheck)
-  await writeState(ports, lane, { ...kept, staffing })
+  await writeState(locked, lane, { ...kept, staffing })
   const named = { ...line, ...endedOf(ended) }
-  await journal(ports, lane, recheck ? { ...named, plan_check: RECHECK } : named)
+  await journal(locked, lane, recheck ? { ...named, plan_check: RECHECK } : named)
   return { recheck, replaced: isChanged && state.staffing?.state === 'applied' ? state.staffing : undefined, ended }
 }
 
@@ -234,11 +245,11 @@ async function outlineOf(ports: Ports, lane: LaneRef): Promise<Outline> {
 }
 
 async function estimator(
-  ports: Ports,
+  locked: Locked,
   project: Project,
   lane: LaneRef,
   outline: Outline,
-  means = meansOf(ports, project),
+  means = meansOf(locked, project),
 ): Promise<(option: Option) => number> {
   const roleMeans = await means
   const chunks = chunkFoldersOf(project, lane).length
@@ -255,12 +266,12 @@ async function estimator(
  * each role over the closed lanes once, at its first estimate, since a change of the profile writes no closed lane.
  */
 export function staffingUnder(
-  ports: Ports,
+  locked: Locked,
   project: Project,
 ): (lane: LaneRef, staffing: Staffing) => Promise<Staffing> {
   let means: Promise<Record<Role, number>> | undefined
   return async (lane, staffing) => {
-    const { outline, faults } = await planOf(ports, lane).catch((error: unknown) => ({
+    const { outline, faults } = await planOf(locked, lane).catch((error: unknown) => ({
       outline: undefined,
       faults: [error instanceof Refusal ? error.reason : error instanceof Error ? error.message : String(error)],
     }))
@@ -272,8 +283,8 @@ export function staffingUnder(
           'profile_set again. The call changed nothing.',
       )
     }
-    means ??= meansOf(ports, project)
-    const estimate = (await estimator(ports, project, lane, outline, means))(optionOfStaffing(staffing))
+    means ??= meansOf(locked, project)
+    const estimate = (await estimator(locked, project, lane, outline, means))(optionOfStaffing(staffing))
     if (estimate <= project.profile.staffing.fable_limit) return staffing
     const held: Staffing = { ...staffing, state: 'waiting', estimate }
     delete held.words
@@ -281,7 +292,7 @@ export function staffingUnder(
   }
 }
 
-async function meansOf(ports: Ports, project: Project): Promise<Record<Role, number>> {
+async function meansOf(locked: Locked, project: Project): Promise<Record<Role, number>> {
   const { estimates } = project.profile.staffing
   // The estimate counts no run of a reader, so the profile holds no start value for that role.
   const means: Record<Role, number> = {
@@ -291,8 +302,8 @@ async function meansOf(ports: Ports, project: Project): Promise<Record<Role, num
     reviewer: estimates.reviewer,
   }
   const closed: State[] = []
-  for (const lane of await lanesOf(ports, project)) {
-    const state = await readState(ports, lane)
+  for (const lane of await lanesOf(locked, project)) {
+    const state = await readState(locked, lane)
     if (state.closed !== undefined) closed.push(state)
   }
   for (const role of Object.keys(means) as Role[]) {

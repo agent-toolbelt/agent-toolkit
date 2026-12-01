@@ -1,4 +1,5 @@
 import { gitDirOf, writeAndCommit } from './commit'
+import type { Locked } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { linkLane } from './preps'
 import { bind, codePathOf, PROFILE_PATH, type Project } from './project'
@@ -77,53 +78,57 @@ export async function lanesOf(ports: Ports, project: Project): Promise<LaneRef[]
   return found
 }
 
-export async function readState(ports: Ports, lane: LaneRef): Promise<State> {
-  const state = await readYaml(ports, `${lane.folder}/${STATE}`)
+/**
+ * The state of the lane. Only a holder of the product lock reads the records of a lane, so that no call decides on a
+ * snapshot that another session changes before the call writes.
+ */
+export async function readState(locked: Locked, lane: LaneRef): Promise<State> {
+  const state = await readYaml(locked, `${lane.folder}/${STATE}`)
   if (typeof state !== 'object' || state === null) {
     throw new Error(`The lane ${numberText(lane.number)} has no ${STATE}.`)
   }
   return state as State
 }
 
-export async function writeState(ports: Ports, lane: LaneRef, state: State): Promise<void> {
-  await writeYaml(ports, `${lane.folder}/${STATE}`, state)
+export async function writeState(locked: Locked, lane: LaneRef, state: State): Promise<void> {
+  await writeYaml(locked, `${lane.folder}/${STATE}`, state)
 }
 
-export async function journal(ports: Ports, lane: LaneRef, entry: Record<string, unknown>): Promise<void> {
-  await appendLine(ports, `${lane.folder}/${JOURNAL}`, { at: stamp(await ports.clock.now()), ...entry })
+export async function journal(locked: Locked, lane: LaneRef, entry: Record<string, unknown>): Promise<void> {
+  await appendLine(locked, `${lane.folder}/${JOURNAL}`, { at: stamp(await locked.clock.now()), ...entry })
 }
 
-export async function readJournal(ports: Ports, lane: LaneRef): Promise<Array<Record<string, unknown>>> {
-  return readList<Record<string, unknown>>(ports, `${lane.folder}/${JOURNAL}`, 'journal lines')
+export async function readJournal(locked: Locked, lane: LaneRef): Promise<Array<Record<string, unknown>>> {
+  return readList<Record<string, unknown>>(locked, `${lane.folder}/${JOURNAL}`, 'journal lines')
 }
 
-export async function readLaneItems(ports: Ports, lane: LaneRef): Promise<LaneItem[]> {
-  return readList<LaneItem>(ports, `${lane.folder}/${ITEMS}`, 'lane items')
+export async function readLaneItems(locked: Locked, lane: LaneRef): Promise<LaneItem[]> {
+  return readList<LaneItem>(locked, `${lane.folder}/${ITEMS}`, 'lane items')
 }
 
 // One flow mapping per line, as in the journal, so that the change of one item is one changed line of the diff.
-export async function writeLaneItems(ports: Ports, lane: LaneRef, items: readonly LaneItem[]): Promise<void> {
+export async function writeLaneItems(locked: Locked, lane: LaneRef, items: readonly LaneItem[]): Promise<void> {
   const text = items.length === 0 ? '[]\n' : items.map(item => entryLine(item)).join('')
-  await writeText(ports, `${lane.folder}/${ITEMS}`, text)
+  await writeText(locked, `${lane.folder}/${ITEMS}`, text)
 }
 
 /**
  * Answers the notes of the lane's inbox that the lane has not seen, records them as seen and adds a journal line for
- * each, with no lock and no commit. A caller at a commit point runs it inside its own lock and commits the folder of
- * the lane, and `status` runs it with no commit, so the next commit of the lane takes the records along.
+ * each, with no commit. A caller at a commit point commits the folder of the lane, and `status` makes no commit, so the
+ * next commit of the lane takes the records along.
  */
-export async function takeNew(ports: Ports, lane: LaneRef): Promise<InboxEntry[]> {
-  const state = await readState(ports, lane)
+export async function takeNew(locked: Locked, lane: LaneRef): Promise<InboxEntry[]> {
+  const state = await readState(locked, lane)
   const seen = state.inbox_seen ?? []
-  const names = await unseenNotes(ports, lane, seen)
+  const names = await unseenNotes(locked, lane, seen)
   if (names.length === 0) return []
 
   const entries: InboxEntry[] = []
   for (const name of names) {
-    entries.push((await readYaml(ports, `${lane.folder}/${INBOX}/${name}`)) as InboxEntry)
-    await journal(ports, lane, { event: 'inbox', file: name })
+    entries.push((await readYaml(locked, `${lane.folder}/${INBOX}/${name}`)) as InboxEntry)
+    await journal(locked, lane, { event: 'inbox', file: name })
   }
-  await writeState(ports, lane, { ...state, inbox_seen: [...seen, ...names] })
+  await writeState(locked, lane, { ...state, inbox_seen: [...seen, ...names] })
   return entries
 }
 
@@ -391,8 +396,8 @@ export function checkOpen(
   )
 }
 
-export async function openState(ports: Ports, lane: LaneRef, nextStep?: string): Promise<State> {
-  const state = await readState(ports, lane)
+export async function openState(locked: Locked, lane: LaneRef, nextStep?: string): Promise<State> {
+  const state = await readState(locked, lane)
   checkOpen(lane, state, nextStep)
   return state
 }

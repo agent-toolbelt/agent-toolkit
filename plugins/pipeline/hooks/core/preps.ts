@@ -1,4 +1,5 @@
 import { withRecords, writeAndCommit } from './commit'
+import type { Locked } from './lock'
 import { addRemove, changedPaths, namesOf, patchRows } from './patch'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
@@ -169,13 +170,13 @@ export async function linkLane(
 }
 
 async function moveScope(
-  ports: Ports,
+  locked: Locked,
   project: Project,
   name: string,
   before: readonly string[],
   after: readonly string[],
 ): Promise<string[]> {
-  const heads = new Map((await loadHeads(ports, project)).map(head => [head.id, head]))
+  const heads = new Map((await loadHeads(locked, project)).map(head => [head.id, head]))
   const entering = after.filter(id => !before.includes(id))
   // An item of the scope can close, so an id that scope_add names and the scope holds already gets no check.
   for (const id of entering) {
@@ -193,7 +194,7 @@ async function moveScope(
   const paths: string[] = []
   for (const id of entering) {
     const change: ItemChange = { note: `scope of ${name}`, state: 'assigned', target: { prep: name } }
-    paths.push(...(await changeItem(ports, project, id, change)).paths)
+    paths.push(...(await changeItem(locked, project, id, change)).paths)
   }
   // The loop writes register items alone, so the answer for a lane holds for the whole call.
   const openLanes = new Map<number, boolean>()
@@ -204,25 +205,25 @@ async function moveScope(
     // An item that an open lane holds stays assigned, so that it does not read as open while the lane works on it. A
     // lane that closed or does not read can no longer take the item up, so the item opens with no target.
     const lane = head.target.lane
-    if (lane !== null && !openLanes.has(lane)) openLanes.set(lane, await isLaneOpen(ports, project, lane))
+    if (lane !== null && !openLanes.has(lane)) openLanes.set(lane, await isLaneOpen(locked, project, lane))
     const isHeld = lane !== null && openLanes.get(lane) === true
     const note = `left the scope of ${name}`
     const change: ItemChange = isHeld
       ? { note, state: head.state, target: { prep: null } }
       : { note, state: 'open', target: { prep: null, lane: null } }
-    paths.push(...(await changeItem(ports, project, id, change)).paths)
+    paths.push(...(await changeItem(locked, project, id, change)).paths)
   }
-  if (paths.length > 0) paths.push(await writeIndex(ports, project))
+  if (paths.length > 0) paths.push(await writeIndex(locked, project))
   return paths
 }
 
 // lanes.ts imports this module, so the lane is found and read through the files, as laneOf and readState find and read
 // it there.
-async function isLaneOpen(ports: Ports, project: Project, number: number): Promise<boolean> {
+async function isLaneOpen(locked: Locked, project: Project, number: number): Promise<boolean> {
   const lanes = `${project.product}/${LANES}`
-  const name = (await ports.files.list(lanes)).find(entry => numberOfLane(entry) === number)
+  const name = (await locked.files.list(lanes)).find(entry => numberOfLane(entry) === number)
   if (name === undefined) return false
-  const state = await readYaml(ports, `${lanes}/${name}/${STATE}`).catch(() => undefined)
+  const state = await readYaml(locked, `${lanes}/${name}/${STATE}`).catch(() => undefined)
   return isMapping(state) && state['closed'] === undefined
 }
 

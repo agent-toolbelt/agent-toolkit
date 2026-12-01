@@ -1,4 +1,5 @@
 import { stepAfterCheck } from './closes'
+import { checkLedger } from './commit'
 import {
   codeOf,
   failedChecks,
@@ -12,6 +13,7 @@ import {
   taskIds,
   unseenNotes,
 } from './lanes'
+import { type Locked, withLock } from './lock'
 import { limitTokens } from './models'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
@@ -65,11 +67,13 @@ export async function statusLineOf(
   const number = bound !== undefined && 'lane' in bound ? bound.lane : undefined
   if (project === undefined || number === undefined) return undefined
   const lane = await laneOf(ports, project, number)
-  const state = await readState(ports, lane)
+  const { state, notes } = await withLock(ports, project.gitDir, async locked => {
+    const state = await readState(locked, lane)
+    // Counted without taking the notes up, so that the next status or stage move of the main loop still answers them.
+    return { state, notes: (await unseenNotes(locked, lane, state.inbox_seen ?? [])).length }
+  })
   const ids = taskIds(state.tasks)
   const closed = ids.filter(id => isTaskClosed(state.tasks[id]?.state)).length
-  // Counted without taking the notes up, so that the next status or stage move of the main loop still answers them.
-  const notes = (await unseenNotes(ports, lane, state.inbox_seen ?? [])).length
   return [
     `lane ${numberText(lane.number)}`,
     `stage ${state.stage}`,
@@ -80,15 +84,23 @@ export async function statusLineOf(
 }
 
 async function laneStatus(ports: Ports, project: Project, call: Call, lane: LaneRef): Promise<string> {
-  const state = await readState(ports, lane)
   const isMainLoop = call.agentId === undefined
+  const { state, inbox, items, eye } = await withLock(ports, project.gitDir, async locked => {
+    const state = await readState(locked, lane)
+    // A note that a role agent took up would never reach the controller, and a closed lane gets no further commit to
+    // take the journal line of a note along.
+    const isTaking = isMainLoop && state.closed === undefined
+    // Only the take of notes writes, so a status that writes nothing answers while the checkout of the records is in a
+    // merge or on another branch.
+    if (isTaking && (await unseenNotes(locked, lane, state.inbox_seen ?? [])).length > 0) {
+      await checkLedger(locked, project)
+    }
+    const inbox = isTaking ? await takeNew(locked, lane) : undefined
+    const items = (await readLaneItems(locked, lane)).filter(item => item.state === 'open')
+    return { state, inbox, items, eye: await forTheEye(locked, lane) }
+  })
   if (isMainLoop) await bind(ports, call, project, { lane: lane.number })
-  // A note that a role agent took up would never reach the controller, and a closed lane gets no further commit to
-  // take the journal line of a note along.
-  const inbox = isMainLoop && state.closed === undefined ? await takeNew(ports, lane) : undefined
   const stages = stagesOf(await loadStages(ports), lane.file.kind)
-  const items = (await readLaneItems(ports, lane)).filter(item => item.state === 'open')
-  const eye = await forTheEye(ports, lane)
   // A closed lane can name a code repository that left the profile after its close.
   const code = codeOf(project, lane)
   return print({
@@ -112,24 +124,25 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
 
 async function prepStatus(ports: Ports, project: Project, call: Call, name: string, isMove: boolean): Promise<string> {
   const file = await prepOf(ports, project, name)
-  const lanes = await Promise.all(file.lanes.map(row => prepLaneRow(ports, project, row)))
+  const isMainLoop = call.agentId === undefined
+  const bound = isMainLoop && !isMove ? await boundOf(ports, call, project) : undefined
+  const boundLane = bound !== undefined && 'lane' in bound ? bound.lane : undefined
+  const { lanes, isBoundOpen } = await withLock(ports, project.gitDir, async locked => {
+    const lanes = await Promise.all(file.lanes.map(row => prepLaneRow(locked, project, row)))
+    // A bound lane that does not read keeps its binding, so a status of a prep changes no binding on a guess.
+    const isBoundOpen =
+      boundLane !== undefined &&
+      !(
+        lanes.find(entry => entry.lane === boundLane)?.closed ??
+        ((await laneStateOf(locked, project, boundLane))?.closed !== undefined)
+      )
+    return { lanes, isBoundOpen }
+  })
   // A lane controller reads its prep too, and its inbox notes and its usage go by the binding to its lane. A lane that
   // closed leaves its session no controller work, so that binding gives way to the prep. A session that takes up the
   // work of the prep, such as the walk of its questions, moves to it with bind, so that its notes name the prep as
   // their sender.
-  if (call.agentId === undefined) {
-    const bound = await boundOf(ports, call, project)
-    // A bound lane that does not read keeps its binding, so a status of a prep changes no binding on a guess.
-    const keepsLane =
-      !isMove &&
-      bound !== undefined &&
-      'lane' in bound &&
-      !(
-        lanes.find(entry => entry.lane === bound.lane)?.closed ??
-        ((await laneStateOf(ports, project, bound.lane))?.closed !== undefined)
-      )
-    if (!keepsLane) await bind(ports, call, project, { prep: name })
-  }
+  if (isMainLoop && !isBoundOpen) await bind(ports, call, project, { prep: name })
   const runs = Object.entries(file.dispatches ?? {}).filter(([, run]) => run.state !== 'ended')
   const rulings = await loadRulings(ports, prepRulingsFile(project, name))
   return print({
@@ -143,15 +156,15 @@ async function prepStatus(ports: Ports, project: Project, call: Call, name: stri
   })
 }
 
-async function laneStateOf(ports: Ports, project: Project, number: number): Promise<State | undefined> {
-  return laneOf(ports, project, number)
-    .then(lane => readState(ports, lane))
+async function laneStateOf(locked: Locked, project: Project, number: number): Promise<State | undefined> {
+  return laneOf(locked, project, number)
+    .then(lane => readState(locked, lane))
     .catch(() => undefined)
 }
 
-async function prepLaneRow(ports: Ports, project: Project, row: PrepFile['lanes'][number]): Promise<PrepLaneRow> {
-  // The session that opens a lane of the prep links its row before it writes the lane's lane.yaml and state.
-  const state = row.lane === null ? undefined : await laneStateOf(ports, project, row.lane)
+async function prepLaneRow(locked: Locked, project: Project, row: PrepFile['lanes'][number]): Promise<PrepLaneRow> {
+  // A status only reports, so a row whose lane does not read answers stage null and closed false.
+  const state = row.lane === null ? undefined : await laneStateOf(locked, project, row.lane)
   return {
     name: row.name,
     lane: row.lane,
@@ -161,11 +174,14 @@ async function prepLaneRow(ports: Ports, project: Project, row: PrepFile['lanes'
 }
 
 async function projectStatus(ports: Ports, project: Project): Promise<string> {
-  const lanes: Array<{ lane: number; name: string; stage: string }> = []
-  for (const lane of await lanesOf(ports, project)) {
-    const state = await readState(ports, lane)
-    if (state.closed === undefined) lanes.push({ lane: lane.number, name: lane.file.name, stage: state.stage })
-  }
+  const lanes = await withLock(ports, project.gitDir, async locked => {
+    const open: Array<{ lane: number; name: string; stage: string }> = []
+    for (const lane of await lanesOf(locked, project)) {
+      const state = await readState(locked, lane)
+      if (state.closed === undefined) open.push({ lane: lane.number, name: lane.file.name, stage: state.stage })
+    }
+    return open
+  })
   // A parked prep keeps its scope assigned in the register, so it stays in the list with its state.
   const preps = (await prepsOf(ports, project))
     .filter(prep => prep.state !== 'handed-over')
