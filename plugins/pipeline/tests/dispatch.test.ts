@@ -405,15 +405,16 @@ test('the staffing, the plan check, a ruling, a dispatch and a spawn of a lane m
   expect(state.dispatches['012/07/implement/1']?.state).toBe('started')
 })
 
-/** Task 7 after fix round 1, whose resume of the implementer a1 is at `state`. */
-const afterFix1 = (state: string): string =>
+/** Task 7 after fix round 1, whose resume of the implementer a1 is at `state`, with `report` on record when given. */
+const afterFix1 = (state: string, report?: string): string =>
   [
     'stage: tasks',
     `plan_checked: ${PLAN_SHA}`,
     'tasks: {7: {state: running, class: design, round: 1, commits: []}}',
     'dispatches:',
     `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1}`,
-    `  012/07/fix/1: {state: ${state}, role: implementer, model: opus, brief: ${LANE}/fix-1.md, agent: a1}`,
+    `  012/07/fix/1: {state: ${state}, role: implementer, model: opus, brief: ${LANE}/fix-1.md, agent: a1` +
+      `${report === undefined ? '' : `, report: ${report}`}}`,
     '',
   ].join('\n')
 
@@ -576,6 +577,17 @@ test('a rereview of task 7 is refused before a fix round, while the rereview of 
   const prepared = await laneAt(round1Rereview('prepared'))
   prepared.put('/plugin/kit/brief-reviewer.md', 'Dispatch {{ref}}.\n')
   expect(await dispatchIn(prepared, rereview)).toMatchObject({ ref: '012/07/rereview/1' })
+})
+
+// Catches a rereview that approves a round before its fix landed.
+test('a rereview of task 7 is refused while fix/1 of its round has no report and passes once it has one', async () => {
+  const rereview = { purpose: 'rereview', task: 7 }
+  const running = await laneAt(afterFix1('started'))
+  running.put('/plugin/kit/brief-reviewer.md', 'Dispatch {{ref}}.\n')
+  await expect(dispatchIn(running, rereview)).rejects.toThrow('012/07/fix/1')
+  const reported = await laneAt(afterFix1('ended', `${LANE}/tasks/07/fix-1.md`))
+  reported.put('/plugin/kit/brief-reviewer.md', 'Dispatch {{ref}}.\n')
+  expect(await dispatchIn(reported, rereview)).toMatchObject({ ref: '012/07/rereview/1' })
 })
 
 // The rereview of round 1 by the agent v1 ended with its turn and no report.

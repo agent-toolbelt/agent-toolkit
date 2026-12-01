@@ -127,7 +127,8 @@ export const TOOLS: ToolDef[] = [
       'implementer, while another writer run reads as prepared or started in the worktree of the lane, in the lane ' +
       'or in another open lane with the same worktree, unless the call gives reason. Refuses an implement or a fix ' +
       'while a task that its task depends on is not complete. A dropped one counts as complete with a ruling for ' +
-      'the task, and reason does not lift this refusal. Refuses a fix of a task that has no implement on record. ' +
+      'the task, and reason does not lift this refusal. Refuses a fix of a task that has no implement on record, ' +
+      'and a review or a rereview of a task while the newest implement or fix of the task has no report. ' +
       'Answers the reference, the action (resume or start), the agent type, the model, the one-line prompt ' +
       'and, for a resume, the agent to resume. The prompt goes to the Agent tool with the agent type and no model.',
     inputSchema: {
@@ -781,11 +782,12 @@ export const TOOLS: ToolDef[] = [
       'that closed, and a task that is complete or dropped. A close as complete reads the newest report of an ' +
       'implement or a fix of the task, which needs the status done or done-with-concerns, and the newest report of ' +
       'a review or rereview of the task, which needs to be approved. Newest means the run dispatched last among ' +
-      'those that handed in a report. It also needs each commit of the task below the HEAD of the worktree, and a ' +
-      'ruling for the task stands in for the approving verdict. A drop needs such a ruling. A close by a ruling gets ' +
-      "a journal line marked for the owner's eye. Answers the inbox entries that the lane had not seen, each with a " +
-      'journal line, and the next task: the lowest open one whose dependencies are complete, where a dropped ' +
-      'dependency counts as complete with a ruling for that next task.',
+      'those that handed in a report. The approving run needs a dispatch after the last dispatch of an implement or ' +
+      'a fix of the task, with a report or not. The close also needs each commit of the task below the HEAD of the ' +
+      'worktree, and a ruling for the task stands in for the approving verdict. A drop needs such a ruling. A close ' +
+      "by a ruling gets a journal line marked for the owner's eye. Answers the inbox entries that the lane had not " +
+      'seen, each with a journal line, and the next task: the lowest open one whose dependencies are complete, where ' +
+      'a dropped dependency counts as complete with a ruling for that next task.',
     inputSchema: {
       type: 'object',
       properties: {

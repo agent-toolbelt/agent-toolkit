@@ -171,6 +171,11 @@ test('closeTask takes the done report of fix/1 of task 7 after implement/1 hande
   await closeAfter([['implement/1', 'blocked'], ['fix/1', 'done'], ['review/1', 'approved']])
 })
 
+// Catches an approval of the first run that closes a later fix nobody reviewed.
+test('closeTask refuses task 7 whose fix/1 was dispatched after the approval of review/1', async () => {
+  await expect(closeAfter([['implement/1', 'done'], ['review/1', 'approved'], ['fix/1', 'done']])).rejects.toThrow('dispatched before')
+})
+
 const RULINGS: Readonly<Record<string, string>> = {
   'K-001': '- {id: K-001, at: 2026-11-17T08:00Z, by: controller, task: 7, text: Drop task 7, reason: a}\n',
   'K-002': '- {id: K-002, at: 2026-11-17T08:10Z, by: controller, task: 8, text: Export without task 7, reason: b}\n',

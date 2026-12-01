@@ -244,8 +244,9 @@ async function rulingOf(
 
 /**
  * Refuses a complete close of a task whose newest report of an implement or a fix is not done, with a commit that the
- * worktree lacks, or whose newest report of a review or rereview does not approve it while `ruling` is undefined. Both
- * take the run dispatched last among those with a report. Answers whether the ruling stood in for that review.
+ * worktree lacks, or, while `ruling` is undefined, whose newest report of a review or rereview does not approve it or
+ * comes from a run dispatched before the newest implement or fix of the task. Both reports are of the run dispatched
+ * last among those with a report. Answers whether the ruling stood in for that review.
  */
 async function checkCompleteClose(
   ports: Ports,
@@ -262,11 +263,25 @@ async function checkCompleteClose(
     )
   }
   const review = await newestReview(ports, state.dispatches ?? {}, task)
-  const isApproved = review?.status === 'approved'
+  // The map holds the dispatches in their order, so a verdict at a lower index judged work that a later run changed.
+  const entries = Object.entries(state.dispatches ?? {})
+  const lastOf = (purposes: readonly string[], needsReport: boolean): number =>
+    entries.findLastIndex(([ref, dispatch]) => {
+      const run = parseRef(ref)
+      return run.task === task && purposes.includes(run.purpose) && (!needsReport || dispatch.report !== undefined)
+    })
+  const isCurrent = lastOf(['rereview', 'review'], true) > lastOf(['fix', 'implement'], false)
+  const isApproved = review?.status === 'approved' && isCurrent
   if (!isApproved && ruling === undefined) {
+    const found =
+      review === undefined
+        ? `The ${label} has no review`
+        : review.status === 'approved'
+          ? `The newest review of ${label} approves, and it was dispatched before the newest implement or fix of ` +
+            'the task'
+          : `The newest review of ${label} is ${review.status}`
     throw new Refusal(
-      `${review === undefined ? `The ${label} has no review` : `The newest review of ${label} is ${review.status}`}, ` +
-        'and a complete close needs an approving one.',
+      `${found}, and a complete close needs an approving review of the newest implement or fix.`,
       `Bring task ${task} to an approving review through the task loop of pipeline:driving-task-loops, where a ` +
         `review that asks for fixes takes a fix round and its rereview, or record a ruling for task ${task} with ` +
         'ruling_add and call again with its id as ruling.',

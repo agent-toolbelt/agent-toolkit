@@ -27,13 +27,15 @@ with `mcp__pipeline__report_submit` and the `ref` of its dispatch, or dispatch t
 `mcp__pipeline__task_close` answers the next task, the lowest open one whose dependencies are complete, and the inbox
 notes that the lane had not seen. A dropped dependency counts as complete with a ruling for the task that depends on it.
 The same rule holds for `mcp__pipeline__dispatch`, which refuses an implement or a fix while a dependency of its task is
-not complete, and a fix of a task with no implement on record. `mcp__pipeline__task_close` refuses a close as `complete`
-unless the newest report of an implement or a fix of the task is done or done-with-concerns, the newest report of a
-review or rereview of the task approves, and the worktree holds each commit of the task below its HEAD. The newest
-report is the one of the run dispatched last among those that handed one in. A ruling for the task stands in for the
-approving review, and a close as `dropped` needs one. Such a call carries the id of the ruling as `ruling`. The journal
-marks a close by a ruling for the owner's eye. It refuses a task that is complete or dropped already, so the first close
-of a task stands.
+not complete, and a fix of a task with no implement on record. It refuses a review or a rereview while the newest
+implement or fix of the task has no report, because a verdict judges the work of that run. `mcp__pipeline__task_close`
+refuses a close as `complete` unless the newest report of an implement or a fix of the task is done or
+done-with-concerns, the newest report of a review or rereview of the task approves and comes from a run dispatched after
+the last implement or fix of the task, and the worktree holds each commit of the task below its HEAD. The newest report
+is the one of the run dispatched last among those that handed one in. A ruling for the task stands in for the approving
+review, and a close as `dropped` needs one. Such a call carries the id of the ruling as `ruling`. The journal marks a
+close by a ruling for the owner's eye. It refuses a task that is complete or dropped already, so the first close of a
+task stands.
 
 **One writer.** One implementer works in the worktree at a time, and reviewers and readers can run beside it, because a
 commit of one agent can sweep the change of another. `mcp__pipeline__dispatch` refuses a run of the purpose `fix`,

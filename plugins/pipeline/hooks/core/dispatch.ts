@@ -184,6 +184,18 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
       `Dispatch an implement of task ${task}.`,
     )
   }
+  if (purpose === 'review' || purpose === 'rereview') {
+    // A verdict on the work before the newest writer run's report would approve work that the run may still change.
+    const [writer, run] = Object.entries(dispatches).findLast(([ref]) => isWriterOf(ref, task)) ?? []
+    if (writer !== undefined && run?.report === undefined) {
+      throw new Refusal(
+        `The writer run ${writer} of task ${task} of ${label} has no report, and a ${purpose} judges the work of the ` +
+          'newest writer run of its task.',
+        "Wait for its report, hand in the report of its agent's answer with report_submit and its ref, or dispatch " +
+          'the run again, then call again.',
+      )
+    }
+  }
   const isWriter = purpose === 'implement' || purpose === 'fix'
   const rulings = isWriter ? await loadRulings(ports, rulingsFile(lane)) : undefined
   // An implement and a fix are task purposes, so their plan passed above and is defined here.
@@ -300,6 +312,10 @@ async function dispatchesOfLanes(
 function isRunOf(ref: string, task: number | undefined, purpose: string): boolean {
   const run = parseRef(ref)
   return run.task === task && run.purpose === purpose
+}
+
+function isWriterOf(ref: string, task: number | undefined): boolean {
+  return isRunOf(ref, task, 'implement') || isRunOf(ref, task, 'fix')
 }
 
 /**
