@@ -7,15 +7,19 @@ description: Use when the user wants to review a branch, a worktree or its commi
 
 A Plannotator review is one run of `plannotator review` against a checkout. The command starts a web server on a random
 loopback port, blocks until the owner (the human user of the session) submits in the browser, prints the feedback to
-stdout and exits. The binary is `~/.local/bin/plannotator` (v0.28.38), installed as a binary alone. The Claude Code
-plugin is not installed and stays that way: its hooks (a hooks module, a `PermissionRequest` hook on `ExitPlanMode` that
-sends every plan to the browser, a `PreToolUse` hook on `EnterPlanMode` and a `SessionStart` compact hook) would reach
-every session on this host. So there is no `/plannotator-review` slash command. Do not suggest installing the plugin to
-get one.
+stdout and exits.
 
-`~/.claude/settings.json` sets `PLANNOTATOR_BROWSER=none`, `PLANNOTATOR_GIT_REMOTE_CHECK=0`, `PLANNOTATOR_REMOTE=0` and
-`PLANNOTATOR_SHARE=disabled`, and allows `Bash(plannotator review:*)`. It sets no `PLANNOTATOR_PORT` on purpose: each
-session gets its own random port, so several reviews can run at the same time.
+## Setup requirements
+
+**The binary.** `plannotator` is on the `PATH`, installed as a binary alone. The skill was tested with v0.28.38. The
+Claude Code plugin is not installed and stays that way: its hooks (a hooks module, a `PermissionRequest` hook on
+`ExitPlanMode` that sends every plan to the browser, a `PreToolUse` hook on `EnterPlanMode` and a `SessionStart` compact
+hook) would reach every session on the machine. So there is no `/plannotator-review` slash command. Do not suggest
+installing the plugin to get one.
+
+**The settings.** `~/.claude/settings.json` sets `PLANNOTATOR_BROWSER=none`, `PLANNOTATOR_GIT_REMOTE_CHECK=0`,
+`PLANNOTATOR_REMOTE=0` and `PLANNOTATOR_SHARE=disabled`, and allows `Bash(plannotator review:*)`. It sets no
+`PLANNOTATOR_PORT` on purpose: each session gets its own random port, so several reviews can run at the same time.
 
 ## Hard rules
 
@@ -94,11 +98,13 @@ poll the file with repeated reads.
 Give the owner the port, the tunnel command and the URL in one message:
 
 ```
-ssh -N -L <port>:127.0.0.1:<port> administrator@192.168.100.248
+ssh -N -L <port>:127.0.0.1:<port> <login>@<address>
 http://localhost:<port>/
 ```
 
-The host and the login are this server's. If they ever differ, derive them from `hostname -I` and `$USER`.
+`<login>` is the value of `$USER`. `<address>` comes from `hostname -I`: when it prints one address, use that one. When
+it prints more than one, ask the owner which of them to use as the SSH destination before you hand over the command,
+because the first address can belong to a container bridge.
 
 Tell the owner how commit-by-commit review works in the same message. The left panel has a Commits tab with the branch's
 linear history, newest first, and a divider where it meets the base. Clicking a commit shows that commit against its
@@ -117,10 +123,10 @@ Then wait. The harness re-invokes you when the command exits.
 
 ## Files over 5 MB: the static patch, as a last resort
 
-Plannotator caps the content of a reviewed file at 5 MB (`MAX_REVIEW_FILE_CONTENT_BYTES` in the binary, v0.28.38) and
-passes the same value to git as `core.bigFileThreshold`. A changed file above the cap comes back from git as binary:
-the diff view lists the file with no hunks, and the file view says "File is too large to preview". No environment
-variable, no key in `~/.plannotator/config.json` and no flag raises the cap.
+Plannotator caps the content of a reviewed file at 5 MB (`MAX_REVIEW_FILE_CONTENT_BYTES` in the binary) and passes the
+same value to git as `core.bigFileThreshold`. A changed file above the cap comes back from git as binary: the diff view
+lists the file with no hunks, and the file view says "File is too large to preview". No environment variable, no key in
+`~/.plannotator/config.json` and no flag raises the cap.
 
 Check the sizes before the regular session starts, so the owner hears about it in the handover and not in the browser:
 
