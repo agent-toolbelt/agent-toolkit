@@ -172,10 +172,20 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     const dispatches = ended(current.dispatches ?? {}, (_, dispatch) => dispatch.state === 'prepared')
     await writeState(ports, lane, { ...current, dispatches, closed: { landed, at: stamp(await ports.clock.now()) } })
     await journal(ports, lane, { event: 'lane-close', landed, ...(ruling ? { ruling: ruling.id, eye: true } : {}) })
+    // An append takes a journal whose earlier entry broke as long as its last line is an entry, so the answer reads the
+    // journal before the commit, where a fault puts the records back and the lane stays open for a retry.
+    const eye = await forTheEye(ports, lane).catch((error: unknown) => {
+      const fault = (error instanceof Error ? error.message : String(error)).split('\n')[0]
+      throw new Refusal(
+        `The journal ledger/journal.yaml or the rulings ledger/rulings.yaml of ${label} do not read as a list ` +
+          `(${fault}), so the close cannot answer the marks for the owner's eye.`,
+        'Repair the file by hand, then call lane_close again. The close wrote nothing.',
+      )
+    })
     return {
       paths: [...paths],
       subject: `Close lane ${numberText(lane.number)} ${lane.file.name}`,
-      answer: { filed, notClosed, usage: current.usage ?? {} },
+      answer: { filed, notClosed, eye, usage: current.usage ?? {} },
     }
   })
 
@@ -186,7 +196,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     landed,
     open_points: closed.filed.map(item => `${item.id} as ${item.register}: ${item.title}`),
     not_closed: closed.notClosed,
-    ...(await forTheEye(ports, lane)),
+    ...closed.eye,
     usage: closed.usage,
   })
 }

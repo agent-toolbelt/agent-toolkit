@@ -62,7 +62,8 @@ to the owner. Record the owner's answer with `mcp__pipeline__ruling_add`, `lane`
 `words` as typed, and call `mcp__pipeline__lane_close` again with the id of that ruling as `ruling`. That ruling must be
 the owner's word on a close without the gate, so the ruling of the landing word does not serve for it, although the
 module takes each ruling of the owner with words. A close by such a ruling gets a journal line marked for the owner's
-eye.
+eye. It refuses a lane whose `ledger/journal.yaml` or `ledger/rulings.yaml` does not read as a list, as after a hand
+edit that broke an entry, and leaves the lane open. Repair the file by hand, and call `mcp__pipeline__lane_close` again.
 
 **The close-out message.** The answer of the tool is the close-out message, and you pass it to the owner as it stands:
 the landed commit, each filed point with its register id (`open_points`), each id of `delivers` that the close left

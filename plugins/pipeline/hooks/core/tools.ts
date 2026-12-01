@@ -225,7 +225,8 @@ export const TOOLS: ToolDef[] = [
       'item of the kind residual, ends each prepared dispatch of the lane, records the close in the state with a ' +
       'journal line, and commits the lane with the register files. Answers the landed commit, the filed points ' +
       'with their register ids, each id of delivers that it left with its state, the rulings marked for the eye ' +
-      'under eye, the journal lines marked for it under eye_journal and the token use.',
+      'under eye, the journal lines marked for it under eye_journal and the token use. Refuses a lane whose journal ' +
+      'or rulings file does not read as a list, and the close then leaves its records as they were.',
     inputSchema: {
       type: 'object',
       properties: {

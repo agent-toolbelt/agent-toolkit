@@ -393,6 +393,25 @@ test('closeLane ends the prepared dispatch 012/-/read/1 in the state that its co
   expect(state.dispatches['012/-/read/1']).toEqual({ state: 'ended', role: 'reader', model: 'opus', brief: `${LANE}/b.md` })
 })
 
+// A hand edit broke the second entry of the journal, and the last line is an entry, so an append takes the journal
+// without a parse. Catches a close that commits and then fails on the journal, which leaves the lane closed with no
+// close-out answer and a retry refused for a closed lane.
+test('closeLane refuses lane 012 whose journal holds a broken entry before its last line, and leaves the lane open', async () => {
+  const world = laneAt('stage: close-out\ntasks: {}\ndispatches: {}\n')
+  world.put(
+    `${LANE}/ledger/journal.yaml`,
+    [
+      '- {at: 2026-11-17T08:00Z, event: open}',
+      '- {at: 2026-11-17T08:10Z, event: check, name: [full',
+      '- {at: 2026-11-17T08:20Z, event: stage, from: landing, to: close-out}',
+      '',
+    ].join('\n'),
+  )
+
+  await expect(closeLane(world.ports(), PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' })).rejects.toThrow(Refusal)
+  expect(parse(await world.files.read(`${LANE}/ledger/state.yaml`))).not.toHaveProperty('closed')
+})
+
 // A fault after the commit of the close left the run key of a7, and b1 runs in lane 013. The second close names
 // another commit, so the reason can name 9f1c2d3e4b5a only from the record.
 test('a refused close of lane 012, which closed already, clears its run keys and keeps others', async () => {
