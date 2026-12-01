@@ -178,9 +178,9 @@ function touches(path: string, key: string): boolean {
  * staffing_apply does for another option. It also estimates the applied option of each lane again under the changed
  * profile, and a lane whose estimate is now above the fable_limit waits for the owner's words, since the words on
  * record approved the option under the earlier profile. A change of gates.full reaches no brief and no model, so it
- * ends no run. Such a change refuses a lane whose state does not read, since a skipped lane would keep the pass and the
- * runs that the change takes back. Under the lock that profile_set holds, no session is opening that lane, so the fault
- * lies in the file.
+ * ends no run. A change with `isReread` or `isRestaffed` refuses a lane whose state does not read, since a skipped lane
+ * would keep the pass and the runs that the change takes back. Under the lock that profile_set holds, no session is
+ * opening that lane, so the fault lies in the file.
  */
 async function changeOpenLanes(
   ports: Ports,
