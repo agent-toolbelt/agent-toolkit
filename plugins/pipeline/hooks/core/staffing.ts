@@ -20,7 +20,7 @@ import { ROLE_OF } from './purposes'
 import { bullets, numberText } from './records'
 import { Refusal } from './refusal'
 import { textOf } from './schema'
-import type { Profile, Role, State } from './types'
+import type { Dispatch, Profile, Role, State } from './types'
 import { print } from './yaml'
 
 const RECHECK = 'run it again, since the staffing changed after it passed'
@@ -198,38 +198,32 @@ async function restaff(
 }
 
 /**
- * A copy of the state of a lane, with its prepared task runs ended when `isRestaffed` and its pass of plan_check taken
- * back when `isRetaken`. The prepared task runs end also where no pass is on record, since a pass that a failed
- * plan_check took back comes back with the next pass of the same text, and the run would then start on the model of
- * the old staffing.
+ * A copy of the state of a lane, with its prepared task runs ended and the plan digest taken off each claim that reads
+ * as starting when `isRestaffed`, and its pass of plan_check taken back when `isRetaken`. Answers the ended runs under
+ * `ended` and the claims that lost their digest under `unpinned`, so that a caller writes a lane that either of them
+ * changed. The prepared task runs end also where no pass is on record, since a pass that a failed plan_check took back
+ * comes back with the next pass of the same text, and the run would then start on the model of the old staffing. A
+ * claim cut under the staffing before the change no longer carries the plan check of that staffing, so a release after
+ * its start failed ends it, also once plan_check passed the same text again. The claim stays starting, since its agent
+ * may work.
  */
 export function restaffedState(
   state: State,
   isRestaffed: boolean,
   isRetaken: boolean,
-): { state: State; ended: string[] } {
+): { state: State; ended: string[]; unpinned: string[] } {
   const { state: kept, ended } = isRestaffed ? endPrepared(state) : { state, ended: [] }
-  const next: State = isRestaffed ? withoutClaimDigests(kept) : { ...kept }
+  const isPinnedClaim = (run: Dispatch): boolean => run.state === 'starting' && run.plan_digest !== undefined
+  const claims = isRestaffed ? Object.entries(kept.dispatches ?? {}).filter(([, run]) => isPinnedClaim(run)) : []
+  const dispatches = { ...kept.dispatches }
+  for (const [ref, claim] of claims) {
+    const unpinned = { ...claim }
+    delete unpinned.plan_digest
+    dispatches[ref] = unpinned
+  }
+  const next: State = claims.length === 0 ? { ...kept } : { ...kept, dispatches }
   if (isRetaken) delete next.plan_checked
-  return { state: next, ended }
-}
-
-/**
- * `state` with the plan digest taken off each claim that reads as starting. A claim cut under the staffing before the
- * change no longer carries the plan check of that staffing, so a release after its start failed ends it, also once
- * plan_check passed the same text again. The claim stays starting, since its agent may work.
- */
-function withoutClaimDigests(state: State): State {
-  if (state.dispatches === undefined) return { ...state }
-  const dispatches = Object.fromEntries(
-    Object.entries(state.dispatches).map(([ref, dispatch]) => {
-      if (dispatch.state !== 'starting') return [ref, dispatch]
-      const claim = { ...dispatch }
-      delete claim.plan_digest
-      return [ref, claim]
-    }),
-  )
-  return { ...state, dispatches }
+  return { state: next, ended, unpinned: claims.map(([ref]) => ref) }
 }
 
 // The estimate and the words leave the model of each run as it was, so they count for no change.

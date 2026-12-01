@@ -3,6 +3,7 @@ import { fill } from '../hooks/core/brief'
 import { dispatch } from '../hooks/core/dispatch'
 import { checkPlan } from '../hooks/core/plan'
 import type { Ports } from '../hooks/core/ports'
+import { setProfile } from '../hooks/core/profile'
 import type { Project } from '../hooks/core/project'
 import { fromRecord } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
@@ -849,6 +850,28 @@ test('a start of implement/1 that the engine denies after staffing_apply of anot
   const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
   expect(await decideSpawn(ports, CALL, spawn)).toMatchObject({ ref: '012/07/implement/1', attempt: 1 })
   await apply(ports, PROJECT, CALL, { lane: 12, option: 'opus-review' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await releaseStart(ports, '/product', '012/07/implement/1', 1)
+  expect(await decideSpawn(ports, CALL, spawn)).toEqual({ deny: expect.stringContaining('No prepared dispatch') })
+  expect((await laneState(world, LANE)).tasks[7]?.state).toBe('open')
+})
+
+// While the start of implement/1 waits for the engine, profile_set of gates.full takes back the pass of lane 012, and a
+// profile_set of the implementer model then finds no pass to take back and no prepared run to end. Catches a profile
+// change that skips the write of such a lane, so that the claim keeps the digest that the next pass of the same text
+// writes again, and the release after the engine denied the start sets it back to prepared on the earlier model.
+test('a start of implement/1 that the engine denies after profile_set of gates.full and then of the implementer model and plan_check of the same text ends the claim, so its prompt is denied and task 7 reads open', async () => {
+  const world = await laneAt('stage: plan\ntasks: {}\n')
+  world.put(`${LANE}/plan.md`, CHECKED_PLAN)
+  const ports = world.ports()
+  await propose(ports, PROJECT, CALL, { lane: 12 })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
+  const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(ports, CALL, spawn)).toMatchObject({ ref: '012/07/implement/1', attempt: 1 })
+  await setProfile(ports, CALL, { gates: { full: 'make gate-all' } })
+  await setProfile(ports, CALL, { staffing: { roles: { implementer: 'claude-opus-5-5' } } })
   await checkPlan(ports, PROJECT, CALL, { lane: 12 })
   await releaseStart(ports, '/product', '012/07/implement/1', 1)
   expect(await decideSpawn(ports, CALL, spawn)).toEqual({ deny: expect.stringContaining('No prepared dispatch') })

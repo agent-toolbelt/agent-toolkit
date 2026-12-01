@@ -185,13 +185,13 @@ function touches(path: string, key: string): boolean {
  * Changes the state of each open lane that the change of the profile reaches, with one journal line per lane, and
  * answers the lanes that it wrote. With `isReread` it takes back the pass of plan_check of each lane that holds one,
  * since plan_check held each task to the detail of its implementer under the staffing and checked the tasks against the
- * full gate of the profile that it read. With `isRestaffed` it ends the prepared task runs of each lane, as
- * staffing_apply does for another option. It also estimates the applied option of each lane again under the changed
- * profile, and a lane whose estimate is now above the fable_limit waits for the owner's words, since the words on
- * record approved the option under the earlier profile. A change of gates.full reaches no brief and no model, so it
- * ends no run. A change with `isReread` or `isRestaffed` refuses a lane whose state does not read, since a skipped lane
- * would keep the pass and the runs that the change takes back. Under the lock that profile_set holds, no session is
- * opening that lane, so the fault lies in the file.
+ * full gate of the profile that it read. With `isRestaffed` it ends the prepared task runs of each lane and takes the
+ * plan digest off each claim that reads as starting, as staffing_apply does for another option. It also estimates the
+ * applied option of each lane again under the changed profile, and a lane whose estimate is now above the fable_limit
+ * waits for the owner's words, since the words on record approved the option under the earlier profile. A change of
+ * gates.full reaches no brief and no model, so it ends no run. A change with `isReread` or `isRestaffed` refuses a lane
+ * whose state does not read, since a skipped lane would keep the pass and the runs that the change takes back. Under
+ * the lock that profile_set holds, no session is opening that lane, so the fault lies in the file.
  */
 async function changeOpenLanes(
   locked: Locked,
@@ -216,7 +216,7 @@ async function changeOpenLanes(
     const applied = isRestaffed && state.staffing?.state === 'applied' ? state.staffing : undefined
     const staffing = applied === undefined ? undefined : await staffingOfLane(lane, applied)
     const isHeld = staffing?.state === 'waiting'
-    if (!isTaken && end.ended.length === 0 && !isHeld) continue
+    if (!isTaken && end.ended.length === 0 && end.unpinned.length === 0 && !isHeld) continue
     if (isHeld) end.state.staffing = staffing
     await writeState(locked, lane, end.state)
     // The line of a hold takes the event of the lines of staffing_propose and staffing_apply, so a reader of the
