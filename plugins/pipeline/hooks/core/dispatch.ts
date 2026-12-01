@@ -275,8 +275,9 @@ function prepare(
 }
 
 /**
- * Refuses a rereview before the first fix round, and one whose round holds a run that is prepared or started or that
- * has its report on record. A rereview whose run ended with no report passes, and its dispatch takes the round again.
+ * Refuses a rereview before the first fix round, and one whose round holds a started run or a run with its report on
+ * record. A rereview of a round whose run is prepared or ended with no report passes, and its dispatch takes the round
+ * again. A prepared rereview never ends unless someone spawns it, and with no started agent it has no late report.
  */
 function checkRereview(
   dispatches: Readonly<Record<string, Dispatch>>,
@@ -297,9 +298,9 @@ function checkRereview(
       'Dispatch the next fix round, or close the task.',
     )
   }
-  if (earlier !== undefined && earlier.state !== 'ended') {
+  if (earlier?.state === 'started') {
     throw new Refusal(
-      `The rereview of round ${round} of task ${task} is ${earlier.state}, and a second one would share its reference.`,
+      `The rereview of round ${round} of task ${task} is started, and a second one would share its reference.`,
       'Wait for its report. Once the run ended with no report, call again.',
     )
   }

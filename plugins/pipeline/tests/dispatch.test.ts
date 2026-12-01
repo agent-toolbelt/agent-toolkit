@@ -424,14 +424,16 @@ const round1Rereview = (state: string, report?: string): string =>
     '',
   ].join('\n')
 
-// Catches rereview/0 before a fix round, a second rereview that shares the reference of a live one, and a re-dispatch
-// that drops the report of a round on record.
-test('a rereview of task 7 is refused before a fix round, while the rereview of its round is prepared or started, and after that rereview has a report', async () => {
+// Catches rereview/0 before a fix round, a second rereview that shares the reference of a started one, a re-dispatch
+// that drops the report of a round on record, and a refusal of a prepared rereview, which no run will ever end.
+test('a rereview of task 7 is refused before a fix round, while the rereview of its round is started, and after that rereview has a report, and retakes a prepared one', async () => {
   const rereview = { purpose: 'rereview', task: 7 }
   await expect(dispatchIn(await laneAt(ROUND_0), rereview)).rejects.toThrow('has had none')
-  await expect(dispatchIn(await laneAt(round1Rereview('prepared')), rereview)).rejects.toThrow('is prepared')
   await expect(dispatchIn(await laneAt(round1Rereview('started')), rereview)).rejects.toThrow('is started')
   await expect(dispatchIn(await laneAt(round1Rereview('ended', `${LANE}/tasks/07/rereview-1.md`)), rereview)).rejects.toThrow('has its report on record')
+  const prepared = await laneAt(round1Rereview('prepared'))
+  prepared.put('/plugin/kit/brief-reviewer.md', 'Dispatch {{ref}}.\n')
+  expect(await dispatchIn(prepared, rereview)).toMatchObject({ ref: '012/07/rereview/1' })
 })
 
 // The rereview of round 1 by the agent v1 ended with its turn and no report.
