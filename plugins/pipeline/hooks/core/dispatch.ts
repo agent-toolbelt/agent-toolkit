@@ -123,6 +123,14 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
   if (TASK_PURPOSES.includes(purpose) && task === undefined) {
     throw new Refusal(`A dispatch of ${purpose} needs task.`, 'Call again with the task.')
   }
+  // The number of the drafts file counts the references under the scope, the task and the purpose, so a task would
+  // count from 1 again and share the drafts file of another walk.
+  if (purpose === WALK_DRAFT && task !== undefined) {
+    throw new Refusal(
+      'A walk-draft takes no task, since the number of its drafts file counts the walk-drafts of its lane or prep.',
+      'Call again without task.',
+    )
+  }
   const holder = laneOrPrep(input, 'dispatch')
   const brief = textOf(input, 'brief')
   const template = textOf(input, 'template')

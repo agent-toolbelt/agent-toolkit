@@ -1064,6 +1064,15 @@ test('a walk-draft of lane 012 and of the prep batch-15 runs on the model of the
   expect(parse(await dispatch(world.ports(), PROJECT, CALL, ON_PREP))).toMatchObject(staffed)
 })
 
+// Task 7 of lane 012 is open. Catches a walk-draft with a task, whose reference 012/07/walk-draft/1 counts the drafts
+// number from 1 again, so that it writes the drafts file of 012/-/walk-draft/1.
+test('a walk-draft of lane 012 with task 7 is refused and records no dispatch', async () => {
+  const world = await laneAt(CHECKED_7)
+  world.put(`${PREP}/brief-walk.md`, 'Draft the items of the walk behind the first one.\n')
+  await expect(dispatch(world.ports(), PROJECT, CALL, { ...ON_LANE, task: 7 })).rejects.toThrow('takes no task')
+  expect((await readState(world.ports(), await laneOf(world.ports(), PROJECT, 12))).dispatches).toBeUndefined()
+})
+
 // The floor of PROFILE is opus. Catches a walk draft on a model that the staffing rules refuse for each role agent.
 test('a walk-draft is refused while the main loop runs on claude-sonnet-4-6, below the floor opus', async () => {
   const world = await walkAt()

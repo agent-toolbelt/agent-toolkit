@@ -116,7 +116,8 @@ goes to the Agent tool with the agent type of the answer and no model. The modul
 or the prep, with the number of the run's reference as `<n>`, and `conventions:writing-prose` for the drafts. The agent
 runs on the controller's own model, since the owner reads its recommendation as the controller's: the module starts
 `walk-draft` on the model of the main loop as the engine names it at the spawn, and refuses one below the floor of the
-profile at the dispatch and at the spawn. The agent hands in its report with `mcp__pipeline__report_submit`.
+profile at the dispatch and at the spawn. The dispatch also refuses `task`, because `<n>` counts the walk-drafts of the
+lane or the prep. The agent hands in its report with `mcp__pipeline__report_submit`.
 
 **Most correct, defined.** The most correct option is the one under which the product behaves as its reference says
 (the spec, the documented contract, the system the product mirrors) in every scenario the read found, the contrived

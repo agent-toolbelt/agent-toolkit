@@ -195,6 +195,8 @@ export const TOOLS: ToolDef[] = [
       'runs. A walk-draft runs on the model of the main loop: the dispatch records the model inherit, and the spawn ' +
       'starts the run on the model of the main loop as the engine names it. The dispatch and the spawn each refuse ' +
       'a walk-draft while that model ranks below the floor of the profile, and a model of no known family passes. ' +
+      'The dispatch refuses a walk-draft with task, since the number of its drafts file counts the walk-drafts of ' +
+      'its lane or prep. ' +
       'Refuses a lane that closed. Refuses brief beside template or slots, a call slot that holds no text or a ' +
       'blank one, a call slot whose name a record slot holds, since it would replace a value of the records, and a ' +
       'purpose with no kit template for its lane or prep when the call gives neither brief nor template. Refuses ' +
