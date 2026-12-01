@@ -18,7 +18,7 @@ import type { Project } from './project'
 import { nextId, numberText, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { type NewItem, putItem } from './registry'
-import { isBlocking, isDone, reportName, reportText, statusesOf } from './reportform'
+import { isBlocking, isDone, reportName, reportText, statusesOf, TASK_PURPOSES } from './reportform'
 import { isMapping, isText, textOf } from './schema'
 import type { Dispatch, Finding, LaneItem, ReportHead, Role, State } from './types'
 import { print } from './yaml'
@@ -155,10 +155,15 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
   // A report that comes in after the close of its task leaves the row as the close wrote it, so the task neither
   // reopens nor gains a commit that its close did not see. The journal line keeps those commits.
   const isLate = row !== undefined && isTaskClosed(row.state)
-  // The state of a task follows its run dispatched last, so the report of a run that a later dispatch of the task
-  // followed adds its commits and leaves the state to the later run.
+  // The state of a task follows the runs that work on it, those of TASK_PURPOSES, and among them the one dispatched
+  // last. A report of another purpose, such as a read, and a report of a run that a later such run followed add their
+  // commits and leave the state as it is.
   const refs = Object.keys(state.dispatches ?? {})
-  const isFollowed = refs.slice(refs.indexOf(ref) + 1).some(key => parseRef(key).task === task)
+  const isFollowed = refs.slice(refs.indexOf(ref) + 1).some(key => {
+    const later = parseRef(key)
+    return later.task === task && TASK_PURPOSES.includes(later.purpose)
+  })
+  const movesState = TASK_PURPOSES.includes(purpose) && !isFollowed
   const tasks =
     task === undefined || row === undefined || isLate
       ? state.tasks
@@ -166,7 +171,7 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
           ...state.tasks,
           [task]: {
             ...row,
-            state: isFollowed ? row.state : (taskStateAfter(dispatch.role, status) ?? row.state),
+            state: movesState ? (taskStateAfter(dispatch.role, status) ?? row.state) : row.state,
             commits: [...new Set([...row.commits, ...commits])],
           },
         }
@@ -176,7 +181,7 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
   const ids = items.length === 0 ? undefined : items.map(item => item.id)
   const late = isLate && commits.length > 0 ? commits : undefined
   await journal(ports, lane, { event: 'report', ref, status, file, items: ids, commits: late })
-  return print({ path })
+  return print({ path, items: ids })
 }
 
 // A prep keeps no lane items, so the minor findings of its run stay in the head of the report.

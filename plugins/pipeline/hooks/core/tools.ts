@@ -618,17 +618,19 @@ export const TOOLS: ToolDef[] = [
     description:
       'Hands in the report of a run. A role agent calls it once at the end of its run, and the module finds the ' +
       'dispatch by the agent. Writes the report with a YAML head into the folder of the task, into reviews/ of the ' +
-      'lane or into notes/ of the prep, and answers its path. In the folder of a task, the first implement and ' +
-      'review write report.md and review.md, a repeated run of either writes report-<n>.md or review-<n>.md, and a ' +
-      'fix and a rereview write fix-<round>.md and rereview-<round>.md. A review and a rereview take approved or ' +
-      'needs-fixes, and needs-fixes needs a critical or important finding. Each other run takes blocked, done, ' +
-      'done-with-concerns or needs-ruling. Each minor finding becomes a lane item. Marks the dispatch ended, records ' +
-      "the commits on the task and sets the task's state: review after a done report of an implementer, fixes after " +
-      'needs-fixes, approved after approved, and waiting after blocked or needs-ruling. A report of a run that a ' +
-      "later dispatch of its task followed records its commits and leaves the task's state to that later run. A " +
-      'report on a task that is complete or dropped leaves the task as it is, its commits included, and its journal ' +
-      'line names the commits of the report. Refuses a lane that closed. Refuses a report for a dispatch whose ' +
-      'report is on record, and takes the first report of a run that ended with its turn. It makes no commit.',
+      'lane or into notes/ of the prep. In the folder of a task, the first implement and review write report.md ' +
+      'and review.md, a repeated run of either writes report-<n>.md or review-<n>.md, and a fix and a rereview ' +
+      'write fix-<round>.md and rereview-<round>.md. A review and a rereview take approved or needs-fixes, and ' +
+      'needs-fixes needs a critical or important finding. Each other run takes blocked, done, done-with-concerns or ' +
+      'needs-ruling. Each minor finding becomes a lane item. Marks the dispatch ended, records the commits on the ' +
+      "task and sets the task's state: review after a done report of an implementer, fixes after needs-fixes, " +
+      'approved after approved, and waiting after blocked or needs-ruling. A report of an implement, fix, review or ' +
+      'rereview moves the state of its task, unless a later implement, fix, review or rereview of the task followed ' +
+      'it, and a report of another purpose with a task records its commits alone. A report on a task that is ' +
+      'complete or dropped leaves the task as it is, its commits included, and its journal line names the commits ' +
+      'of the report. Refuses a lane that closed. Refuses a report for a dispatch whose report is on record, and ' +
+      'takes the first report of a run that ended with its turn. It makes no commit, and answers the path of the ' +
+      'report and the ids of the lane items that its minor findings made.',
     inputSchema: {
       type: 'object',
       properties: {

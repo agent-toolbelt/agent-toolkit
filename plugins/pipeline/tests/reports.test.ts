@@ -198,6 +198,49 @@ test('a late approval of review/1 of task 7 after the needs-fixes of review/2 le
   expect(state.tasks[7]?.state).toBe('fixes')
 })
 
+// implement/1 of task 7 is started, and a read of task 7 was dispatched after it.
+// Catches a later run of a purpose that sets no task state, which keeps task 7 at running after the writer's report,
+// and the report of such a run, which moves task 7 to waiting after the writer's report.
+test('the done report of implement/1 of task 7 sets task 7 to review, and the blocked report of a read of task 7 dispatched after it keeps it there', async () => {
+  const world = laneAt(
+    [
+      'stage: tasks',
+      'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
+      'dispatches:',
+      `  012/07/implement/1: {state: started, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a7}`,
+      `  012/07/read/1: {state: started, role: reader, model: opus, brief: ${LANE}/r.md, agent: q7}`,
+      '',
+    ].join('\n'),
+  )
+  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/implement/1', status: 'done', text: 'Done.' })
+  const stateOf = async (): Promise<string | undefined> =>
+    (parse(await world.files.read(`${LANE}/ledger/state.yaml`)) as { tasks: Record<number, { state: string }> }).tasks[7]
+      ?.state
+  expect(await stateOf()).toBe('review')
+  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/read/1', status: 'blocked', text: 'The file is gone.' })
+  expect(await stateOf()).toBe('review')
+})
+
+// Catches an answer that leaves out the id of the lane item that a minor finding made, so the caller reads the items
+// file to find it.
+test('the approved review/1 of task 7 with a minor finding answers its report path and the lane item M-01', async () => {
+  const world = laneAt(
+    [
+      'stage: tasks',
+      'tasks: {7: {state: review, class: design, round: 0, commits: []}}',
+      'dispatches:',
+      `  012/07/review/1: {state: started, role: reviewer, model: opus, brief: ${LANE}/r.md, agent: r1}`,
+      '',
+    ].join('\n'),
+  )
+  const finding = { severity: 'minor', title: 'Name the sort key', site: 'orders::sort_key', fix: 'Call it order_key' }
+  const report = { ref: '012/07/review/1', status: 'approved', text: 'Approved.', findings: [finding] }
+  expect(parse(await submitReport(world.ports(), PROJECT, CALL, report))).toEqual({
+    path: `${LANE}/tasks/07/review.md`,
+    items: ['M-01'],
+  })
+})
+
 const RULINGS: Readonly<Record<string, string>> = {
   'K-001': '- {id: K-001, at: 2026-11-17T08:00Z, by: controller, task: 7, text: Drop task 7, reason: a}\n',
   'K-002': '- {id: K-002, at: 2026-11-17T08:10Z, by: controller, task: 8, text: Export without task 7, reason: b}\n',
