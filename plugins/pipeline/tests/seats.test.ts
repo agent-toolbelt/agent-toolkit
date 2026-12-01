@@ -190,6 +190,25 @@ test('seat_commands at point 1 refuses a closed lane with no copy in its worktre
   })
 })
 
+// The blocks of the first run of point 2 hold the head abc1234, and the seat adversarial-main of that run failed.
+// Catches a new run of the failed seat that resolves HEAD again, reviews a later revision than the seats it joins,
+// and rewrites their blocks.
+test('seat_commands at point 2 answers the blocks at HEAD before a seat of branch-review is on record and at the head abc1234 of the earlier blocks after', async () => {
+  const world = await laneAtPointOne('')
+  const POINT_2 = `${LANE}/reviews/point-2`
+  world.put(`${POINT_2}/point2-regular-seat.md`, `Repository: ${WORKTREE}\nBase ref: 7652c3e\nMerge-base: 7652c3e\nHead: abc1234\n`)
+  const retry = { lane: 12, point: 2, seats: 'adversarial', rows: ['main'] }
+  const blocksOf = async (): Promise<string | undefined> =>
+    (parse(await seatCommands(world.ports(), CALL, retry)) as { commands: string[] }).commands[0]
+
+  expect(await blocksOf()).toBe(`bash /plugin/seats/make-seat-blocks.sh ${WORKTREE} 7652c3e HEAD ${POINT_2} point2`)
+  world.put(
+    `${LANE}/ledger/state.yaml`,
+    'stage: branch-review\ntasks: {}\nchecks:\n  - {at: 2026-11-17T08:00Z, kind: seat, name: adversarial-main, result: failed-run, stage: branch-review}\n',
+  )
+  expect(await blocksOf()).toBe(`bash /plugin/seats/make-seat-blocks.sh ${WORKTREE} 7652c3e abc1234 ${POINT_2} point2`)
+})
+
 // Two sessions start a range review in the same minute, and the seats of each write reports of the same names.
 test('two range reviews that start in one minute get a folder each', async () => {
   const ports = (await laneAtPointOne('')).ports()

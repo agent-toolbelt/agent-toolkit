@@ -619,7 +619,9 @@ export const TOOLS: ToolDef[] = [
       'is also the name of its report file and its name for check_record. The answer holds each template of each ' +
       'row, and the seats run side by side. With lane and point, it refuses a lane that closed. With lane and ' +
       "point 2: the blocks of the branch diff of the lane's worktree against its base into reviews/point-2/ of the " +
-      'lane, and one run per seat with its report there. With lane and point 1, at any stage: refuses a worktree ' +
+      'lane, and one run per seat with its report there. The blocks take HEAD as the head, and once a seat check of ' +
+      'the stage branch-review is on record they keep the Head of the earlier blocks, so that a new run of a failed ' +
+      'seat reviews the revision of the other seats. With lane and point 1, at any stage: refuses a worktree ' +
       'that tracks a path in pipeline-review/, copies spec.md and plan.md of the lane into that folder of its ' +
       'worktree, refuses when git status does not show both copies as untracked, since a seat would then review a ' +
       'diff without them, writes the blocks of the working tree diff into reviews/point-1/ and answers the runs ' +

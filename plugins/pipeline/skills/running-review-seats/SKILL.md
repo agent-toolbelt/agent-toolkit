@@ -55,11 +55,12 @@ one and is no third pass. The seats of the other rows stay as they are.
 **The new run** (`pipeline:running-codex-reviews`, "A new run of a failed seat") takes its commands from
 `mcp__pipeline__seat_commands` with each input of the first call (`lane`, `point`, and `effort` and `focus` where it had
 them), `seats` set to the template of the failed seat, `rows` set to the list of its one row, and `launcher` where the
-owner names one for the new run. So the block keeps its focus and the run its effort. The fold waits for its report as
-it would for the first run's. When the lane left the stage of the point before the new run, as after a move with
-`reason`, record the new run with that stage (`review-point-1` or `branch-review`) as `stage`, so that its result counts
-at the stage of its point. A pass recorded so moves the lane nowhere, and its answer says to go on as the skill of the
-lane's current stage orders.
+owner names one for the new run. So the block keeps its focus and the run its effort, and at point 2, once a seat of the
+point is on record, the blocks keep the Head of the first run, so the new run reviews the revision of the other seats.
+The fold waits for its report as it would for the first run's. When the lane left the stage of the point before the new
+run, as after a move with `reason`, record the new run with that stage (`review-point-1` or `branch-review`) as `stage`,
+so that its result counts at the stage of its point. A pass recorded so moves the lane nowhere, and its answer says to
+go on as the skill of the lane's current stage orders.
 
 **The fold.** `pipeline:folding-review-findings` folds the reports of point 1 into `fold.md` in `reviews/point-1/`,
 inside the stage `review-point-1`. The reports of point 2 go with the whole-branch review into `fold.md` in

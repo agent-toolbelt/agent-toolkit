@@ -5,7 +5,7 @@ import { findProject, type Project, projectIn } from './project'
 import { mustRun, nameStamp, numberText, readText, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { textOf } from './schema'
-import type { SeatRow } from './types'
+import type { SeatRow, State } from './types'
 import { print } from './yaml'
 
 export const POINTS = [1, 2] as const
@@ -19,6 +19,8 @@ type Seat = { template: Template; row: string; launcher: string; model: string |
 type Setup = { seats: Seat[]; focus: string | undefined }
 
 const WORKING_TREE = 'working-tree'
+/** The stage of kit/stages.yaml at which review point 2 runs. */
+const POINT_TWO = 'branch-review'
 /**
  * A repository path as run-seat.sh takes it. The seat starts in the folder of its report, from which a relative path
  * names another folder, and the path stands unquoted in the allow rules of the seat, which a space or a quote breaks.
@@ -53,7 +55,7 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
   if (lane !== undefined && point !== undefined && !ofRange) {
     const project = await findProject(ports, call.cwd)
     const ref = await laneOf(ports, project, lane)
-    await openState(ports, ref)
+    const state = await openState(ports, ref)
     // The worktree is the repository of each block of the lane, so it takes the check of a repo before any write.
     const { worktree } = ref.file
     if (!REPO.test(worktree)) {
@@ -66,7 +68,7 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
     const setup = await setupOf(ports, input, project)
     if (point === 1) return answer(setup, await pointOne(ports, ref, setup))
     const folder = `${ref.folder}/reviews/point-2`
-    const range = [ref.file.worktree, ref.file.base, 'HEAD']
+    const range = [ref.file.worktree, ref.file.base, await pointTwoHead(ports, state, folder)]
     return answer(setup, await branchCommands(ports, setup, range, folder, 'point2'))
   }
 
@@ -220,6 +222,17 @@ async function pointOne(ports: Ports, lane: LaneRef, setup: Setup): Promise<stri
   const folder = `${lane.folder}/reviews/point-1`
   await writeWorkingTreeBlocks(ports, worktree, folder, 'point1', setup.focus)
   return runCommands(ports, setup, folder, 'point1')
+}
+
+/**
+ * The head of the blocks of point 2: HEAD for its first run, and the head of the blocks of that run once a seat of the
+ * point is on record, since make-seat-blocks.sh writes both blocks again and a new run of a failed seat must review the
+ * revision that the other seats reviewed.
+ */
+async function pointTwoHead(ports: Ports, state: State, folder: string): Promise<string> {
+  const isRun = (state.checks ?? []).some(check => check.kind === 'seat' && check.stage === POINT_TWO)
+  const block = isRun ? await readText(ports, `${folder}/point2-regular-seat.md`) : undefined
+  return /^Head: (\S+)$/m.exec(block ?? '')?.[1] ?? 'HEAD'
 }
 
 async function branchCommands(
