@@ -32,9 +32,10 @@ None of the listed subcommands runs a program that an option names. `git grep` s
 short options, in forms that no deny rule matches. A seat searches the tree with the `Grep` tool, `grep` or `rg`, and
 reads a file at a revision with `git show <rev>:<path>`.
 
-The deny list holds the rules for a push and for the options of the listed subcommands that write a file or set a
-configuration value: `Bash(git * --ext-diff*)`, `Bash(git * --open-files-in-pager*)`, `Bash(git * --output*)`,
-`Bash(git * -O*)`, `Bash(git -C * -c *)`, `Bash(git -C * push *)`, `Bash(git -c *)` and `Bash(git push:*)`.
+The deny list holds the rules for a push and for the options of the listed subcommands that write a file, start a
+program or set a configuration value: `Bash(git * --ext-diff*)`, `Bash(git * --open-files-in-pager*)`,
+`Bash(git * --output*)`, `Bash(git * -O*)`, `Bash(git -C * -c *)`, `Bash(git -C * push *)`, `Bash(git -c *)` and
+`Bash(git push:*)`. The option `--ext-diff` starts the external diff program of the git configuration.
 
 The user settings still load, so a seat gets the owner's env vars and allow rules. A deny rule wins over an allow rule,
 so no allow rule of the owner lifts the deny list. The working directory of the CLI is the folder of the report file,

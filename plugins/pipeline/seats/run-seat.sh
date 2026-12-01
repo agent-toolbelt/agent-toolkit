@@ -60,7 +60,8 @@ for command in cat grep head ls rg tail wc; do
 done
 allowed+=(Glob Grep Read)
 # A deny rule wins over an allow rule of the user settings, which still load for their env vars. These keep a seat from
-# a push and from the options of the listed subcommands that write a file or set a configuration value.
+# a push and from the options of the listed subcommands that write a file, start a program or set a configuration
+# value. --ext-diff starts the external diff program of the git configuration.
 denied=(
   "Bash(git * --ext-diff*)"
   "Bash(git * --open-files-in-pager*)"
