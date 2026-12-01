@@ -102,7 +102,8 @@ Commit log: none
 ```
 
 Call `mcp__pipeline__seat_commands` with `repo`, the absolute path of the repository, `base`, the base ref, and `head`,
-the head of the range. Add these inputs where the request calls for them:
+the head of the range. The path is the top of the checkout as `git rev-parse --show-toplevel` prints it, because
+`run-seat.sh` refuses another folder with exit 2. Add these inputs where the request calls for them:
 
 - `effort`, when the request names an effort.
 - `focus`, with the focus text, when the request carries one.

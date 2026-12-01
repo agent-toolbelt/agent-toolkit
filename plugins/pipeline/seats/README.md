@@ -26,10 +26,11 @@ The templates tell a seat to run each git command as `git -C <repository path> .
 The path stands in each rule as a literal, because a wildcard between `-C` and the subcommand would also admit an option
 there, such as `-c core.pager=<program>`. The runner refuses a block whose first `Repository: ` line is missing, names
 a path that does not start with `/`, names a path with a character other than a letter, a digit or one of the marks
-`. _ + / @ -`, or names no folder. The CLI starts in the folder of the report file, from which a relative path names
-another folder, and the path stands unquoted in the rules, which a space or a quote breaks.
-`mcp__pipeline__seat_commands` refuses a `repo` outside that form, and a lane whose worktree lies outside it, before it
-writes a block.
+`. _ + / @ -`, names no folder, or names a folder that is not the top of a git checkout, because
+`git -C <path> rev-parse --show-toplevel` prints another path or fails. The CLI starts in the folder of the report file,
+from which a relative path names another folder, and the path stands unquoted in the rules, which a space or a quote
+breaks. `mcp__pipeline__seat_commands` refuses a `repo` that does not start with `/` or holds another character than
+those, and a lane whose worktree does either, before it writes a block.
 
 None of the listed subcommands runs a program that an option names. `git grep` stays off the list, because its
 `--open-files-in-pager` option (`-O`) runs a program, and git accepts that option abbreviated or inside a cluster of
@@ -51,13 +52,14 @@ working tree review of a project lie under `<product>/pipeline/scratch/reviews/`
 repository, so the project settings and the hooks of the product repository load into those seats. In a project whose
 product and code live in one repository, these are the settings and the hooks of the reviewed repository.
 
-The runner passes the repository to the CLI with `--add-dir`, which grants the seat file access to it. `Read`, `Grep`,
-`Glob` and the read-only Bash commands ask for permission on a path outside the working directories, which `dontAsk`
-turns into a denial. Without the added directory the CLI denies `git -C <repository> diff <base>..<head>`,
-`ls <repository>` and `grep` on a file of the repository, although an allow rule names each command. Of an added
-directory the CLI loads only the `enabledPlugins` and `extraKnownMarketplaces` keys of its `.claude/settings.json` and
-`.claude/settings.local.json` and the skills, commands and agents under its `.claude/`. Its `CLAUDE.md` files load only
-with `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`.
+The runner passes the repository to the CLI with `--add-dir`, which grants the seat file access to the whole folder. So
+it takes the top of a git checkout alone, and a folder above it, such as one that holds several checkouts, ends the run
+with 2 before the CLI starts. `Read`, `Grep`, `Glob` and the read-only Bash commands ask for permission on a path
+outside the working directories, which `dontAsk` turns into a denial. Without the added directory the CLI denies
+`git -C <repository> diff <base>..<head>`, `ls <repository>` and `grep` on a file of the repository, although an allow
+rule names each command. Of an added directory the CLI loads only the `enabledPlugins` and `extraKnownMarketplaces` keys
+of its `.claude/settings.json` and `.claude/settings.local.json` and the skills, commands and agents under its
+`.claude/`. Its `CLAUDE.md` files load only with `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`.
 
 ## The exit codes
 

@@ -47,6 +47,13 @@ case "$repo" in
     ;;
 esac
 [ -d "$repo" ] || { echo "the repository $repo of the dispatch block $block is no folder" >&2; exit 2; }
+# The repository goes to --add-dir, which grants the seat file access to the whole folder, so a folder above the
+# checkout, such as one that holds several checkouts, would open each of them to the seat.
+top="$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null)" || top=''
+[ "$top" = "$repo" ] || {
+  echo "the repository $repo of the dispatch block $block is not the top of a git checkout" >&2
+  exit 2
+}
 # The CLI starts in the folder of the report file and not in the checkout, so that the project settings and the hooks of
 # the reviewed checkout do not load into the seat. The reports of a lane and of a range or working tree review of a
 # project lie inside the product repository, so the project settings and the hooks of the product repository do load. In
