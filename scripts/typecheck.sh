@@ -51,7 +51,21 @@ for plugin in conventions pipeline; do
 }
 EOF
   else
-    echo "$plugin: failed, no .claude-plugin/types/ and no type file given"
+    # The run fails even with a type file at hand, so the gate checks only against a file that the caller names. Older
+    # folders of the bundled skill stay behind, so the newest file is the one to suggest.
+    newest=''
+    while IFS= read -r file; do
+      if [[ -z $newest || $file -nt $newest ]]; then
+        newest=$file
+      fi
+    done < <(find "${TMPDIR:-/tmp}/claude-$(id -u)/bundled-skills" -path '*/plugin-authoring/types/claude-code.d.ts' \
+      2>/dev/null)
+    if [[ -n $newest ]]; then
+      echo "$plugin: failed, no .claude-plugin/types/ and no type file given." \
+        "The newest bundled type file is $newest, which the argument can name."
+    else
+      echo "$plugin: failed, no .claude-plugin/types/ and no type file given"
+    fi
     failed=1
     continue
   fi

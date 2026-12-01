@@ -186,7 +186,9 @@ bash scripts/check-references.sh
 3. `typecheck.sh` runs `tsc` over the hooks module and the tests of `conventions` and of `pipeline` against the type
    file of the engine. It takes `.claude-plugin/types/` of the plugin where an interactive session laid it, and
    otherwise the file that the argument names. The bundled skill `plugin-authoring` of the CLI writes that file as
-   `types/claude-code.d.ts` into its own folder when it loads. The line needs `tsc`.
+   `types/claude-code.d.ts` into its own folder when it loads. With neither the folder nor an argument, the script names
+   the newest of those files under `${TMPDIR:-/tmp}/claude-<user id>/bundled-skills/` for the argument and still fails.
+   The line needs `tsc`.
 4. `claude plugin test plugins/<plugin>` runs the tests of `conventions` and of `pipeline`. It needs the CLI.
 5. `shellcheck` checks the seat scripts and the scripts in `scripts/`. It needs `shellcheck`.
 6. `check-references.sh` fails on a `<plugin>:<name>` that names no skill and no agent of that plugin, on a bare name
