@@ -47,9 +47,15 @@ case "$repo" in
     ;;
 esac
 [ -d "$repo" ] || { echo "the repository $repo of the dispatch block $block is no folder" >&2; exit 2; }
-# The CLI starts in the folder of the report file and not in the checkout, so that the project settings and the hooks
-# of the reviewed checkout do not load into the seat. The report folder of a lane lies inside the product repository,
-# so the project settings and the hooks of the product repository do load.
+# The CLI starts in the folder of the report file and not in the checkout, so that the project settings and the hooks of
+# the reviewed checkout do not load into the seat. The reports of a lane and of a range or working tree review of a
+# project lie inside the product repository, so the project settings and the hooks of the product repository do load. In
+# a project whose product and code live in one repository, those are the settings and the hooks of the reviewed
+# repository. The repository goes to the CLI as an added directory for the seat's reads: Read, Grep, Glob and the
+# read-only Bash commands ask for permission on a path outside the working directories, which dontAsk turns into a
+# denial. Of an added directory the CLI loads only the enabledPlugins and extraKnownMarketplaces keys of
+# .claude/settings.json and .claude/settings.local.json and the skills, commands and agents under .claude/. Its
+# CLAUDE.md files load only with CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1.
 report_dir="$(cd "$(dirname "$out")" 2>/dev/null && pwd)" || {
   echo "no folder for the report file $out" >&2
   exit 2
@@ -97,6 +103,7 @@ status=0
     --effort "$effort" \
     --tools "Bash,Glob,Grep,Read" \
     --permission-mode dontAsk \
+    --add-dir "$repo" \
     --allowedTools "${allowed[@]}" \
     --disallowedTools "${denied[@]}" \
     --output-format text

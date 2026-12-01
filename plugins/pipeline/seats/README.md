@@ -42,10 +42,21 @@ program or set a configuration value: `Bash(git * --ext-diff*)`, `Bash(git * --o
 `Bash(git push:*)`. The option `--ext-diff` starts the external diff program of the git configuration.
 
 The user settings still load, so a seat gets the owner's env vars and allow rules. A deny rule wins over an allow rule,
-so no allow rule of the owner lifts the deny list. The working directory of the CLI is the folder of the report file,
-which keeps the project settings and the hooks of the reviewed checkout out of the seat. The report folder of a lane
-lies inside the product repository, so the project settings and the hooks of the product repository load into a seat
-of a lane.
+so no allow rule of the owner lifts the deny list.
+
+The working directory of the CLI is the folder of the report file, which keeps the project settings and the hooks of the
+reviewed checkout out of the seat. The reports of a lane lie in the folder of the lane, and the reports of a range or
+working tree review of a project lie under `<product>/pipeline/scratch/reviews/`. Both lie inside the product
+repository, so the project settings and the hooks of the product repository load into those seats. In a project whose
+product and code live in one repository, these are the settings and the hooks of the reviewed repository.
+
+The runner passes the repository to the CLI with `--add-dir`, which grants the seat file access to it. `Read`, `Grep`,
+`Glob` and the read-only Bash commands ask for permission on a path outside the working directories, which `dontAsk`
+turns into a denial. Without the added directory the CLI denies `git -C <repository> diff <base>..<head>`,
+`ls <repository>` and `grep` on a file of the repository, although an allow rule names each command. Of an added
+directory the CLI loads only the `enabledPlugins` and `extraKnownMarketplaces` keys of its `.claude/settings.json` and
+`.claude/settings.local.json` and the skills, commands and agents under its `.claude/`. Its `CLAUDE.md` files load only
+with `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`.
 
 ## The exit codes
 
@@ -59,8 +70,7 @@ of a lane.
 A report is complete when its last line that is not blank, with trailing spaces and carriage returns cut, reads
 `REVIEW COMPLETE`. The runner refuses an argument that it does not take, a missing block, report folder or template, a
 block with no repository folder or with a repository path outside the form above, and a launcher that is not installed,
-each with one stderr line that names the cause.
-On a 4 the stderr line names the code of the CLI and the report file.
+each with one stderr line that names the cause. On a 4 the stderr line names the code of the CLI and the report file.
 
 ## The seat matrix
 

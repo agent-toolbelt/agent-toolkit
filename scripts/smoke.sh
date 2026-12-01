@@ -104,15 +104,17 @@ stores_before=("$store"/pipeline_inline-*.json)
 session() {
   local name=$1 cwd=$2 prompt=$3
   shift 3
-  env_without_session -C "$cwd" "$launcher" -p "$prompt" \
-    --model opus \
-    --plugin-dir "$root/plugins/conventions" \
-    --plugin-dir "$root/plugins/integrations" \
-    --plugin-dir "$root/plugins/pipeline" \
-    --add-dir "$scratch" \
-    --debug-file "$scratch/$name.debug" \
-    --output-format stream-json --verbose \
-    --allowedTools "$@" >"$scratch/$name.jsonl" 2>"$scratch/$name.err"
+  (
+    cd "$cwd" && env_without_session "$launcher" -p "$prompt" \
+      --model opus \
+      --plugin-dir "$root/plugins/conventions" \
+      --plugin-dir "$root/plugins/integrations" \
+      --plugin-dir "$root/plugins/pipeline" \
+      --add-dir "$scratch" \
+      --debug-file "$scratch/$name.debug" \
+      --output-format stream-json --verbose \
+      --allowedTools "$@"
+  ) >"$scratch/$name.jsonl" 2>"$scratch/$name.err"
 }
 
 result_of() {

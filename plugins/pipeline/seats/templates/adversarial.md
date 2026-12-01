@@ -34,7 +34,8 @@ Trace how bad inputs, retries, concurrent actions, or partially completed operat
 If the user supplied a focus area, weight it heavily, but still report any other material issue you can defend.
 The dispatch is a lightweight summary, not the diff. Inspect the target diff yourself with read-only git commands
 (`git -C <repository path> diff <merge-base> <head>`) before finalizing findings. Agent Bash calls do not keep a
-working directory, so always pass `-C <repository path>`. You are read-only: never run a git command that mutates
+working directory, so always pass `-C <repository path>`, with the path unquoted as the dispatch gives it, because
+the allow rules match the path as written. You are read-only: never run a git command that mutates
 the repository or its index, and never create or modify any file. You have no file-writing tool; do not reach for
 shell redirection instead.
 </review_method>

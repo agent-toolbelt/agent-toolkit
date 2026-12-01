@@ -66,7 +66,8 @@ The finding description should be one paragraph.
 ## Scope
 
 The dispatch names a repository path, a base ref, a merge-base SHA and a head SHA, or says "uncommitted". Agent
-Bash calls do not keep a working directory, so run every git command as `git -C <repository path> ...`.
+Bash calls do not keep a working directory, so run every git command as `git -C <repository path> ...`, with the
+path unquoted as the dispatch gives it, because the allow rules match the path as written.
 
 Inspect `git diff <merge-base> <head>` (or the staged, unstaged and untracked changes) plus enough surrounding code
 to judge each changed path. In this environment the project instruction files named above are `CLAUDE.md` files;
