@@ -56,10 +56,15 @@ test('checkProfile refuses the first lane 0 and passes the first lane 1', () => 
 
 const API = { name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: [] }
 
-// Catches an estimate below zero, which lowers the staffing estimate, and two code entries that lanes cannot tell apart.
-test('checkProfile refuses a reviewer estimate of -1 and two code repositories named api, and passes api and web', () => {
+// Catches an estimate below zero, which lowers the staffing estimate, a fix_rate of .nan and a fable_limit of .inf
+// from a hand edit, which let staffing_apply pass an option without the owner's words, and two code entries that lanes
+// cannot tell apart.
+test('checkProfile refuses a reviewer estimate of -1, a fix_rate NaN, a fable_limit Infinity and two code repositories named api, and passes api and web', () => {
   const estimates = { ...PROFILE.staffing.estimates, reviewer: -1 }
   expect(() => checkProfile({ ...PROFILE, staffing: { ...PROFILE.staffing, estimates } })).toThrow(Refusal)
+  const nanRate = { ...PROFILE.staffing.estimates, fix_rate: Number.NaN }
+  expect(() => checkProfile({ ...PROFILE, staffing: { ...PROFILE.staffing, estimates: nanRate } })).toThrow(Refusal)
+  expect(() => checkProfile({ ...PROFILE, staffing: { ...PROFILE.staffing, fable_limit: Number.POSITIVE_INFINITY } })).toThrow(Refusal)
   expect(() => checkProfile({ ...PROFILE, code: [API, { ...API, path: '/work/other' }] })).toThrow(Refusal)
   expect(checkProfile({ ...PROFILE, code: [API, { ...API, name: 'web' }] }).code).toHaveLength(2)
 })

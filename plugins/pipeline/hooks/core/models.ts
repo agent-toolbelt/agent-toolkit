@@ -166,9 +166,13 @@ export function checkProfile(raw: unknown): Profile {
     }
     codeNames.add(name)
   }
+  // The YAML core schema reads .nan and .inf as numbers, and an estimate or a limit of NaN makes the comparison of an
+  // option with the limit false, so the option would apply without the owner's words.
+  if (!Number.isFinite(fable_limit)) throw new Refusal(`The fable_limit ${fable_limit} is no finite number.`, FIX)
   if (fable_limit < 0) throw new Refusal(`The fable_limit ${fable_limit} is below zero.`, FIX)
   // An estimate below zero lowers the Fable estimate of an option, which the owner compares with the limit.
   for (const [key, value] of Object.entries(profile.staffing.estimates)) {
+    if (!Number.isFinite(value)) throw new Refusal(`The estimate ${key} ${value} is no finite number.`, FIX)
     if (value < 0) throw new Refusal(`The estimate ${key} ${value} is below zero.`, FIX)
   }
   if (profile.lanes.first < 1) throw new Refusal(`The first lane ${profile.lanes.first} is below 1.`, FIX)
