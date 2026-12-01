@@ -123,7 +123,8 @@ export const TOOLS: ToolDef[] = [
       'Refuses a lane that closed. Refuses while the staffing of the lane waits, a task purpose before ' +
       'plan_check passed or for a complete or dropped task, and a template slot that the cut leaves without a ' +
       'value. A pass of plan_check holds for the text of plan.md that passed and the staffing that it saw, so a ' +
-      'change of either after the pass needs plan_check again. Refuses a writer run, which is a run of the role ' +
+      'change of either after the pass needs plan_check again, and the spawn of a prepared run of a task purpose is ' +
+      'refused until then. Refuses a writer run, which is a run of the role ' +
       'implementer, while another writer run reads as prepared or started in the worktree of the lane, in the lane ' +
       'or in another open lane with the same worktree, unless the call gives reason. Refuses an implement or a fix ' +
       'while a task that its task depends on is not complete. A dropped one counts as complete with a ruling for ' +
@@ -778,10 +779,11 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'task_close',
     description:
-      'Closes a task of a lane as complete or dropped, adds a journal line and commits the lane. Refuses a lane ' +
-      'that closed, and a task that is complete or dropped. A close as complete reads the newest report of an ' +
-      'implement or a fix of the task, which needs the status done or done-with-concerns, and the newest report of ' +
-      'a review or rereview of the task, which needs to be approved. Newest means the run dispatched last among ' +
+      'Closes a task of a lane as complete or dropped, ends each prepared dispatch of the task, adds a journal line ' +
+      'and commits the lane. Refuses a lane that closed, and a task that is complete or dropped. A close as ' +
+      'complete reads the newest report of an implement or a fix of the task, which needs the status done or ' +
+      'done-with-concerns, and the newest report of a review or rereview of the task, which needs to be approved. ' +
+      'Newest means the run dispatched last among ' +
       'those that handed in a report. The approving run needs a dispatch after the last dispatch of an implement or ' +
       'a fix of the task, with a report or not. The close also needs each commit of the task below the HEAD of the ' +
       'worktree, and a ruling for the task stands in for the approving verdict. A drop needs such a ruling. A close ' +

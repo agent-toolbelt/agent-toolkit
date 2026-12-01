@@ -27,7 +27,7 @@ import { forTheEye, loadRulings, type Ruling, rulingsFile } from './rulings'
 import { textOf } from './schema'
 import { forgetLane } from './spawn'
 import { loadStages, stagesOf } from './stages'
-import type { Check, State } from './types'
+import type { Check, Dispatch, State } from './types'
 import { print } from './yaml'
 
 type Outcome = 'complete' | 'dropped'
@@ -91,7 +91,12 @@ export async function closeTask(ports: Ports, project: Project, call: Call, inpu
     // Another session can close the lane or the task while the checks above run, and its close stands.
     const current = await readState(ports, lane)
     const tasks = { ...current.tasks, [task]: { ...openRow(current, lane, task), state: outcome } }
-    await writeState(ports, lane, { ...current, tasks })
+    // A prepared run of the task could still start after the close and counts as a writer of the worktree until it
+    // ends, so the close ends it.
+    const isPreparedRun = (ref: string, dispatch: Dispatch): boolean =>
+      dispatch.state === 'prepared' && parseRef(ref).task === task
+    const dispatches = current.dispatches === undefined ? {} : { dispatches: ended(current.dispatches, isPreparedRun) }
+    await writeState(ports, lane, { ...current, tasks, ...dispatches })
     const line = { event: 'task-close', task, outcome, ...(isByRuling ? { ruling: ruling?.id, eye: true } : {}) }
     await journal(ports, lane, line)
     const inbox = await takeNew(ports, lane)

@@ -1,11 +1,12 @@
 import { parseRef, RUN, runOf, staffingWaits } from './dispatch'
-import { type LaneRef, laneOf, openState, readState, writeState } from './lanes'
+import { hasPlanPass, type LaneRef, laneOf, openState, PLAN, readState, writeState } from './lanes'
 import { floorFault, INHERIT, rank } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep, prepOf } from './preps'
 import { findProject, type Project } from './project'
-import { stampToSecond } from './records'
+import { readText, stampToSecond } from './records'
 import { Refusal } from './refusal'
+import { TASK_PURPOSES } from './reportform'
 import type { Dispatch, Profile } from './types'
 
 export type SpawnDecision = { deny: string } | { ref: string; model?: string }
@@ -67,7 +68,7 @@ async function decide(
     )
   }
   const project = await findProject(ports, call.cwd)
-  const { record, isWaiting } = await recordOf(ports, project, ref)
+  const { record, isWaiting, isPlanStale } = await recordOf(ports, project, ref)
   if (record?.state !== 'prepared') {
     throw new Refusal(`No prepared dispatch has the reference ${ref}.`, 'Call dispatch for the run, then spawn it.')
   }
@@ -78,6 +79,14 @@ async function decide(
     )
   }
   if (isWaiting) throw staffingWaits(`the lane of ${ref}`)
+  if (isPlanStale) {
+    throw new Refusal(
+      `The plan of the lane of ${ref} has no pass of plan_check for its current text, or its staffing changed after ` +
+        'the pass, and the brief of the run was cut from the plan that passed.',
+      'Call plan_check, then call dispatch for the run again, which cuts its brief from the plan that passed, and ' +
+        'spawn the prompt of that answer.',
+    )
+  }
   if (resumeAgentId !== record.agent) {
     const prepared = record.agent === undefined ? 'a start' : `a resume of the agent ${record.agent}`
     const called = resumeAgentId === undefined ? 'starts a new agent' : `resumes the agent ${resumeAgentId}`
@@ -111,17 +120,22 @@ async function holderOf(ports: Ports, project: Project, ref: string): Promise<{ 
   return lane === undefined ? { prep: scope } : { lane: await laneOf(ports, project, lane) }
 }
 
+/** `isPlanStale` tells that a run of a task would start from a brief cut from a plan text that no pass covers now. */
 async function recordOf(
   ports: Ports,
   project: Project,
   ref: string,
-): Promise<{ record: Dispatch | undefined; isWaiting: boolean }> {
+): Promise<{ record: Dispatch | undefined; isWaiting: boolean; isPlanStale: boolean }> {
   const holder = await holderOf(ports, project, ref)
   if ('prep' in holder) {
-    return { record: (await prepOf(ports, project, holder.prep)).dispatches?.[ref], isWaiting: false }
+    const record = (await prepOf(ports, project, holder.prep)).dispatches?.[ref]
+    return { record, isWaiting: false, isPlanStale: false }
   }
-  const state = await openState(ports, holder.lane)
-  return { record: state.dispatches?.[ref], isWaiting: state.staffing?.state === 'waiting' }
+  const { lane } = holder
+  const state = await openState(ports, lane)
+  const isTaskRun = TASK_PURPOSES.includes(parseRef(ref).purpose)
+  const isPlanStale = isTaskRun && !(await hasPlanPass(state, await readText(ports, `${lane.folder}/${PLAN}`)))
+  return { record: state.dispatches?.[ref], isWaiting: state.staffing?.state === 'waiting', isPlanStale }
 }
 
 /**

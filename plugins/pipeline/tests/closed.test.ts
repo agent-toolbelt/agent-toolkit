@@ -20,6 +20,7 @@ const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const STATE = `${LANE}/ledger/state.yaml`
 const READ = 'Dispatch 012/-/read/1. Read your brief and follow it.'
+const IMPLEMENT_7 = 'Dispatch 012/07/implement/1. Read your brief and follow it.'
 
 /** Task 7 at `task7` with its commit, after the reports of its implementer and its reviewer. */
 const reviewedState = (task7: string): string =>
@@ -108,6 +109,30 @@ test('a done report of an other run of task 7 leaves the row of task 7 as it was
   await submitReport(ports, PROJECT, CALL, { ref: '012/07/other/1', status: 'done', text: 'Done.', commits: ['9f1c2d3e4b5a'] })
   expect((await readState(ports, lane)).tasks[7]).toEqual({ state: 'complete', class: 'design', round: 0, commits: [] })
   expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'report', ref: '012/07/other/1', commits: ['9f1c2d3e4b5a'] })
+})
+
+// The plan of lane012 passed plan_check, task 7 has a prepared implementer, and K-001 is a ruling for task 7.
+// Catches a prepared run of a dropped task that can still start and that blocks the worktree for each other writer.
+test('the spawn of the prepared implementer of task 7 is denied once task 7 is dropped', async () => {
+  const { world, ports } = await lane012()
+  world.put(
+    STATE,
+    [
+      'stage: a',
+      // The SHA-256 of the plan.md of lane012.
+      'plan_checked: 3ba58dd0422693e9a97e44daff555b477c5ce6802e84c7f8e79154baec6c5e8e',
+      'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
+      'dispatches:',
+      `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md}`,
+      '',
+    ].join('\n'),
+  )
+  world.put(`${LANE}/ledger/rulings.yaml`, '- {id: K-001, at: 2026-11-17T08:00Z, by: controller, task: 7, text: Drop it, reason: a}\n')
+
+  await closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'dropped', ruling: 'K-001' })
+
+  const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT_7, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(ports, CALL, spawn)).toEqual({ deny: expect.stringContaining('No prepared dispatch') })
 })
 
 // Another session drops task 7 while this close checks the commit of the task, between the first read and the lock.

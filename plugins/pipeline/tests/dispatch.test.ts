@@ -604,6 +604,7 @@ test('a rereview of round 1 of task 7 retakes the round after the run of v1 ende
 // A prepared start of the implementer of task 7, and a prepared resume of the agent a1 for its fix round 2.
 const PREPARED = [
   'stage: tasks',
+  `plan_checked: ${PLAN_SHA}`,
   'tasks: {7: {state: running, class: design, round: 2, commits: []}}',
   'dispatches:',
   `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md}`,
@@ -624,6 +625,16 @@ test('a spawn of a dispatch is denied for the agent type of another role and pas
     ref: '012/07/implement/1',
     model: 'opus',
   })
+})
+
+// Catches a start from a brief cut from a plan text that lost its pass.
+test('the spawn of an implement of task 7 passes on the plan that it was cut from and is denied after an edit of plan.md', async () => {
+  const world = await laneAt(CHECKED_7)
+  await dispatchIn(world, { purpose: 'implement', task: 7 })
+  const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ ref: '012/07/implement/1', model: 'opus' })
+  world.put(`${LANE}/plan.md`, '### Task 7: Stable sort key for the order list\n\nSort the orders by the order date.\n')
+  expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ deny: expect.stringContaining('plan_check') })
 })
 
 test('a resume of a dispatch is denied for an agent other than the one it names and passes for that one', async () => {

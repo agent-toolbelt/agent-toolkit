@@ -12,8 +12,8 @@ const PREP = '/product/pipeline/preps/batch-15'
 const START = { cwd: '/product', surface: 'terminal', isInteractive: false } as const
 
 /**
- * Project shop with lane 012, whose staffing is at `staffing` and whose dispatches 012/07/implement/1 and
- * 012/07/review/1 are prepared on opus.
+ * Project shop with lane 012, whose staffing is at `staffing`, whose plan.md passed plan_check, and whose dispatches
+ * 012/07/implement/1 and 012/07/review/1 are prepared on opus.
  */
 async function laneWith(staffing: 'applied' | 'waiting'): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
@@ -26,12 +26,14 @@ async function laneWith(staffing: 'applied' | 'waiting'): Promise<World> {
     `${LANE}/lane.yaml`,
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
   )
+  world.put(`${LANE}/plan.md`, '### Task 7: Sort\n')
   world.put(
     STATE,
     [
       'stage: tasks',
       `staffing: {state: ${staffing}, option: recommended, estimate: 0}`,
-      'plan_checked: true',
+      // The SHA-256 of plan.md.
+      'plan_checked: 3ba58dd0422693e9a97e44daff555b477c5ce6802e84c7f8e79154baec6c5e8e',
       'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
       'dispatches:',
       `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md}`,
