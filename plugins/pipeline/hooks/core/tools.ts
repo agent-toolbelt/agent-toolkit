@@ -1042,9 +1042,11 @@ export const TOOLS: ToolDef[] = [
       'Without lane and prep: the open lanes with their stages, the preps that are not handed over with their ' +
       'states and next steps, and the register items that are neither closed nor dropped, by kind. ' +
       'The main loop of one process holds a lane at a time through the lease of the lane, which names the session, ' +
-      'its process and the time of its last call. The first call of the main loop on a lane that no process holds ' +
-      'takes the lease, and each later call of the same process refreshes it, so the lease stays with the process ' +
-      'over a /clear. A call of another process that would write the lane is refused with the holder and the time ' +
+      'its process and the time of its last call that wrote the lane. The first call of the main loop on a lane that ' +
+      'no process holds takes the lease, and each later call of the same process that writes the lane refreshes it, ' +
+      'so the lease stays with the process over a /clear. A status of the holder writes only where its session ' +
+      'changed or new inbox notes wait, so it answers while the checkout of the records is in a merge or on another ' +
+      'branch. A call of another process that would write the lane is refused with the holder and the time ' +
       'of its last call named. A status from such a process answers with no binding and no inbox take and writes ' +
       "nothing. take true with lane moves the lease to this session on the owner's word, for a holder that ended " +
       "without a release, and adds a journal line marked for the owner's eye. A move from another process sets each " +

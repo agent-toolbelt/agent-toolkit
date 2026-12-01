@@ -41,9 +41,10 @@ type PrepLaneRow = { name: string; lane: number | null; stage: string | null; cl
 
 /**
  * Answers where a lane or a prep stands, or the project when the input names neither. A call of the main loop that
- * names a lane takes or refreshes its lease, binds the session to it and takes up the inbox notes that the lane had not
- * seen, unless another process holds the lane. One that names a prep binds the session to the prep, except a session
- * bound to a lane of the project that has not closed, which keeps its lane unless the call gives bind.
+ * names a lane binds the session to it, takes the lease of a free lane or moves the lease of its process to its
+ * session, and takes up the inbox notes that the lane had not seen, unless another process holds the lane. One that
+ * names a prep binds the session to the prep, except a session bound to a lane of the project that has not closed,
+ * which keeps its lane unless the call gives bind.
  */
 export async function statusText(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const number = input['lane'] as number | undefined
@@ -108,9 +109,12 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     // notes stay for the holder and its turns count nowhere.
     const isTaking = isMainLoop && read.closed === undefined && (taken !== undefined || !isHeldElsewhere(locked, read))
     let state = read
-    // The take of the lease and of notes writes, so a status that writes nothing answers while the checkout of the
-    // records is in a merge or on another branch.
-    if (isTaking) {
+    // A status writes only where the lease changes hands or session, or new notes wait, so the holder still looks at
+    // its lane while the checkout of the records is in a merge or on another branch. The time of the lease then moves
+    // on with the next call that writes.
+    const isLeaseChange = taken !== undefined || !isHolder(locked, read) || read.lease?.session !== call.sessionId
+    const hasNotes = isTaking && (await unseenNotes(locked, lane, read.inbox_seen ?? [])).length > 0
+    if (isTaking && (isLeaseChange || hasNotes)) {
       await checkLedger(locked, project)
       state = taken?.state ?? (await leased(locked, project.product, call, lane, read))
       await writeState(locked, lane, state)

@@ -197,6 +197,16 @@ test('status of lane 12 with take from process-2 sets read/1, which process-1 cl
   expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'start-release', refs: ['012/-/read/1'], eye: true })
 })
 
+// The owner merges in /product while session-1 of process-1 controls lane 012. Catches a status of the holder that
+// writes its lease again at each call, which the merge refuses, so the controller cannot look at its own lane.
+test('status of lane 12 from session-1 of process-1, which holds the lane, answers with its lease as yours while /product holds MERGE_HEAD', async () => {
+  const { world, one } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  world.put('/product/.git/MERGE_HEAD', '9f1c2d3e4b5a\n')
+  const answer = parse(await statusText(one, PROJECT, SESSION_1, { lane: 12 }))
+  expect(answer).toMatchObject({ lease: { session: 'session-1', yours: true } })
+})
+
 // The owner merges in /product while process-2 looks at lane 012, which process-1 holds. Catches a status that checks
 // the checkout before it knows that the call writes nothing, and so refuses a look during the merge.
 test('status of lane 12 from process-2 answers while /product holds MERGE_HEAD and process-1 holds the lane', async () => {
