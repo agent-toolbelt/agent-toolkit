@@ -5,6 +5,7 @@ import { bind, type Project } from './project'
 import {
   appendLine,
   digestOf,
+  lastLine,
   mustRun,
   nextId,
   numberText,
@@ -36,8 +37,9 @@ export const NOTE = '.yaml'
 const ITEMS = 'ledger/open-items.yaml'
 /** The folder of a lane's worktree that holds the untracked copies of its spec and plan for review point 1. */
 export const REVIEW_COPIES = 'pipeline-review'
+export const PLAN = 'plan.md'
 /** The files of a lane's folder that review point 1 copies into `REVIEW_COPIES`, under the same names. */
-export const REVIEWED = ['spec.md', 'plan.md']
+export const REVIEWED = ['spec.md', PLAN]
 
 export async function laneOf(ports: Ports, project: Project, number: number): Promise<LaneRef> {
   const lanes = `${project.product}/${LANES}`
@@ -54,13 +56,21 @@ export async function laneOf(ports: Ports, project: Project, number: number): Pr
 
 export async function lanesOf(ports: Ports, project: Project): Promise<LaneRef[]> {
   const lanes = `${project.product}/${LANES}`
+  const reads = await Promise.allSettled(
+    (await ports.files.list(lanes)).map(async (name): Promise<LaneRef | undefined> => {
+      const number = numberOfLane(name)
+      const file = number === undefined ? undefined : await readYaml(ports, `${lanes}/${name}/lane.yaml`)
+      return number !== undefined && file !== undefined
+        ? { number, folder: `${lanes}/${name}`, file: file as LaneFile }
+        : undefined
+    }),
+  )
+  // In the order of the listing, so that the fault of the first lane in the listing that fails to read surfaces,
+  // whichever read fails first in time.
   const found: LaneRef[] = []
-  for (const name of await ports.files.list(lanes)) {
-    const number = numberOfLane(name)
-    const file = number === undefined ? undefined : await readYaml(ports, `${lanes}/${name}/lane.yaml`)
-    if (number !== undefined && file !== undefined) {
-      found.push({ number, folder: `${lanes}/${name}`, file: file as LaneFile })
-    }
+  for (const read of reads) {
+    if (read.status === 'rejected') throw read.reason
+    if (read.value !== undefined) found.push(read.value)
   }
   return found
 }
@@ -269,17 +279,19 @@ async function checkCompletion(
   if (from === -1) return
   // Empty for a move back, which needs no completion line.
   const passed = ids.slice(from, ids.indexOf(to))
-  if (passed.includes('spec') && (await lastLine(ports, `${lane.folder}/spec.md`)) !== 'SPEC COMPLETE') {
+  if (
+    passed.includes('spec') &&
+    lastLine((await readText(ports, `${lane.folder}/spec.md`)) ?? '') !== 'SPEC COMPLETE'
+  ) {
     throw new Refusal(
       `The last line of spec.md of lane ${numberText(lane.number)} is not SPEC COMPLETE, so the lane cannot leave ` +
         'or skip the stage spec.',
       'Have the author end the spec with the line SPEC COMPLETE, then call again.',
     )
   }
-  if (
-    passed.includes('plan') &&
-    (!(await hasPlanPass(ports, lane, state)) || (await lastLine(ports, `${lane.folder}/plan.md`)) !== 'PLAN COMPLETE')
-  ) {
+  if (!passed.includes('plan')) return
+  const plan = await readText(ports, `${lane.folder}/${PLAN}`)
+  if (!(await hasPlanPass(state, plan)) || lastLine(plan ?? '') !== 'PLAN COMPLETE') {
     throw new Refusal(
       `The plan of lane ${numberText(lane.number)} has no pass of plan_check for its current text, or the last line ` +
         'of plan.md is not PLAN COMPLETE, so the lane cannot leave or skip the stage plan.',
@@ -289,22 +301,11 @@ async function checkCompletion(
 }
 
 /**
- * Whether `plan_checked` holds the digest of the text of plan.md now, so that an edit of the plan after its pass takes
- * the pass back.
+ * Whether `plan_checked` holds the digest of `text`, the text of plan.md now, so that an edit of the plan after its
+ * pass takes the pass back.
  */
-export async function hasPlanPass(ports: Ports, lane: LaneRef, state: State): Promise<boolean> {
-  const text = await readText(ports, `${lane.folder}/plan.md`)
+export async function hasPlanPass(state: State, text: string | undefined): Promise<boolean> {
   return text !== undefined && state.plan_checked === (await digestOf(text))
-}
-
-// Blank lines and trailing white space after the line count for nothing, since an editor or a CRLF file adds them.
-async function lastLine(ports: Ports, path: string): Promise<string | undefined> {
-  const text = await readText(ports, path)
-  return text
-    ?.split('\n')
-    .map(line => line.trimEnd())
-    .filter(line => line !== '')
-    .at(-1)
 }
 
 export async function trackedReviewPath(ports: Ports, worktree: string): Promise<string | undefined> {

@@ -6,14 +6,13 @@ import type {
   ToolCallInput,
   ToolCallResult,
 } from 'claude-code'
-import { parseRef } from './core/dispatch'
-import { journal, laneOf, readState } from './core/lanes'
+import { journal, readState } from './core/lanes'
 import { rank } from './core/models'
 import type { Call, Input, Ports } from './core/ports'
-import { findProject, projectIn } from './core/project'
+import { projectIn } from './core/project'
 import { Refusal } from './core/refusal'
 import { faultOf } from './core/schema'
-import { decideSpawn, isPipelineAgent, recordSpawn, refOf } from './core/spawn'
+import { decideSpawn, isPipelineAgent, type Recorded, recordSpawn, refOf } from './core/spawn'
 import { statusLine, statusLineOf } from './core/status'
 import { TOOLS, type ToolDef } from './core/tools'
 import { recordTurn, type Turn } from './core/usage'
@@ -172,13 +171,16 @@ function failed(tool: ToolDef, e: ToolCallInput, failure: HookFailure): ToolCall
 
 // A session can force one model on each subagent, so the engine can answer a model of another rank than the staffed
 // one. A prep has no journal to mark, and a lane that closed after the start takes no more lines.
-async function markModel(ports: Ports, call: Call, ref: string, staffed: string, started: Started): Promise<void> {
-  const project = await findProject(ports, call.cwd)
+async function markModel(
+  ports: Ports,
+  { project, lane }: Recorded,
+  ref: string,
+  staffed: string,
+  started: Started,
+): Promise<void> {
+  if (lane === undefined) return
   const ranked = rank(started.model, project.profile)
   if (ranked !== undefined && ranked === rank(staffed, project.profile)) return
-  const number = parseRef(ref).lane
-  if (number === undefined) return
-  const lane = await laneOf(ports, project, number)
   if ((await readState(ports, lane)).closed !== undefined) return
   const line = { event: 'spawn', ref, agent: started.agentId, staffed, model: started.model, eye: true }
   await journal(ports, lane, line)
@@ -269,15 +271,16 @@ export const register: Register = on => {
       const { ref, model: staffed } = decision
       const started = await next(staffed === undefined ? e : { ...e, model: staffed })
       if (started.deny !== undefined) return started
+      let recorded: Recorded
       try {
-        await queued(() => recordSpawn(ports, call, ref, started.agentId, started.model))
+        recorded = await queued(() => recordSpawn(ports, call, ref, started.agentId, started.model))
       } catch (error) {
         await tellUnrecorded($, ref, started, e.resume !== undefined, error)
         return started
       }
       if (staffed !== undefined) {
         try {
-          await queued(() => markModel(ports, call, ref, staffed, started))
+          await queued(() => markModel(ports, recorded, ref, staffed, started))
         } catch (error) {
           await tellUnmarked($, ref, staffed, started, error)
         }

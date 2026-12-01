@@ -1,4 +1,4 @@
-import { fill, inForce, slotsFor } from './brief'
+import { type BriefNeed, fill, hasTaskRuling, slotsFor } from './brief'
 import {
   checkOpen,
   hasPlanPass,
@@ -7,22 +7,23 @@ import {
   type LaneRef,
   laneOf,
   lanesOf,
+  PLAN,
   readState,
   taskFolder,
   taskRow,
   taskText,
   writeState,
 } from './lanes'
-import { ESCALATION, modelFor, type Need, rank } from './models'
-import { type Option, optionOfStaffing, planOf, unmetDependencies } from './plan'
+import { ESCALATION, floorFault, modelFor, type Need, rank } from './models'
+import { type Option, optionOfStaffing, type Plan, readPlan, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { changePrep, checkPrepName, loadPrep } from './preps'
 import { bind, type Project } from './project'
 import { OTHER, ROLE_OF, ROLES, WALK_DRAFT } from './purposes'
 import { numberText, readText, writeText } from './records'
 import { Refusal } from './refusal'
-import { TASK_PURPOSES } from './reportform'
-import { loadRulings, rulingsFile } from './rulings'
+import { newestDispatch, numberedName, TASK_PURPOSES } from './reportform'
+import { loadRulings, type Ruling, rulingsFile } from './rulings'
 import { laneOrPrep, textOf } from './schema'
 import { RECOMMENDED } from './staffing'
 import type { Dispatch, PrepFile, Profile, Role, State } from './types'
@@ -32,6 +33,7 @@ import { print } from './yaml'
 // of its own lane and shares no read with the plan of another lane, so in a prep of several lanes these runs continue
 // the lane's plan author and never the spec author that the lanes share.
 const AUTHOR_RESUMES = ['fold', 'outline', 'plan']
+const AUTHOR_PARTS = [...AUTHOR_RESUMES, 'spec']
 const TEMPLATES: Readonly<Record<string, string>> = {
   'final-review': 'brief-reviewer.md',
   fix: 'brief-fix.md',
@@ -48,9 +50,11 @@ const TEMPLATES: Readonly<Record<string, string>> = {
 }
 /** The folder of the cut briefs of a lane, which `pipeline/.gitignore` keeps out of the commits of the lane. */
 const BRIEFS = 'scratch/briefs'
-/** The prefix of the store key that `runOf` of spawn.ts reads, written out here since spawn.ts imports this module. */
-const RUN = 'run/'
+// One key per agent, since a write of a shared map could drop the entry that another session wrote at the same time.
+export const RUN = 'run/'
 
+/** The newest dispatch of an agent: the product repository of its project and the reference. */
+type Run = { product: string; ref: string }
 type Task = State['tasks'][number]
 type Request = {
   purpose: string
@@ -141,17 +145,13 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
  */
 async function mainLoopModel(ports: Ports, profile: Profile): Promise<string> {
   const model = await ports.session.model()
+  if (rank(model, profile) === undefined || floorFault(model, profile) === undefined) return model
   const { floor } = profile.staffing
-  const ranked = rank(model, profile)
-  const least = rank(floor, profile)
-  if (ranked !== undefined && least !== undefined && ranked < least) {
-    throw new Refusal(
-      `The model of the main loop ${model} ranks below the floor ${floor} of the profile, and a walk-draft runs on ` +
-        'that model.',
-      `Switch the main loop to a model at or above the floor ${floor}, then call again.`,
-    )
-  }
-  return model
+  throw new Refusal(
+    `The model of the main loop ${model} ranks below the floor ${floor} of the profile, and a walk-draft runs on ` +
+      'that model.',
+    `Switch the main loop to a model at or above the floor ${floor}, then call again.`,
+  )
 }
 
 async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, request: Request): Promise<string> {
@@ -161,17 +161,24 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   checkOpen(lane, state)
   if (state.staffing?.state === 'waiting') throw staffingWaits(label)
   const isTaskPurpose = TASK_PURPOSES.includes(purpose)
-  if (isTaskPurpose && !(await hasPlanPass(ports, lane, state))) {
+  // One read serves the pass, the dependencies and the brief, so each of them works from the text whose digest passed.
+  const text = isTaskPurpose ? await readText(ports, `${lane.folder}/${PLAN}`) : undefined
+  if (isTaskPurpose && !(await hasPlanPass(state, text))) {
     throw new Refusal(
       `The plan of ${label} has not passed plan_check, or it or its staffing changed after the pass.`,
       'Call plan_check, then call again.',
     )
   }
+  const plan = text === undefined ? undefined : readPlan(text)
   const row = task === undefined ? undefined : taskRow(state, lane, task)
   if (isTaskPurpose && row !== undefined && isTaskClosed(row.state)) {
     throw new Refusal(`The task ${task} of ${label} is ${row.state}.`, 'Dispatch a run of an open task.')
   }
-  if (purpose === 'implement' && task !== undefined) await checkDependencies(ports, lane, state, task)
+  const rulings = purpose === 'implement' ? await loadRulings(ports, rulingsFile(lane)) : undefined
+  // An implement is a task purpose, so its plan passed above and is defined here.
+  if (rulings !== undefined && plan !== undefined && task !== undefined) {
+    checkDependencies(state, plan.blocks, rulings, task)
+  }
 
   // With no staffing applied yet, as for the spec and the outline, a run takes the profile's staffing.
   const option = state.staffing === undefined ? { name: RECOMMENDED } : optionOfStaffing(state.staffing)
@@ -179,7 +186,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   const dispatches = state.dispatches ?? {}
   // A spec depends on the runs of the prep's lanes, whose spec author it resumes where its own lane has none. An
   // outline, a plan and a fold depend only on the count of the prep's rows, and the other runs on nothing of the prep.
-  const isAuthorPart = purpose === 'spec' || AUTHOR_RESUMES.includes(purpose)
+  const isAuthorPart = AUTHOR_PARTS.includes(purpose)
   const prep = isAuthorPart ? await sharedPrepOf(ports, project, lane) : undefined
   const prepLanes = prep !== undefined && purpose === 'spec' ? await dispatchesOfLanes(ports, project, prep) : []
   const run = prepare(
@@ -205,20 +212,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
     )
   }
 
-  let path = request.brief
-  if (path === undefined) {
-    path =
-      purpose === 'implement' && task !== undefined
-        ? `${taskFolder(lane, task)}/${implementBrief(parseRef(run.ref).n)}`
-        : `${lane.folder}/${BRIEFS}/${run.ref.replaceAll('/', '-')}.md`
-    const slots = await slotsFor(ports, project, lane, {
-      ...need,
-      round: run.round,
-      ref: run.ref,
-      commits: row?.commits ?? [],
-    })
-    await writeText(ports, path, fill(await templateOf(ports, purpose), slots))
-  }
+  const path = request.brief ?? (await cutBrief(ports, project, lane, { ...need, dispatches, plan, rulings }, run, row))
 
   const isRunning = row !== undefined && task !== undefined && (purpose === 'implement' || purpose === 'fix')
   const tasks = isRunning
@@ -226,7 +220,8 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
     : state.tasks
   // The writer runs of this lane that the reason overrides end, so that a later writer needs no second reason for them.
   // A writer of another lane keeps its state, since a dispatch writes the state of its own lane alone.
-  const kept = ended(dispatches, new Set(writers.map(writer => writer.ref)))
+  const overridden = new Set(writers.map(writer => writer.ref))
+  const kept = ended(dispatches, ref => overridden.has(ref))
   await writeState(ports, lane, { ...state, tasks, dispatches: added(kept, run, role, path) })
   // A late report of the agent of a retaken run would otherwise land as the report of the retry.
   const earlier = dispatches[run.ref]?.agent
@@ -241,6 +236,29 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   }
   await journal(ports, lane, line)
   return answerOf(run, role, path)
+}
+
+async function cutBrief(
+  ports: Ports,
+  project: Project,
+  lane: LaneRef,
+  need: BriefNeed,
+  run: Prepared,
+  row: Task | undefined,
+): Promise<string> {
+  const { purpose, task } = need
+  const path =
+    purpose === 'implement' && task !== undefined
+      ? `${taskFolder(lane, task)}/${numberedName('brief', parseRef(run.ref).n)}`
+      : `${lane.folder}/${BRIEFS}/${run.ref.replaceAll('/', '-')}.md`
+  const slots = await slotsFor(ports, project, lane, {
+    ...need,
+    round: run.round,
+    ref: run.ref,
+    commits: row?.commits ?? [],
+  })
+  await writeText(ports, path, fill(await templateOf(ports, purpose), slots))
+  return path
 }
 
 /**
@@ -270,10 +288,8 @@ async function dispatchesOfLanes(
 }
 
 /** Refuses an implement of `task` while a task it depends on is not complete. A reason does not lift this refusal. */
-async function checkDependencies(ports: Ports, lane: LaneRef, state: State, task: number): Promise<void> {
-  const depends = (await planOf(ports, lane)).blocks.get(task)?.depends ?? []
-  const isDropRuled = inForce(await loadRulings(ports, rulingsFile(lane)), task).some(ruling => ruling.task === task)
-  const unmet = unmetDependencies(state.tasks, depends, isDropRuled)
+function checkDependencies(state: State, blocks: Plan['blocks'], rulings: readonly Ruling[], task: number): void {
+  const unmet = unmetDependencies(state.tasks, blocks.get(task)?.depends ?? [], hasTaskRuling(rulings, task))
   if (unmet.length === 0) return
   throw new Refusal(
     `Task ${task} depends on tasks ${unmet.join(', ')}, which are not complete. A dropped one counts as complete ` +
@@ -296,10 +312,12 @@ async function writersAt(
   ref: string,
 ): Promise<Writer[]> {
   const writers = writersOf(dispatches).filter(writer => writer.ref !== ref)
-  for (const other of await lanesOf(ports, project)) {
-    if (other.number === lane.number || other.file.worktree !== lane.file.worktree) continue
-    // A lane that another session opens has its lane.yaml before its state, and no writer yet.
-    const state = await readState(ports, other).catch(() => undefined)
+  const others = (await lanesOf(ports, project)).filter(
+    other => other.number !== lane.number && other.file.worktree === lane.file.worktree,
+  )
+  // A lane that another session opens has its lane.yaml before its state, and no writer yet.
+  const states = await Promise.all(others.map(other => readState(ports, other).catch(() => undefined)))
+  for (const state of states) {
     if (state !== undefined && state.closed === undefined) writers.push(...writersOf(state.dispatches ?? {}))
   }
   return writers
@@ -312,11 +330,14 @@ function writersOf(dispatches: Readonly<Record<string, Dispatch>>): Writer[] {
 }
 
 // An ended run keeps its run key, so that a late report of its agent still lands as the first report of the run.
-function ended(dispatches: Readonly<Record<string, Dispatch>>, refs: ReadonlySet<string>): Record<string, Dispatch> {
+export function ended(
+  dispatches: Readonly<Record<string, Dispatch>>,
+  isEnding: (ref: string, dispatch: Dispatch) => boolean,
+): Record<string, Dispatch> {
   return Object.fromEntries(
     Object.entries(dispatches).map(([ref, dispatch]) => [
       ref,
-      refs.has(ref) ? { ...dispatch, state: 'ended' as const } : dispatch,
+      isEnding(ref, dispatch) ? { ...dispatch, state: 'ended' as const } : dispatch,
     ]),
   )
 }
@@ -378,9 +399,9 @@ function prepare(
   if (purpose === 'fix' && row !== undefined) return fixRound(profile, option, dispatches, scope, need, row, isFresh)
 
   const round = purpose === 'rereview' ? row?.round : undefined
-  if (round !== undefined) checkRereview(dispatches, scope, task, round)
   const n = round ?? Object.keys(dispatches).filter(ref => ref.startsWith(headOf(scope, task, purpose))).length + 1
   const ref = refOf(scope, task, purpose, n)
+  if (round !== undefined) checkRereview(dispatches[ref], task, round)
   const model = sessionModel ?? modelFor(profile, option, { ...need, round })
   if (purpose === 'spec' && isShared) {
     const isSpec = (key: string, dispatch: Dispatch): boolean =>
@@ -392,7 +413,7 @@ function prepare(
   }
   // In a lane on its own a second spec, for an unfinished or long spec, goes back to the one author of the lane, which
   // read the context of the spec already. The first spec finds no author run and starts one.
-  if (purpose !== 'spec' && !AUTHOR_RESUMES.includes(purpose)) return { ref, model, round }
+  if (!AUTHOR_PARTS.includes(purpose)) return { ref, model, round }
   const isAuthor = (key: string, dispatch: Dispatch): boolean =>
     isShared ? AUTHOR_RESUMES.includes(parseRef(key).purpose) : dispatch.role === 'author'
   return continuing(ref, newestStarted(dispatches, isAuthor), isFresh, model)
@@ -403,19 +424,13 @@ function prepare(
  * record. A rereview of a round whose run is prepared or ended with no report passes, and its dispatch takes the round
  * again. A prepared rereview never ends unless someone spawns it, and with no started agent it has no late report.
  */
-function checkRereview(
-  dispatches: Readonly<Record<string, Dispatch>>,
-  scope: string,
-  task: number | undefined,
-  round: number,
-): void {
+function checkRereview(earlier: Dispatch | undefined, task: number | undefined, round: number): void {
   if (round < 1) {
     throw new Refusal(
       `A rereview follows a fix round, and task ${task} has had none.`,
       'Dispatch a review, or a fix round first.',
     )
   }
-  const earlier = dispatches[refOf(scope, task, 'rereview', round)]
   if (earlier?.report !== undefined) {
     throw new Refusal(
       `The rereview of round ${round} of task ${task} has its report on record.`,
@@ -468,14 +483,11 @@ function isStarted(dispatch: Dispatch): boolean {
   return dispatch.state !== 'prepared' && dispatch.agent !== undefined
 }
 
-// Each dispatch goes to the end of the map, so the last match is the newest.
 function newestStarted(
   dispatches: Readonly<Record<string, Dispatch>>,
   isMatch: (ref: string, dispatch: Dispatch) => boolean,
 ): Dispatch | undefined {
-  return Object.entries(dispatches)
-    .reverse()
-    .find(([ref, dispatch]) => isStarted(dispatch) && isMatch(ref, dispatch))?.[1]
+  return newestDispatch(dispatches, (ref, dispatch) => isStarted(dispatch) && isMatch(ref, dispatch))
 }
 
 /**
@@ -515,16 +527,21 @@ function added(
   return next
 }
 
-/** Deletes the store key of `agent` when it still names the dispatch `ref` of the project. */
-async function forgetRun(ports: Ports, product: string, agent: string, ref: string): Promise<void> {
-  const key = `${RUN}${agent}`
-  const run = (await ports.store.get(key)) as { product?: unknown; ref?: unknown } | null | undefined
-  if (run?.product === product && run.ref === ref) await ports.store.delete(key)
+/**
+ * The run of `agentId` in the project of `product`. The store holds the runs of each project, and the lane number of a
+ * run of another project names a lane there.
+ */
+export async function runOf(ports: Ports, agentId: string, product: string): Promise<Run | undefined> {
+  const run = (await ports.store.get(`${RUN}${agentId}`)) as Partial<Run> | null | undefined
+  return typeof run?.product === 'string' && typeof run.ref === 'string' && run.product === product
+    ? { product: run.product, ref: run.ref }
+    : undefined
 }
 
-/** The brief of `implement/<n>` in the folder of its task. The first run keeps the name that lanes on record use. */
-function implementBrief(n: number): string {
-  return n === 1 ? 'brief.md' : `brief-${n}.md`
+/** Deletes the store key of `agent` when it still names the dispatch `ref` of the project. */
+async function forgetRun(ports: Ports, product: string, agent: string, ref: string): Promise<void> {
+  const run = await runOf(ports, agent, product)
+  if (run?.ref === ref) await ports.store.delete(`${RUN}${agent}`)
 }
 
 function agentOf(run: Prepared): { agent?: string } {

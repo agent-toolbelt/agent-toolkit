@@ -1,4 +1,4 @@
-import { parseRef } from './dispatch'
+import { parseRef, runOf } from './dispatch'
 import {
   checkOpen,
   isTaskClosed,
@@ -20,7 +20,6 @@ import { Refusal } from './refusal'
 import { putItem } from './registry'
 import { isBlocking, isDone, reportName, reportText, statusesOf } from './reportform'
 import { isMapping, isText, textOf } from './schema'
-import { runOf } from './spawn'
 import type { Dispatch, Finding, LaneItem, ReportHead, Role, State } from './types'
 import { print } from './yaml'
 
@@ -206,8 +205,8 @@ async function refOfCall(ports: Ports, project: Project, call: Call, input: Inpu
     }
     return ref
   }
-  const run = await runOf(ports, call.agentId)
-  if (run === undefined || run.product !== project.product) {
+  const run = await runOf(ports, call.agentId, project.product)
+  if (run === undefined) {
     throw new Refusal(
       `No dispatch of the project names the agent ${call.agentId}.`,
       'Hand your report to the controller in your answer.',

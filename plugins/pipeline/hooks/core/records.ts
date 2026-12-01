@@ -63,11 +63,10 @@ export async function appendLine(ports: Ports, path: string, mapping: Record<str
   let head = (await readText(ports, path)) ?? ''
   if (head !== '' && !head.endsWith('\n')) head += '\n'
   const line = `- ${printLine(mapping)}\n`
-  const trimmed = head.trimEnd()
-  const lastLine = trimmed.slice(trimmed.lastIndexOf('\n') + 1)
+  const last = lastLine(head)
   // A head whose last line is an entry of the block form written here takes the next entry after it, so a journal with
   // entries costs no parse at each append.
-  if (!lastLine.startsWith('- ')) {
+  if (!last.startsWith('- ')) {
     const list = parse(head)
     // An empty list prints in the flow form `[]`, which a block entry cannot follow, so the entry takes its place.
     if (Array.isArray(list) && list.length === 0) head = ''
@@ -76,6 +75,12 @@ export async function appendLine(ports: Ports, path: string, mapping: Record<str
     }
   }
   await writeText(ports, path, `${head}${line}`)
+}
+
+// Blank lines and trailing white space after the line count for nothing, since an editor or a CRLF file adds them.
+export function lastLine(text: string): string {
+  const trimmed = text.trimEnd()
+  return trimmed.slice(trimmed.lastIndexOf('\n') + 1)
 }
 
 // js-yaml throws on a block entry after a flow list, which a parse of the list alone does not show.

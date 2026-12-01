@@ -1,6 +1,6 @@
-import { inForce } from './brief'
+import { hasTaskRuling, inForce } from './brief'
 import { writeAndCommit } from './commit'
-import { parseRef } from './dispatch'
+import { ended, parseRef } from './dispatch'
 import {
   checkOpen,
   isTaskClosed,
@@ -20,13 +20,13 @@ import type { Project } from './project'
 import { numberText, stamp } from './records'
 import { Refusal } from './refusal'
 import { changeItem, isTakeable, itemStates, writeIndex } from './registry'
-import { isDone, newestReview, reportHeadOf } from './reportform'
+import { isDone, newestDispatch, newestReview, reportHeadOf } from './reportform'
 import { fileOpenItems } from './reports'
 import { forTheEye, loadRulings, type Ruling, rulingsFile } from './rulings'
 import { textOf } from './schema'
 import { forgetLane } from './spawn'
 import { loadStages, stagesOf } from './stages'
-import type { Check, Dispatch, State } from './types'
+import type { Check, State } from './types'
 import { print } from './yaml'
 
 type Outcome = 'complete' | 'dropped'
@@ -152,7 +152,8 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     for (const path of filedPaths) paths.add(path)
     if (changed + filed.length > 0) paths.add(await writeIndex(ports, project))
     const current = await readState(ports, lane)
-    const dispatches = endPrepared(current.dispatches ?? {})
+    // A prepared run can no longer start once its lane closed, so the close ends it.
+    const dispatches = ended(current.dispatches ?? {}, (_, dispatch) => dispatch.state === 'prepared')
     await writeState(ports, lane, { ...current, dispatches, closed: { landed, at: stamp(await ports.clock.now()) } })
     await journal(ports, lane, { event: 'lane-close', landed, ...(ruling ? { ruling: ruling.id, eye: true } : {}) })
     return {
@@ -217,16 +218,6 @@ function openRow(state: State, lane: LaneRef, task: number): State['tasks'][numb
   return row
 }
 
-// A prepared run can no longer start once its lane closed, so the close ends it.
-function endPrepared(dispatches: Readonly<Record<string, Dispatch>>): Record<string, Dispatch> {
-  return Object.fromEntries(
-    Object.entries(dispatches).map(([ref, dispatch]) => [
-      ref,
-      dispatch.state === 'prepared' ? { ...dispatch, state: 'ended' as const } : dispatch,
-    ]),
-  )
-}
-
 /** The ruling of the lane with the id when it fits and no later ruling revises it, and else undefined. */
 async function rulingOf(
   ports: Ports,
@@ -278,15 +269,13 @@ async function checkCompleteClose(
   return !isApproved
 }
 
-// The newest report of an implement or a fix speaks for the task, by the order of the map as for the newest review. A
-// run of other can name the task but carries none of its contract, so it stays out.
+// The newest report of an implement or a fix speaks for the task. A run of other can name the task but carries none of
+// its contract, so it stays out.
 async function hasDoneReport(ports: Ports, state: State, task: number): Promise<boolean> {
-  const report = Object.entries(state.dispatches ?? {})
-    .reverse()
-    .find(([ref, dispatch]) => {
-      const { task: of, purpose } = parseRef(ref)
-      return of === task && (purpose === 'implement' || purpose === 'fix') && dispatch.report !== undefined
-    })?.[1].report
+  const report = newestDispatch(state.dispatches ?? {}, (ref, dispatch) => {
+    const { task: of, purpose } = parseRef(ref)
+    return of === task && (purpose === 'implement' || purpose === 'fix') && dispatch.report !== undefined
+  })?.report
   return report !== undefined && isDone((await reportHeadOf(ports, report))?.status)
 }
 
@@ -303,8 +292,7 @@ async function nextTask(ports: Ports, lane: LaneRef, tasks: State['tasks']): Pro
   const rulings = await loadRulings(ports, rulingsFile(lane))
   return taskIds(tasks).find(id => {
     if (tasks[id]?.state !== 'open') return false
-    const isDropRuled = inForce(rulings, id).some(ruling => ruling.task === id)
-    return unmetDependencies(tasks, blocks.get(id)?.depends ?? [], isDropRuled).length === 0
+    return unmetDependencies(tasks, blocks.get(id)?.depends ?? [], hasTaskRuling(rulings, id)).length === 0
   })
 }
 

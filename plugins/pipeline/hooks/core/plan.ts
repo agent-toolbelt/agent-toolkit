@@ -1,4 +1,4 @@
-import { checkOpen, journal, type LaneRef, laneOf, readState, taskIds, taskText, writeState } from './lanes'
+import { checkOpen, journal, type LaneRef, laneOf, PLAN, readState, taskIds, taskText, writeState } from './lanes'
 import { isFable, modelFor } from './models'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
@@ -29,7 +29,6 @@ export type TaskBlock = {
  */
 export type Plan = { outline?: Outline; blocks: Map<number, TaskBlock>; entries: Map<number, string>; faults: string[] }
 
-const PLAN = 'plan.md'
 const ENTRY = /^Task (\d+)\b/
 
 type Heading = { line: number; level: number; text: string }
@@ -48,7 +47,7 @@ const BLOCK: ReadonlyArray<[keyof TaskBlock, string, (value: unknown) => boolean
 ]
 
 /** Each fault of a task starts with `Task <id>:`, so a caller can order the faults by task. */
-function readPlan(text: string): Plan {
+export function readPlan(text: string): Plan {
   const lines = text.split(/\r?\n/)
   const { headings, fences } = scan(lines)
   const faults: string[] = []

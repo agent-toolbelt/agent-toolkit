@@ -1,5 +1,5 @@
 import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, OUTCOMES, recordCheck } from './closes'
-import { dispatch, parseRef } from './dispatch'
+import { dispatch, parseRef, runOf } from './dispatch'
 import { sendInbox } from './inbox'
 import { LANE_KINDS, moveStage, openLane } from './lanes'
 import { EFFORTS, TEMPLATES } from './models'
@@ -13,7 +13,6 @@ import { REPORT_STATUSES } from './reportform'
 import { ITEM_STATES, SEVERITIES, setLaneItem, submitReport } from './reports'
 import { addRuling, RULERS } from './rulings'
 import { POINTS, SEAT_CHOICES, seatCommands } from './seats'
-import { runOf } from './spawn'
 import { apply, propose } from './staffing'
 import { statusText } from './status'
 
@@ -33,13 +32,12 @@ function inProject(operation: Operation): ToolDef['run'] {
 
 /**
  * The binding is the main loop's, which can look at another lane than the one that a role agent works in, so a role
- * agent's lane comes from its dispatch alone, and a run of a prep has none. The store holds the runs of each project,
- * and the lane number of a run of another project names a lane there.
+ * agent's lane comes from its dispatch alone, and a run of a prep has none.
  */
 async function laneOfCall(ports: Ports, project: Project, call: Call): Promise<number | null> {
   if (call.agentId !== undefined) {
-    const run = await runOf(ports, call.agentId)
-    return run === undefined || run.product !== project.product ? null : (parseRef(run.ref).lane ?? null)
+    const run = await runOf(ports, call.agentId, project.product)
+    return run === undefined ? null : (parseRef(run.ref).lane ?? null)
   }
   const bound = await boundOf(ports, call, project)
   return bound !== undefined && 'lane' in bound ? bound.lane : null

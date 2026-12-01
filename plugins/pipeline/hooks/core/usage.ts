@@ -1,10 +1,9 @@
-import { parseRef } from './dispatch'
+import { parseRef, runOf } from './dispatch'
 import { journal, laneOf, readState, writeState } from './lanes'
 import { isFable, limitTokens } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep } from './preps'
 import { boundOf, type Project } from './project'
-import { runOf } from './spawn'
 import type { Dispatch, Profile, State } from './types'
 
 /** The end of a turn of the main loop, or of a run of the agent `agentId`, as the engine reports it. */
@@ -35,8 +34,8 @@ type Source = { ref: string } | { counter: 'controller' | 'other' }
  */
 export async function recordTurn(ports: Ports, project: Project | undefined, call: Call, turn: Turn): Promise<void> {
   if (project === undefined) return
-  const run = turn.agentId === undefined ? undefined : await runOf(ports, turn.agentId)
-  if (run !== undefined && run.product === project.product) {
+  const run = turn.agentId === undefined ? undefined : await runOf(ports, turn.agentId, project.product)
+  if (run !== undefined) {
     const { scope, lane } = parseRef(run.ref)
     const source = { ref: run.ref }
     if (lane === undefined) await countInPrep(ports, project, scope, source, turn)

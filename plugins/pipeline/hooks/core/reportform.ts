@@ -10,16 +10,20 @@ const STATUSES: readonly Status[] = ['blocked', 'done', 'done-with-concerns', 'n
 const DONE: readonly Status[] = ['done', 'done-with-concerns']
 /** Each status that a report can hand in. */
 export const REPORT_STATUSES: readonly Status[] = [...VERDICTS, ...STATUSES].sort()
-// A fix and a rereview take the round as the number of their reference. The first implement and review keep the names
-// with no number, which the lanes on record use.
+// A fix and a rereview take the round as the number of their reference.
 const TASK_REPORTS: Readonly<Record<string, (n: number) => string>> = {
   fix: n => `fix-${n}.md`,
-  implement: n => (n === 1 ? 'report.md' : `report-${n}.md`),
+  implement: n => numberedName('report', n),
   rereview: n => `rereview-${n}.md`,
-  review: n => (n === 1 ? 'review.md' : `review-${n}.md`),
+  review: n => numberedName('review', n),
 }
 /** The purposes of a run of a task, whose report lands in the folder of the task. */
 export const TASK_PURPOSES: readonly string[] = Object.keys(TASK_REPORTS).sort()
+
+// The first run keeps the name with no number, which the lanes on record use.
+export function numberedName(stem: string, n: number): string {
+  return n === 1 ? `${stem}.md` : `${stem}-${n}.md`
+}
 
 /** The statuses that a report of the purpose takes: a verdict for a review and a rereview, and a status otherwise. */
 export function statusesOf(purpose: string): readonly Status[] {
@@ -51,10 +55,15 @@ export async function reportHeadOf(ports: Ports, path: string): Promise<ReportHe
   return text === undefined ? undefined : (splitHead(text).head as ReportHead)
 }
 
-/**
- * The head of the report of the review or rereview of `task` that was dispatched last and has a report. Each dispatch
- * goes to the end of the map, so the last match is the newest.
- */
+// Each dispatch goes to the end of the map, so the last match is the newest.
+export function newestDispatch(
+  dispatches: Readonly<Record<string, Dispatch>>,
+  isMatch: (ref: string, dispatch: Dispatch) => boolean,
+): Dispatch | undefined {
+  return Object.entries(dispatches).reverse().find(([ref, dispatch]) => isMatch(ref, dispatch))?.[1]
+}
+
+/** The head of the report of the review or rereview of `task` that was dispatched last and has a report. */
 export async function newestReview(
   ports: Ports,
   dispatches: Readonly<Record<string, Dispatch>>,
@@ -65,8 +74,6 @@ export async function newestReview(
     const [, of, purpose] = ref.split('/')
     return Number(of) === task && VERDICT_PURPOSES.includes(purpose ?? '')
   }
-  const report = Object.entries(dispatches)
-    .reverse()
-    .find(([ref, dispatch]) => dispatch.report !== undefined && isVerdict(ref))?.[1].report
+  const report = newestDispatch(dispatches, (ref, dispatch) => dispatch.report !== undefined && isVerdict(ref))?.report
   return report === undefined ? undefined : reportHeadOf(ports, report)
 }

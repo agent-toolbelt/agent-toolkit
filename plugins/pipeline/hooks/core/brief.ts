@@ -1,6 +1,6 @@
-import { type LaneRef, readLaneItems, readState } from './lanes'
+import { type LaneRef, readLaneItems } from './lanes'
 import type { Need } from './models'
-import { planOf } from './plan'
+import { type Plan, planOf } from './plan'
 import type { Ports } from './ports'
 import { loadPrep, prepFolder } from './preps'
 import { CONSTRAINTS, type Project } from './project'
@@ -8,6 +8,7 @@ import { bullets, numberText } from './records'
 import { Refusal } from './refusal'
 import { isBlocking, newestReview, statusesOf } from './reportform'
 import { loadRulings, type Ruling, rulingLine, rulingsFile } from './rulings'
+import type { Dispatch } from './types'
 
 /** The text of a slot that a run has no value for, so that one template serves each of its purposes. */
 const NONE = 'none'
@@ -21,10 +22,24 @@ const RUBRICS: Readonly<Record<string, string>> = {
 const SLOT = /\{\{([^{}]*)\}\}/g
 
 type Commit = { hash: string; subject: string }
+/**
+ * The run that a brief is cut for, with the dispatches of its lane. `plan` and `rulings` hold what the dispatch read
+ * already, and the cut reads what they leave out.
+ */
+export type BriefNeed = Need & {
+  dispatches: Readonly<Record<string, Dispatch>>
+  plan?: Plan
+  rulings?: readonly Ruling[]
+}
 
 export function inForce(rulings: readonly Ruling[], task: number | undefined): Ruling[] {
   const revised = new Set(rulings.flatMap(ruling => (ruling.revises === undefined ? [] : [ruling.revises])))
   return rulings.filter(ruling => !revised.has(ruling.id) && (ruling.task === undefined || ruling.task === task))
+}
+
+/** Whether a ruling for `task` itself is in force, which lets a dropped dependency of the task count as complete. */
+export function hasTaskRuling(rulings: readonly Ruling[], task: number): boolean {
+  return inForce(rulings, task).some(ruling => ruling.task === task)
 }
 
 export function fill(template: string, slots: Readonly<Record<string, string>>): string {
@@ -52,12 +67,12 @@ export async function slotsFor(
   ports: Ports,
   project: Project,
   lane: LaneRef,
-  need: Need & { ref: string; commits: readonly string[] },
+  need: BriefNeed & { ref: string; commits: readonly string[] },
 ): Promise<Record<string, string>> {
   const { purpose, task } = need
   const { base, worktree } = lane.file
   const log = await logOf(ports, lane)
-  const rulings = inForce(await loadRulings(ports, rulingsFile(lane)), task)
+  const rulings = inForce(need.rulings ?? (await loadRulings(ports, rulingsFile(lane))), task)
   const rubric = RUBRICS[purpose]
   const range = `${base}..HEAD`
   const slots: Record<string, string> = {
@@ -86,7 +101,7 @@ export async function slotsFor(
   }
   if (task === undefined) return { ...slots, items: await itemsOf(ports, lane) }
 
-  const plan = await planOf(ports, lane)
+  const plan = need.plan ?? (await planOf(ports, lane))
   const entry = plan.entries.get(task)
   if (entry === undefined) {
     throw new Refusal(
@@ -98,7 +113,7 @@ export async function slotsFor(
     ...slots,
     checks: listOf(plan.blocks.get(task)?.checks ?? []),
     entry,
-    findings: await findingsOf(ports, lane, task),
+    findings: await findingsOf(ports, lane, need.dispatches, task),
     range: rangeOf(log, need.commits) ?? range,
     task: String(task),
     title: plan.outline?.tasks.find(row => row.id === task)?.title ?? NONE,
@@ -144,8 +159,12 @@ async function itemsOf(ports: Ports, lane: LaneRef): Promise<string> {
   return listOf(open.map(item => `${item.id}: ${item.title} (${item.site})`))
 }
 
-async function findingsOf(ports: Ports, lane: LaneRef, task: number): Promise<string> {
-  const dispatches = (await readState(ports, lane)).dispatches ?? {}
+async function findingsOf(
+  ports: Ports,
+  lane: LaneRef,
+  dispatches: Readonly<Record<string, Dispatch>>,
+  task: number,
+): Promise<string> {
   const findings = (await newestReview(ports, dispatches, task))?.findings ?? []
   if (!Array.isArray(findings)) {
     throw new Error(`The newest review of task ${task} of lane ${numberText(lane.number)} holds no list of findings.`)

@@ -1,4 +1,4 @@
-import { parseRef, staffingWaits } from './dispatch'
+import { parseRef, RUN, runOf, staffingWaits } from './dispatch'
 import { checkOpen, type LaneRef, laneOf, readState, writeState } from './lanes'
 import type { Call, Ports } from './ports'
 import { changePrep, prepOf } from './preps'
@@ -9,12 +9,10 @@ import type { Dispatch } from './types'
 
 export type SpawnDecision = { deny: string } | { ref: string; model?: string }
 
-/** The newest dispatch of an agent: the product repository of its project and the reference. */
-export type Run = { product: string; ref: string }
+/** The project of a recorded start, and its lane where the lane was open and took the record. */
+export type Recorded = { project: Project; lane?: LaneRef }
 
 const PREFIX = 'pipeline:'
-// One key per agent, since a write of a shared map could drop the entry that another session wrote at the same time.
-const RUN = 'run/'
 const PROMPT = /^Dispatch ([^\s/]+\/[^\s/]+\/[^\s/]+\/\d+)/
 
 /** Whether an agent type is one of this plugin, which the spawn hook holds to a dispatch. */
@@ -27,18 +25,11 @@ export function refOf(prompt: string): string | undefined {
   return PROMPT.exec(prompt.split('\n', 1)[0] ?? '')?.[1]
 }
 
-export async function runOf(ports: Ports, agentId: string): Promise<Run | undefined> {
-  const run = (await ports.store.get(`${RUN}${agentId}`)) as Partial<Run> | null | undefined
-  return typeof run?.product === 'string' && typeof run.ref === 'string'
-    ? { product: run.product, ref: run.ref }
-    : undefined
-}
-
 /** Deletes the store key of each agent whose newest dispatch is of the lane, for a lane that has closed. */
 export async function forgetLane(ports: Ports, product: string, lane: number): Promise<void> {
   for (const key of await ports.store.keys()) {
-    const run = key.startsWith(RUN) ? await runOf(ports, key.slice(RUN.length)) : undefined
-    if (run?.product === product && parseRef(run.ref).lane === lane) await ports.store.delete(key)
+    const run = key.startsWith(RUN) ? await runOf(ports, key.slice(RUN.length), product) : undefined
+    if (run !== undefined && parseRef(run.ref).lane === lane) await ports.store.delete(key)
   }
 }
 
@@ -121,7 +112,7 @@ export async function recordSpawn(
   ref: string,
   agentId: string | undefined,
   model: string,
-): Promise<void> {
+): Promise<Recorded> {
   const project = await findProject(ports, call.cwd)
   const holder = await holderOf(ports, project, ref)
   const at = stampToSecond(await ports.clock.now())
@@ -134,7 +125,7 @@ export async function recordSpawn(
   if ('lane' in holder) {
     const state = await readState(ports, holder.lane)
     // The agent runs already, so a refusal would only fail the hook, and a lane that closed takes no record of it.
-    if (state.closed !== undefined) return
+    if (state.closed !== undefined) return { project }
     const record = started(state.dispatches?.[ref])
     await writeState(ports, holder.lane, { ...state, dispatches: { ...state.dispatches, [ref]: record } })
     agent = record.agent
@@ -148,4 +139,5 @@ export async function recordSpawn(
 
   // After the record, so that the key names no dispatch whose start the records lack.
   if (agent !== undefined) await ports.store.set(`${RUN}${agent}`, { product: project.product, ref })
+  return 'lane' in holder ? { project, lane: holder.lane } : { project }
 }
