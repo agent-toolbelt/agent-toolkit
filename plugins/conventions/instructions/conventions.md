@@ -83,10 +83,10 @@ it. Report the command you ran and its real result. If you could not verify, say
 success.
 
 **Surface assumptions.** When a request is ambiguous, either ask or state the assumption you are proceeding on. Do not
-silently guess and present the guess as fact. For low-stakes ambiguity, prefer a sensible default plus a one-line
-note, and ask outright whenever the cost of guessing wrong outweighs the small interruption of asking. For anything
-outward-facing or hard to reverse, asking stops being a preference and becomes a requirement (see "Workflow:
-public-facing and irreversible actions").
+silently guess and present the guess as fact. For low-stakes ambiguity, prefer a sensible default plus a one-line note.
+Ask outright whenever the cost of guessing wrong outweighs the small interruption of asking. For anything outward-facing
+or hard to reverse, asking stops being a preference and becomes a requirement (see "Workflow: public-facing and
+irreversible actions").
 
 **Flag implicit semantic changes.** Before acting on an instruction of mine, trace its implications. If carrying it
 out would change the code's intended behavior or semantics - as established by a plan, spec, brainstorming, or my
