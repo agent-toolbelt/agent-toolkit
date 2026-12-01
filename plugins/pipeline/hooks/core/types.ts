@@ -20,7 +20,13 @@ export type Check = {
 
 /** A run of a role agent, by its reference in `dispatches` of a lane's state or of a prep's file. */
 export type Dispatch = {
-  state: 'ended' | 'prepared' | 'started'
+  /** `starting` is a run whose spawn passed its decision and whose start has no record yet. */
+  state: 'ended' | 'prepared' | 'starting' | 'started'
+  /**
+   * The count of the dispatches of the reference, since a dispatch can take a reference again after an earlier run of
+   * it ended. A record with no key reads as attempt 1.
+   */
+  attempt?: number
   role: Role
   model: string
   /**

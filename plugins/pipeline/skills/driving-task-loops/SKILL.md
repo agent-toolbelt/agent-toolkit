@@ -22,7 +22,8 @@ Take the tasks in the order of the task table of `mcp__pipeline__plan_check`. Fo
 4. With `approved`, call `mcp__pipeline__task_close` with `outcome: complete`. With `needs-fixes`, start a fix round.
 
 When a run of the loop ended with no report in the folder of the task, hand in the report that the agent's answer holds
-with `mcp__pipeline__report_submit` and the `ref` of its dispatch, or dispatch the run again when the answer holds none.
+with `mcp__pipeline__report_submit`, the `ref` and the `attempt` of its dispatch, or dispatch the run again when the
+answer holds none.
 
 `mcp__pipeline__task_close` answers the next task, the lowest open one whose dependencies are complete, and the inbox
 notes that the lane had not seen. A dropped dependency counts as complete with a ruling for the task that depends on it.
@@ -54,11 +55,11 @@ back to `open`, and a fix round that never started gives its round back. Dispatc
 pass of `mcp__pipeline__plan_check`. An ended run no longer counts as the writer of the worktree, so its new dispatch
 needs no `reason` for it.
 
-A new dispatch of an ended run can take its reference again, so spawn the prompt of the new answer. The spawn refuses a
-prompt whose first line differs from the one of the dispatch on record, as the first line of the ended run's prompt
-does, since it names the brief of that run. The spawn also refuses a run that was dispatched before a move of the
-product repository, because its brief names paths of the old place. Dispatch that run again, which cuts its brief at the
-new place, and spawn the prompt of that answer.
+A new dispatch of an ended run can take its reference again as its next attempt, so spawn the prompt of the new answer.
+Its first line names the attempt from attempt 2 on, and the spawn refuses the prompt of an earlier attempt, whose first
+line differs from the one of the dispatch on record. The spawn also refuses a run that was dispatched before a move of
+the product repository, because its brief names paths of the old place. That refusal ends the run, so its new dispatch
+needs no `reason` for it. Dispatch it again, which cuts its brief at the new place, and spawn the prompt of that answer.
 
 **One writer.** One implementer works in the worktree at a time, and reviewers and readers can run beside it, because a
 commit of one agent can sweep the change of another. `mcp__pipeline__dispatch` refuses a run of the purpose `fix`,

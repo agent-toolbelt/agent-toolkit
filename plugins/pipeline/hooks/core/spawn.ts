@@ -1,21 +1,49 @@
 import { withRecords } from './commit'
 import { promptOf, RUN, runOf, staffingWaits } from './dispatch'
-import { hasPlanPass, type LaneRef, laneOf, openState, PLAN, parseRef, readState, writeState } from './lanes'
-import { type Locked, withLock } from './lock'
+import {
+  attemptOf,
+  givenBack,
+  hasPlanPass,
+  isTaskClosed,
+  journal,
+  type LaneRef,
+  laneOf,
+  openState,
+  PLAN,
+  parseRef,
+  readState,
+  writeState,
+} from './lanes'
 import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
-import { changePrep, prepOf } from './preps'
-import type { Project } from './project'
+import { changePrep } from './preps'
+import { type Project, projectAt } from './project'
 import { fromRecord, readText, stampToSecond } from './records'
 import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
 import { projectOfCall } from './selection'
 import type { Dispatch, Profile } from './types'
 
-export type SpawnDecision = { deny: string } | { ref: string; model?: string }
+/**
+ * `product` is the checkout of the records in which the decision claimed the dispatch. The record and the release of
+ * the start go there, since a project_use of the session can run while the engine starts the agent.
+ */
+export type SpawnDecision = { deny: string } | { ref: string; attempt: number; product: string; model?: string }
 
-/** The project of a recorded start, and its lane where the lane was open and took the record. */
-export type Recorded = { project: Project; lane?: LaneRef }
+/**
+ * The project of a start, and its lane where the lane was open and took the record. `isRecorded` is false where the
+ * records took no start: the lane closed, or a reason, a close or another attempt of the reference ended the claim of
+ * the attempt or took the reference while the engine started the agent.
+ */
+export type Recorded = { project: Project; lane?: LaneRef; isRecorded: boolean }
+
+type Started = Exclude<SpawnDecision, { deny: string }>
+/** A spawn of a pipeline agent, with the role that its agent type names. */
+type Spawn = { ref: string; role: string; prompt: string; resumeAgentId: string | undefined; parentModel: string }
+/** What the checks of a spawn write for its dispatch: the claim of the start, or the end of a run that cannot start. */
+type Outcome = { record: Dispatch; decision: Started } | { record: Dispatch; refusal: Refusal }
+/** What the checks of a spawn read from its lane. A run of a prep has no staffing to wait for and no plan. */
+type LaneFacts = { isWaiting: boolean; isPlanStale: boolean }
 
 const PREFIX = 'pipeline:'
 const PROMPT = /^Dispatch ([^\s/]+\/[^\s/]+\/[^\s/]+\/\d+)/
@@ -48,32 +76,81 @@ export async function decideSpawn(
   e: { subagentType: string; prompt: string; resumeAgentId?: string; parentModel: string },
 ): Promise<SpawnDecision> {
   try {
-    return await decide(ports, call, e.subagentType.slice(PREFIX.length), e.prompt, e.resumeAgentId, e.parentModel)
+    const ref = refOf(e.prompt)
+    if (ref === undefined) {
+      throw new Refusal(
+        'The first line of the prompt of a pipeline agent names no dispatch.',
+        'Call dispatch, and pass the prompt of its answer to the Agent tool as it stands.',
+      )
+    }
+    const { prompt, resumeAgentId, parentModel } = e
+    const role = e.subagentType.slice(PREFIX.length)
+    return await decide(ports, call, { ref, role, prompt, resumeAgentId, parentModel })
   } catch (error) {
     if (error instanceof Refusal) return { deny: error.message }
     throw error
   }
 }
 
-async function decide(
-  ports: Ports,
-  call: Call,
-  role: string,
-  prompt: string,
-  resumeAgentId: string | undefined,
-  parentModel: string,
-): Promise<SpawnDecision> {
-  const ref = refOf(prompt)
-  if (ref === undefined) {
-    throw new Refusal(
-      'The first line of the prompt of a pipeline agent names no dispatch.',
-      'Call dispatch, and pass the prompt of its answer to the Agent tool as it stands.',
-    )
-  }
+/**
+ * Checks the spawn and claims its dispatch as starting in one span of the lock, so that the claim and the checks see
+ * one state. The claim keeps a pass of plan_check, a change of the staffing or of the profile and a second spawn from
+ * ending or starting again a run whose agent may work.
+ */
+async function decide(ports: Ports, call: Call, spawn: Spawn): Promise<Started> {
   const project = await projectOfCall(ports, call)
-  const { record, isWaiting, isPlanStale } = await withLock(ports, project.gitDir, locked =>
-    recordOf(locked, project, ref),
-  )
+  const { scope, lane } = parseRef(spawn.ref)
+  const outcome =
+    lane === undefined
+      ? await outcomeInPrep(ports, project, scope, spawn)
+      : await outcomeInLane(ports, project, await laneOf(ports, project, lane), spawn)
+  if ('refusal' in outcome) throw outcome.refusal
+  return outcome.decision
+}
+
+/**
+ * `isPlanStale` tells that a run of a task would start from a brief cut from a plan text that no pass covers now, also
+ * where plan_check passed an edit of plan.md after the dispatch, since the brief came from the text before the edit.
+ */
+async function outcomeInLane(ports: Ports, project: Project, lane: LaneRef, spawn: Spawn): Promise<Outcome> {
+  const { ref } = spawn
+  return withRecords(ports, project, async locked => {
+    const state = await openState(locked, lane)
+    const record = state.dispatches?.[ref]
+    const isTaskRun = TASK_PURPOSES.includes(parseRef(ref).purpose)
+    const isPlanStale =
+      isTaskRun &&
+      (!(await hasPlanPass(state, await readText(locked, `${lane.folder}/${PLAN}`))) ||
+        record?.plan_digest !== state.plan_checked)
+    const outcome = outcomeOf(project, spawn, record, { isWaiting: state.staffing?.state === 'waiting', isPlanStale })
+    const dispatches = { ...state.dispatches, [ref]: outcome.record }
+    if ('decision' in outcome) {
+      await writeState(locked, lane, { ...state, dispatches })
+      return outcome
+    }
+    // The refusal names a new dispatch of the run, which a prepared writer of the old cut would refuse as a second
+    // writer of the worktree, so the run ends here and gives back what it took in its task row.
+    await writeState(locked, lane, givenBack({ ...state, dispatches }, [ref]))
+    await journal(locked, lane, { event: 'dispatch-moved', ref, checkout: outcome.record.checkout })
+    return outcome
+  })
+}
+
+async function outcomeInPrep(ports: Ports, project: Project, name: string, spawn: Spawn): Promise<Outcome> {
+  const facts = { isWaiting: false, isPlanStale: false }
+  let outcome: Outcome | undefined
+  await changePrep(ports, project, name, prep => {
+    const found = outcomeOf(project, spawn, prep.dispatches?.[spawn.ref], facts)
+    outcome = found
+    return { ...prep, dispatches: { ...prep.dispatches, [spawn.ref]: found.record } }
+  })
+  if (outcome === undefined) throw new Error(`The spawn of ${spawn.ref} changed the prep ${name} with no outcome.`)
+  return outcome
+}
+
+/** The outcome of the checks of `spawn` on `record`, its dispatch. A refusal that changes no record throws. */
+function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined, facts: LaneFacts): Outcome {
+  const { ref, role, prompt, resumeAgentId, parentModel } = spawn
   if (record?.state !== 'prepared') {
     throw new Refusal(`No prepared dispatch has the reference ${ref}.`, 'Call dispatch for the run, then spawn it.')
   }
@@ -86,24 +163,26 @@ async function decide(
   // A brief that the module cut names absolute paths of the place of its cut, as the spec, the constraints and the
   // folder of the lane, so its agent would read and write at the old place after a move of the product repository.
   if (record.checkout !== undefined && record.checkout !== project.product) {
-    throw new Refusal(
+    const refusal = new Refusal(
       `The dispatch ${ref} was cut in the checkout ${record.checkout}, and the records lie in ${project.product} ` +
         'now, so its brief names paths of the old place.',
       'Call dispatch for the run again, which cuts its brief at the new place, then spawn the prompt of that answer.',
     )
+    return { record: { ...record, state: 'ended' }, refusal }
   }
+  const attempt = attemptOf(record)
   const brief = fromRecord(project.product, record.brief)
-  // After a give-back the next dispatch takes the same reference and can name another brief, and the prompt of the
-  // earlier answer would send the agent to the brief of the ended run.
-  if (prompt.split('\n', 1)[0] !== promptOf(ref, brief)) {
+  // After a give-back the next dispatch takes the same reference and can name the same brief, cut anew, so the prompt
+  // of an earlier answer would send the agent to the work of the ended attempt.
+  if (prompt.split('\n', 1)[0] !== promptOf(ref, brief, attempt)) {
     throw new Refusal(
-      `The first line of the prompt differs from the one of the dispatch ${ref} on record, which names the brief ` +
-        `${brief}, as the prompt of an earlier dispatch of the same reference does.`,
+      `The first line of the prompt differs from the one of the dispatch ${ref} on record, which is attempt ` +
+        `${attempt} and names the brief ${brief}, as the prompt of an earlier attempt of the same reference does.`,
       `Spawn the prompt of the newest answer of dispatch for ${ref}, with its first line as it stands.`,
     )
   }
-  if (isWaiting) throw staffingWaits(`the lane of ${ref}`)
-  if (isPlanStale) {
+  if (facts.isWaiting) throw staffingWaits(`the lane of ${ref}`)
+  if (facts.isPlanStale) {
     throw new Refusal(
       `The brief of the run ${ref} was cut from another text of plan.md than the one that has a pass of plan_check ` +
         'now, or plan.md or the staffing changed after the pass.',
@@ -120,8 +199,12 @@ async function decide(
       'Follow the action of the answer of dispatch, or call dispatch again with fresh.',
     )
   }
-  if (record.agent !== undefined) return { ref }
-  if (record.model === INHERIT) return { ref, model: heldToFloor(parentModel, project.profile, ref) }
+  const claimed: Dispatch = { ...record, state: 'starting' }
+  const decision = { ref, attempt, product: project.product }
+  if (record.agent !== undefined) return { record: claimed, decision }
+  if (record.model === INHERIT) {
+    return { record: claimed, decision: { ...decision, model: heldToFloor(parentModel, project.profile, ref) } }
+  }
   // The floor can rise between the dispatch and the spawn.
   if (startFloorFault(record.model, project.profile) !== undefined) {
     throw new Refusal(
@@ -130,7 +213,7 @@ async function decide(
       'Dispatch the run again, and where the staffing of its lane names that model, propose the staffing again.',
     )
   }
-  return { ref, model: record.model }
+  return { record: claimed, decision: { ...decision, model: record.model } }
 }
 
 /** The parent's model for the start of `ref`, held to the floor as the dispatch holds the model of the main loop. */
@@ -149,72 +232,86 @@ async function holderOf(ports: Ports, project: Project, ref: string): Promise<{ 
   return lane === undefined ? { prep: scope } : { lane: await laneOf(ports, project, lane) }
 }
 
-/**
- * `isPlanStale` tells that a run of a task would start from a brief cut from a plan text that no pass covers now, also
- * where plan_check passed an edit of plan.md after the dispatch, since the brief came from the text before the edit.
- */
-async function recordOf(
-  locked: Locked,
-  project: Project,
-  ref: string,
-): Promise<{ record: Dispatch | undefined; isWaiting: boolean; isPlanStale: boolean }> {
-  const holder = await holderOf(locked, project, ref)
-  if ('prep' in holder) {
-    const record = (await prepOf(locked, project, holder.prep)).dispatches?.[ref]
-    return { record, isWaiting: false, isPlanStale: false }
-  }
-  const { lane } = holder
-  const state = await openState(locked, lane)
-  const record = state.dispatches?.[ref]
-  const isTaskRun = TASK_PURPOSES.includes(parseRef(ref).purpose)
-  const isPlanStale =
-    isTaskRun &&
-    (!(await hasPlanPass(state, await readText(locked, `${lane.folder}/${PLAN}`))) ||
-      record?.plan_digest !== state.plan_checked)
-  return { record, isWaiting: state.staffing?.state === 'waiting', isPlanStale }
+function isClaimOf(record: Dispatch | undefined, attempt: number): record is Dispatch {
+  return record?.state === 'starting' && attemptOf(record) === attempt
 }
 
 /**
- * Marks the dispatch of `ref` as started at the current second with the agent and the model that the engine answered,
- * and points the store key of the agent at it, so that a resumed agent's key names its newest dispatch.
+ * Takes back the claim of attempt `attempt` of `ref` in the project of `product` after its start failed. task_close and
+ * lane_close end prepared runs alone, so a claim that came back after either would start the agent of a closed task or
+ * lane: the claim goes back to prepared while its task is neither complete nor dropped, and ends otherwise. A lane that
+ * closed takes no write, since its close made the last commit of the lane, and it refuses each spawn. A dispatch in
+ * another state or of another attempt stays as it is.
+ */
+export async function releaseStart(ports: Ports, product: string, ref: string, attempt: number): Promise<void> {
+  const project = await projectAt(ports, product)
+  const holder = await holderOf(ports, project, ref)
+  if ('prep' in holder) {
+    await changePrep(ports, project, holder.prep, prep => {
+      const record = prep.dispatches?.[ref]
+      if (!isClaimOf(record, attempt)) return prep
+      return { ...prep, dispatches: { ...prep.dispatches, [ref]: { ...record, state: 'prepared' } } }
+    })
+    return
+  }
+  const { lane } = holder
+  const { task } = parseRef(ref)
+  await withRecords(ports, project, async locked => {
+    const state = await readState(locked, lane)
+    const record = state.dispatches?.[ref]
+    if (state.closed !== undefined || !isClaimOf(record, attempt)) return
+    const isTaskOpen = task === undefined || !isTaskClosed(state.tasks[task]?.state)
+    const released: Dispatch = { ...record, state: isTaskOpen ? 'prepared' : 'ended' }
+    await writeState(locked, lane, { ...state, dispatches: { ...state.dispatches, [ref]: released } })
+  })
+}
+
+/**
+ * Marks the claim of attempt `attempt` of `ref` in the project of `product` as started at the current second with the
+ * agent and the model that the engine answered, and points the store key of the agent at it, so that a resumed agent's
+ * key names its newest dispatch. A reason, a close or another attempt that ended the claim or took the reference while
+ * the engine started the agent stays as it is, and the answer says that the records took no start.
  */
 export async function recordSpawn(
   ports: Ports,
-  call: Call,
+  product: string,
   ref: string,
+  attempt: number,
   agentId: string | undefined,
   model: string,
 ): Promise<Recorded> {
-  const project = await projectOfCall(ports, call)
+  const project = await projectAt(ports, product)
   const holder = await holderOf(ports, project, ref)
   const at = stampToSecond(await ports.clock.now())
-  const started = (record: Dispatch | undefined): Dispatch => {
-    if (record === undefined) throw new Error(`No dispatch has the reference ${ref}.`)
+  const started = (record: Dispatch | undefined): Dispatch | undefined => {
+    if (!isClaimOf(record, attempt)) return undefined
     return { ...record, state: 'started', model, started_at: at, ...(agentId === undefined ? {} : { agent: agentId }) }
   }
 
-  let agent: string | undefined
+  let record: Dispatch | undefined
   if ('lane' in holder) {
     const { lane } = holder
-    const record = await withRecords(ports, project, async locked => {
+    record = await withRecords(ports, project, async locked => {
       const state = await readState(locked, lane)
       // The agent runs already, so a refusal would only fail the hook, and a lane that closed takes no record of it.
       if (state.closed !== undefined) return undefined
       const marked = started(state.dispatches?.[ref])
-      await writeState(locked, lane, { ...state, dispatches: { ...state.dispatches, [ref]: marked } })
+      if (marked !== undefined) {
+        await writeState(locked, lane, { ...state, dispatches: { ...state.dispatches, [ref]: marked } })
+      }
       return marked
     })
-    if (record === undefined) return { project }
-    agent = record.agent
   } else {
-    const file = await changePrep(ports, project, holder.prep, prep => ({
-      ...prep,
-      dispatches: { ...prep.dispatches, [ref]: started(prep.dispatches?.[ref]) },
-    }))
-    agent = file.dispatches?.[ref]?.agent
+    await changePrep(ports, project, holder.prep, prep => {
+      record = started(prep.dispatches?.[ref])
+      return record === undefined ? prep : { ...prep, dispatches: { ...prep.dispatches, [ref]: record } }
+    })
   }
+  if (record === undefined) return { project, isRecorded: false }
 
   // After the record, so that the key names no dispatch whose start the records lack.
-  if (agent !== undefined) await ports.store.set(`${RUN}${agent}`, { product: project.product, ref })
-  return 'lane' in holder ? { project, lane: holder.lane } : { project }
+  if (record.agent !== undefined) {
+    await ports.store.set(`${RUN}${record.agent}`, { product: project.product, ref, attempt })
+  }
+  return 'lane' in holder ? { project, lane: holder.lane, isRecorded: true } : { project, isRecorded: true }
 }

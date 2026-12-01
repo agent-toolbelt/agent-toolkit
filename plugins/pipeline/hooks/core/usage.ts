@@ -1,6 +1,6 @@
 import { withRecords } from './commit'
 import { runOf } from './dispatch'
-import { journal, laneOf, parseRef, readState, writeState } from './lanes'
+import { attemptOf, journal, laneOf, parseRef, readState, writeState } from './lanes'
 import { isFable, limitTokens } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep } from './preps'
@@ -26,22 +26,26 @@ export type Turn = {
 type Totals = State['usage']
 type Counter = keyof Totals
 type Dispatches = Record<string, Dispatch>
-/** What a turn counts for: the dispatch of a known agent, or the binding of the session under a counter of its own. */
-type Source = { ref: string } | { counter: 'controller' | 'other' }
+/**
+ * What a turn counts for: the dispatch of a known agent with the attempt of its run key, or the binding of the session
+ * under a counter of its own.
+ */
+type Source = { ref: string; attempt: number } | { counter: 'controller' | 'other' }
 
 /**
  * Counts the tokens of a turn in the lane or the prep of the newest dispatch of `turn.agentId`, or else in the lane or
- * the prep that the session of `call` is bound to, and ends that dispatch while it is still started. A lane gets a
- * journal line and its totals, and a prep its totals. It makes no commit, so the next commit of the folder takes the
- * records along. A turn outside a project, whose `project` is undefined, counts nowhere. A count that fails names the
- * turn and its lane or prep in its fault.
+ * the prep that the session of `call` is bound to, and ends that dispatch while it is still started as the attempt of
+ * the run key. The turn counts its tokens whichever attempt the dispatch holds now. A lane gets a journal line and its
+ * totals, and a prep its totals. It makes no commit, so the next commit of the folder takes the records along. A turn
+ * outside a project, whose `project` is undefined, counts nowhere. A count that fails names the turn and its lane or
+ * prep in its fault.
  */
 export async function recordTurn(ports: Ports, project: Project | undefined, call: Call, turn: Turn): Promise<void> {
   if (project === undefined) return
   const run = turn.agentId === undefined ? undefined : await runOf(ports, turn.agentId, project.product)
   if (run !== undefined) {
     const { scope, lane } = parseRef(run.ref)
-    const source = { ref: run.ref }
+    const source = { ref: run.ref, attempt: run.attempt }
     if (lane === undefined) {
       await countedIn(`prep ${scope}`, turn, () => countInPrep(ports, project, scope, source, turn))
     } else {
@@ -107,12 +111,16 @@ function counterOf(source: Source, dispatches: Dispatches | undefined): Counter 
   return 'ref' in source ? (dispatches?.[source.ref]?.role ?? 'other') : source.counter
 }
 
-// A run that hands in no report, as one that the owner interrupts, ends with its turn all the same.
+/**
+ * A run that hands in no report, as one that the owner interrupts, ends with its turn all the same. The run key is read
+ * before the lock, so another call can take the reference again while the turn waits, and the turn then ends no
+ * dispatch.
+ */
 function ended(dispatches: Dispatches, source: Source): Dispatches {
-  const ref = 'ref' in source ? source.ref : undefined
-  const record = ref === undefined ? undefined : dispatches[ref]
-  if (ref === undefined || record?.state !== 'started') return dispatches
-  return { ...dispatches, [ref]: { ...record, state: 'ended' } }
+  if (!('ref' in source)) return dispatches
+  const record = dispatches[source.ref]
+  if (record?.state !== 'started' || attemptOf(record) !== source.attempt) return dispatches
+  return { ...dispatches, [source.ref]: { ...record, state: 'ended' } }
 }
 
 function added<T extends Totals | undefined>(totals: T, counter: Counter, usage: Turn['usage']): T | Totals {

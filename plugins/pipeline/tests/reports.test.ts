@@ -91,7 +91,7 @@ test('the main loop hands in the report of a dispatch that ended with no report'
       '',
     ].join('\n'),
   )
-  const report = { ref: '012/07/implement/1', status: 'done', text: 'Task 7 is done.' }
+  const report = { ref: '012/07/implement/1', attempt: 1, status: 'done', text: 'Task 7 is done.' }
 
   await submitReport(world.ports(), PROJECT, CALL, report)
 
@@ -120,10 +120,11 @@ test('closeTask refuses task 7 with no approving review, and passes with a rulin
     ].join('\n'),
   )
   const ports = world.ports()
-  await submitReport(ports, PROJECT, CALL, { ref: '012/07/implement/1', status: 'done', text: 'Done.' })
+  await submitReport(ports, PROJECT, CALL, { ref: '012/07/implement/1', attempt: 1, status: 'done', text: 'Done.' })
   const finding = { severity: 'important', title: 'Unstable sort', site: 'orders::sort_key', fix: 'Sort by id too' }
   await submitReport(ports, PROJECT, CALL, {
     ref: '012/07/review/1',
+    attempt: 1,
     status: 'needs-fixes',
     text: 'One finding.',
     findings: [finding],
@@ -155,7 +156,7 @@ async function closeAfter(reports: ReadonlyArray<readonly [string, string]>): Pr
   const finding = { severity: 'important', title: 'Unstable sort', site: 'orders::sort_key', fix: 'Sort by id too' }
   for (const [run, status] of reports) {
     const findings = status === 'needs-fixes' ? [finding] : []
-    await submitReport(ports, PROJECT, CALL, { ref: `012/07/${run}`, status, text: 'Done.', findings })
+    await submitReport(ports, PROJECT, CALL, { ref: `012/07/${run}`, attempt: 1, status, text: 'Done.', findings })
   }
   return closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'complete' })
 }
@@ -199,8 +200,8 @@ const REVIEWING_7 = [
 test('task_close of task 7 passes at /moved/product on the reports that report_submit wrote at /product', async () => {
   const world = laneAt(REVIEWING_7)
   const ports = world.ports()
-  await submitReport(ports, PROJECT, CALL, { ref: '012/07/implement/1', status: 'done', text: 'Task 7 is done.' })
-  await submitReport(ports, PROJECT, CALL, { ref: '012/07/review/1', status: 'approved', text: 'The key is stable.' })
+  await submitReport(ports, PROJECT, CALL, { ref: '012/07/implement/1', attempt: 1, status: 'done', text: 'Task 7 is done.' })
+  await submitReport(ports, PROJECT, CALL, { ref: '012/07/review/1', attempt: 1, status: 'approved', text: 'The key is stable.' })
   world.folder('/moved')
   await world.host.run(['mv', '/product', '/moved/product'])
   productAt(world, '/moved/product')
@@ -226,8 +227,8 @@ test('a late approval of review/1 of task 7 after the needs-fixes of review/2 le
   )
   const ports = world.ports()
   const finding = { severity: 'important', title: 'Unstable sort', site: 'orders::sort_key', fix: 'Sort by id too' }
-  await submitReport(ports, PROJECT, CALL, { ref: '012/07/review/2', status: 'needs-fixes', text: 'One.', findings: [finding] })
-  await submitReport(ports, PROJECT, CALL, { ref: '012/07/review/1', status: 'approved', text: 'Approved.' })
+  await submitReport(ports, PROJECT, CALL, { ref: '012/07/review/2', attempt: 1, status: 'needs-fixes', text: 'One.', findings: [finding] })
+  await submitReport(ports, PROJECT, CALL, { ref: '012/07/review/1', attempt: 1, status: 'approved', text: 'Approved.' })
 
   const state = parse(await world.files.read(`${LANE}/ledger/state.yaml`)) as { tasks: Record<number, { state: string }> }
   expect(state.tasks[7]?.state).toBe('fixes')
@@ -247,12 +248,12 @@ test('the done report of implement/1 of task 7 sets task 7 to review, and the bl
       '',
     ].join('\n'),
   )
-  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/implement/1', status: 'done', text: 'Done.' })
+  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/implement/1', attempt: 1, status: 'done', text: 'Done.' })
   const stateOf = async (): Promise<string | undefined> =>
     (parse(await world.files.read(`${LANE}/ledger/state.yaml`)) as { tasks: Record<number, { state: string }> }).tasks[7]
       ?.state
   expect(await stateOf()).toBe('review')
-  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/read/1', status: 'blocked', text: 'The file is gone.' })
+  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/read/1', attempt: 1, status: 'blocked', text: 'The file is gone.' })
   expect(await stateOf()).toBe('review')
 })
 
@@ -269,7 +270,7 @@ test('the approved review/1 of task 7 with a minor finding answers its report pa
     ].join('\n'),
   )
   const finding = { severity: 'minor', title: 'Name the sort key', site: 'orders::sort_key', fix: 'Call it order_key' }
-  const report = { ref: '012/07/review/1', status: 'approved', text: 'Approved.', findings: [finding] }
+  const report = { ref: '012/07/review/1', attempt: 1, status: 'approved', text: 'Approved.', findings: [finding] }
   expect(parse(await submitReport(world.ports(), PROJECT, CALL, report))).toEqual({
     path: `${LANE}/tasks/07/review.md`,
     items: ['M-01'],
@@ -325,7 +326,7 @@ test('the close-out lines of lane_close name the close of task 7 by a ruling', a
     '- {id: K-001, at: 2026-11-17T08:00Z, by: controller, task: 7, text: Close task 7 as it is, reason: a}\n',
   )
   const ports = world.ports()
-  await submitReport(ports, PROJECT, CALL, { ref: '012/07/implement/1', status: 'done', text: 'Done.' })
+  await submitReport(ports, PROJECT, CALL, { ref: '012/07/implement/1', attempt: 1, status: 'done', text: 'Done.' })
   await closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'complete', ruling: 'K-001' })
 
   const answer = parse(await closeLane(ports, PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' }))

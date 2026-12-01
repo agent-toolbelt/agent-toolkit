@@ -1,6 +1,7 @@
 import { withRecords } from './commit'
 import { runOf } from './dispatch'
 import {
+  attemptOf,
   isTaskClosed,
   ITEMS,
   journal,
@@ -45,6 +46,7 @@ type Fields = { task?: number | null; title?: string; site?: string; state?: Lan
 /** A report whose input passed its checks, before the module knows its dispatch. */
 type Report = {
   ref: string
+  attempt: number
   status: ReportHead['status']
   commits: string[]
   findings: Finding[]
@@ -53,7 +55,7 @@ type Report = {
 }
 
 export async function submitReport(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
-  const ref = await refOfCall(ports, project, call, input)
+  const { ref, attempt } = await runOfCall(ports, project, call, input)
   const { scope, lane, purpose } = parseRef(ref)
   const status = input['status'] as ReportHead['status']
   const statuses = statusesOf(purpose)
@@ -74,6 +76,7 @@ export async function submitReport(ports: Ports, project: Project, call: Call, i
   }
   const report: Report = {
     ref,
+    attempt,
     status,
     commits: textsOf(input['commits'], 'commits'),
     findings,
@@ -146,7 +149,7 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
 
   return withRecords(ports, project, async locked => {
     const state = await openState(locked, lane, nextStep)
-    const dispatch = openDispatch(project, state.dispatches?.[ref], ref)
+    const dispatch = openDispatch(project, call, state.dispatches?.[ref], report)
     await writeText(locked, path, await reportOf(locked, call, dispatch, report))
 
     const minor = findings.filter(finding => finding.severity === 'minor')
@@ -196,7 +199,7 @@ async function prepReport(ports: Ports, project: Project, call: Call, name: stri
   const { purpose, n } = parseRef(ref)
   const path = `${prepPath(project, name)}/${NOTES}/${reportName(purpose, n)}`
   await changePrep(ports, project, name, async file => {
-    const dispatch = openDispatch(project, file.dispatches?.[ref], ref)
+    const dispatch = openDispatch(project, call, file.dispatches?.[ref], report)
     await writeText(ports, path, await reportOf(ports, call, dispatch, report))
     const recorded = { ...dispatch, state: 'ended' as const, report: toRecord(project.product, path) }
     return { ...file, dispatches: { ...file.dispatches, [ref]: recorded } }
@@ -204,8 +207,16 @@ async function prepReport(ports: Ports, project: Project, call: Call, name: stri
   return print({ path })
 }
 
-/** The reference of the dispatch that the report is for: the newest one of a role agent, or `ref` of the main loop. */
-async function refOfCall(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+/**
+ * The reference and the attempt of the dispatch that the report is for: the run of a role agent, or `ref` and `attempt`
+ * of the main loop.
+ */
+async function runOfCall(
+  ports: Ports,
+  project: Project,
+  call: Call,
+  input: Input,
+): Promise<{ ref: string; attempt: number }> {
   if (call.agentId === undefined) {
     const ref = textOf(input, 'ref')
     if (ref === undefined) {
@@ -214,7 +225,14 @@ async function refOfCall(ports: Ports, project: Project, call: Call, input: Inpu
         'Call again with ref, as the answer of dispatch gave it.',
       )
     }
-    return ref
+    const attempt = input['attempt'] as number | undefined
+    if (attempt === undefined) {
+      throw new Refusal(
+        'A report of the main loop needs the attempt of its dispatch, which the answer of dispatch names.',
+        'Call again with attempt.',
+      )
+    }
+    return { ref, attempt }
   }
   const run = await runOf(ports, call.agentId, project.product)
   if (run === undefined) {
@@ -223,16 +241,28 @@ async function refOfCall(ports: Ports, project: Project, call: Call, input: Inpu
       'Hand your report to the controller in your answer.',
     )
   }
-  return run.ref
+  return { ref: run.ref, attempt: run.attempt }
 }
 
 /**
- * The dispatch of `ref`, or a refusal when no dispatch has the reference or when a report of the dispatch is on record.
- * A dispatch that ended with its turn and has no report on record takes its first one.
+ * The dispatch that `report` is for, or a refusal when no dispatch has its reference, when the dispatch on record is
+ * another attempt or when a report of the dispatch is on record. A dispatch that ended with its turn and has no report
+ * on record takes its first one.
  */
-function openDispatch(project: Project, dispatch: Dispatch | undefined, ref: string): Dispatch {
+function openDispatch(project: Project, call: Call, dispatch: Dispatch | undefined, report: Report): Dispatch {
+  const { ref, attempt } = report
   if (dispatch === undefined) {
     throw new Refusal(`No dispatch has the reference ${ref}.`, 'Take the reference from the answer of dispatch.')
+  }
+  // The late answer of an earlier attempt would land as the report of the dispatch that took the reference again.
+  const onRecord = attemptOf(dispatch)
+  if (attempt !== onRecord) {
+    throw new Refusal(
+      `The dispatch ${ref} on record is attempt ${onRecord}, and the report is for attempt ${attempt}.`,
+      call.agentId === undefined
+        ? `Hand in the report of attempt ${onRecord}, or dispatch the run again for the work that the report holds.`
+        : 'Put the report into your answer to the controller, since another attempt took the dispatch.',
+    )
   }
   // A second report would add its minor findings again and could move an approved task back to review.
   if (dispatch.report !== undefined) {

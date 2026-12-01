@@ -146,10 +146,10 @@ test('a fix resumes the implementer at round 2, starts on the escalation model a
   const fix = { purpose: 'fix', task: 7 }
 
   expect(await dispatchIn(world, fix)).toMatchObject({ ref: '012/07/fix/2', action: 'resume', agent: 'a1' })
-  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/fix/2', status: 'done', text: 'Round done.' })
+  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/fix/2', attempt: 1, status: 'done', text: 'Round done.' })
   const escalation = { ref: '012/07/fix/3', action: 'start', model: 'claude-fable-5-2' }
   expect(await dispatchIn(world, fix)).toMatchObject(escalation)
-  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/fix/3', status: 'done', text: 'Round done.' })
+  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/fix/3', attempt: 1, status: 'done', text: 'Round done.' })
   await expect(dispatchIn(world, fix)).rejects.toThrow('needs a ruling')
 
   const ruling = { lane: 12, by: 'controller', task: 7, text: 'One more round', reason: 'One case is left.' }
@@ -175,6 +175,17 @@ function prepsAt(preps: Readonly<Record<string, readonly PrepLane[]>>): World {
   world.put('/plugin/kit/brief-author.md', 'Dispatch {{ref}}.\n')
   for (const [name, lanes] of Object.entries(preps)) putPrep(world, PROJECT.product, name, lanes)
   return world
+}
+
+/**
+ * Dispatches the spec of a lane of `world` with `input`, and passes its prompt through the spawn and the record of the
+ * start of the agent `agent`, as the spawn hook does.
+ */
+async function specStarted(world: World, input: Record<string, unknown>, agent: string): Promise<void> {
+  const { ref, prompt } = await dispatchIn(world, { purpose: 'spec', ...input })
+  const spawn = { subagentType: 'pipeline:author', prompt: String(prompt), parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(world.ports(), CALL, spawn)).toMatchObject({ ref })
+  await recordSpawn(world.ports(), '/product', String(ref), 1, agent, 'opus')
 }
 
 function stateOf(dispatches: Record<string, Dispatch>): string {
@@ -263,14 +274,11 @@ test('a spec resumes the spec author whose start was recorded last in its prep, 
   // A spawn finds its project through the git directory of its working directory.
   productAt(world)
   world.put('/product/pipeline/project.yaml', print(PROFILE))
-  const ports = world.ports()
 
   world.now = Date.parse('2026-11-17T09:00Z')
-  await dispatchIn(world, { lane: 13, purpose: 'spec' })
-  await recordSpawn(ports, CALL, '013/-/spec/1', 'w1', 'opus')
+  await specStarted(world, { lane: 13 }, 'w1')
   world.now = Date.parse('2026-11-17T10:00Z')
-  await dispatchIn(world, { lane: 12, purpose: 'spec', fresh: true })
-  await recordSpawn(ports, CALL, '012/-/spec/1', 'w2', 'opus')
+  await specStarted(world, { lane: 12, fresh: true }, 'w2')
 
   expect(await dispatchIn(world, { lane: 14, purpose: 'spec' })).toMatchObject({ action: 'resume', agent: 'w2' })
 })
@@ -288,14 +296,11 @@ test('a spec resumes the spec author that started 30 seconds after another one i
   // A spawn finds its project through the git directory of its working directory.
   productAt(world)
   world.put('/product/pipeline/project.yaml', print(PROFILE))
-  const ports = world.ports()
 
   world.now = Date.parse('2026-11-17T09:00:10Z')
-  await dispatchIn(world, { lane: 13, purpose: 'spec' })
-  await recordSpawn(ports, CALL, '013/-/spec/1', 'w1', 'opus')
+  await specStarted(world, { lane: 13 }, 'w1')
   world.now = Date.parse('2026-11-17T09:00:40Z')
-  await dispatchIn(world, { lane: 12, purpose: 'spec', fresh: true })
-  await recordSpawn(ports, CALL, '012/-/spec/1', 'w2', 'opus')
+  await specStarted(world, { lane: 12, fresh: true }, 'w2')
 
   expect(await dispatchIn(world, { lane: 14, purpose: 'spec' })).toMatchObject({ action: 'resume', agent: 'w2' })
 })
@@ -399,8 +404,9 @@ test('the staffing, the plan check, a ruling, a dispatch and a spawn of a lane m
   await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
   await checkPlan(ports, PROJECT, CALL, { lane: 12 })
   await addRuling(ports, PROJECT, CALL, { lane: 12, by: 'controller', task: 7, text: 'Sort by date', reason: 'r' })
-  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
-  await recordSpawn(ports, CALL, '012/07/implement/1', 'a1', 'opus')
+  const { prompt } = parse(await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })) as { prompt: string }
+  await decideSpawn(ports, CALL, { subagentType: 'pipeline:implementer', prompt, parentModel: 'claude-opus-5-5' })
+  await recordSpawn(ports, '/product', '012/07/implement/1', 1, 'a1', 'opus')
 
   expect(steps).toEqual([])
   const state = await laneState(world, LANE)
@@ -457,7 +463,7 @@ test('a fresh fix of task 7 whose implementer ran on claude-sonnet-5 below the f
   const world = await laneAt(SONNET_FIX_1)
   const { prompt } = await dispatchIn(world, { purpose: 'fix', task: 7, fresh: true })
   const spawn = { subagentType: 'pipeline:implementer', prompt: String(prompt), parentModel: 'claude-opus-5-5' }
-  expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ ref: '012/07/fix/2', model: 'opus' })
+  expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ ref: '012/07/fix/2', attempt: 1, product: '/product', model: 'opus' })
 })
 
 const WEB = '/product/pipeline/lanes/013-batch-15-web'
@@ -645,7 +651,7 @@ test('a second implement of task 7 writes brief-2.md and report-2.md and leaves 
   world.put(`${LANE}/tasks/07/report.md`, FIRST_REPORT)
   expect(await dispatchIn(world, { purpose: 'implement', task: 7 })).toMatchObject({ ref: '012/07/implement/2' })
   expect(await world.files.exists(`${LANE}/tasks/07/brief-2.md`)).toBe(true)
-  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/implement/2', status: 'done', text: 'Task 7 is done.' })
+  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/implement/2', attempt: 1, status: 'done', text: 'Task 7 is done.' })
   expect(await world.files.read(`${LANE}/tasks/07/report-2.md`)).toContain('Task 7 is done.')
   expect(await world.files.read(`${LANE}/tasks/07/brief.md`)).toBe(FIRST_BRIEF)
   expect(await world.files.read(`${LANE}/tasks/07/report.md`)).toBe(FIRST_REPORT)
@@ -700,6 +706,30 @@ test('a rereview of round 1 of task 7 retakes the round after the run of v1 ende
   await expect(submitReport(world.ports(), PROJECT, { ...CALL, agentId: 'v1' }, late)).rejects.toThrow('names the agent v1')
 })
 
+// The rereview of round 1 by v1 ended with no report, and the round was dispatched again as attempt 2. Catches a report
+// of the main loop that hands in the late answer of attempt 1 by its reference, which lands as the verdict of attempt
+// 2.
+test('a report of the main loop for rereview/1 is refused without attempt and with attempt 1 once the round was dispatched again, and lands with attempt 2', async () => {
+  const world = await laneAt(round1Rereview('ended'))
+  world.put('/plugin/kit/brief-reviewer.md', 'Dispatch {{ref}}.\n')
+  expect(await dispatchIn(world, { purpose: 'rereview', task: 7 })).toMatchObject({ ref: '012/07/rereview/1', attempt: 2 })
+  const report = { ref: '012/07/rereview/1', status: 'approved', text: 'Approved.' }
+  await expect(submitReport(world.ports(), PROJECT, CALL, report)).rejects.toThrow('attempt')
+  await expect(submitReport(world.ports(), PROJECT, CALL, { ...report, attempt: 1 })).rejects.toThrow('attempt 2')
+  await submitReport(world.ports(), PROJECT, CALL, { ...report, attempt: 2 })
+  expect(await world.files.exists(`${LANE}/tasks/07/rereview-1.md`)).toBe(true)
+})
+
+// The session that started the rereview of round 1 ended before the run's record and before its turn, so the run stays
+// started with no report. Catches a rereview that no call can take again.
+test('a rereview of round 1 of task 7 whose run is started with no report takes the round again with reason, for the eye', async () => {
+  const world = await laneAt(round1Rereview('started'))
+  world.put('/plugin/kit/brief-reviewer.md', 'Dispatch {{ref}}.\n')
+  const reason = 'The session of v1 ended before the run had its record.'
+  expect(await dispatchIn(world, { purpose: 'rereview', task: 7, reason })).toMatchObject({ ref: '012/07/rereview/1', attempt: 2 })
+  expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'dispatch', ref: '012/07/rereview/1', reason, eye: true })
+})
+
 // A prepared start of the implementer of task 7, and a prepared resume of the agent a1 for its fix round 2.
 const PREPARED = [
   'stage: tasks',
@@ -724,18 +754,23 @@ test('a spawn of a dispatch is denied for the agent type of another role and pas
   })
   expect(await decideSpawn(ports, CALL, { ...spawn, subagentType: 'pipeline:implementer' })).toEqual({
     ref: '012/07/implement/1',
+    attempt: 1,
+    product: '/product',
     model: 'opus',
   })
 })
 
-// Catches a start from a brief cut from a plan text that lost its pass.
+// Catches a start from a brief cut from a plan text that lost its pass. A passing decision claims the run, so the
+// edited plan comes first.
 test('the spawn of an implement of task 7 passes on the plan that it was cut from and is denied after an edit of plan.md', async () => {
   const world = await laneAt(CHECKED_7)
   await dispatchIn(world, { purpose: 'implement', task: 7 })
+  const checked = await world.files.read(`${LANE}/plan.md`)
   const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
-  expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ ref: '012/07/implement/1', model: 'opus' })
   world.put(`${LANE}/plan.md`, '### Task 7: Stable sort key for the order list\n\nSort the orders by the order date.\n')
   expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ deny: expect.stringContaining('plan_check') })
+  world.put(`${LANE}/plan.md`, checked)
+  expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ ref: '012/07/implement/1', attempt: 1, product: '/product', model: 'opus' })
 })
 
 const EDITED_PLAN = CHECKED_PLAN.replace('touches: ["orders::sort_key"]', 'touches: ["orders::sort_date"]')
@@ -758,6 +793,27 @@ test('the spawn of an implement of task 7 dispatched under one pass is denied af
   })
 })
 
+// A pass of plan_check on an edit of plan.md lands between the decision of the spawn and its record, as a second
+// session or a second call of one message makes it. Catches a decision that leaves the run prepared, so that the pass
+// ends the run and gives task 7 back to open while its agent works.
+test('implement/1 of task 7 stays the started run of a running task when a pass of plan_check on an edit lands between its spawn decision and its record', async () => {
+  const world = await laneAt('stage: plan\ntasks: {}\n')
+  world.put(`${LANE}/plan.md`, CHECKED_PLAN)
+  const ports = world.ports()
+  await propose(ports, PROJECT, CALL, { lane: 12 })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
+  const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(ports, CALL, spawn)).toMatchObject({ ref: '012/07/implement/1', attempt: 1 })
+  world.put(`${LANE}/plan.md`, EDITED_PLAN)
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await recordSpawn(ports, '/product', '012/07/implement/1', 1, 'a1', 'claude-opus-5-5')
+  const state = await laneState(world, LANE)
+  expect(state.dispatches['012/07/implement/1']?.state).toBe('started')
+  expect(state.tasks[7]?.state).toBe('running')
+})
+
 // The owner moved the product repository between the dispatch of implement/1 and its spawn, and the brief that the
 // dispatch cut names the spec, the constraints and the lane folder at /product. Catches a spawn that starts the agent
 // on that brief, which then reads and writes at the old place, also where the prompt names the brief at the new place.
@@ -773,6 +829,24 @@ test('the spawn of implement/1 after a move of /product to /moved/product is ref
   expect(await decideSpawn(world.ports(), { ...CALL, cwd: '/moved/product' }, spawn)).toEqual({
     deny: expect.stringContaining('was cut in the checkout /product,'),
   })
+})
+
+// The spawn of implement/1 was refused after a move of /product, since its brief names the old place. Catches a refusal
+// that leaves the dispatch prepared, so that the new dispatch that the refusal names is refused as a second writer of
+// the worktree, or a run of another purpose stays prepared and holds back each move of the lane.
+test('after the refused spawn of implement/1 cut at /product, a dispatch of task 7 at /moved/product passes with no reason and its prompt starts', async () => {
+  const world = await laneAt(CHECKED_7)
+  await dispatchIn(world, { purpose: 'implement', task: 7 })
+  world.folder('/moved')
+  await world.host.run(['mv', '/product', '/moved/product'])
+  productAt(world, '/moved/product')
+  const call = { ...CALL, cwd: '/moved/product' }
+  const moved: Project = { ...PROJECT, product: '/moved/product', gitDir: '/moved/product/.git' }
+  const old = 'Dispatch 012/07/implement/1. Read your brief at /moved/product/pipeline/lanes/012-batch-15-api/tasks/07/brief.md and follow it.'
+  const spawn = { subagentType: 'pipeline:implementer', parentModel: 'claude-opus-5-5' }
+  await decideSpawn(world.ports(), call, { ...spawn, prompt: old })
+  const again = parse(await dispatch(world.ports(), moved, call, { lane: 12, purpose: 'implement', task: 7 })) as { prompt: string }
+  expect(await decideSpawn(world.ports(), call, { ...spawn, prompt: again.prompt })).toMatchObject({ ref: '012/07/implement/2' })
 })
 
 /** Task 7 waits for its first fix round after implement/1 of the agent a1 started and ended. */
@@ -824,7 +898,24 @@ test('the spawn of the prompt of an ended fix/1 of task 7 with the brief fix-a.m
     })
 
   expect(await spawn(first.prompt)).toEqual({ deny: expect.stringContaining(`names the brief ${LANE}/fix-b.md`) })
-  expect(await spawn(second.prompt)).toEqual({ ref: '012/07/fix/1' })
+  expect(await spawn(second.prompt)).toEqual({ ref: '012/07/fix/1', attempt: 2, product: '/product' })
+})
+
+// fix/1 of task 7 was cut from the kit, given back by a staffing change and dispatched again, so the prompts of both
+// attempts name the same brief file. Catches a spawn that compares the reference and the brief alone and starts the
+// prompt of the ended attempt.
+test('the spawn of the prompt of attempt 1 of fix/1 is denied once fix/1 was dispatched again as attempt 2 from the same kit brief', async () => {
+  const world = await laneAt(FIXES_7)
+  world.put(`${LANE}/plan.md`, TWO_OPTIONS_PLAN)
+  const ports = world.ports()
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  const first = parse(await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'fix', task: 7 })) as { prompt: string }
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'opus-review' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  const second = parse(await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'fix', task: 7 })) as { prompt: string }
+  const spawn = { subagentType: 'pipeline:implementer', resumeAgentId: 'a1', parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(ports, CALL, { ...spawn, prompt: first.prompt })).toEqual({ deny: expect.stringContaining('012/07/fix/1') })
+  expect(await decideSpawn(ports, CALL, { ...spawn, prompt: second.prompt })).toMatchObject({ ref: '012/07/fix/1', attempt: 2 })
 })
 
 test('a resume of a dispatch is denied for an agent other than the one it names and passes for that one', async () => {
@@ -834,7 +925,7 @@ test('a resume of a dispatch is denied for an agent other than the one it names 
   expect(await decideSpawn(ports, CALL, { ...spawn, resumeAgentId: 'a2' })).toEqual({
     deny: expect.stringContaining('prepared a resume of the agent a1'),
   })
-  expect(await decideSpawn(ports, CALL, { ...spawn, resumeAgentId: 'a1' })).toEqual({ ref: '012/07/fix/2' })
+  expect(await decideSpawn(ports, CALL, { ...spawn, resumeAgentId: 'a1' })).toEqual({ ref: '012/07/fix/2', attempt: 1, product: '/product' })
 })
 
 const PREP = '/product/pipeline/preps/batch-15'
@@ -853,7 +944,7 @@ test("the dispatch and the spawn of a prep's run wait for the lock that a lane o
   await ports.host.run(['rmdir', LOCK])
   await dispatch(ports, PROJECT, CALL, collect)
   world.folder(LOCK, world.now - 10_000)
-  await expect(recordSpawn(ports, CALL, 'batch-15/-/collect/1', 'r1', 'opus')).rejects.toThrow('stayed taken')
+  await expect(recordSpawn(ports, '/product', 'batch-15/-/collect/1', 1, 'r1', 'opus')).rejects.toThrow('stayed taken')
 
   const prep = parse(await world.files.read(`${PREP}/prep.yaml`)) as PrepFile
   expect(prep.dispatches?.['batch-15/-/collect/1']?.state).toBe('prepared')

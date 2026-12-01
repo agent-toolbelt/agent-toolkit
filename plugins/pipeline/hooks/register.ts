@@ -13,7 +13,7 @@ import type { Call, Input, Ports } from './core/ports'
 import { Refusal } from './core/refusal'
 import { faultOf } from './core/schema'
 import { projectFor } from './core/selection'
-import { decideSpawn, isPipelineAgent, type Recorded, recordSpawn, refOf } from './core/spawn'
+import { decideSpawn, isPipelineAgent, type Recorded, recordSpawn, refOf, releaseStart } from './core/spawn'
 import { statusLine, statusLineOf } from './core/status'
 import { TOOLS, type ToolDef } from './core/tools'
 import { recordTurn, type Turn } from './core/usage'
@@ -58,8 +58,8 @@ function inQueue<T>(id: string, signal: AbortSignal, work: () => Promise<T>): Pr
 }
 
 // The references whose start the spawn hook has in hand, from its entry to the record of the start. The engine can run
-// the hooks of two Agent calls of one message at once, and the state of a dispatch reads prepared until its start is
-// recorded, so a check of the state that began before the record can come back after it.
+// the hooks of two Agent calls of one message at once. The claim in the records refuses the second start as well, and
+// this set gives it a deny that names the start in progress.
 const starting = new Set<string>()
 
 function portsOf($: EngineInterface): Ports {
@@ -202,23 +202,60 @@ async function tell($: EngineInterface, text: string): Promise<void> {
   await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
 }
 
+function landsText(ref: string, isResume: boolean): string {
+  return isResume
+    ? `A report_submit of the agent goes to its earlier dispatch and not to ${ref}`
+    : 'A report_submit of the agent finds no dispatch'
+}
+
 // The agent runs already, and a deny after next would fail the hook, so the controller learns of the fault from a note.
 async function tellUnrecorded(
   $: EngineInterface,
   ref: string,
+  attempt: number,
   started: Started,
   isResume: boolean,
   error: unknown,
 ): Promise<void> {
   const agent = agentText(started)
-  const lands = isResume
-    ? `A report_submit of the agent goes to its earlier dispatch and not to ${ref}`
-    : 'A report_submit of the agent finds no dispatch'
   const text =
-    `The pipeline started ${agent} for the dispatch ${ref} and could not record the start: ${messageOf(error)} ` +
-    `The dispatch still reads as prepared, so do not spawn it again. ${lands}, so have the agent hand its report ` +
-    `back in its answer, and call report_submit with ref ${ref} and that report.`
+    `The pipeline started ${agent} for attempt ${attempt} of the dispatch ${ref} and could not record the start: ` +
+    `${messageOf(error)} The dispatch reads as starting, so neither a second spawn nor a change of the plan or the ` +
+    `staffing takes it back. ${landsText(ref, isResume)}, so have the agent hand its report back in its answer, and ` +
+    `call report_submit with ref ${ref}, attempt ${attempt} and that report.`
   await tell($, text)
+}
+
+// A reason, a close or another attempt took the claim while the engine started the agent, so the records hold no run
+// for an agent that works.
+async function tellUnclaimed(
+  $: EngineInterface,
+  ref: string,
+  attempt: number,
+  started: Started,
+  isResume: boolean,
+): Promise<void> {
+  const agent = agentText(started)
+  const text =
+    `The pipeline started ${agent} for attempt ${attempt} of the dispatch ${ref}, and the records hold no start of ` +
+    'it, since a reason, a close or another attempt of the reference ended that attempt while the engine started ' +
+    `the agent. The agent works with no run on record. ${landsText(ref, isResume)}, so take what it hands back in ` +
+    'its answer, and stop it where another run took over its work.'
+  await tell($, text)
+}
+
+// The engine started no agent, so the claim of the decision goes back, and a fault leaves the run reading as starting.
+async function release($: EngineInterface, ports: Ports, product: string, ref: string, attempt: number): Promise<void> {
+  try {
+    await queued(() => releaseStart(ports, product, ref, attempt))
+  } catch (error) {
+    const fault = messageOf(error)
+    await tell(
+      $,
+      `The pipeline could not set the dispatch ${ref} back to prepared after its start failed: ${fault} Call ` +
+        'dispatch for the run again with reason.',
+    )
+  }
 }
 
 async function tellUnmarked(
@@ -283,14 +320,25 @@ export const register: Register = on => {
       if ('deny' in decision) return { deny: decision.deny }
 
       // A resume keeps the model of its agent, and the engine ignores a model that a hook sets on one.
-      const { ref, model: staffed } = decision
-      const started = await next(staffed === undefined ? e : { ...e, model: staffed })
-      if (started.deny !== undefined) return started
+      const { ref, attempt, product, model: staffed } = decision
+      const started = await next(staffed === undefined ? e : { ...e, model: staffed }).catch(async (error: unknown) => {
+        await release($, ports, product, ref, attempt)
+        throw error
+      })
+      if (started.deny !== undefined) {
+        await release($, ports, product, ref, attempt)
+        return started
+      }
+      const isResume = e.resume !== undefined
       let recorded: Recorded
       try {
-        recorded = await queued(() => recordSpawn(ports, call, ref, started.agentId, started.model))
+        recorded = await queued(() => recordSpawn(ports, product, ref, attempt, started.agentId, started.model))
       } catch (error) {
-        await tellUnrecorded($, ref, started, e.resume !== undefined, error)
+        await tellUnrecorded($, ref, attempt, started, isResume, error)
+        return started
+      }
+      if (!recorded.isRecorded) {
+        await tellUnclaimed($, ref, attempt, started, isResume)
         return started
       }
       if (staffed !== undefined) {

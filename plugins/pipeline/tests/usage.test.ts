@@ -5,7 +5,7 @@ import { recordTurn } from '../hooks/core/usage'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
-import { behindLock } from './support/lock'
+import { behindLock, whileWaiting } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
 import { laneState, writeLane } from './support/records'
@@ -91,4 +91,17 @@ test('the turn of a1 before a take-back of the pass of lane 012 that follows its
   await recordTurn(ports, await projectFor(world.ports(), call), call, { agentId: 'a1', durationMs: 4000, reason: 'answer' })
   expect((await laneState(world, LANE)).plan_checked).toBeUndefined()
   expect(await lastJournalLine(world, LANE)).toMatchObject(takeBack)
+})
+
+// The turn of a1 read its run key, attempt 1 of implement/1, and waited for the lock while another call dispatched
+// implement/1 again with reason as attempt 2 and started a2. Catches a turn that ends a dispatch by its reference alone,
+// which marks the run of a2 ended while a2 works, so that the lane reads idle and a second writer can enter.
+test('a late turn of a1 for attempt 1 of implement/1 leaves attempt 2, which a2 runs, started', async () => {
+  const world = await laneWithRun()
+  const state = await world.files.read(`${LANE}/ledger/state.yaml`)
+  const retaken = state.replace('agent: a1}', 'agent: a2, attempt: 2}')
+  const ports = whileWaiting(world, () => world.put(`${LANE}/ledger/state.yaml`, retaken))
+  const call = { sessionId: 'session-1', cwd: '/product' }
+  await recordTurn(ports, await projectFor(world.ports(), call), call, { agentId: 'a1', durationMs: 4000, reason: 'answer' })
+  expect((await laneState(world, LANE)).dispatches['012/07/implement/1']?.state).toBe('started')
 })

@@ -182,16 +182,19 @@ export const TOOLS: ToolDef[] = [
       'n 2 on, into scratch/briefs/ of the lane for each other purpose of a lane, and into briefs/ of the folder of ' +
       'the prep for a run of a prep, which the next prep_set commits. A run of a prep takes its reference and cuts ' +
       'its brief under the lock before its record, so a refused cut records no run. Records the dispatch as ' +
-      'prepared with its role, its model, its brief and the checkout of the records, sets the task of an implement ' +
-      'or a fix to running, adds a journal ' +
+      'prepared with its attempt, which counts the dispatches of its reference, its role, its model, its brief and ' +
+      'the checkout of the records, sets the task of an implement or a fix to running, adds a journal ' +
       'line for a lane and binds the session to the lane or the prep. It makes no commit, and the next commit of ' +
       'the folder of the lane ' +
       'or the prep takes the records along. A fix takes the next round: rounds 1 and 2 resume the ' +
       "task's implementer, round 3 starts on the escalation model of the profile, and a later round needs a ruling " +
       'for the task after the round before and resumes the implementer. A rereview takes the round of the task, and ' +
-      'is refused before the first fix round, while the rereview of the round is started, and once that rereview ' +
-      'has its report on record. A rereview whose dispatch is prepared, or whose run ended with no report, takes the ' +
-      'round again, and the agent of an ended run then has no dispatch. In a lane with no prep and in the one lane ' +
+      'is refused before the first fix round, while the rereview of the round is starting or started with no ' +
+      'report unless the call gives reason, and once that rereview has its report on record. A rereview whose ' +
+      'dispatch is prepared, or whose run ended with no report, takes the round again, and the agent of an ended ' +
+      'run then has no dispatch. A rereview whose run is starting or started with no report takes the round again ' +
+      'with reason, as after its session ended before the record of the run, and the journal marks that dispatch ' +
+      "for the owner's eye. In a lane with no prep and in the one lane " +
       "of a prep, fold, outline, plan and spec resume the agent of the lane's newest author run. In a lane of a " +
       "prep that hands over more than one lane, a spec resumes the agent of the lane's newest spec run or, where the " +
       "lane has none, of the newest spec run of the prep's lanes, the first outline starts the lane's plan author, " +
@@ -215,10 +218,16 @@ export const TOOLS: ToolDef[] = [
       'ends the run, and the controller dispatches it again. The spawn of a start is refused while its model ' +
       'ranks below the floor of the profile at the spawn, and a model of no known family passes. The spawn refuses ' +
       'a run that was dispatched while the records lay in another checkout, as before a move of the product ' +
-      'repository, since its brief names paths of the old place. The controller then dispatches the run again. ' +
+      'repository, since its brief names paths of the old place. The controller then dispatches the run again. That ' +
+      'refusal ends the run and gives back what it took in its task row, so the new dispatch needs no reason for ' +
+      'it. A spawn that passes claims its run as starting in the same span as its checks, so neither a pass of ' +
+      'plan_check, a change of the staffing or the profile nor a second spawn ends the run or starts it again, and ' +
+      'the record of the start marks it started. A start that the engine denies sets the run back to prepared, or ' +
+      'ends it where its task closed in the meantime. ' +
       'Refuses a writer ' +
       'run, which is a run of the role ' +
-      'implementer, while another writer run reads as prepared or started in the worktree of the lane, in the lane ' +
+      'implementer, while another writer run reads as prepared, starting or started in the worktree of the lane, in ' +
+      'the lane ' +
       'or in another open lane with the same worktree, unless the call gives reason. A reason ends each writer run ' +
       'that it passes, in this lane and in each other lane of the worktree, and the journal of each such lane marks ' +
       "the dispatch for the owner's eye. A prepared run that it ends gives back what its dispatch took in its task " +
@@ -229,11 +238,12 @@ export const TOOLS: ToolDef[] = [
       'the task, and reason does not lift this refusal. Refuses a fix of a task that has no implement on record ' +
       'that started or waits to start, since an implement that ended before it started did none of the work, and ' +
       'a review or a rereview of a task while the newest implement or fix of the task has no report. ' +
-      'Answers the reference, the action (resume or start), the agent type, the model, the one-line prompt, for a ' +
-      'resume the agent to resume, and for a collect that wrote collector-common.md its path as common. The prompt ' +
-      'goes to the Agent tool with the agent type and no model. Its first line names the reference and the brief, ' +
-      'and the spawn refuses a prompt whose first line is not the one of the dispatch on record for that ' +
-      'reference, such as the prompt of an earlier dispatch that a later dispatch of the same reference replaced.',
+      'Answers the reference, the attempt, the action (resume or start), the agent type, the model, the one-line ' +
+      'prompt, for a resume the agent to resume, and for a collect that wrote collector-common.md its path as ' +
+      'common. The prompt goes to the Agent tool with the agent type and no model. Its first line names the ' +
+      'reference, from attempt 2 on the attempt, and the brief, and the spawn refuses a prompt whose first line is ' +
+      'not the one of the dispatch on record for that reference, such as the prompt of an earlier attempt that a ' +
+      'later dispatch of the same reference replaced.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -778,9 +788,11 @@ export const TOOLS: ToolDef[] = [
       'rereview moves the state of its task, unless a later implement, fix, review or rereview of the task followed ' +
       'it, and a report of another purpose with a task records its commits alone. A report on a task that is ' +
       'complete or dropped leaves the task as it is, its commits included, and its journal line names the commits ' +
-      'of the report. Refuses a lane that closed. Refuses a report for a dispatch whose report is on record, and ' +
-      'takes the first report of a run that ended with its turn. It makes no commit, and answers the path of the ' +
-      'report and the ids of the lane items that its minor findings made.',
+      'of the report. Refuses a lane that closed. The main loop gives ref and attempt, as the answer of dispatch ' +
+      'names them. Refuses a report for another attempt than the dispatch on record, since a later dispatch of the ' +
+      'same reference took its place, and a report for a dispatch whose report is on record, and takes the first ' +
+      'report of a run that ended with its turn. It makes no commit, and answers the path of the report and the ' +
+      'ids of the lane items that its minor findings made.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -805,6 +817,13 @@ export const TOOLS: ToolDef[] = [
         ref: {
           type: 'string',
           description: 'The reference of the dispatch, for a report that the main loop hands in for a run.',
+        },
+        attempt: {
+          type: 'integer',
+          minimum: 1,
+          description:
+            'The attempt of the dispatch, for a report that the main loop hands in for a run, as the answer of ' +
+            'dispatch gave it.',
         },
       },
       required: ['status', 'text'],

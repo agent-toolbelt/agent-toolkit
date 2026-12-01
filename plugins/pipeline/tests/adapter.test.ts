@@ -325,6 +325,33 @@ test('a start whose record fails on a held lock keeps the started agent and tell
   ])
 })
 
+// Another session ends 012/07/implement/1 with a reason while the engine starts a1, so the claim of attempt 1 is gone
+// when the record comes. Catches a record that marks the ended run started, which makes a1 a second writer of the
+// worktree, and a hook that then says nothing, so the controller loses track of an agent that works.
+test('a start of a1 whose claim another session ended while the engine started it keeps the end and tells the controller', async ($, on) => {
+  const world = await laneWith('applied')
+  on('agent.spawn', async () => {
+    world.put(STATE, (await world.files.read(STATE)).replace('state: starting', 'state: ended'))
+    return { model: 'claude-opus-5-5', agentId: 'a1' }
+  })
+  const session = mock.session(on)
+  beneath(on, world)
+
+  const answer = await $.agent.spawn(IMPLEMENT)
+
+  expect(answer).toEqual({ model: 'claude-opus-5-5', agentId: 'a1' })
+  const state = parse(await world.files.read(STATE)) as State
+  expect(state.dispatches['012/07/implement/1']?.state).toBe('ended')
+  expect(session.appended()).toMatchObject([
+    {
+      message: {
+        type: 'user',
+        content: [{ type: 'text', text: expect.stringMatching(/agent a1 .*attempt 1 .*012\/07\/implement\/1/) }],
+      },
+    },
+  ])
+})
+
 const WALK_BRIEF = `${LANE}/scratch/brief-walk.md`
 const WALK_DISPATCH = { tool: 'mcp__pipeline__dispatch', lane: 12, purpose: 'walk-draft', brief: WALK_BRIEF } as const
 const WALK_DRAFT: AgentSpawnInput = {

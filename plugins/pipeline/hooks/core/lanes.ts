@@ -480,11 +480,17 @@ export function isWriterOf(ref: string, task: number | undefined): boolean {
 }
 
 /**
- * Whether a run started. When the record of a start fails, the controller hands in the report of the run with
- * report_submit and its ref, so a run with a report and no started_at started as well.
+ * Whether a run started. A run whose spawn passed its decision may have its agent at work before the record of the
+ * start. When that record fails, the controller hands in the report of the run with report_submit, its ref and its
+ * attempt, so a run with a report and no started_at started as well.
  */
 export function hasStarted(dispatch: Dispatch): boolean {
-  return dispatch.started_at !== undefined || dispatch.report !== undefined
+  return dispatch.state === 'starting' || dispatch.started_at !== undefined || dispatch.report !== undefined
+}
+
+/** The attempt of a dispatch, where a record with no attempt reads as the first. */
+export function attemptOf(dispatch: Dispatch | undefined): number {
+  return dispatch?.attempt ?? 1
 }
 
 // An ended run keeps its run key, so that a late report of its agent still lands as the first report of the run.

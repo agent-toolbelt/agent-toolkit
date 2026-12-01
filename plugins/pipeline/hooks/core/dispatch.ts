@@ -1,6 +1,7 @@
 import { type BriefNeed, checkPartLetter, commonBriefOf, fill, prepSlotsFor, slotsFor, withCallSlots } from './brief'
 import { withRecords } from './commit'
 import {
+  attemptOf,
   ended,
   givenBack,
   hasPlanPass,
@@ -79,8 +80,8 @@ const PREP_BRIEFS = 'briefs'
 // One key per agent, since a write of a shared map could drop the entry that another session wrote at the same time.
 export const RUN = 'run/'
 
-/** The newest dispatch of an agent: the product repository of its project and the reference. */
-type Run = { product: string; ref: string }
+/** The newest dispatch of an agent: the product repository of its project, the reference and the attempt. */
+type Run = { product: string; ref: string; attempt: number }
 type Task = State['tasks'][number]
 /** The template that a cut fills: the template file of the call, or else the kit's template of the purpose. */
 type Template = { template: string; isKit: boolean }
@@ -253,8 +254,8 @@ async function laneDispatch(locked: Locked, project: Project, lane: LaneRef, req
       throw new Refusal(
         `The writer run ${writer} of task ${task} of ${label} has no report, and a ${purpose} judges the work of the ` +
           'newest writer run of its task.',
-        "Wait for its report, hand in the report of its agent's answer with report_submit and its ref, or dispatch " +
-          'the run again, then call again.',
+        "Wait for its report, hand in the report of its agent's answer with report_submit, its ref and its " +
+          'attempt, or dispatch the run again, then call again.',
       )
     }
   }
@@ -284,6 +285,8 @@ async function laneDispatch(locked: Locked, project: Project, lane: LaneRef, req
     prep !== undefined,
     prepLanes,
   )
+  const isRereviewByReason =
+    purpose === 'rereview' && checkRereview(dispatches[run.ref], task, run.round ?? 0, request.reason)
   const lanesWithWriters = role === 'implementer' ? await writersAt(locked, project, lane, state, run.ref) : []
   const first = lanesWithWriters[0]?.writers[0]
   if (first !== undefined && request.reason === undefined) {
@@ -336,10 +339,10 @@ async function laneDispatch(locked: Locked, project: Project, lane: LaneRef, req
     action: actionOf(run),
     model: run.model,
     ...agentOf(run),
-    ...(first === undefined ? {} : { reason: request.reason, eye: true }),
+    ...(first === undefined && !isRereviewByReason ? {} : { reason: request.reason, eye: true }),
   }
   await journal(locked, lane, line)
-  return answerOf(run, role, fromRecord(project.product, brief))
+  return answerOf(run, role, fromRecord(project.product, brief), attemptOf(dispatched[run.ref]))
 }
 
 async function cutBrief(
@@ -517,8 +520,9 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
         ? { path: source.brief }
         : await cutPrepBrief(ports, project, name, file.scope ?? [], request, source, run)
     const brief = toRecord(project.product, path)
-    answer = answerOf(run, request.role, fromRecord(project.product, brief), common)
-    return { ...file, dispatches: added(dispatches, run, request.role, brief, project.product) }
+    const dispatched = added(dispatches, run, request.role, brief, project.product)
+    answer = answerOf(run, request.role, fromRecord(project.product, brief), attemptOf(dispatched[run.ref]), common)
+    return { ...file, dispatches: dispatched }
   })
   return answer
 }
@@ -544,7 +548,6 @@ function prepare(
   const round = purpose === 'rereview' ? row?.round : undefined
   const n = round ?? Object.keys(dispatches).filter(ref => ref.startsWith(headOf(scope, task, purpose))).length + 1
   const ref = refOf(scope, task, purpose, n)
-  if (round !== undefined) checkRereview(dispatches[ref], task, round)
   const model = purpose === WALK_DRAFT ? INHERIT : modelFor(profile, option, { ...need, round })
   if (purpose === 'spec' && isShared) {
     const isSpec = (key: string, dispatch: Dispatch): boolean =>
@@ -563,11 +566,19 @@ function prepare(
 }
 
 /**
- * Refuses a rereview before the first fix round, and one whose round holds a started run or a run with its report on
- * record. A rereview of a round whose run is prepared or ended with no report passes, and its dispatch takes the round
- * again. A prepared rereview never ends unless someone spawns it, and with no started agent it has no late report.
+ * Refuses a rereview before the first fix round, and one whose round holds a run with its report on record. A rereview
+ * of a round whose run is prepared or ended with no report passes, and its dispatch takes the round again. A prepared
+ * rereview never ends unless someone spawns it, and with no started agent it has no late report. A run that is starting
+ * or started with no report passes with `reason` alone: its agent may still hand in the verdict, and a session that
+ * ended before the record of the run or before its turn leaves the run so for good. Answers whether the reason passed
+ * such a run.
  */
-function checkRereview(earlier: Dispatch | undefined, task: number | undefined, round: number): void {
+function checkRereview(
+  earlier: Dispatch | undefined,
+  task: number | undefined,
+  round: number,
+  reason: string | undefined,
+): boolean {
   if (round < 1) {
     throw new Refusal(
       `A rereview follows a fix round, and task ${task} has had none.`,
@@ -580,12 +591,13 @@ function checkRereview(earlier: Dispatch | undefined, task: number | undefined, 
       'Dispatch the next fix round, or close the task.',
     )
   }
-  if (earlier?.state === 'started') {
-    throw new Refusal(
-      `The rereview of round ${round} of task ${task} is started, and a second one would share its reference.`,
-      'Wait for its report. Once the run ended with no report, call again.',
-    )
-  }
+  if (earlier?.state !== 'starting' && earlier?.state !== 'started') return false
+  if (reason !== undefined) return true
+  throw new Refusal(
+    `The rereview of round ${round} of task ${task} is ${earlier.state}, and a second one would share its reference.`,
+    'Wait for its report. Once the run ended with no report, call again, and where its session ended before the run ' +
+      "had its record or its turn, call again with reason, which the journal marks for the owner's eye.",
+  )
 }
 
 function fixRound(
@@ -672,7 +684,8 @@ function startOf(dispatch: Dispatch): number {
 /**
  * `brief` is the path of the brief as the record holds it, and `checkout` the checkout of the records in which the
  * dispatch cut it. A dispatch that replaces one of its reference moves to the end as well, since the order of the map
- * tells the newest.
+ * tells the newest, and counts one attempt more than the one it replaces, so that the prompt, the record of the start,
+ * a turn and a report of the earlier attempt cannot land on it.
  */
 function added(
   dispatches: Readonly<Record<string, Dispatch>>,
@@ -683,21 +696,22 @@ function added(
   planDigest?: string,
 ): Record<string, Dispatch> {
   const next = { ...dispatches }
+  const earlier = next[run.ref]
+  const attempt = earlier === undefined ? 1 : attemptOf(earlier) + 1
   delete next[run.ref]
   const digest = planDigest === undefined ? {} : { plan_digest: planDigest }
-  next[run.ref] = { state: 'prepared', role, model: run.model, brief, checkout, ...agentOf(run), ...digest }
+  next[run.ref] = { state: 'prepared', attempt, role, model: run.model, brief, checkout, ...agentOf(run), ...digest }
   return next
 }
 
 /**
  * The run of `agentId` in the project of `product`. The store holds the runs of each project, and the lane number of a
- * run of another project names a lane there.
+ * run of another project names a lane there. A key that holds no attempt names attempt 1.
  */
 export async function runOf(ports: Ports, agentId: string, product: string): Promise<Run | undefined> {
   const run = (await ports.store.get(`${RUN}${agentId}`)) as Partial<Run> | null | undefined
-  return typeof run?.product === 'string' && typeof run.ref === 'string' && run.product === product
-    ? { product: run.product, ref: run.ref }
-    : undefined
+  if (typeof run?.product !== 'string' || typeof run.ref !== 'string' || run.product !== product) return undefined
+  return { product: run.product, ref: run.ref, attempt: typeof run.attempt === 'number' ? run.attempt : 1 }
 }
 
 /** Deletes the store key of `agent` when it still names the dispatch `ref` of the project. */
@@ -722,10 +736,12 @@ function actionOf(run: Prepared): 'resume' | 'start' {
 
 /**
  * The first line of the prompt of a run, which the spawn holds to the record of the dispatch. A dispatch can take a
- * reference again with another brief, so the line names the brief beside the reference.
+ * reference again with another brief, or with a brief cut anew at the same path, so the line names the brief beside
+ * the reference, and the attempt from attempt 2 on.
  */
-export function promptOf(ref: string, brief: string): string {
-  return `Dispatch ${ref}. Read your brief at ${brief} and follow it.`
+export function promptOf(ref: string, brief: string, attempt: number): string {
+  const run = attempt === 1 ? ref : `${ref} attempt ${attempt}`
+  return `Dispatch ${run}. Read your brief at ${brief} and follow it.`
 }
 
 /**
@@ -733,13 +749,14 @@ export function promptOf(ref: string, brief: string): string {
  * spawn rebuilds from the record. `common` is the path of the common brief of the collectors, for the dispatch that
  * wrote it.
  */
-function answerOf(run: Prepared, role: Role, brief: string, common?: string): string {
+function answerOf(run: Prepared, role: Role, brief: string, attempt: number, common?: string): string {
   return print({
     ref: run.ref,
+    attempt,
     action: actionOf(run),
     agent_type: `pipeline:${role}`,
     model: run.model,
-    prompt: promptOf(run.ref, brief),
+    prompt: promptOf(run.ref, brief, attempt),
     agent: run.agent,
     common,
   })
