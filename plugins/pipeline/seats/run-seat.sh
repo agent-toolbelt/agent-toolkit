@@ -48,9 +48,11 @@ client=("$found")
 [ -z "$model" ] || client+=(--model "$model")
 
 # The repository stands in each git rule as a literal. A wildcard between -C and the subcommand would also admit an
-# option there, such as -c core.pager=<program>.
+# option there, such as -c core.pager=<program>. None of the listed subcommands runs a program that an option names.
+# git grep stays off the list: its -O runs a program, and git accepts that option abbreviated or inside a cluster of
+# short options, in forms that no deny rule matches.
 allowed=()
-for sub in blame cat-file diff grep log ls-files merge-base rev-parse show status; do
+for sub in blame cat-file diff log ls-files merge-base rev-parse show status; do
   allowed+=("Bash(git -C $repo $sub *)")
 done
 for command in cat grep head ls rg tail wc; do
@@ -58,7 +60,7 @@ for command in cat grep head ls rg tail wc; do
 done
 allowed+=(Glob Grep Read)
 # A deny rule wins over an allow rule of the user settings, which still load for their env vars. These keep a seat from
-# a push and from the options of git that write a file, start a program or set a configuration value.
+# a push and from the options of the listed subcommands that write a file or set a configuration value.
 denied=(
   "Bash(git * --ext-diff*)"
   "Bash(git * --open-files-in-pager*)"

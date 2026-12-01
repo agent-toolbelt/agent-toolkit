@@ -14,10 +14,10 @@ behind the launcher's own arguments. Without it the launcher sets the model.
 
 ## The tool set of a seat
 
-A seat has the four tools `Bash`, `Glob`, `Grep` and `Read`, and the CLI runs with `--permission-mode dontAsk`, so it
-denies each call that no allow rule admits. The allow list of the runner holds:
+A seat has the four tools `Bash`, `Glob`, `Grep` and `Read`, and the CLI runs with `--permission-mode dontAsk`, which
+denies each call that would otherwise ask for permission. The allow list of the runner holds:
 
-- `Bash(git -C <repository> <subcommand> *)` for `blame`, `cat-file`, `diff`, `grep`, `log`, `ls-files`, `merge-base`,
+- `Bash(git -C <repository> <subcommand> *)` for `blame`, `cat-file`, `diff`, `log`, `ls-files`, `merge-base`,
   `rev-parse`, `show` and `status`, with `<repository>` the literal path of the first `Repository: ` line of the block.
 - `Bash(<command> *)` for `cat`, `grep`, `head`, `ls`, `rg`, `tail` and `wc`.
 - `Glob`, `Grep` and `Read`.
@@ -27,7 +27,12 @@ The path stands in each rule as a literal, because a wildcard between `-C` and t
 there, such as `-c core.pager=<program>`. The runner refuses a block whose first `Repository: ` line is missing or names
 no folder.
 
-The deny list holds the rules for a push and for the options of git that write a file, start a program or set a
+None of the listed subcommands runs a program that an option names. `git grep` stays off the list, because its
+`--open-files-in-pager` option (`-O`) runs a program, and git accepts that option abbreviated or inside a cluster of
+short options, in forms that no deny rule matches. A seat searches the tree with the `Grep` tool, `grep` or `rg`, and
+reads a file at a revision with `git show <rev>:<path>`.
+
+The deny list holds the rules for a push and for the options of the listed subcommands that write a file or set a
 configuration value: `Bash(git * --ext-diff*)`, `Bash(git * --open-files-in-pager*)`, `Bash(git * --output*)`,
 `Bash(git * -O*)`, `Bash(git -C * -c *)`, `Bash(git -C * push *)`, `Bash(git -c *)` and `Bash(git push:*)`.
 
