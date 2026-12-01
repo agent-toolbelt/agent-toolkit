@@ -49,13 +49,24 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   if (name === undefined) throw new Refusal('A check needs the name of what ran.', 'Call again with name.')
   const head = textOf(input, 'head')
   const state = await openState(ports, lane)
+  const given = textOf(input, 'stage')
+  if (given !== undefined) {
+    // A check counts at its own stage alone, so a stage that the kind lacks would hide a failed run at each stage.
+    const ids = stagesOf(await loadStages(ports), lane.file.kind).map(entry => entry.id)
+    if (!ids.includes(given)) {
+      throw new Refusal(
+        `A lane of the kind ${lane.file.kind} has no stage ${given}, so a check at it would count at no stage.`,
+        `Call again with stage as one of ${ids.join(', ')}, or without stage for the stage ${state.stage} of the lane.`,
+      )
+    }
+  }
   const at = stamp(await ports.clock.now())
-  const stage = textOf(input, 'stage') ?? state.stage
+  const stage = given ?? state.stage
   const check: Check = { at, kind, name, result, stage, head, note: textOf(input, 'note') }
 
   const earlier = state.checks ?? []
   await writeState(ports, lane, { ...state, checks: [...earlier, check] })
-  await journal(ports, lane, { event: 'check', kind, name, result, head })
+  await journal(ports, lane, { event: 'check', kind, name, result, stage, head })
   return print({ check, next: await stepAfterCheck(ports, lane, state.stage, check) })
 }
 

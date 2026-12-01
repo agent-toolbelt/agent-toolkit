@@ -197,6 +197,18 @@ test('a pass of the seat regular recorded with stage a leaves the failed run of 
   await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'c' })).rejects.toThrow('seat regular at the stage b')
 })
 
+// Lane 012 is a hotfix lane, whose kind skips the stage b of the kit. Catches a stage checked against the stages of the
+// kit and not of the kind, or not at all, which records a failed gate that counts at no stage of the lane.
+test('check_record refuses a failed gate full under the stage b, which a hotfix lane skips, and records nothing', async () => {
+  const world = atStage('stage: a\n')
+  world.put(`${LANE_FOLDER}/lane.yaml`, 'lane: 12\nkind: hotfix\nworktree: /work/api\n')
+  const ports = world.ports()
+
+  const failed = { lane: 12, kind: 'gate', name: 'full', result: 'fail', stage: 'b' }
+  await expect(recordCheck(ports, PROJECT, CALL, failed)).rejects.toThrow('A lane of the kind hotfix has no stage b')
+  expect((await readState(ports, await laneOf(ports, PROJECT, 12))).checks).toBeUndefined()
+})
+
 // The state of lane 012 holds a failed run of the gate full from before a check had a stage.
 // Catches a stage filter that drops a check with no stage, so that the failure goes unseen and the move needs no
 // reason.

@@ -65,8 +65,9 @@ export const TOOLS: ToolDef[] = [
       'fix and a new run, after a failed run of a gate or a scan a new run, and after a failed run of a seat a line ' +
       'to the owner, who says when the seat runs again. status and lane_stage weigh the checks of the current ' +
       'stage. A check with no stage counts at each stage until a later run of the same kind and name replaces it. ' +
-      'lane_close takes a pass of the gate full with head at the landed commit. Refuses a lane that closed. It ' +
-      'makes no commit, and the next commit of the lane takes the records along.',
+      'lane_close takes a pass of the gate full with head at the landed commit. Refuses a lane that closed, and a ' +
+      'stage that the kind of the lane lacks, before it records anything. It makes no commit, and the next commit ' +
+      'of the lane takes the records along.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -88,8 +89,8 @@ export const TOOLS: ToolDef[] = [
         stage: {
           type: 'string',
           description:
-            'The stage at which the run ran, such as review-point-1 for a retry of a seat of review point 1 after ' +
-            'the lane moved on. The stage of the lane when left out.',
+            "The stage at which the run ran, one of the stages of the lane's kind, such as review-point-1 for a " +
+            'retry of a seat of review point 1 after the lane moved on. The stage of the lane when left out.',
         },
       },
       required: ['lane', 'kind', 'name', 'result'],
