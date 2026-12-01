@@ -378,8 +378,9 @@ test('a walk-draft under the parent model claude-sonnet-4-6 is denied below the 
 })
 
 // The owner chose the model of the main loop, so the floor holds back only a model that it ranks. Catches a spawn
-// that refuses a model of no known family, as a check by floorFault alone does.
-test('a walk-draft under the parent model gpt-6.2-sol, which no family ranks, starts on that model', async ($, on) => {
+// that refuses a model of no known family, as a check by floorFault alone does, and a mark for the owner's eye on a
+// start on the exact model that the spawn staffed, which no family ranks.
+test('a walk-draft under the parent model gpt-6.2-sol, which no family ranks, starts on that model with no mark', async ($, on) => {
   const world = await walkWorld()
   let model: string | undefined
   on('agent.spawn', (_, e) => {
@@ -393,6 +394,8 @@ test('a walk-draft under the parent model gpt-6.2-sol, which no family ranks, st
   await $.agent.spawn({ ...WALK_DRAFT, parentModel: 'gpt-6.2-sol' })
 
   expect(model).toBe('gpt-6.2-sol')
+  const lines = parse(await world.files.read(`${LANE}/ledger/journal.yaml`)) as Array<{ event: string }>
+  expect(lines.map(line => line.event)).not.toContain('spawn')
 })
 
 const TURN_OF_A1: TurnCompleteInput = {

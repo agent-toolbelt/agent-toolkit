@@ -178,7 +178,8 @@ async function markModel(
   staffed: string,
   started: Started,
 ): Promise<void> {
-  if (lane === undefined) return
+  // A model of no known family has no rank, so the comparison of ranks alone would mark a start on the staffed model.
+  if (lane === undefined || started.model === staffed) return
   const ranked = rank(started.model, project.profile)
   if (ranked !== undefined && ranked === rank(staffed, project.profile)) return
   if ((await readState(ports, lane)).closed !== undefined) return
