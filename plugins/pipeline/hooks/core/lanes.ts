@@ -517,14 +517,21 @@ export function ended(
 export function endPrepared(state: State, digest?: string): { state: State; ended: string[] } {
   const dispatches = state.dispatches ?? {}
   const isEnding = (ref: string, dispatch: Dispatch): boolean =>
-    dispatch.state === 'prepared' &&
-    TASK_PURPOSES.includes(parseRef(ref).purpose) &&
-    (digest === undefined || dispatch.plan_digest !== digest)
+    dispatch.state === 'prepared' && isUncoveredTaskRun(ref, dispatch, digest)
   const refs = Object.entries(dispatches)
     .filter(([ref, dispatch]) => isEnding(ref, dispatch))
     .map(([ref]) => ref)
   if (refs.length === 0) return { state, ended: [] }
   return { state: givenBack({ ...state, dispatches: ended(dispatches, isEnding) }, refs), ended: refs }
+}
+
+/**
+ * Whether `dispatch` of `ref` is a run of a task purpose that the pass of plan_check with `digest` does not cover: its
+ * brief came from another text of plan.md, or no digest is given, as after a change of the staffing or of the profile,
+ * where the run would start on the model of the old staffing.
+ */
+export function isUncoveredTaskRun(ref: string, dispatch: Dispatch, digest: string | undefined): boolean {
+  return TASK_PURPOSES.includes(parseRef(ref).purpose) && (digest === undefined || dispatch.plan_digest !== digest)
 }
 
 /**

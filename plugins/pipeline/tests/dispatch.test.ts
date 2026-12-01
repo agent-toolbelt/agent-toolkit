@@ -8,7 +8,7 @@ import { fromRecord } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import { submitReport } from '../hooks/core/reports'
 import { addRuling } from '../hooks/core/rulings'
-import { decideSpawn, recordSpawn } from '../hooks/core/spawn'
+import { decideSpawn, recordSpawn, releaseStart } from '../hooks/core/spawn'
 import { apply, propose } from '../hooks/core/staffing'
 import type { Dispatch, PrepFile, Profile, State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
@@ -812,6 +812,26 @@ test('implement/1 of task 7 stays the started run of a running task when a pass 
   const state = await laneState(world, LANE)
   expect(state.dispatches['012/07/implement/1']?.state).toBe('started')
   expect(state.tasks[7]?.state).toBe('running')
+})
+
+// staffing_apply of another option lands while the start of implement/1 waits for the engine, which then denies the
+// start. Catches a release that sets the claim back to prepared on the model of the earlier staffing, which a pass of
+// plan_check on the same text keeps, so that a spawn of the old prompt starts the agent on that model.
+test('a start of implement/1 that the engine denies after staffing_apply of another option ends the claim, so after plan_check of the same text its prompt is denied and task 7 reads open', async () => {
+  const world = await laneAt('stage: plan\ntasks: {}\n')
+  world.put(`${LANE}/plan.md`, TWO_OPTIONS_PLAN)
+  const ports = world.ports()
+  await propose(ports, PROJECT, CALL, { lane: 12 })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
+  const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(ports, CALL, spawn)).toMatchObject({ ref: '012/07/implement/1', attempt: 1 })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'opus-review' })
+  await releaseStart(ports, '/product', '012/07/implement/1', 1)
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  expect(await decideSpawn(ports, CALL, spawn)).toEqual({ deny: expect.stringContaining('No prepared dispatch') })
+  expect((await laneState(world, LANE)).tasks[7]?.state).toBe('open')
 })
 
 // The owner moved the product repository between the dispatch of implement/1 and its spawn, and the brief that the
