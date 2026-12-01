@@ -1,5 +1,7 @@
 import { parseRef } from './dispatch'
 import {
+  checkOpen,
+  isTaskClosed,
   journal,
   type LaneRef,
   laneOf,
@@ -85,6 +87,7 @@ export async function submitReport(ports: Ports, project: Project, call: Call, i
 
 export async function setLaneItem(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
+  checkOpen(lane, await readState(ports, lane))
   const state = input['state'] as LaneItem['state'] | undefined
   const id = textOf(input, 'id')
   const fields: Fields = {
@@ -134,6 +137,11 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
   const { ref, status, commits, findings } = report
   const { task, purpose, n } = parseRef(ref)
   const state = await readState(ports, lane)
+  const nextStep =
+    call.agentId === undefined
+      ? undefined
+      : 'Put the report into your answer to the controller, since the lane takes no more records.'
+  checkOpen(lane, state, nextStep)
   const folder = task === undefined ? `${lane.folder}/${REVIEW_FOLDERS[purpose] ?? REVIEWS}` : taskFolder(lane, task)
   const path = `${folder}/${reportName(purpose, n)}`
   const dispatch = openDispatch(state.dispatches?.[ref], ref)
@@ -146,8 +154,11 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
   const items = points.length === 0 ? [] : await addItems(ports, project, lane, points)
 
   const row = task === undefined ? undefined : state.tasks[task]
+  // A report that comes in after the close of its task leaves the row as the close wrote it, so the task neither
+  // reopens nor gains a commit that its close did not see. The journal line keeps those commits.
+  const isLate = row !== undefined && isTaskClosed(row.state)
   const tasks =
-    task === undefined || row === undefined
+    task === undefined || row === undefined || isLate
       ? state.tasks
       : {
           ...state.tasks,
@@ -161,7 +172,8 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
   await writeState(ports, lane, { ...state, tasks, dispatches })
   const file = path.slice(lane.folder.length + 1)
   const ids = items.length === 0 ? undefined : items.map(item => item.id)
-  await journal(ports, lane, { event: 'report', ref, status, file, items: ids })
+  const late = isLate && commits.length > 0 ? commits : undefined
+  await journal(ports, lane, { event: 'report', ref, status, file, items: ids, commits: late })
   return print({ path })
 }
 

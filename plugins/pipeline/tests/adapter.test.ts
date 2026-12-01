@@ -251,6 +251,32 @@ test('a start whose mark of another model fails keeps the started agent and tell
   ])
 })
 
+// Another session closes lane 012 once the start of a2 is on record, before the mark of its Fable-type model reads the
+// lane. Catches a mark that writes into the journal of a lane that closed, or that fails on it and tells the controller.
+test('a start on another model whose lane closed after the record of the start gets no mark and no note', async ($, on) => {
+  const world = await laneWith('applied')
+  on('agent.spawn', () => ({ model: 'claude-fable-5-2', agentId: 'a2' }))
+  on('fs.read', { path: STATE }, async (_, e) => {
+    const text = await world.files.read(e.path)
+    if (text.includes('agent: a2') && !text.includes('closed:')) {
+      world.put(STATE, `${text}closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T09:00Z}\n`)
+    }
+    return { value: await world.files.read(e.path) }
+  })
+  const session = mock.session(on)
+  beneath(on, world)
+
+  await $.agent.spawn({
+    ...IMPLEMENT,
+    tool_use_id: 'toolu_review',
+    prompt: 'Dispatch 012/07/review/1. Read your brief and follow it.',
+    subagentType: 'pipeline:reviewer',
+  })
+
+  expect(await world.files.exists(`${LANE}/ledger/journal.yaml`)).toBe(false)
+  expect(session.appended()).toEqual([])
+})
+
 // A lock folder of 10 seconds stands for a lane opening of the prep in another session, which holds prep.yaml.
 test('a start whose record fails on a held lock keeps the started agent and tells the controller', async ($, on) => {
   const world = await laneWith('applied')

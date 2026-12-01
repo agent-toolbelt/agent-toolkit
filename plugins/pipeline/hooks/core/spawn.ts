@@ -1,5 +1,5 @@
 import { parseRef, staffingWaits } from './dispatch'
-import { type LaneRef, laneOf, readState, writeState } from './lanes'
+import { checkOpen, type LaneRef, laneOf, readState, writeState } from './lanes'
 import type { Call, Ports } from './ports'
 import { changePrep, prepOf } from './preps'
 import { findProject, type Project } from './project'
@@ -107,6 +107,7 @@ async function recordOf(
     return { record: (await prepOf(ports, project, holder.prep)).dispatches?.[ref], isWaiting: false }
   }
   const state = await readState(ports, holder.lane)
+  checkOpen(holder.lane, state)
   return { record: state.dispatches?.[ref], isWaiting: state.staffing?.state === 'waiting' }
 }
 
@@ -132,6 +133,8 @@ export async function recordSpawn(
   let agent: string | undefined
   if ('lane' in holder) {
     const state = await readState(ports, holder.lane)
+    // The agent runs already, so a refusal would only fail the hook, and a lane that closed takes no record of it.
+    if (state.closed !== undefined) return
     const record = started(state.dispatches?.[ref])
     await writeState(ports, holder.lane, { ...state, dispatches: { ...state.dispatches, [ref]: record } })
     agent = record.agent

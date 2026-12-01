@@ -7,7 +7,7 @@ import type {
   ToolCallResult,
 } from 'claude-code'
 import { parseRef } from './core/dispatch'
-import { journal, laneOf } from './core/lanes'
+import { journal, laneOf, readState } from './core/lanes'
 import { rank } from './core/models'
 import type { Call, Input, Ports } from './core/ports'
 import { findProject, projectIn } from './core/project'
@@ -170,15 +170,17 @@ function failed(tool: ToolDef, e: ToolCallInput, failure: HookFailure): ToolCall
 }
 
 // A session can force one model on each subagent, so the engine can answer a model of another rank than the staffed
-// one. A prep has no journal to mark.
+// one. A prep has no journal to mark, and a lane that closed after the start takes no more lines.
 async function markModel(ports: Ports, call: Call, ref: string, staffed: string, started: Started): Promise<void> {
   const project = await findProject(ports, call.cwd)
   const ranked = rank(started.model, project.profile)
   if (ranked !== undefined && ranked === rank(staffed, project.profile)) return
   const number = parseRef(ref).lane
   if (number === undefined) return
+  const lane = await laneOf(ports, project, number)
+  if ((await readState(ports, lane)).closed !== undefined) return
   const line = { event: 'spawn', ref, agent: started.agentId, staffed, model: started.model, eye: true }
-  await journal(ports, await laneOf(ports, project, number), line)
+  await journal(ports, lane, line)
 }
 
 function agentText(started: Started): string {

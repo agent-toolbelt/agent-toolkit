@@ -205,6 +205,7 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
 
   return writeAndCommit(ports, project.gitDir, project.product, async ports => {
     const state = await readState(ports, lane)
+    checkOpen(lane, state)
     if (reason === undefined && needsReason(all, lane.file.kind, state.stage, to)) {
       throw new Refusal(
         `The move of lane ${numberText(lane.number)} from ${state.stage} to ${to} leaves the order of the stages.`,
@@ -269,6 +270,19 @@ export function taskText(task: number): string {
 
 export function taskFolder(lane: LaneRef, task: number): string {
   return `${lane.folder}/tasks/${taskText(task)}`
+}
+
+/** A refusal with `nextStep` when the state of the lane holds its close. */
+export function checkOpen(
+  lane: LaneRef,
+  state: State,
+  nextStep = 'Leave the lane as it is, and open a new lane for work that is left.',
+): void {
+  if (state.closed === undefined) return
+  throw new Refusal(
+    `The lane ${numberText(lane.number)} closed at ${state.closed.at}, so it takes no more changes.`,
+    nextStep,
+  )
 }
 
 /** The row of the task in the state of the lane, or a refusal when the lane holds no such task. */

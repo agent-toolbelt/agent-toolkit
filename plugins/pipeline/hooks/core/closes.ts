@@ -2,6 +2,7 @@ import { inForce } from './brief'
 import { writeAndCommit } from './commit'
 import { parseRef } from './dispatch'
 import {
+  checkOpen,
   isTaskClosed,
   journal,
   type LaneRef,
@@ -26,7 +27,7 @@ import { forTheEye, loadRulings, type Ruling, rulingsFile } from './rulings'
 import { textOf } from './schema'
 import { forgetLane } from './spawn'
 import { loadStages, stagesOf } from './stages'
-import type { Check, State } from './types'
+import type { Check, Dispatch, State } from './types'
 import { print } from './yaml'
 
 type Outcome = 'complete' | 'dropped'
@@ -47,9 +48,10 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   const name = textOf(input, 'name')
   if (name === undefined) throw new Refusal('A check needs the name of what ran.', 'Call again with name.')
   const head = textOf(input, 'head')
+  const state = await readState(ports, lane)
+  checkOpen(lane, state)
   const check: Check = { at: stamp(await ports.clock.now()), kind, name, result, head, note: textOf(input, 'note') }
 
-  const state = await readState(ports, lane)
   const earlier = state.checks ?? []
   await writeState(ports, lane, { ...state, checks: [...earlier, check] })
   await journal(ports, lane, { event: 'check', kind, name, result, head })
@@ -62,7 +64,7 @@ export async function closeTask(ports: Ports, project: Project, call: Call, inpu
   const outcome = input['outcome'] as Outcome
   const label = `task ${task} of lane ${numberText(lane.number)}`
   const state = await readState(ports, lane)
-  const row = taskRow(state, lane, task)
+  openRow(state, lane, task)
   const ruling = await rulingOf(ports, lane, textOf(input, 'ruling'), entry => entry.task === task)
   if (outcome === 'dropped' && ruling === undefined) {
     throw new Refusal(
@@ -74,8 +76,9 @@ export async function closeTask(ports: Ports, project: Project, call: Call, inpu
   const isByRuling = outcome === 'dropped' || (await checkCompleteClose(ports, lane, state, task, ruling))
 
   return writeAndCommit(ports, project.gitDir, project.product, async ports => {
+    // Another session can close the lane or the task while the checks above run, and its close stands.
     const current = await readState(ports, lane)
-    const tasks = { ...current.tasks, [task]: { ...(current.tasks[task] ?? row), state: outcome } }
+    const tasks = { ...current.tasks, [task]: { ...openRow(current, lane, task), state: outcome } }
     await writeState(ports, lane, { ...current, tasks })
     const line = { event: 'task-close', task, outcome, ...(isByRuling ? { ruling: ruling?.id, eye: true } : {}) }
     await journal(ports, lane, line)
@@ -148,7 +151,8 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     for (const path of filedPaths) paths.add(path)
     if (changed + filed.length > 0) paths.add(await writeIndex(ports, project))
     const current = await readState(ports, lane)
-    await writeState(ports, lane, { ...current, closed: { landed, at: stamp(await ports.clock.now()) } })
+    const dispatches = endPrepared(current.dispatches ?? {})
+    await writeState(ports, lane, { ...current, dispatches, closed: { landed, at: stamp(await ports.clock.now()) } })
     await journal(ports, lane, { event: 'lane-close', landed, ...(ruling ? { ruling: ruling.id, eye: true } : {}) })
     return {
       paths: [...paths],
@@ -193,6 +197,32 @@ export async function stepAfterCheck(ports: Ports, lane: LaneRef, stage: string,
     'owner says so: then call seat_commands with seats set to the template of the seat and rows set to its row, ' +
     'which its name holds as <template>-<row>, and with launcher where the owner names one, run the line of the ' +
     'seat and record the run with check_record.'
+  )
+}
+
+/**
+ * The row of the task in `state`, or a refusal when the lane closed, holds no such task, or holds the task as complete
+ * or dropped.
+ */
+function openRow(state: State, lane: LaneRef, task: number): State['tasks'][number] {
+  checkOpen(lane, state)
+  const row = taskRow(state, lane, task)
+  if (isTaskClosed(row.state)) {
+    throw new Refusal(
+      `The task ${task} of lane ${numberText(lane.number)} is ${row.state} already.`,
+      'Leave the task as it is.',
+    )
+  }
+  return row
+}
+
+// A prepared run can no longer start once its lane closed, so the close ends it.
+function endPrepared(dispatches: Readonly<Record<string, Dispatch>>): Record<string, Dispatch> {
+  return Object.fromEntries(
+    Object.entries(dispatches).map(([ref, dispatch]) => [
+      ref,
+      dispatch.state === 'prepared' ? { ...dispatch, state: 'ended' as const } : dispatch,
+    ]),
   )
 }
 

@@ -6,6 +6,7 @@ import { Refusal } from '../hooks/core/refusal'
 import { submitReport } from '../hooks/core/reports'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { lastJournalLine } from './support/journal'
 import { PROFILE } from './support/profile'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', profile: PROFILE }
@@ -23,11 +24,6 @@ function laneAt(state: string): World {
   world.put(`${LANE}/ledger/state.yaml`, state)
   world.put(`${LANE}/plan.md`, '### Task 7: Stable sort key for the order list\n')
   return world
-}
-
-async function lastJournalLine(world: World): Promise<unknown> {
-  const lines = parse(await world.files.read(`${LANE}/ledger/journal.yaml`)) as unknown[]
-  return lines[lines.length - 1]
 }
 
 // The dispatch of task 7 is the newer one, so a report that follows the lane's newest dispatch lands in tasks/07/.
@@ -129,7 +125,7 @@ test('closeTask refuses task 7 with no approving review, and passes with a rulin
   await expect(closeTask(ports, PROJECT, CALL, { ...close, ruling: 'K-002' })).rejects.toThrow(Refusal)
   await closeTask(ports, PROJECT, CALL, { ...close, ruling: 'K-001' })
 
-  expect(await lastJournalLine(world)).toMatchObject({ event: 'task-close', ruling: 'K-001', eye: true })
+  expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'task-close', ruling: 'K-001', eye: true })
 })
 
 // Task 7 has a done report and no review, and K-001 carries no mark of its own. The full gate passed at the landed
@@ -190,7 +186,7 @@ test("closeLane refuses landed with no full gate passed there, and passes with t
   await expect(closeLane(ports, PROJECT, CALL, { ...close, ruling: 'K-001' })).rejects.toThrow(Refusal)
   await closeLane(ports, PROJECT, CALL, { ...close, ruling: 'K-002' })
 
-  expect(await lastJournalLine(world)).toMatchObject({ event: 'lane-close', ruling: 'K-002', eye: true })
+  expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'lane-close', ruling: 'K-002', eye: true })
 })
 
 test("closeLane refuses the owner's ruling that a later one revises and passes with the later one", async () => {
@@ -210,7 +206,7 @@ test("closeLane refuses the owner's ruling that a later one revises and passes w
   await expect(closeLane(ports, PROJECT, CALL, { ...close, ruling: 'K-001' })).rejects.toThrow(Refusal)
   await closeLane(ports, PROJECT, CALL, { ...close, ruling: 'K-002' })
 
-  expect(await lastJournalLine(world)).toMatchObject({ event: 'lane-close', ruling: 'K-002' })
+  expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'lane-close', ruling: 'K-002' })
 })
 
 const ITEMS = '/product/pipeline/register/items'
@@ -284,6 +280,17 @@ test('closeLane closes the item that task 7 delivers in its file and the index, 
   // R-0001 is the one defect, so its section counts it closed only in an index written after the close.
   expect(await world.files.read('/product/pipeline/register/INDEX.md')).toContain('Closed: 1, dropped: 0.')
   expect(answer).toMatchObject({ not_closed: { 'R-0002': 'dropped' } })
+})
+
+// Lane 012 holds no task and the read 012/-/read/1, which was prepared and never started.
+// Catches a close that leaves a prepared run in the final state of the lane.
+test('closeLane ends the prepared dispatch 012/-/read/1 in the state that its commit writes', async () => {
+  const world = laneAt(
+    `stage: close-out\ntasks: {}\ndispatches:\n  012/-/read/1: {state: prepared, role: reader, model: opus, brief: ${LANE}/b.md}\n`,
+  )
+  await closeLane(world.ports(), PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' })
+  const state = parse(await world.files.read(`${LANE}/ledger/state.yaml`)) as { dispatches: Record<string, unknown> }
+  expect(state.dispatches['012/-/read/1']).toEqual({ state: 'ended', role: 'reader', model: 'opus', brief: `${LANE}/b.md` })
 })
 
 // A fault after the commit of the close left the run key of a7, and b1 runs in lane 013. The second close names

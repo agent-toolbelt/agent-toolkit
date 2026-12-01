@@ -1,5 +1,6 @@
 import { fill, slotsFor } from './brief'
 import {
+  checkOpen,
   isTaskClosed,
   journal,
   type LaneRef,
@@ -121,6 +122,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   const { purpose, role, task } = request
   const label = `lane ${numberText(lane.number)}`
   const state = await readState(ports, lane)
+  checkOpen(lane, state)
   if (state.staffing?.state === 'waiting') throw staffingWaits(label)
   const isTaskPurpose = TASK_PURPOSES.includes(purpose)
   if (isTaskPurpose && state.plan_checked !== true) {

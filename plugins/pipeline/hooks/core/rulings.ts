@@ -1,4 +1,4 @@
-import { journal, type LaneRef, laneOf, readJournal, readState, taskRow, writeState } from './lanes'
+import { checkOpen, journal, type LaneRef, laneOf, readJournal, readState, taskRow, writeState } from './lanes'
 import { withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { prepFolder, prepOf } from './preps'
@@ -6,6 +6,7 @@ import type { Project } from './project'
 import { appendLine, nextId, numberText, readList, stamp } from './records'
 import { Refusal } from './refusal'
 import { laneOrPrep, textOf } from './schema'
+import type { State } from './types'
 import { print } from './yaml'
 
 /** A line of `rulings.yaml` of a lane or a prep. */
@@ -72,6 +73,11 @@ export async function addRuling(ports: Ports, project: Project, call: Call, inpu
 
   // Under the lock, so that two sessions that add a ruling at the same moment cannot take the same id.
   return withLock(ports, project.gitDir, async () => {
+    let state: State | undefined
+    if (lane !== undefined) {
+      state = await readState(ports, lane)
+      checkOpen(lane, state)
+    }
     const rulings = await loadRulings(ports, home.file)
     if (revises !== undefined && !rulings.some(ruling => ruling.id === revises)) {
       throw new Refusal(
@@ -79,7 +85,6 @@ export async function addRuling(ports: Ports, project: Project, call: Call, inpu
         `Call again with the id of a ruling in ${home.file}.`,
       )
     }
-    const state = lane !== undefined && task !== undefined ? await readState(ports, lane) : undefined
     const row = state !== undefined && lane !== undefined && task !== undefined ? taskRow(state, lane, task) : undefined
 
     const id = nextId(rulings.map(ruling => ruling.id), 'K-', 3, 1)

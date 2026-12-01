@@ -1,0 +1,139 @@
+import { expect, test } from 'claude-code/testing'
+import { closeTask, recordCheck } from '../hooks/core/closes'
+import { dispatch } from '../hooks/core/dispatch'
+import { sendInbox } from '../hooks/core/inbox'
+import { type LaneRef, laneOf, moveStage, readState } from '../hooks/core/lanes'
+import { checkPlan } from '../hooks/core/plan'
+import type { Ports } from '../hooks/core/ports'
+import { bind, type Project } from '../hooks/core/project'
+import { setLaneItem, submitReport } from '../hooks/core/reports'
+import { addRuling } from '../hooks/core/rulings'
+import { decideSpawn, recordSpawn } from '../hooks/core/spawn'
+import { apply, propose } from '../hooks/core/staffing'
+import { print } from '../hooks/core/yaml'
+import { World } from './support/fakes'
+import { lastJournalLine } from './support/journal'
+import { PROFILE } from './support/profile'
+
+const PROJECT: Project = { product: '/product', gitDir: '/product/.git', profile: PROFILE }
+const CALL = { sessionId: 'session-1', cwd: '/product' }
+const LANE = '/product/pipeline/lanes/012-batch-15-api'
+const STATE = `${LANE}/ledger/state.yaml`
+const READ = 'Dispatch 012/-/read/1. Read your brief and follow it.'
+
+/** Task 7 at `task7` with its commit, after the reports of its implementer and its reviewer. */
+const reviewedState = (task7: string): string =>
+  [
+    'stage: a',
+    `tasks: {7: {state: ${task7}, class: design, round: 0, commits: [9f1c2d3e4b5a]}}`,
+    'dispatches:',
+    `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, ` +
+      `report: ${LANE}/tasks/07/report.md}`,
+    `  012/07/review/1: {state: ended, role: reviewer, model: opus, brief: ${LANE}/scratch/briefs/review.md, ` +
+      `report: ${LANE}/tasks/07/review.md}`,
+    '',
+  ].join('\n')
+const APPROVED_STATE = reviewedState('approved')
+const DROPPED_STATE = reviewedState('dropped')
+const CLOSED_STATE = [
+  'stage: a',
+  'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
+  'dispatches:',
+  '  012/-/read/1: {state: prepared, role: reader, model: opus, brief: /product/brief.md}',
+  'closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T08:00Z}',
+  '',
+].join('\n')
+const OPEN_STATE = [
+  'stage: a',
+  'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
+  'dispatches:',
+  `  012/07/other/1: {state: started, role: implementer, model: opus, brief: ${LANE}/scratch/briefs/other.md, ` +
+    'agent: i7}',
+  '',
+].join('\n')
+
+/** Lane 012 with no state file yet, the brief file of a read, and the session bound to lane 11. */
+async function lane012(): Promise<{ world: World; ports: Ports; lane: LaneRef }> {
+  const world = new World(Date.parse('2026-11-17T09:00Z'))
+  world.folder('/product/.git')
+  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  await world.store.set('projects', { '/product/.git': '/product' })
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
+  world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: a, skill: s}\n  - {id: b, skill: s}\n')
+  world.put(
+    `${LANE}/lane.yaml`,
+    'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
+  )
+  world.put(`${LANE}/plan.md`, '### Task 7: Sort\n')
+  world.put('/product/brief.md', 'Read the order list.\n')
+  const ports = world.ports()
+  await bind(ports, CALL, PROJECT, { lane: 11 })
+  return { world, ports, lane: await laneOf(ports, PROJECT, 12) }
+}
+
+// Catches a lane writer that changes or commits a lane after its close, and a prepared run that starts after it.
+test('each lane writer refuses lane 012, which closed, and leaves its records as they were', async () => {
+  const { world, ports } = await lane012()
+  world.put(STATE, CLOSED_STATE)
+
+  const refused = 'closed at 2026-11-17T08:00Z'
+  await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })).rejects.toThrow(refused)
+  await expect(dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'read', brief: '/product/brief.md' })).rejects.toThrow(refused)
+  await expect(closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'complete' })).rejects.toThrow(refused)
+  await expect(recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'pass' })).rejects.toThrow(refused)
+  await expect(setLaneItem(ports, PROJECT, CALL, { lane: 12, title: 'Name the key', site: 'orders::sort_key' })).rejects.toThrow(refused)
+  await expect(addRuling(ports, PROJECT, CALL, { lane: 12, by: 'controller', text: 'Keep it', reason: 'r' })).rejects.toThrow(refused)
+  await expect(checkPlan(ports, PROJECT, CALL, { lane: 12 })).rejects.toThrow(refused)
+  await expect(propose(ports, PROJECT, CALL, { lane: 12 })).rejects.toThrow(refused)
+  await expect(apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })).rejects.toThrow(refused)
+  await expect(sendInbox(ports, PROJECT, CALL, { to: 12, text: 'Rebase first.' })).rejects.toThrow(refused)
+  await expect(submitReport(ports, PROJECT, CALL, { ref: '012/-/read/1', status: 'done', text: 'Done.' })).rejects.toThrow(refused)
+  expect(await decideSpawn(ports, CALL, { subagentType: 'pipeline:reader', prompt: READ })).toEqual({
+    deny: expect.stringContaining(refused),
+  })
+  await recordSpawn(ports, CALL, '012/-/read/1', 'r1', 'opus')
+
+  expect(await world.files.read(STATE)).toBe(CLOSED_STATE)
+  expect(await world.files.list(`${LANE}/ledger`)).toEqual(['state.yaml'])
+  expect(await world.store.get('run/r1')).toBeUndefined()
+})
+
+// Lane 012 is open, task 7 is complete, and K-001 is a ruling for task 7. plan.md lets the close reach its write.
+// Catches a complete task flipped to dropped.
+test('closeTask refuses task 7, which is complete already, and leaves it complete', async () => {
+  const { world, ports, lane } = await lane012()
+  world.put(STATE, OPEN_STATE)
+  world.put(
+    `${LANE}/ledger/rulings.yaml`,
+    '- {id: K-001, at: 2026-11-17T08:00Z, by: controller, task: 7, text: Drop task 7, reason: a}\n',
+  )
+
+  await expect(closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'dropped', ruling: 'K-001' })).rejects.toThrow('complete already')
+  expect((await readState(ports, lane)).tasks[7]?.state).toBe('complete')
+})
+
+// Lane 012 is open, task 7 is complete with no commit, and 012/07/other/1 is a started run of the role implementer.
+// Catches a late report that reopens a closed task or adds a commit to it that no close checked.
+test('a done report of an other run of task 7 leaves the row of task 7 as it was and puts its commit into the journal line', async () => {
+  const { world, ports, lane } = await lane012()
+  world.put(STATE, OPEN_STATE)
+
+  await submitReport(ports, PROJECT, CALL, { ref: '012/07/other/1', status: 'done', text: 'Done.', commits: ['9f1c2d3e4b5a'] })
+  expect((await readState(ports, lane)).tasks[7]).toEqual({ state: 'complete', class: 'design', round: 0, commits: [] })
+  expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'report', ref: '012/07/other/1', commits: ['9f1c2d3e4b5a'] })
+})
+
+// Another session drops task 7 while this close checks the commit of the task, between the first read and the lock.
+// Catches a close that checks the task before the lock alone and writes complete over the drop.
+test('closeTask refuses task 7 when another session dropped it after the first read, and leaves it dropped', async () => {
+  const { world, ports, lane } = await lane012()
+  world.put(`${LANE}/tasks/07/report.md`, '---\nstatus: done\n---\n')
+  world.put(`${LANE}/tasks/07/review.md`, '---\nstatus: approved\n---\n')
+  world.put(STATE, APPROVED_STATE)
+  world.script(['git', '-C', '/work/shop-api', 'merge-base'], () => {
+    world.put(STATE, DROPPED_STATE)
+    return { exitCode: 0, stdout: '', stderr: '' }
+  })
+  await expect(closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'complete' })).rejects.toThrow('dropped already')
+  expect((await readState(ports, lane)).tasks[7]?.state).toBe('dropped')
+})

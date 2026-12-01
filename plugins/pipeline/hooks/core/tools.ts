@@ -64,8 +64,8 @@ export const TOOLS: ToolDef[] = [
       'the journal, and answers the check and the next step: after a pass of a seat the wait for the other seats, ' +
       'after another pass the stage that follows the current one, after a fail the fix and a new run, after a ' +
       'failed run of a gate or a scan a new run, and after a failed run of a seat a line to the owner, who says ' +
-      'when the seat runs again. lane_close takes a pass of the gate full with head at the landed commit. It ' +
-      'makes no commit, and the next commit of the lane takes the records along.',
+      'when the seat runs again. lane_close takes a pass of the gate full with head at the landed commit. Refuses ' +
+      'a lane that closed. It makes no commit, and the next commit of the lane takes the records along.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -104,10 +104,10 @@ export const TOOLS: ToolDef[] = [
       "the lane's newest author run. In a lane of a prep that hands over more than one lane, a spec resumes the " +
       "agent of the lane's newest spec run or, where the lane has none, of the newest spec run of the prep's lanes, " +
       "the first outline starts the lane's plan author, and fold, outline and plan resume the newest of those three " +
-      'runs. Refuses while the staffing of the lane waits, a task purpose before plan_check ' +
-      'passed or for a complete or dropped task, and a template slot that the cut leaves without a value. Answers ' +
-      'the reference, the action (resume or start), the agent type, the model, the one-line prompt and, for a ' +
-      'resume, the agent to resume. The prompt goes to the Agent tool with the agent type and no model.',
+      'runs. Refuses a lane that closed. Refuses while the staffing of the lane waits, a task purpose before ' +
+      'plan_check passed or for a complete or dropped task, and a template slot that the cut leaves without a ' +
+      'value. Answers the reference, the action (resume or start), the agent type, the model, the one-line prompt ' +
+      'and, for a resume, the agent to resume. The prompt goes to the Agent tool with the agent type and no model.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -145,7 +145,7 @@ export const TOOLS: ToolDef[] = [
       'Leaves a note in the inbox of a lane of the project as ledger/inbox/<time>-<sender>.yaml and commits the ' +
       'file. The sender is the lane or the prep that the session is bound to. The lane gets the note in the answer ' +
       'of the next of three calls of its main loop: lane_stage, status with the lane, or task_close. That call adds ' +
-      'the journal line of the note. Answers the path of the note.',
+      'the journal line of the note. Refuses a lane that closed. Answers the path of the note.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -165,7 +165,7 @@ export const TOOLS: ToolDef[] = [
       'title and site, takes the next M- id and is open unless state says otherwise. A change sets the fields that ' +
       'the call gives and keeps the others. Adds a journal line and answers the item. It makes no commit, and the ' +
       'next commit of the lane takes the records along. lane_close files each item that is still open as a residual ' +
-      'of the register.',
+      'of the register. Refuses a lane that closed.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -190,10 +190,10 @@ export const TOOLS: ToolDef[] = [
       "ruling of the owner with words, and a close by such a ruling gets a journal line marked for the owner's eye. " +
       'Closes each register id in delivers of a complete task that the register holds as open or assigned with the ' +
       'lane and the commit, and leaves an id in another state as it is. Files each open lane item as a register ' +
-      'item of the kind residual, records the close in the state with a journal line, and commits the lane with the ' +
-      'register files. Answers the landed commit, the filed points with their register ids, each id of delivers ' +
-      'that it left with its state, the rulings marked for the eye under eye, the journal lines marked for it under ' +
-      'eye_journal and the token use.',
+      'item of the kind residual, ends each prepared dispatch of the lane, records the close in the state with a ' +
+      'journal line, and commits the lane with the register files. Answers the landed commit, the filed points ' +
+      'with their register ids, each id of delivers that it left with its state, the rulings marked for the eye ' +
+      'under eye, the journal lines marked for it under eye_journal and the token use.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -261,8 +261,8 @@ export const TOOLS: ToolDef[] = [
       "the next one needs a reason, and a move with a reason gets a journal line marked for the owner's eye. " +
       'Each move deletes the copies spec.md and plan.md that seat_commands wrote into pipeline-review/ of the ' +
       "lane's worktree for review point 1, and the folder when nothing else is in it. In a worktree that tracks a " +
-      'path in that folder it deletes nothing. Answers the stage, its skill, the stages of the kind and the inbox ' +
-      'entries that the lane had not seen, each with a journal line.',
+      'path in that folder it deletes nothing. Refuses a lane that closed. Answers the stage, its skill, the stages ' +
+      'of the kind and the inbox entries that the lane had not seen, each with a journal line.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -282,9 +282,10 @@ export const TOOLS: ToolDef[] = [
       'with the faults by task: a task without an entry or an outline row, a task block with a missing key or with ' +
       'another class than its outline row, an id in delivers that the register holds neither open nor assigned, a ' +
       'dependency on an unknown task, a check that is the full gate, and for a task that has not started a detail ' +
-      'other than full for an opus implementer or contract for a Fable-type one. Refuses while the staffing is not ' +
-      'applied. On a pass it adds each new task to the state as open, marks the plan as checked, adds a journal ' +
-      'line and answers the task table. It makes no commit, and the next commit of the lane takes the records along.',
+      'other than full for an opus implementer or contract for a Fable-type one. Refuses a lane that closed. ' +
+      'Refuses while the staffing is not applied. On a pass it adds each new task to the state as open, marks the ' +
+      'plan as checked, adds a journal line and answers the task table. It makes no commit, and the next commit of ' +
+      'the lane takes the records along.',
     inputSchema: {
       type: 'object',
       properties: { lane: LANE },
@@ -486,9 +487,10 @@ export const TOOLS: ToolDef[] = [
       'and needs-fixes needs a critical or important finding. Each other run takes blocked, done, ' +
       'done-with-concerns or needs-ruling. Each minor finding becomes a lane item. Marks the dispatch ended, records ' +
       "the commits on the task and sets the task's state: review after a done report of an implementer, fixes after " +
-      'needs-fixes, approved after approved, and waiting after blocked or needs-ruling. Refuses a report for a ' +
-      'dispatch whose report is on record, and takes the first report of a run that ended with its turn. It makes ' +
-      'no commit.',
+      'needs-fixes, approved after approved, and waiting after blocked or needs-ruling. A report on a task that is ' +
+      'complete or dropped leaves the task as it is, its commits included, and its journal line names the commits ' +
+      'of the report. Refuses a lane that closed. Refuses a report for a dispatch whose report is on record, and ' +
+      'takes the first report of a run that ended with its turn. It makes no commit.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -526,7 +528,8 @@ export const TOOLS: ToolDef[] = [
       'Records a ruling of a lane or of a prep as a line of its rulings.yaml and answers the id. Refuses an ' +
       "owner's ruling without the owner's words as typed and a controller's ruling without its reason. A ruling " +
       "for a task records the task's current round, which the fix ladder reads. For a lane it adds a journal line. " +
-      'It makes no commit, and the next commit of the folder of the lane or of the prep takes the ruling along.',
+      'Refuses a lane that closed. It makes no commit, and the next commit of the folder of the lane or of the prep ' +
+      'takes the ruling along.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -631,12 +634,12 @@ export const TOOLS: ToolDef[] = [
     description:
       "Applies an option of the outline in the lane's plan.md as the staffing of the lane: records the option with " +
       "its deviations, its estimated Fable use and the owner's words, and adds a journal line with the words. It " +
-      'makes no commit, and the next commit of the lane takes the records along. Refuses an option that the outline ' +
-      'lacks, an option whose deviation names a model below the floor of the profile or of no known family, and an ' +
-      "option above the Fable limit of the profile without the owner's words. An option at or below the limit " +
-      "passes without words, and its journal line is marked for the owner's eye. A staffing other than the one that " +
-      'a passed plan_check saw takes the pass back, and the journal line and the answer say to run plan_check ' +
-      'again. Answers the models of each task by role.',
+      'makes no commit, and the next commit of the lane takes the records along. Refuses a lane that closed. ' +
+      'Refuses an option that the outline lacks, an option whose deviation names a model below the floor of the ' +
+      "profile or of no known family, and an option above the Fable limit of the profile without the owner's " +
+      "words. An option at or below the limit passes without words, and its journal line is marked for the owner's " +
+      'eye. A staffing other than the one that a passed plan_check saw takes the pass back, and the journal line ' +
+      'and the answer say to run plan_check again. Answers the models of each task by role.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -656,9 +659,9 @@ export const TOOLS: ToolDef[] = [
     name: 'staffing_propose',
     description:
       "Estimates the Fable use of each option of the outline in the lane's plan.md, from the mean use of a run " +
-      "per role in the project's closed lanes or the profile's start values. Refuses an outline with no option " +
-      'recommended, and an outline with an option whose deviation names a model below the floor of the profile ' +
-      'or of no known family. Writes the option ' +
+      "per role in the project's closed lanes or the profile's start values. Refuses a lane that closed. Refuses an " +
+      'outline with no option recommended, and an outline with an option whose deviation names a model below the ' +
+      'floor of the profile or of no known family. Writes the option ' +
       "recommended as the staffing of the lane: applied, with a journal line marked for the owner's eye, at or below " +
       "the Fable limit of the profile, and waiting above it, which holds the lane until staffing_apply gets the " +
       "owner's words. A staffing other than the one that a passed plan_check saw takes the pass back, and the " +
@@ -701,7 +704,8 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'task_close',
     description:
-      'Closes a task of a lane as complete or dropped, adds a journal line and commits the lane. A close as ' +
+      'Closes a task of a lane as complete or dropped, adds a journal line and commits the lane. Refuses a lane ' +
+      'that closed, and a task that is complete or dropped. A close as ' +
       "complete needs a done report of the task's implementer, an approving newest review and each commit of the " +
       'task below the HEAD of the worktree, and a ruling for the task stands in for the approving review. A drop ' +
       "needs such a ruling. A close by a ruling gets a journal line marked for the owner's eye. Answers the inbox " +

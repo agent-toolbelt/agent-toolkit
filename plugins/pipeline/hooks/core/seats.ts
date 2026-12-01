@@ -1,4 +1,4 @@
-import { laneOf, type LaneRef, REVIEW_COPIES, REVIEWED, readState, trackedReviewPath } from './lanes'
+import { checkOpen, laneOf, type LaneRef, REVIEW_COPIES, REVIEWED, readState, trackedReviewPath } from './lanes'
 import { TEMPLATES } from './models'
 import type { Call, Input, Ports } from './ports'
 import { findProject, type Project, projectIn } from './project'
@@ -40,13 +40,7 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
   if (lane !== undefined && point !== undefined && !ofRange) {
     const project = await findProject(ports, call.cwd)
     const ref = await laneOf(ports, project, lane)
-    const { closed } = await readState(ports, ref)
-    if (closed !== undefined) {
-      throw new Refusal(
-        `The lane ${numberText(lane)} closed at ${closed.at}, so it has no review point left.`,
-        'Leave the lane as it is, and open a new lane for work that is left.',
-      )
-    }
+    checkOpen(ref, await readState(ports, ref))
     const setup = await setupOf(ports, input, project)
     if (point === 1) return answer(setup, await pointOne(ports, ref, setup))
     const folder = `${ref.folder}/reviews/point-2`

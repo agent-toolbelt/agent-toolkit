@@ -1,4 +1,4 @@
-import { journal, type LaneRef, laneOf, readState, writeState } from './lanes'
+import { checkOpen, journal, type LaneRef, laneOf, readState, writeState } from './lanes'
 import { isFable, modelFor } from './models'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
@@ -108,6 +108,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
   const label = `lane ${numberText(lane.number)}`
   const { profile } = project
   const state = await readState(ports, lane)
+  checkOpen(lane, state)
   const { staffing } = state
   if (staffing?.state !== 'applied') {
     throw new Refusal(
