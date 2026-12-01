@@ -347,10 +347,15 @@ export const TOOLS: ToolDef[] = [
     name: 'prep_set',
     description:
       'Starts a prep at the state that the call gives, or at collect without one, or changes it. Writes ' +
-      'pipeline/preps/<name>/prep.yaml with the fields that the call gives, and a blank next clears the next step. ' +
-      'Each id that enters the scope becomes assigned to the prep in the register. Each id that leaves it becomes ' +
-      'open again with no target, except one that a lane holds that has not closed, which stays assigned to that ' +
-      'lane. Commits the folder of the prep with the changed register files and answers the prep.',
+      'pipeline/preps/<name>/prep.yaml with the fields that the call gives and keeps the others. scope_add and ' +
+      'scope_remove take register ids. Each id that enters the scope becomes assigned to the prep in the register. ' +
+      'Each id that leaves it becomes open again with no target, except one that a lane holds that has not closed, ' +
+      'which stays assigned to that lane. lanes takes rows by name: a row of a name on record changes the fields ' +
+      'that it gives, and a row of a new name needs handover. lanes_remove takes names. null or a blank text in next ' +
+      'clears the next step. Refuses scope, an input that the tool does not take, a remove of an id or a name that ' +
+      'the prep lacks, and an id or a name that the call both gives and removes. Commits the folder of the prep with ' +
+      'the changed register files and answers the name of the prep and the paths that changed, such as ' +
+      'lanes.<name>.handover.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -361,29 +366,34 @@ export const TOOLS: ToolDef[] = [
             'alone as a lane number and the call refuses them. The folder of the prep takes it.',
         },
         state: { type: 'string', enum: [...PREP_STATES] },
-        scope: {
+        scope_add: {
           ...STRINGS,
-          description: 'The register ids that the prep takes up, each open or assigned. The list replaces the scope.',
+          description: 'The register ids that enter the scope, each open or assigned. An id of the scope stays.',
         },
+        scope_remove: { ...STRINGS, description: 'The register ids of the scope that leave it.' },
         lanes: {
           type: 'array',
           description:
-            'The lanes that the prep hands over. The list replaces the lanes, and a row with no lane keeps the ' +
-            'number that its name had.',
+            'The lanes that the prep hands over, as rows by name. A row of a name on record changes the fields that ' +
+            'it gives and keeps the others, and a row of a new name follows the rows on record.',
           items: {
             type: 'object',
             properties: {
               name: { type: 'string', description: 'The name that lane_open gets for the lane.' },
-              handover: { type: 'string', description: 'The file of the handover note in the folder of the prep.' },
+              handover: {
+                type: 'string',
+                description: 'The file of the handover note in the folder of the prep. A row of a new name needs it.',
+              },
               lane: {
                 type: ['integer', 'null'],
                 description: 'The number of the lane, which lane_open with prep writes.',
               },
             },
-            required: ['name', 'handover'],
+            required: ['name'],
           },
         },
-        next: { type: 'string', description: 'The next step of the prep.' },
+        lanes_remove: { ...STRINGS, description: 'The names of the rows of lanes that leave the prep.' },
+        next: { type: ['string', 'null'], description: 'The next step of the prep. null or a blank text clears it.' },
       },
       required: ['name'],
     },

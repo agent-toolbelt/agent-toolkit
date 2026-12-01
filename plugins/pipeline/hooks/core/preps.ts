@@ -1,5 +1,6 @@
 import { writeAndCommit } from './commit'
 import { withLock } from './lock'
+import { addRemove, changedPaths, namesOf, patchRows } from './patch'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { LANES, numberOfLane, readYaml, STATE, writeYaml } from './records'
@@ -19,7 +20,10 @@ export const PREP_STATES: ReadonlyArray<PrepFile['state']> = [
   'walk',
 ]
 
+// A new row of a patch can leave the lane out.
 type Row = { name: string; handover: string; lane?: number | null }
+
+const INPUTS = new Set(['lanes', 'lanes_remove', 'name', 'next', 'scope_add', 'scope_remove', 'state'])
 
 // Relative to the product repository, as writeAndCommit takes it.
 const PREPS = 'pipeline/preps'
@@ -89,35 +93,58 @@ export async function setPrep(ports: Ports, project: Project, call: Call, input:
   const name = input['name'] as string
   checkName(name)
   checkPrepName(name)
+  checkInputs(input, name)
   const state = input['state'] as PrepFile['state'] | undefined
-  const scope = input['scope'] === undefined ? undefined : idsOf(input['scope'])
-  const rows = input['lanes'] === undefined ? undefined : rowsOf(input['lanes'])
-  // The schema takes next as a string alone, so a blank next is the one way for a call to clear the step.
+  const add = namesOf(input['scope_add'], 'scope_add')
+  const remove = namesOf(input['scope_remove'], 'scope_remove')
   const next = input['next'] === undefined ? undefined : (textOf(input, 'next') ?? null)
 
   return writeAndCommit(ports, project.gitDir, project.product, async ports => {
     const earlier = await loadPrep(ports, project, name)
     const before = earlier?.scope ?? []
+    const scope = addRemove(before, add, remove, { what: `the scope of ${name}`, input: 'scope' })
+    const lanes = lanesOf(earlier, input, name)
     const paths = [prepFolder(name)]
-    if (scope !== undefined) paths.push(...(await moveScope(ports, project, name, before, scope)))
-    const numberOf = (row: Row): number | null =>
-      row.lane !== undefined ? row.lane : (earlier?.lanes.find(entry => entry.name === row.name)?.lane ?? null)
+    if (add.length > 0 || remove.length > 0) paths.push(...(await moveScope(ports, project, name, before, scope)))
     const prep: PrepFile = {
       // The file also holds the dispatches and the usage of the prep, which other operations write.
       ...earlier,
       prep: name,
       state: state ?? earlier?.state ?? 'collect',
-      scope: scope ?? before,
-      lanes: rows === undefined ? (earlier?.lanes ?? []) : rows.map(row => ({ ...row, lane: numberOf(row) })),
+      scope,
+      lanes,
       next: next === undefined ? (earlier?.next ?? null) : next,
     }
     await writeYaml(ports, `${project.product}/${prepFile(name)}`, prep)
     return {
       paths: [...new Set(paths)],
       subject: earlier === undefined ? `Start prep ${name}` : `Change prep ${name}`,
-      answer: print(prep),
+      answer: print({ prep: name, changed: changedPaths(withoutRuns(earlier ?? {}), withoutRuns(prep)) }),
     }
   })
+}
+
+// The adapter checks the keys that the schema names and lets each other key through.
+function checkInputs(input: Input, name: string): void {
+  if (input['scope'] !== undefined) {
+    throw new Refusal(
+      `The input scope would replace the whole scope of ${name}, and prep_set changes it by entry.`,
+      'Call again with scope_add and scope_remove.',
+    )
+  }
+  const unknown = Object.keys(input).find(key => !INPUTS.has(key))
+  if (unknown !== undefined) {
+    throw new Refusal(
+      `prep_set takes no input ${unknown}.`,
+      'Call again with the inputs lanes, lanes_remove, name, next, scope_add, scope_remove and state alone.',
+    )
+  }
+}
+
+// The dispatches and the usage grow with each run of the prep, so the answer leaves them out.
+function withoutRuns(file: Partial<PrepFile>): Partial<PrepFile> {
+  const { dispatches, usage, ...rest } = file
+  return rest
 }
 
 /**
@@ -161,7 +188,7 @@ async function moveScope(
         state === undefined
           ? `The register holds no item ${id}.`
           : `The register holds ${id} as ${state}, and a scope takes open and assigned items.`,
-        `Call again with a scope without ${id}.`,
+        `Call again without ${id} in scope_add.`,
       )
     }
   }
@@ -202,35 +229,25 @@ async function isLaneOpen(ports: Ports, project: Project, number: number): Promi
   return isMapping(state) && state['closed'] === undefined
 }
 
-function idsOf(value: unknown): string[] {
-  const ids = value as unknown[]
-  const fault = ids.find(id => typeof id !== 'string')
-  if (fault !== undefined) {
-    throw new Refusal(`The scope holds ${JSON.stringify(fault)}, which is no register id.`, 'Call again with ids.')
-  }
-  return [...new Set(ids as string[])]
+// The schema check of the adapter stops at the top level of an input, so the fields of a row are checked here.
+function lanesOf(earlier: PrepFile | undefined, input: Input, prep: string): PrepFile['lanes'] {
+  const named = { what: `the lanes of ${prep}`, input: 'lanes' }
+  const remove = namesOf(input['lanes_remove'], 'lanes_remove')
+  const rows = patchRows<Row>(earlier?.lanes ?? [], input['lanes'], remove, named, ['handover'])
+  // patchRows has refused a lanes input that is no list of mappings.
+  for (const row of (input['lanes'] ?? []) as Record<string, unknown>[]) checkLaneRow(row)
+  return rows.map(({ name, handover, lane }) => ({ name, handover, lane: lane ?? null }))
 }
 
-// The schema check of the adapter stops at the top level of an input, so the keys of a row are checked here.
-function rowsOf(value: unknown): Row[] {
-  const rows = (value as unknown[]).map(row => {
-    const fields: Record<string, unknown> = isMapping(row) ? row : {}
-    const { name, handover, lane, ...rest } = fields
-    const isName = typeof name === 'string' && NAME.test(name)
-    const isHandover = isText(handover)
-    const isLane = lane === undefined || lane === null || Number.isInteger(lane)
-    if (!isName || !isHandover || !isLane || Object.keys(rest).length > 0) {
-      throw new Refusal(
-        `The lane row ${JSON.stringify(row)} does not fit, and a row takes a name, a handover file and a lane number.`,
-        'Call again with rows of name, handover and lane, where the lane can be left out.',
-      )
-    }
-    return { name, handover, lane: lane as number | null | undefined }
-  })
-  // linkLane writes the number of a lane into each row of its name, so two rows of one name would get one number.
-  const repeated = rows.find((row, at) => rows.findIndex(other => other.name === row.name) !== at)
-  if (repeated !== undefined) {
-    throw new Refusal(`The lanes name ${repeated.name} twice.`, 'Call again with one row for each lane name.')
+function checkLaneRow(row: Record<string, unknown>): void {
+  const { name, handover, lane, ...rest } = row
+  const isName = typeof name === 'string' && NAME.test(name)
+  const isHandover = handover === undefined || isText(handover)
+  const isLane = lane === undefined || lane === null || Number.isInteger(lane)
+  if (!isName || !isHandover || !isLane || Object.keys(rest).length > 0) {
+    throw new Refusal(
+      `The lane row ${JSON.stringify(row)} does not fit, and a row takes a name, a handover file and a lane number.`,
+      'Call again with rows of name, handover and lane, where a row of a name on record can leave out the others.',
+    )
   }
-  return rows
 }

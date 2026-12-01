@@ -12,7 +12,7 @@ project, and it ends at the ruled design, before a spec and before a lane. The c
 ## The prep
 
 **Start or take up the prep.** For a new brainstorm, call `mcp__pipeline__prep_set` with `name`, the request's register
-ids as `scope` and the first step as `next`. The name takes lowercase letters, digits and hyphens with at least one
+ids as `scope_add` and the first step as `next`. The name takes lowercase letters, digits and hyphens with at least one
 letter, because `mcp__pipeline__prep_set` refuses a name of digits alone, which reads as a lane number in a reference.
 The call starts the prep at the state `collect` and assigns each id of the scope to it. A request that the register
 lacks goes in first through `pipeline:recording-owner-requests`, because the scope takes register ids alone. To go on
@@ -74,10 +74,12 @@ to choose. Propose with the design the name of each lane that will build it.
 **At the ruled design.** The brainstorm ends when each product decision of the design has a ruling and `notes/design.md`
 holds the design as ruled. Call `mcp__pipeline__prep_set` with `state: handed-over`, `next` set to the step that
 follows, and one row of `lanes` per lane that will build the design, with its `name` and `notes/design.md` as its
-`handover`. The row is the one path from the prep to the lane: `mcp__pipeline__lane_open` with `prep` refuses a lane
-that the prep does not list, and the author's brief takes its hand-over from that row alone. The call opens no lane and
-writes no spec. `pipeline:running-lanes` later opens each lane under the name of its row, and an author writes its spec
-under `pipeline:authoring-specs-and-plans` from the ruled design.
+`handover`. The rows of `lanes` go by `name`, so a later call gives a row with its `name` and the fields that change,
+and `lanes_remove` takes a row out by its name. The row is the one path from the prep to the lane:
+`mcp__pipeline__lane_open` with `prep` refuses a lane that the prep does not list, and the author's brief takes its
+hand-over from that row alone. The call opens no lane and writes no spec. `pipeline:running-lanes` later opens each lane
+under the name of its row, and an author writes its spec under `pipeline:authoring-specs-and-plans` from the ruled
+design.
 
 **When the owner parks it.** Call `mcp__pipeline__prep_set` with `state: parked` and `next` set to the step where the
 work goes on, with the state to return to. The call commits the folder, so the next session finds the design, the mocks

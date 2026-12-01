@@ -1,10 +1,12 @@
 import { expect, test } from 'claude-code/testing'
+import type { Ports } from '../hooks/core/ports'
 import { setPrep } from '../hooks/core/preps'
 import type { Project } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import { loadHeads, putItem, setItem } from '../hooks/core/registry'
 import type { PrepFile, Profile } from '../hooks/core/types'
+import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 
 const PROJECT: Project = {
@@ -14,6 +16,18 @@ const PROJECT: Project = {
 }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE_12 = '/product/pipeline/lanes/012-batch-15-api'
+const PREP_FILE = '/product/pipeline/preps/batch-15/prep.yaml'
+const TWO_ROWS = [
+  'prep: batch-15',
+  'state: handed-over',
+  'scope: []',
+  'lanes:',
+  '  - {name: batch-15-api, handover: handover-api.md, lane: 12}',
+  '  - {name: batch-15-web, handover: handover-web.md, lane: null}',
+  'next: null',
+  '',
+].join('\n')
+const prepOf = async (ports: Ports): Promise<PrepFile> => (await readYaml(ports, PREP_FILE)) as PrepFile
 
 test('setPrep refuses two lane rows of one name and takes rows of two names', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
@@ -54,7 +68,7 @@ test('setPrep writes the register index with the item that enters its scope as a
   } as const
   await putItem(ports, PROJECT, item, null)
 
-  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: ['R-0001'] })
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0001'] })
 
   expect(await world.files.read('/product/pipeline/register/INDEX.md')).toContain('| R-0001 | assigned |')
 })
@@ -67,13 +81,13 @@ test('setPrep keeps a closed item of its scope and refuses a closed item that en
   for (const title of ['Totals round twice', 'The tax line is blank', 'The date is off by one']) {
     await putItem(ports, PROJECT, { ...item, title }, null)
   }
-  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: ['R-0001'] })
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0001'] })
   const close = { note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' }
   for (const id of ['R-0001', 'R-0003']) await setItem(ports, PROJECT, CALL, { ...close, id })
 
-  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: ['R-0001', 'R-0002'] })
-  const all = { name: 'batch-15', scope: ['R-0001', 'R-0002', 'R-0003'] }
-  await expect(setPrep(ports, PROJECT, CALL, all)).rejects.toBeInstanceOf(Refusal)
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0002'] })
+  const closed = { name: 'batch-15', scope_add: ['R-0003'] }
+  await expect(setPrep(ports, PROJECT, CALL, closed)).rejects.toBeInstanceOf(Refusal)
 
   const prep = (await readYaml(ports, '/product/pipeline/preps/batch-15/prep.yaml')) as { scope: string[] }
   expect(prep.scope).toEqual(['R-0001', 'R-0002'])
@@ -105,10 +119,10 @@ test('setPrep keeps R-0001 assigned to lane 12 when it leaves the scope, and ope
   const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' } as const
   await putItem(ports, PROJECT, { ...item, title: 'Totals round twice' }, null)
   await putItem(ports, PROJECT, { ...item, title: 'The tax line is blank' }, null)
-  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: ['R-0001', 'R-0002'] })
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0001', 'R-0002'] })
 
   await setItem(ports, PROJECT, CALL, { id: 'R-0001', note: 'taken up by lane 012', target: { lane: 12 } })
-  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: [] })
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_remove: ['R-0001', 'R-0002'] })
   expect((await loadHeads(ports, PROJECT)).map(head => [head.state, head.target])).toEqual([
     ['assigned', { prep: null, lane: 12 }],
     ['open', { prep: null, lane: null }],
@@ -131,11 +145,85 @@ test('setPrep opens R-0001 with no target when it leaves the scope and lane 12, 
     origin: 'controller',
   } as const
   await putItem(ports, PROJECT, item, null)
-  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: ['R-0001'] })
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0001'] })
   await setItem(ports, PROJECT, CALL, { id: 'R-0001', note: 'taken up by lane 012', target: { lane: 12 } })
 
-  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: [] })
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_remove: ['R-0001'] })
   expect((await loadHeads(ports, PROJECT)).map(head => [head.state, head.target])).toEqual([
     ['open', { prep: null, lane: null }],
   ])
+})
+
+// Catches an add that replaces the scope, which takes R-0001 out and opens it in the register.
+test('prep_set with scope_add R-0002 keeps R-0001 in the scope of batch-15 and assigned to it', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  const ports = world.ports()
+  const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' } as const
+  await putItem(ports, PROJECT, { ...item, title: 'Totals round twice' }, null)
+  await putItem(ports, PROJECT, { ...item, title: 'The tax line is blank' }, null)
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0001'] })
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0002'] })
+  expect((await prepOf(ports)).scope).toEqual(['R-0001', 'R-0002'])
+  expect((await loadHeads(ports, PROJECT)).map(head => head.state)).toEqual(['assigned', 'assigned'])
+})
+
+// Review Focus 3. Catches a remove of an id that the scope lacks, which the call would skip while the caller reads the
+// scope as changed, a call in the old form that would change nothing, and an input that the tool does not take, which
+// the adapter lets through and the call would pass over.
+test('prep_set refuses scope_remove of R-0009, which the scope lacks, the whole list scope and the input lanes_add, and leaves the scope and the register as they were', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  const ports = world.ports()
+  const item = { kind: 'defect', title: 'Totals round twice', body: 'The invoice differs.', origin: 'controller' } as const
+  await putItem(ports, PROJECT, item, null)
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0001'] })
+  await expect(setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_remove: ['R-0001', 'R-0009'] })).rejects.toThrow('R-0009')
+  await expect(setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: [] })).rejects.toThrow('scope_remove')
+  const row = { name: 'batch-15-api', handover: 'handover-api.md' }
+  await expect(setPrep(ports, PROJECT, CALL, { name: 'batch-15', lanes_add: [row] })).rejects.toThrow('lanes_add')
+  expect((await prepOf(ports)).scope).toEqual(['R-0001'])
+  expect((await loadHeads(ports, PROJECT)).map(head => head.state)).toEqual(['assigned'])
+})
+
+// Catches a rows patch that replaces the list, which drops batch-15-web, one that drops the lane number of a row it
+// changes, and a remove that keeps the row.
+test('a lanes row of batch-15-api with a new handover keeps its lane 12, and lanes_remove takes batch-15-web out', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  world.put(PREP_FILE, TWO_ROWS)
+  const ports = world.ports()
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', lanes: [{ name: 'batch-15-api', handover: 'handover-api-2.md' }] })
+  expect((await prepOf(ports)).lanes).toEqual([
+    { name: 'batch-15-api', handover: 'handover-api-2.md', lane: 12 },
+    { name: 'batch-15-web', handover: 'handover-web.md', lane: null },
+  ])
+  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', lanes_remove: ['batch-15-web'] })
+  expect((await prepOf(ports)).lanes).toEqual([{ name: 'batch-15-api', handover: 'handover-api-2.md', lane: 12 }])
+})
+
+// Review Focus 2. Catches a new row with no handover, which the author's brief would read as a hand-over file that does
+// not exist. The rows form takes a partial row for a name on record, so the check of a new row is its own.
+test('prep_set refuses the new lanes row batch-15-ios with no handover and leaves prep.yaml as it was', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  world.put(PREP_FILE, TWO_ROWS)
+  const ports = world.ports()
+  await expect(setPrep(ports, PROJECT, CALL, { name: 'batch-15', lanes: [{ name: 'batch-15-ios', lane: 14 }] })).rejects.toThrow('batch-15-ios')
+  expect(await world.files.read(PREP_FILE)).toBe(TWO_ROWS)
+})
+
+// Catches an answer that prints the prep, whose scope and lane rows the caller sent itself, or its dispatches and its
+// usage, which grow with each run.
+test('prep_set with the state index answers the prep and the one changed path state', async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  world.folder('/product/.git')
+  world.put(
+    PREP_FILE,
+    'prep: batch-15\nstate: collect\nscope: []\nlanes: []\nnext: null\n' +
+      'dispatches: {batch-15/-/collect/1: {state: ended, role: reader, model: opus, brief: /product/b.md}}\n' +
+      'usage: {reader: {runs: 1, in: 10, cache_write: 20, cache_read: 30, out: 40}}\n',
+  )
+  const answer = parse(await setPrep(world.ports(), PROJECT, CALL, { name: 'batch-15', state: 'index' }))
+  expect(answer).toEqual({ prep: 'batch-15', changed: ['state'] })
 })

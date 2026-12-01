@@ -16,7 +16,7 @@ and dispatches the others. A lane is one stream of work that lands part of the b
 1. **Record.** Record the owner's request in the register with `mcp__pipeline__register_add`: `kind: request`,
    `origin: owner`, the owner's words as typed in `words`, a one-line `title`, and the controller's proposals in `body`:
    the batch's name, its lanes, its sources and what it leaves out. Each proposal stands until the owner cuts it. Then
-   start the prep with `mcp__pipeline__prep_set`, the batch's name as `name` and the request's id as `scope`.
+   start the prep with `mcp__pipeline__prep_set`, the batch's name as `name` and the request's id as `scope_add`.
 2. **Collect.** Read-only collectors run at the same time, one per part, and list what is still open (the section "The
    parts").
 3. **Index.** One agent merges the parts into an index and rules nothing (the section "The index").
@@ -24,7 +24,9 @@ and dispatches the others. A lane is one stream of work that lands part of the b
    the controller proposes to leave out, and the plan for the questions: how many the owner walks one per message, how
    many in glance groups, and how many the controller rules. Record the owner's answer as typed and each cut it makes
    with `mcp__pipeline__ruling_add`: `prep`, `by: owner`, the answer or the cut as `text` and the owner's `words`. Then
-   give `mcp__pipeline__prep_set` the prep's `name` and the register ids that stay in as `scope`.
+   compare the register ids that stay in with the `scope` that `mcp__pipeline__status` with `prep` answers, and give
+   `mcp__pipeline__prep_set` the prep's `name`, each id that stays in and the scope lacks as `scope_add`, and each id of
+   the scope that the owner cut as `scope_remove`.
 5. **Rule.** The controller rules the code-only and the delegated questions from one prepared read (the section "The
    delegated read").
 6. **Walk.** **REQUIRED SUB-SKILL:** Use `pipeline:presenting-owner-items` for the questions that stay with the owner.
@@ -166,10 +168,11 @@ and the delegated rulings file, whose "What lands" lines name the tasks. Write o
 folder of the prep, `handover-<lane name>.md`, that names these rows and the paths of these files. The rulings flagged
 for the owner's eye go into the spec under a heading of their own. Then call `mcp__pipeline__prep_set` with the prep's
 `name`, `state: handed-over`, `next` and one row of `lanes` per lane, with its `name` and its note as `handover`. The
-author's brief takes the hand-over of a lane from its row alone, and `mcp__pipeline__lane_open` with `prep` refuses a
-lane that the rows do not list. From there `pipeline:running-lanes` opens each lane under the name of its row, and
-`pipeline:authoring-specs-and-plans` has the spec author write each spec and then the plan author of each lane write its
-plan.
+rows of `lanes` go by `name`, so a later call gives a row with its `name` and the fields that change, and `lanes_remove`
+takes a row out by its name. The author's brief takes the hand-over of a lane from its row alone, and
+`mcp__pipeline__lane_open` with `prep` refuses a lane that the rows do not list. From there `pipeline:running-lanes`
+opens each lane under the name of its row, and `pipeline:authoring-specs-and-plans` has the spec author write each spec
+and then the plan author of each lane write its plan.
 
 ## What goes wrong
 
