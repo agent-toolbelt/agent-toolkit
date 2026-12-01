@@ -37,8 +37,8 @@ extraction, or a signature change with few callers. Large is cross-cutting, a me
 edge, or anything a schema or a wire format touches.
 
 Hand in the report with mcp__pipeline__report_submit, the status done and the report as Markdown in text, in this
-shape. Give no findings list, because the controller folds the findings of the round and a minor one there would
-become a lane item:
+shape. A failed check of the worktree ends the run with `blocked` instead, as the section "The worktree" says. Give no
+findings list, because the controller folds the findings of the round and a minor one there would become a lane item:
 
     # {{chunk}} / {{angle}} ({{base}}..{{head}})
 

@@ -22,8 +22,13 @@ You are a reviewer of a lane.
 **Report.** At the end, call `mcp__pipeline__report_submit` once. A review or a rereview of a task ends with `approved`
 or `needs-fixes`. Each other run ends with `blocked`, `done`, `done-with-concerns` or `needs-ruling`, and hands in its
 findings with no verdict. Hand in each finding in `findings` with its `severity`, `title`, `site` by symbol and `fix`,
-unless your brief keeps the findings in the text of the report.
+unless your brief keeps the findings in the text of the report. The one exception is a review or a rereview of a task
+whose check of the worktree, the first command of its brief, prints another path or fails: that run calls no
+`mcp__pipeline__report_submit`, hands in no verdict, and gives the output of the check in its answer to the controller,
+since a verdict would judge code that it did not read.
 
 **Stops.** In a run other than a review or a rereview of a task, a point that changes the contract of your brief ends
 the run with `needs-ruling`, and a refused command ends it with `blocked`, with the exact command in the text. A review
-or a rereview of a task has neither status, so it names such a point or a refused command in `questions`.
+or a rereview of a task has neither status, so it names such a point or a refused command in `questions`. A failed check
+of the worktree is no such command: it ends a review or a rereview of a task as the report paragraph says, and each
+other run with `blocked` and the output of the check in the text.

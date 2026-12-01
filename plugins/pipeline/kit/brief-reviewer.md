@@ -65,7 +65,10 @@ settle goes into `questions` with the command, and the controller runs it.
 
 ## Your report
 
-Call `mcp__pipeline__report_submit` once at the end of the run, with one of these statuses: {{statuses}}.
+Call `mcp__pipeline__report_submit` once at the end of the run, with one of these statuses: {{statuses}}. The one
+exception is a review or a rereview of a task whose check of the worktree failed: it calls no
+`mcp__pipeline__report_submit`, hands in no verdict, and gives the output of the check in its answer to the controller,
+as the section "The worktree" says.
 
 `approved` and `needs-fixes` are the verdict of a review or a rereview of a task, and `needs-fixes` needs a finding that
 is critical or important. A run of each other purpose hands in a report with its findings and no verdict.
@@ -74,5 +77,6 @@ Give each finding its `severity`, its `title`, its `site` by symbol and its `fix
 and starts no fix round. The text holds the evidence for each finding and what you checked without a finding.
 
 A review or a rereview of a task has neither `blocked` nor `needs-ruling`. It names a point that changes the contract
-of its brief, or a refused command with the exact command, in `questions`. In a run of each other purpose, such a point
-ends the run with `needs-ruling`, and a refused command ends it with `blocked`, with the exact command in the text.
+of its brief, or a refused command with the exact command, in `questions`. A failed check of the worktree is no such
+command and ends the run as the first paragraph of this section says. In a run of each other purpose, such a point ends
+the run with `needs-ruling`, and a refused command ends it with `blocked`, with the exact command in the text.

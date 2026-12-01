@@ -16,4 +16,5 @@ Read the instruction files of the code repository before your work, since their 
 
 ## Your brief
 
-Read the brief at {{brief}} and follow it. The section above holds for each command that the brief orders.
+Read the brief at {{brief}} and follow it. The section above holds for each command that the brief orders, and a
+failed check of the worktree ends the run as that section says, whatever the brief orders for the report.

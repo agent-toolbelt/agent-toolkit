@@ -23,7 +23,8 @@ Take the tasks in the order of the task table of `mcp__pipeline__plan_check`. Fo
 
 When a run of the loop ended with no report in the folder of the task, hand in the report that the agent's answer holds
 with `mcp__pipeline__report_submit`, the `ref` and the `attempt` of its dispatch, or dispatch the run again when the
-answer holds none.
+answer holds none. An answer that gives the output of a failed check of the worktree in place of a report is the
+exception, and the section on stopped tasks holds what you do.
 
 `mcp__pipeline__task_close` answers the next task, the lowest open one whose dependencies are complete, and the inbox
 notes that the lane had not seen. A dropped dependency counts as complete with a ruling for the task that depends on it.
@@ -118,6 +119,13 @@ review or a rereview of a task has no such status, so it names the command in `q
 `fixes` after it. Run the command or hand it to the owner in the same way, and go on with the next task that does not
 depend on the reviewed one while the command waits. Once the command ran, go on from the verdict of the review with the
 result of the command.
+
+**A failed check of the worktree.** The first command of each lane brief checks that the worktree of the lane is the top
+of its checkout. When that check prints another path or fails, an implementer hands in `blocked` with the output, and a
+review or a rereview of a task answers with no report and the output in its answer. Stop that task for the owner and
+name the output in the first line of your next message, and go on with the next task that does not depend on it.
+Dispatch no run of the task again until the owner repaired the worktree or the worktree that `lane.yaml` of the lane
+records, because a new run fails the same check. Such a `blocked` report is no refused command for you to run.
 
 ## The minor pass
 
