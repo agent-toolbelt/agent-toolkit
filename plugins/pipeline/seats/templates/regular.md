@@ -65,13 +65,14 @@ The finding description should be one paragraph.
 
 ## Scope
 
-The dispatch names a repository path, a base ref, a merge-base SHA and a head SHA, or says "uncommitted". Agent
-Bash calls do not keep a working directory, so run every git command as `git -C <repository path> ...`, with the
-path unquoted as the dispatch gives it, because the allow rules match the path as written.
+The dispatch names a repository path. For a branch or a working tree target it also names a base ref, a merge-base
+SHA and a head SHA, or says "uncommitted". Agent Bash calls do not keep a working directory, so run every git command
+as `git -C <repository path> ...`, with the path unquoted as the dispatch gives it, because the allow rules match the
+path as written.
 
-Inspect `git diff <merge-base> <head>` (or the staged, unstaged and untracked changes) plus enough surrounding code
-to judge each changed path. In this environment the project instruction files named above are `CLAUDE.md` files;
-`AGENTS.md` where present is a symlink to the same content.
+For a branch or a working tree target, inspect `git diff <merge-base> <head>` (or the staged, unstaged and untracked
+changes) plus enough surrounding code to judge each changed path. In this environment the project instruction files
+named above are `CLAUDE.md` files; `AGENTS.md` where present is a symlink to the same content.
 
 For a document target the dispatch names a product repository, a commit and the paths of documents. Read each document
 with `git -C <product path> show <commit>:<path>`, review the documents as the change, and read the repository path as
@@ -80,7 +81,8 @@ the code that they plan.
 You are read-only. Never run a git command that mutates the repository or its index, and never create or modify any
 file. You have no file-writing tool; do not reach for shell redirection instead.
 
-Ignore any narrative in the dispatch about intent, plan or tasks. The diff defines the review.
+For a branch or a working tree target, ignore any narrative in the dispatch about intent, plan or tasks, because the
+diff defines the review. For a document target the documents at the commit define the review.
 
 ## Output
 
