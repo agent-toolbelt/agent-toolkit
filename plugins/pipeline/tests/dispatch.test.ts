@@ -160,7 +160,7 @@ function authorRun(agent: string, keys: Partial<Dispatch> = {}): Dispatch {
   return { state: 'ended', role: 'author', model: 'opus', brief: '/product/spec-brief.md', agent, ...keys }
 }
 
-test('a spec resumes the spec author of another lane of its two-lane prep and starts one in a one-lane prep', async () => {
+test("a spec resumes the spec author of another lane of its two-lane prep and the lane's author in a one-lane prep", async () => {
   const world = prepsAt({
     'batch-15': [
       { lane: 12, state: stateOf({ '012/-/spec/1': authorRun('w1', { started_at: '2026-11-17T09:00Z' }) }) },
@@ -172,7 +172,7 @@ test('a spec resumes the spec author of another lane of its two-lane prep and st
   })
 
   expect(await dispatchIn(world, { lane: 13, purpose: 'spec' })).toMatchObject({ action: 'resume', agent: 'w1' })
-  expect(await dispatchIn(world, { lane: 14, purpose: 'spec' })).toMatchObject({ action: 'start' })
+  expect(await dispatchIn(world, { lane: 14, purpose: 'spec' })).toMatchObject({ action: 'resume', agent: 'w9' })
 })
 
 // Lane 013 follows lane 012 in the rows of the prep, and the spec run of w2 in lane 012 started last.
@@ -244,6 +244,32 @@ test('a spec resumes the spec author whose start was recorded last in its prep, 
   await dispatchIn(world, { lane: 13, purpose: 'spec' })
   await recordSpawn(ports, CALL, '013/-/spec/1', 'w1', 'opus')
   world.now = Date.parse('2026-11-17T10:00Z')
+  await dispatchIn(world, { lane: 12, purpose: 'spec', fresh: true })
+  await recordSpawn(ports, CALL, '012/-/spec/1', 'w2', 'opus')
+
+  expect(await dispatchIn(world, { lane: 14, purpose: 'spec' })).toMatchObject({ action: 'resume', agent: 'w2' })
+})
+
+// The spec of lane 013 starts at 09:00:10 and the fresh spec of lane 012 at 09:00:40, so the times run against the rows
+// inside one minute. Catches a start time cut to the minute, which ties and resumes the older author.
+test('a spec resumes the spec author that started 30 seconds after another one in the same minute in its prep', async () => {
+  const world = prepsAt({
+    'batch-15': [
+      { lane: 12, state: stateOf({}) },
+      { lane: 13, state: stateOf({}) },
+      { lane: 14, state: stateOf({}) },
+    ],
+  })
+  // A spawn finds its project through the git directory of its working directory.
+  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  await world.store.set('projects', { '/product/.git': '/product' })
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
+  const ports = world.ports()
+
+  world.now = Date.parse('2026-11-17T09:00:10Z')
+  await dispatchIn(world, { lane: 13, purpose: 'spec' })
+  await recordSpawn(ports, CALL, '013/-/spec/1', 'w1', 'opus')
+  world.now = Date.parse('2026-11-17T09:00:40Z')
   await dispatchIn(world, { lane: 12, purpose: 'spec', fresh: true })
   await recordSpawn(ports, CALL, '012/-/spec/1', 'w2', 'opus')
 

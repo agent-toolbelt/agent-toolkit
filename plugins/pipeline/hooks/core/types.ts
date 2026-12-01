@@ -21,8 +21,9 @@ export type Dispatch = {
   /** The agent of a run that started, or the agent that a prepared resume continues. */
   agent?: string
   /**
-   * The minute at which the run started, as `stamp` writes it. The order of one map ranks the runs of one state file
-   * alone, so this time ranks the runs of several lanes against one another.
+   * The time at which the run started, to the second as `stampToSecond` writes it, because the spec runs of two lanes
+   * of a prep can start in one minute. A lane on record can hold a time to the minute. The order of one map ranks the
+   * runs of one state file alone, so this time ranks the runs of several lanes against one another.
    */
   started_at?: string
   /** The absolute path of the report of the run, once one came in. A run can end with its turn and no report. */

@@ -268,7 +268,9 @@ function prepare(
     const author = newestStarted(dispatches, isSpec) ?? newestOverLanes(prepLanes, isSpec)
     return continuing(ref, author, isFresh, model)
   }
-  if (!AUTHOR_RESUMES.includes(purpose)) return { ref, model, round }
+  // In a lane on its own a second spec, for an unfinished or long spec, goes back to the one author of the lane, which
+  // read the context of the spec already. The first spec finds no author run and starts one.
+  if (purpose !== 'spec' && !AUTHOR_RESUMES.includes(purpose)) return { ref, model, round }
   const isAuthor = (key: string, dispatch: Dispatch): boolean =>
     isShared ? AUTHOR_RESUMES.includes(parseRef(key).purpose) : dispatch.role === 'author'
   return continuing(ref, newestStarted(dispatches, isAuthor), isFresh, model)
@@ -366,10 +368,16 @@ function newestOverLanes(
   let newest: Dispatch | undefined
   for (const [ref, dispatch] of lanes.flatMap(dispatches => Object.entries(dispatches))) {
     if (!isStarted(dispatch) || !isMatch(ref, dispatch)) continue
-    // The stamps sort as text in the order of time, and the empty text sorts below each of them.
-    if (newest === undefined || (dispatch.started_at ?? '') >= (newest.started_at ?? '')) newest = dispatch
+    if (newest === undefined || startOf(dispatch) >= startOf(newest)) newest = dispatch
   }
   return newest
+}
+
+// Parsed, because as text a stamp to the minute sorts above a stamp to the second of the same minute. A run with no
+// time, or with one that does not parse, takes minus infinity and ranks below each run with one.
+function startOf(dispatch: Dispatch): number {
+  const ms = Date.parse(dispatch.started_at ?? '')
+  return Number.isNaN(ms) ? -Infinity : ms
 }
 
 // A dispatch that replaces one of its reference moves to the end as well, since the order of the map tells the newest.

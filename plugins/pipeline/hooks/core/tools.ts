@@ -104,10 +104,11 @@ export const TOOLS: ToolDef[] = [
       'for the task after the round before and resumes the implementer. A rereview takes the round of the task, and ' +
       'is refused before the first fix round, while the rereview of the round is started, and once that rereview ' +
       'has its report on record. A rereview whose dispatch is prepared, or whose run ended with no report, takes the ' +
-      'round again, and the agent of an ended run then has no dispatch. fold, outline and plan resume the agent of ' +
-      "the lane's newest author run. In a lane of a prep that hands over more than one lane, a spec resumes the " +
-      "agent of the lane's newest spec run or, where the lane has none, of the newest spec run of the prep's lanes, " +
-      "the first outline starts the lane's plan author, and fold, outline and plan resume the newest of those three " +
+      'round again, and the agent of an ended run then has no dispatch. In a lane with no prep and in the one lane ' +
+      "of a prep, fold, outline, plan and spec resume the agent of the lane's newest author run. In a lane of a " +
+      "prep that hands over more than one lane, a spec resumes the agent of the lane's newest spec run or, where the " +
+      "lane has none, of the newest spec run of the prep's lanes, the first outline starts the lane's plan author, " +
+      'and fold, outline and plan resume the newest of those three ' +
       'runs. Refuses a lane that closed. Refuses while the staffing of the lane waits, a task purpose before ' +
       'plan_check passed or for a complete or dropped task, and a template slot that the cut leaves without a ' +
       'value. Answers the reference, the action (resume or start), the agent type, the model, the one-line prompt ' +

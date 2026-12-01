@@ -8,6 +8,11 @@ export function stamp(ms: number): string {
   return `${new Date(ms).toISOString().slice(0, 16)}Z`
 }
 
+/** The time of a record to the second, as in `2026-11-17T09:00:40Z`, for a time that ranks runs of one minute. */
+export function stampToSecond(ms: number): string {
+  return `${new Date(ms).toISOString().slice(0, 19)}Z`
+}
+
 // A file name holds no colon.
 export function nameStamp(at: string): string {
   return at.replace(':', '')

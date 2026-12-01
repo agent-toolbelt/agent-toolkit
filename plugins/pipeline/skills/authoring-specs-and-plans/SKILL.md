@@ -21,8 +21,8 @@ At `spec`, `outline` and `plan`, call `mcp__pipeline__dispatch` with `lane` and 
 `action: resume`, send the prompt as a message to the agent of the answer with the SendMessage tool. A `fold` at review
 point 1 goes the same way.
 
-**A lane on its own.** A lane with no prep, and the one lane of a prep, has one author for all parts: `spec` starts it,
-and `outline`, `plan` and `fold` resume it.
+**A lane on its own.** A lane with no prep, and the one lane of a prep, has one author for all parts: the first `spec`
+starts it, and a second `spec`, `outline`, `plan` and `fold` resume it.
 
 **The lanes of a prep that hands over several lanes.** One spec author writes the specs of the lanes that share their
 context, one lane after another: the `spec` dispatch of the first lane starts it, and the first `spec` dispatch of each
@@ -63,13 +63,12 @@ and the target of 40 KB, because earlier specs had a median of 148 KB and gained
 is in, check that the spec ends with `SPEC COMPLETE` and count it with `wc -c`. For a spec above the target, record a
 ruling with `mcp__pipeline__ruling_add`: the author shortens the spec to the target, or the spec stays above it with the
 reason and `eye: true`. The reason: you can rule on a target, the author goes on, and a stop at the owner makes the lane
-wait. An unfinished spec and a ruling to shorten go back to the author of the spec. In a lane on its own they reach it
-as a line under the first line of the prompt of the `outline` dispatch, because the outline job of its brief names the
-outline block alone. In a lane of a prep with several lanes the `outline` dispatch starts the plan author, so there you
-dispatch `spec` once more, which resumes the author of that lane's spec, with that line under the first line of its
-prompt. Check and count the spec again when that report is in. Only a spec that ends with `SPEC COMPLETE` moves on,
-because the plan builds on it: call `mcp__pipeline__lane_stage` with `to: outline`, which commits the folder of the
-lane.
+wait. An unfinished spec and a ruling to shorten go back to the author of the spec as a line under the first line of
+the prompt of one more `spec` dispatch, because the `spec` job of the author's brief covers the whole spec and its size.
+In a lane on its own that dispatch resumes the one author of the lane, and in a lane of a prep with several lanes it
+resumes the author of that lane's spec. Check and count the spec again when that report is in. Only a spec that ends
+with `SPEC COMPLETE` moves on, because the plan builds on it: call `mcp__pipeline__lane_stage` with `to: outline`, which
+commits the folder of the lane.
 
 ## The outline
 
