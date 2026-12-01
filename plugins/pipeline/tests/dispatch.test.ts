@@ -882,6 +882,16 @@ test('a simplify-angle under a profile with no chunks takes src/orders below the
   expect(await world.files.read(`${LANE}/scratch/briefs/${ref.replaceAll('/', '-')}.md`)).toContain('- src/orders/sort.ts')
 })
 
+// Catches a folder of the profile compared as text, under which the source folder . of a repository whose code sits at
+// the top, or the folder written as ./src/, holds no chunk, so the round can dispatch no angle.
+test('a simplify-angle under the source folder . and under ./src/, with no chunks, takes the chunk src/orders', async () => {
+  const world = await simplifyAt()
+  const top: Project = { ...PROJECT, profile: { ...PROFILE, code: [{ ...API, sources: ['.'], chunks: [] }] } }
+  const dotted: Project = { ...PROJECT, profile: { ...PROFILE, code: [{ ...API, sources: ['./src/'], chunks: [] }] } }
+  expect(parse(await angleOf(world, 'src/orders', 'reuse', top))).toMatchObject({ ref: '012/-/simplify-angle/1' })
+  expect(parse(await angleOf(world, 'src/orders', 'reuse', dotted))).toMatchObject({ ref: '012/-/simplify-angle/2' })
+})
+
 const ON_LANE = { lane: 12, purpose: 'walk-draft', brief: `${PREP}/brief-walk.md` }
 const ON_PREP = { prep: 'batch-15', purpose: 'walk-draft', brief: `${PREP}/brief-walk.md` }
 

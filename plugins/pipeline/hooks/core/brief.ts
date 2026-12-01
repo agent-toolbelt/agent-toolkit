@@ -300,7 +300,8 @@ async function angleSlotsOf(
 /**
  * Refuses a chunk outside the folders that a simplify round reviews: the chunks of the lane's code repository, or its
  * sources where the profile names no chunks. The check reads the text of the path, so a `.` or `..` segment could reach
- * a folder that the text does not name.
+ * a folder that the text does not name. A folder of the profile may name the top of the repository as `.`, or a folder
+ * with a leading `./`, since nothing in the profile refuses those forms.
  */
 function checkChunk(project: Project, lane: LaneRef, chunk: string): void {
   const path = chunk.replace(/\/+$/, '')
@@ -313,8 +314,8 @@ function checkChunk(project: Project, lane: LaneRef, chunk: string): void {
   const { chunks = [], sources = [] } = project.profile.code.find(code => code.name === lane.file.code) ?? {}
   const folders = chunks.length > 0 ? chunks : sources
   const isInside = folders.some(folder => {
-    const top = folder.replace(/\/+$/, '')
-    return path === top || path.startsWith(`${top}/`)
+    const top = folder.replace(/^(\.\/+)+/, '').replace(/\/+$/, '')
+    return top === '' || top === '.' || path === top || path.startsWith(`${top}/`)
   })
   if (!isInside) {
     throw new Refusal(
