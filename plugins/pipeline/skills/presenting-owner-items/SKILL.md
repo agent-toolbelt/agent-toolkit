@@ -201,10 +201,9 @@ delegated ruling stands in for the owner's own decision, so the strongest model 
 
 **For the owner's eye.** A ruling that changes something an operator sees or an API route answers carries the flag "for
 the owner's eye" and one sentence that names the change. After the walk's last item, the flagged rulings go to the owner
-in one list, one line each, so the owner can reverse any of them. The flagged rulings of a lane come from
-`mcp__pipeline__status` with `lane`, under `eye`. Those of a prep are the entries with `eye` in its `rulings.yaml`,
-because the status of a prep lists none. A reversal is recorded like an answer of the walk, with the id of the reversed
-ruling as `revises`. A ruling without the flag is recorded and not shown.
+in one list, one line each, so the owner can reverse any of them. The flagged rulings come from
+`mcp__pipeline__status` with the `lane` or the `prep` of the walk, under `eye`. A reversal is recorded like an answer of
+the walk, with the id of the reversed ruling as `revises`. A ruling without the flag is recorded and not shown.
 
 **Escalation.** Where the read shows that a delegated question's ruling changes what the product selects, prices or
 refuses, what a client acts on in an API answer, or what the product sends upstream, the controller does not rule it.

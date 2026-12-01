@@ -18,17 +18,20 @@ import { bind, boundOf, type Project, projectIn } from './project'
 import { numberText } from './records'
 import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
-import { forTheEye } from './rulings'
+import { forTheEye, loadRulings, prepRulingsFile, rulingLine } from './rulings'
 import { textOf } from './schema'
 import { loadStages, type Stage, stageList, stagesOf } from './stages'
-import type { Profile, State } from './types'
+import type { PrepFile, Profile, State } from './types'
 import { print } from './yaml'
 
 type Tasks = State['tasks']
 
+type PrepLaneRow = { name: string; lane: number | null; stage: string | null; closed: boolean }
+
 /**
  * Answers where a lane or a prep stands, or the project when the input names neither. A call of the main loop that
- * names a lane or a prep binds the session to it, and for a lane takes up the inbox notes that the lane had not seen.
+ * names a lane binds the session to it and takes up the inbox notes that the lane had not seen. One that names a prep
+ * binds the session to the prep, except a session bound to a lane of the project.
  */
 export async function statusText(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const number = input['lane'] as number | undefined
@@ -103,15 +106,36 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
 
 async function prepStatus(ports: Ports, project: Project, call: Call, name: string): Promise<string> {
   const file = await prepOf(ports, project, name)
-  if (call.agentId === undefined) await bind(ports, call, project, { prep: name })
+  // A lane controller reads its prep too, and its inbox notes and its usage go by the binding to its lane.
+  if (call.agentId === undefined) {
+    const bound = await boundOf(ports, call, project)
+    if (bound === undefined || !('lane' in bound)) await bind(ports, call, project, { prep: name })
+  }
   const runs = Object.entries(file.dispatches ?? {}).filter(([, run]) => run.state !== 'ended')
+  const lanes: PrepLaneRow[] = []
+  for (const row of file.lanes) lanes.push(await prepLaneRow(ports, project, row))
+  const rulings = await loadRulings(ports, prepRulingsFile(project, name))
   return print({
     prep: name,
     state: file.state,
     scope: file.scope,
+    lanes,
     runs: Object.fromEntries(runs),
+    eye: rulings.filter(ruling => ruling.eye === true).map(rulingLine),
     next: file.next ?? 'No next step is on record. Set one with prep_set.',
   })
+}
+
+async function prepLaneRow(ports: Ports, project: Project, row: PrepFile['lanes'][number]): Promise<PrepLaneRow> {
+  const unread = { name: row.name, lane: row.lane, stage: null, closed: false }
+  if (row.lane === null) return unread
+  try {
+    const state = await readState(ports, await laneOf(ports, project, row.lane))
+    return { name: row.name, lane: row.lane, stage: state.stage, closed: state.closed !== undefined }
+  } catch {
+    // The session that opens a lane of the prep links its row before it writes the lane's lane.yaml and state.
+    return unread
+  }
 }
 
 async function projectStatus(ports: Ports, project: Project): Promise<string> {

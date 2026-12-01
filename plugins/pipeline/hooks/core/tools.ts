@@ -730,13 +730,17 @@ export const TOOLS: ToolDef[] = [
       'The next step after a failed run of a gate, a scan or a seat comes from the newest run of each at the current ' +
       'stage. A check with no stage counts at each stage until a later run of the same kind and name replaces it. ' +
       'The use counts cache writes, input and output: of the role agents on Fable-type models against the Fable ' +
-      'limit, of the role agents on all models, and of the main loop. For a prep: its state, its scope, its runs ' +
-      'that have not ended and its next step. Without lane and prep: the open lanes with their stages, the preps ' +
-      'that are not handed over with their states and next steps, and the register items that are neither closed ' +
-      'nor dropped, by kind. A call of the main loop that names a lane or a prep binds the session to it, and for a ' +
-      'lane that has not closed it takes up the new inbox notes, each with a journal line. A role agent gets no ' +
-      'inbox notes, which stay for the controller. It makes no commit, and the next commit of the lane takes the ' +
-      'records along.',
+      'limit, of the role agents on all models, and of the main loop. For a prep: its state, its scope, its lanes, ' +
+      "its runs that have not ended, the rulings marked for the owner's eye under eye and its next step. Each row " +
+      'of lanes holds name, lane, stage and closed, a boolean. A row that names no lane has lane and stage null, and ' +
+      'a lane whose records do not read yet, as while another session opens it, has stage null and closed false. ' +
+      'Without lane and prep: the open lanes with their stages, the preps that are not handed over with their ' +
+      'states and next steps, and the register items that are neither closed nor dropped, by kind. A call of the ' +
+      'main loop that names a lane binds the session to it, and for a lane that has not closed it takes up the new ' +
+      'inbox notes, each with a journal line. A call of the main loop that names a prep binds the session to the ' +
+      'prep, except a session bound to a lane of the project, which keeps its lane. A role agent gets no inbox ' +
+      'notes, which stay for the controller. It makes no commit, and the next commit of the lane takes the records ' +
+      'along.',
     inputSchema: {
       type: 'object',
       properties: {

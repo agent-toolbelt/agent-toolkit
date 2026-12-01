@@ -39,9 +39,10 @@ read with the plan of another lane, so the plan authors run side by side.
 decides that with the cost of one more author in view. Dispatch its `spec` with `fresh: true`, behind the specs of the
 lanes that share their context, because the first `spec` dispatch of a lane resumes the newest spec author of the prep.
 A session that runs one lane of a prep while another session runs the others does the same for that lane, since the rule
-holds where one controller runs the lanes. It dispatches that `spec` only once each other lane of the prep is open and
-`mcp__pipeline__status` shows it past the stage `spec`. A fresh spec that starts earlier becomes the newest spec author
-of the prep, and the other session's next first `spec` dispatch of a lane would resume it.
+holds where one controller runs the lanes. It reads the other lanes of the prep from `lanes` of `mcp__pipeline__status`
+with `prep`, a call that keeps the session bound to its lane, and dispatches that `spec` only once each other row there
+has a lane at a stage past `spec`. A fresh spec that starts earlier becomes the newest spec author of the prep, and the
+other session's next first `spec` dispatch of a lane would resume it.
 
 When an author cannot be resumed, make the same call with `fresh: true`. It starts a new author on the model of the old
 one, and you pass its prompt to the Agent tool.

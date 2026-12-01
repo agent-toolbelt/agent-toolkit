@@ -34,6 +34,10 @@ export function rulingsFile(lane: LaneRef): string {
   return `${lane.folder}/ledger/rulings.yaml`
 }
 
+export function prepRulingsFile(project: Project, name: string): string {
+  return `${project.product}/${prepFolder(name)}/rulings.yaml`
+}
+
 export function rulingLine(ruling: Ruling): string {
   return `${ruling.id}: ${ruling.text}`
 }
@@ -120,5 +124,5 @@ async function homeOf(ports: Ports, project: Project, input: Input): Promise<Hom
   }
   const { prep } = holder
   await prepOf(ports, project, prep)
-  return { file: `${project.product}/${prepFolder(prep)}/rulings.yaml`, label: `prep ${prep}` }
+  return { file: prepRulingsFile(project, prep), label: `prep ${prep}` }
 }

@@ -1,10 +1,11 @@
 import { expect, test } from 'claude-code/testing'
 import { recordCheck } from '../hooks/core/closes'
 import { moveStage } from '../hooks/core/lanes'
-import type { Project } from '../hooks/core/project'
+import { bind, type Project } from '../hooks/core/project'
 import { statusText } from '../hooks/core/status'
 import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { putPrep } from './support/preps'
 import { PROFILE } from './support/profile'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', profile: PROFILE }
@@ -37,6 +38,34 @@ async function laneAtPointOne(): Promise<World> {
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
   )
   world.put(`${LANE}/ledger/state.yaml`, 'stage: review-point-1\ntasks: {}\ndispatches: {}\ninbox_seen: []\n')
+  return world
+}
+
+/**
+ * The prep batch-15 with lane 012 at spec, lane 013 closed at close-out, lane 014 that another session opens and the
+ * row batch-15-web with no lane, in that order, and the prep's rulings K-001 for the owner's eye and K-002.
+ */
+async function prepBatch15(): Promise<World> {
+  const world = new World(Date.parse('2026-11-17T09:00Z'))
+  putPrep(world, PROJECT.product, 'batch-15', [
+    { lane: 12, state: 'stage: spec\ntasks: {}\ndispatches: {}\n' },
+    {
+      lane: 13,
+      state: 'stage: close-out\ntasks: {}\ndispatches: {}\nclosed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T08:00Z}\n',
+    },
+    { lane: 14, state: 'stage: spec\ntasks: {}\ndispatches: {}\n' },
+    { lane: null, name: 'batch-15-web' },
+  ])
+  // openLane links the row of the prep before it writes the state of the lane.
+  await world.host.run(['rm', '-f', '/product/pipeline/lanes/014-batch-15-14/ledger/state.yaml'])
+  world.put(
+    '/product/pipeline/preps/batch-15/rulings.yaml',
+    [
+      '- {id: K-001, at: 2026-11-17T08:00Z, by: owner, text: Keep the CSV export, words: keep the csv, eye: true}',
+      '- {id: K-002, at: 2026-11-17T08:10Z, by: controller, text: Drop the XML export, reason: No client reads it.}',
+      '',
+    ].join('\n'),
+  )
   return world
 }
 
@@ -141,4 +170,31 @@ test('status of lane 12 answers the marked journal line of a start on another mo
       eye: true,
     },
   ])
+})
+
+// Catches the gap that sends two skills to read prep.yaml and rulings.yaml by hand, and a status that fails while
+// another session opens lane 14 of the prep.
+test('status of a prep answers each lane row with its stage and closed state and the rulings for the eye', async () => {
+  const ports = (await prepBatch15()).ports()
+  const status = parse(await statusText(ports, PROJECT, CALL, { prep: 'batch-15' }))
+  expect(status).toMatchObject({
+    lanes: [
+      { name: 'batch-15-12', lane: 12, stage: 'spec', closed: false },
+      { name: 'batch-15-13', lane: 13, stage: 'close-out', closed: true },
+      { name: 'batch-15-14', lane: 14, stage: null, closed: false },
+      { name: 'batch-15-web', lane: null, stage: null, closed: false },
+    ],
+    eye: ['K-001: Keep the CSV export'],
+  })
+})
+
+// Catches a lane controller that reads its prep and loses the binding that its inbox notes and its usage go by.
+test('status of the prep batch-15 keeps the lane binding of session-1 and binds session-2, which has none', async () => {
+  const world = await prepBatch15()
+  const ports = world.ports()
+  await bind(ports, CALL, PROJECT, { lane: 12 })
+  await statusText(ports, PROJECT, CALL, { prep: 'batch-15' })
+  await statusText(ports, PROJECT, { ...CALL, sessionId: 'session-2' }, { prep: 'batch-15' })
+  expect(await world.store.get('session/session-1')).toMatchObject({ lane: 12 })
+  expect(await world.store.get('session/session-2')).toMatchObject({ prep: 'batch-15' })
 })
