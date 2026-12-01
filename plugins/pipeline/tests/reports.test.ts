@@ -7,6 +7,7 @@ import { submitReport } from '../hooks/core/reports'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
+import { PLAN_7_AND_8 } from './support/plans'
 import { PROFILE } from './support/profile'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', profile: PROFILE }
@@ -168,6 +169,36 @@ test('closeTask takes the report of the implement or fix of task 7 that was disp
 // Catches a close that reads the implement runs alone and refuses task 7 after its fix round handed in done.
 test('closeTask takes the done report of fix/1 of task 7 after implement/1 handed in blocked', async () => {
   await closeAfter([['implement/1', 'blocked'], ['fix/1', 'done'], ['review/1', 'approved']])
+})
+
+const RULINGS: Readonly<Record<string, string>> = {
+  'K-001': '- {id: K-001, at: 2026-11-17T08:00Z, by: controller, task: 7, text: Drop task 7, reason: a}\n',
+  'K-002': '- {id: K-002, at: 2026-11-17T08:10Z, by: controller, task: 8, text: Export without task 7, reason: b}\n',
+}
+
+/** Lane 012 at the stage tasks with task 7 and task 8 open, task 8 depending on task 7, and the rulings `ids`. */
+function rulings(ids: readonly string[]): World {
+  const world = laneAt(
+    [
+      'stage: tasks',
+      'plan_checked: true',
+      'tasks:',
+      '  7: {state: open, class: design, round: 0, commits: []}',
+      '  8: {state: open, class: design, round: 0, commits: []}',
+      '',
+    ].join('\n'),
+  )
+  world.put(`${LANE}/plan.md`, PLAN_7_AND_8)
+  world.put(`${LANE}/ledger/rulings.yaml`, ids.map(id => RULINGS[id]).join(''))
+  return world
+}
+
+// Task 8 depends on task 7. K-001 is a ruling for task 7, which allows the drop, and K-002 a ruling for task 8.
+// Catches a next_task that ignores the ruling a dropped dependency needs.
+test('task_close of a dropped task 7 names task 8 next only with a ruling for task 8', async () => {
+  const drop = { lane: 12, task: 7, outcome: 'dropped', ruling: 'K-001' }
+  expect(parse(await closeTask(rulings(['K-001']).ports(), PROJECT, CALL, drop))).toMatchObject({ next_task: null })
+  expect(parse(await closeTask(rulings(['K-001', 'K-002']).ports(), PROJECT, CALL, drop))).toMatchObject({ next_task: 8 })
 })
 
 // Task 7 has a done report and no review, and K-001 carries no mark of its own. The full gate passed at the landed

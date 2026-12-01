@@ -25,7 +25,9 @@ When a run of the loop ended with no report in the folder of the task, hand in t
 with `mcp__pipeline__report_submit` and the `ref` of its dispatch, or dispatch the run again when the answer holds none.
 
 `mcp__pipeline__task_close` answers the next task, the lowest open one whose dependencies are complete, and the inbox
-notes that the lane had not seen. It refuses a close as `complete` unless the newest report of an implement or a fix
+notes that the lane had not seen. A dropped dependency counts as complete with a ruling for the task that depends on
+it. The same rule holds for `mcp__pipeline__dispatch`, which refuses an implement while a dependency of its task is not
+complete. `mcp__pipeline__task_close` refuses a close as `complete` unless the newest report of an implement or a fix
 of the task is done or done-with-concerns, the newest report of a review or rereview of the task approves, and the
 worktree holds each commit of the task below its HEAD. The newest report is the one of the run dispatched last among
 those that handed one in. A ruling for the task stands in for the approving review, and a close as `dropped` needs
@@ -33,8 +35,11 @@ one. Such a call carries the id of the ruling as `ruling`. The journal marks a c
 refuses a task that is complete or dropped already, so the first close of a task stands.
 
 **One writer.** One implementer works in the worktree at a time, and reviewers and readers can run beside it, because a
-commit swept another agent's change on 2026-10-21. So dispatch no second run of the purpose `fix`, `implement`,
-`minor-pass` or `wave` while one runs.
+commit of one agent can sweep the change of another. `mcp__pipeline__dispatch` refuses a run of the purpose `fix`,
+`implement`, `minor-pass` or `wave`, or of `other` with the role implementer, while another such run is prepared or
+started in the worktree, in this lane or in another lane that shares the worktree. When that run will not start or
+ended without its record, call again with `reason`. The journal marks the dispatch for the owner's eye, and a run of
+this lane that the reason overrides ends.
 
 **No pre-check.** The implementer checks its brief against the tree before its first edit, and no run of its own checks
 the brief before the implementer starts, because 207 of 207 pre-checks found mismatches at 11% of the cached input.

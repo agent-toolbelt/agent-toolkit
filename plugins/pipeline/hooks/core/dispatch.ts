@@ -1,10 +1,11 @@
-import { fill, slotsFor } from './brief'
+import { fill, inForce, slotsFor } from './brief'
 import {
   checkOpen,
   isTaskClosed,
   journal,
   type LaneRef,
   laneOf,
+  lanesOf,
   readState,
   taskFolder,
   taskRow,
@@ -12,7 +13,7 @@ import {
   writeState,
 } from './lanes'
 import { ESCALATION, modelFor, type Need } from './models'
-import { type Option, optionOfStaffing } from './plan'
+import { type Option, optionOfStaffing, planOf, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { changePrep, checkPrepName, loadPrep, prepOf } from './preps'
 import { bind, type Project } from './project'
@@ -20,6 +21,7 @@ import { OTHER, ROLE_OF, ROLES } from './purposes'
 import { numberText, readText, writeText } from './records'
 import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
+import { loadRulings, rulingsFile } from './rulings'
 import { laneOrPrep, textOf } from './schema'
 import { RECOMMENDED } from './staffing'
 import type { Dispatch, PrepFile, Profile, Role, State } from './types'
@@ -49,9 +51,11 @@ const BRIEFS = 'scratch/briefs'
 const RUN = 'run/'
 
 type Task = State['tasks'][number]
-type Request = { purpose: string; role: Role; task?: number; brief?: string; isFresh: boolean }
+type Request = { purpose: string; role: Role; task?: number; brief?: string; isFresh: boolean; reason?: string }
 /** `agent` names the agent that a resume continues. */
 type Prepared = { ref: string; model: string; agent?: string; round?: number }
+/** A run of the role implementer that reads as prepared or started. */
+type Writer = { ref: string; state: Dispatch['state'] }
 
 function headOf(scope: string, task: number | undefined, purpose: string): string {
   return `${scope}/${task === undefined ? '-' : taskText(task)}/${purpose}/`
@@ -106,7 +110,8 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
   if (brief !== undefined && !(brief.startsWith('/') && (await ports.files.exists(brief)))) {
     throw new Refusal(`The brief ${brief} is no file at an absolute path.`, 'Call again with the path of the file.')
   }
-  const request: Request = { purpose, role, task, brief, isFresh: input['fresh'] === true }
+  const isFresh = input['fresh'] === true
+  const request: Request = { purpose, role, task, brief, isFresh, reason: textOf(input, 'reason') }
 
   const holder = laneOrPrep(input, 'dispatch')
   if ('lane' in holder) {
@@ -137,6 +142,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   if (isTaskPurpose && row !== undefined && isTaskClosed(row.state)) {
     throw new Refusal(`The task ${task} of ${label} is ${row.state}.`, 'Dispatch a run of an open task.')
   }
+  if (purpose === 'implement' && task !== undefined) await checkDependencies(ports, lane, state, task)
 
   // With no staffing applied yet, as for the spec and the outline, a run takes the profile's staffing.
   const option = state.staffing === undefined ? { name: RECOMMENDED } : optionOfStaffing(state.staffing)
@@ -158,6 +164,16 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
     prep !== undefined,
     prepLanes,
   )
+  const writers = role === 'implementer' ? await writersAt(ports, project, lane, dispatches, run.ref) : []
+  const first = writers[0]
+  if (first !== undefined && request.reason === undefined) {
+    throw new Refusal(
+      `The writer run ${first.ref} is ${first.state} in the worktree ${lane.file.worktree}, and one writer works in ` +
+        'a worktree at a time.',
+      'Wait for its report, or call again with reason when the run will not start or ended without its record. The ' +
+        "journal marks such a dispatch for the owner's eye.",
+    )
+  }
 
   let path = request.brief
   if (path === undefined) {
@@ -178,11 +194,21 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
   const tasks = isRunning
     ? { ...state.tasks, [task]: { ...row, state: 'running' as const, round: run.round ?? row.round } }
     : state.tasks
-  await writeState(ports, lane, { ...state, tasks, dispatches: added(dispatches, run, role, path) })
+  // The writer runs of this lane that the reason overrides end, so that a later writer needs no second reason for them.
+  // A writer of another lane keeps its state, since a dispatch writes the state of its own lane alone.
+  const kept = ended(dispatches, new Set(writers.map(writer => writer.ref)))
+  await writeState(ports, lane, { ...state, tasks, dispatches: added(kept, run, role, path) })
   // A late report of the agent of a retaken run would otherwise land as the report of the retry.
   const earlier = dispatches[run.ref]?.agent
   if (earlier !== undefined) await forgetRun(ports, project.product, earlier, run.ref)
-  const line = { event: 'dispatch', ref: run.ref, action: actionOf(run), model: run.model, ...agentOf(run) }
+  const line = {
+    event: 'dispatch',
+    ref: run.ref,
+    action: actionOf(run),
+    model: run.model,
+    ...agentOf(run),
+    ...(first === undefined ? {} : { reason: request.reason, eye: true }),
+  }
   await journal(ports, lane, line)
   return answerOf(run, role, path)
 }
@@ -211,6 +237,58 @@ async function dispatchesOfLanes(
     lanes.push(state.dispatches ?? {})
   }
   return lanes
+}
+
+/** Refuses an implement of `task` while a task it depends on is not complete. A reason does not lift this refusal. */
+async function checkDependencies(ports: Ports, lane: LaneRef, state: State, task: number): Promise<void> {
+  const depends = (await planOf(ports, lane)).blocks.get(task)?.depends ?? []
+  const isDropRuled = inForce(await loadRulings(ports, rulingsFile(lane)), task).some(ruling => ruling.task === task)
+  const unmet = unmetDependencies(state.tasks, depends, isDropRuled)
+  if (unmet.length === 0) return
+  throw new Refusal(
+    `Task ${task} depends on tasks ${unmet.join(', ')}, which are not complete. A dropped one counts as complete ` +
+      `with a ruling for task ${task}.`,
+    `Close those tasks, or record a ruling for task ${task} with ruling_add, then call again.`,
+  )
+}
+
+/**
+ * The writer runs in the worktree of `lane`: those of the lane but the one of `ref`, which the dispatch takes again,
+ * and then those of each other open lane of the product whose `lane.yaml` names the same worktree. A commit of one
+ * writer can sweep the change of another, also across lanes. The check takes no lock, so two sessions can still pass
+ * it at the same moment.
+ */
+async function writersAt(
+  ports: Ports,
+  project: Project,
+  lane: LaneRef,
+  dispatches: Readonly<Record<string, Dispatch>>,
+  ref: string,
+): Promise<Writer[]> {
+  const writers = writersOf(dispatches).filter(writer => writer.ref !== ref)
+  for (const other of await lanesOf(ports, project)) {
+    if (other.number === lane.number || other.file.worktree !== lane.file.worktree) continue
+    // A lane that another session opens has its lane.yaml before its state, and no writer yet.
+    const state = await readState(ports, other).catch(() => undefined)
+    if (state !== undefined && state.closed === undefined) writers.push(...writersOf(state.dispatches ?? {}))
+  }
+  return writers
+}
+
+function writersOf(dispatches: Readonly<Record<string, Dispatch>>): Writer[] {
+  return Object.entries(dispatches)
+    .filter(([, dispatch]) => dispatch.role === 'implementer' && dispatch.state !== 'ended')
+    .map(([ref, dispatch]) => ({ ref, state: dispatch.state }))
+}
+
+// An ended run keeps its run key, so that a late report of its agent still lands as the first report of the run.
+function ended(dispatches: Readonly<Record<string, Dispatch>>, refs: ReadonlySet<string>): Record<string, Dispatch> {
+  return Object.fromEntries(
+    Object.entries(dispatches).map(([ref, dispatch]) => [
+      ref,
+      refs.has(ref) ? { ...dispatch, state: 'ended' as const } : dispatch,
+    ]),
+  )
 }
 
 async function prepDispatch(ports: Ports, project: Project, name: string, request: Request): Promise<string> {

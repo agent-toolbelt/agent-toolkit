@@ -12,6 +12,8 @@ import { apply, propose } from '../hooks/core/staffing'
 import type { Dispatch, PrepFile, Profile } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { lastJournalLine } from './support/journal'
+import { PLAN_7_AND_8 } from './support/plans'
 import { type PrepLane, putPrep } from './support/preps'
 import { PROFILE as BASE } from './support/profile'
 
@@ -123,8 +125,10 @@ test('a fix resumes the implementer at round 2, starts on the escalation model a
   const fix = { purpose: 'fix', task: 7 }
 
   expect(await dispatchIn(world, fix)).toMatchObject({ ref: '012/07/fix/2', action: 'resume', agent: 'a1' })
+  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/fix/2', status: 'done', text: 'Round done.' })
   const escalation = { ref: '012/07/fix/3', action: 'start', model: 'claude-fable-5-2' }
   expect(await dispatchIn(world, fix)).toMatchObject(escalation)
+  await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/fix/3', status: 'done', text: 'Round done.' })
   await expect(dispatchIn(world, fix)).rejects.toThrow('needs a ruling')
 
   const ruling = { lane: 12, by: 'controller', task: 7, text: 'One more round', reason: 'One case is left.' }
@@ -403,10 +407,76 @@ test('a fresh fix takes its round again while the resume of the round has not st
     action: 'start',
     model: 'opus',
   })
-  expect(await dispatchIn(await laneAt(afterFix1('started')), fresh)).toMatchObject({
-    ref: '012/07/fix/2',
-    action: 'start',
-  })
+  // Catches an override that leaves the crashed fix/1 started, so that each later writer of the worktree needs a reason.
+  const crashed = await laneAt(afterFix1('started'))
+  const reason = 'The resume of fix/1 ended without its record.'
+  expect(await dispatchIn(crashed, { ...fresh, reason })).toMatchObject({ ref: '012/07/fix/2', action: 'start' })
+  const state = await readState(crashed.ports(), await laneOf(crashed.ports(), PROJECT, 12))
+  expect(state.dispatches['012/07/fix/1']).toEqual({ state: 'ended', role: 'implementer', model: 'opus', brief: `${LANE}/fix-1.md`, agent: 'a1' })
+})
+
+const WEB = '/product/pipeline/lanes/013-batch-15-web'
+
+/** Lane 012 with task 7 open, and lane 013 in the same worktree with its implementer 013/02/implement/1 prepared. */
+async function sharedWorktree(): Promise<World> {
+  const world = await laneAt('stage: tasks\nplan_checked: true\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n')
+  world.put('/plugin/kit/brief-reviewer.md', 'Dispatch {{ref}}.\n')
+  world.put(
+    `${WEB}/lane.yaml`,
+    'lane: 13\nname: batch-15-web\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
+  )
+  world.put(
+    `${WEB}/ledger/state.yaml`,
+    [
+      'stage: tasks',
+      'plan_checked: true',
+      'tasks: {2: {state: running, class: design, round: 0, commits: []}}',
+      'dispatches:',
+      `  013/02/implement/1: {state: prepared, role: implementer, model: opus, brief: ${WEB}/tasks/02/brief.md}`,
+      '',
+    ].join('\n'),
+  )
+  return world
+}
+
+// Lanes 012 and 013 share the worktree /work/shop-api, and the implementer 013/02/implement/1 is prepared.
+// Catches a second writer in one worktree, a check keyed on the lane or on started runs alone, and a check that holds
+// back a reviewer.
+test('an implement is refused while a writer of another lane is prepared in its worktree, passes with a reason for the eye, and a review passes', async () => {
+  const world = await sharedWorktree()
+  await expect(dispatchIn(world, { purpose: 'implement', task: 7 })).rejects.toThrow('013/02/implement/1')
+  expect(await dispatchIn(world, { purpose: 'review', task: 7 })).toMatchObject({ ref: '012/07/review/1' })
+  const reason = 'The implementer of 013/02 will not start.'
+  expect(await dispatchIn(world, { purpose: 'implement', task: 7, reason })).toMatchObject({ ref: '012/07/implement/1' })
+  expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'dispatch', ref: '012/07/implement/1', reason, eye: true })
+})
+
+/** Lane 012 after its plan check with task 7 at `state`, task 8 open, and `rulings` as the text of its rulings.yaml. */
+async function withTask7(state: string, rulings: string): Promise<World> {
+  const world = await laneAt(
+    [
+      'stage: tasks',
+      'plan_checked: true',
+      'tasks:',
+      `  7: {state: ${state}, class: design, round: 0, commits: []}`,
+      '  8: {state: open, class: design, round: 0, commits: []}',
+      '',
+    ].join('\n'),
+  )
+  world.put(`${LANE}/plan.md`, PLAN_7_AND_8)
+  world.put(`${LANE}/ledger/rulings.yaml`, rulings)
+  return world
+}
+
+const NO_RULINGS = ''
+const RULING_FOR_8 = '- {id: K-001, at: 2026-11-17T08:00Z, by: controller, task: 8, text: Export without task 7, reason: a}\n'
+
+// plan.md holds task 7 and task 8, which depends on task 7. K-001 is a ruling for task 8.
+// Catches an implement that starts before its dependency, and a dropped dependency that counts with no ruling.
+test('an implement of task 8 is refused while task 7 is open or dropped with no ruling for task 8, and passes with one', async () => {
+  await expect(dispatchIn(await withTask7('open', NO_RULINGS), { purpose: 'implement', task: 8 })).rejects.toThrow(Refusal)
+  await expect(dispatchIn(await withTask7('dropped', NO_RULINGS), { purpose: 'implement', task: 8 })).rejects.toThrow(Refusal)
+  expect(await dispatchIn(await withTask7('dropped', RULING_FOR_8), { purpose: 'implement', task: 8 })).toMatchObject({ ref: '012/08/implement/1' })
 })
 
 const FIRST_BRIEF = 'Sort the orders by a stable key.\n'

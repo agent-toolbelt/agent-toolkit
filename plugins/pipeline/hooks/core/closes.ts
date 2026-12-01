@@ -14,7 +14,7 @@ import {
   taskRow,
   writeState,
 } from './lanes'
-import { planOf } from './plan'
+import { planOf, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { numberText, stamp } from './records'
@@ -298,8 +298,12 @@ async function missingCommit(ports: Ports, lane: LaneRef, commits: readonly stri
 
 async function nextTask(ports: Ports, lane: LaneRef, tasks: State['tasks']): Promise<number | undefined> {
   const { blocks } = await planOf(ports, lane)
-  const isComplete = (id: number): boolean => tasks[id]?.state === 'complete'
-  return taskIds(tasks).find(id => tasks[id]?.state === 'open' && (blocks.get(id)?.depends ?? []).every(isComplete))
+  const rulings = await loadRulings(ports, rulingsFile(lane))
+  return taskIds(tasks).find(id => {
+    if (tasks[id]?.state !== 'open') return false
+    const isDropRuled = inForce(rulings, id).some(ruling => ruling.task === id)
+    return unmetDependencies(tasks, blocks.get(id)?.depends ?? [], isDropRuled).length === 0
+  })
 }
 
 function isFullPass(check: Check, landed: string): boolean {

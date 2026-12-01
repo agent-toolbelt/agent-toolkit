@@ -184,6 +184,18 @@ export function implementerOf(profile: Profile, option: Option, task: number, ta
   return modelFor(profile, option, { role: 'implementer', purpose: 'implement', taskClass, task })
 }
 
+/**
+ * The ids of `depends` whose task is not complete. A dropped one counts as complete when `isDropRuled`, which a caller
+ * sets when a ruling for the dependent task is in force, because a drop leaves the dependent task without the work it
+ * planned on, and someone has to decide that it can go on.
+ */
+export function unmetDependencies(tasks: State['tasks'], depends: readonly number[], isDropRuled: boolean): number[] {
+  return depends.filter(id => {
+    const state = tasks[id]?.state
+    return !(state === 'complete' || (isDropRuled && state === 'dropped'))
+  })
+}
+
 // The sort is stable, so the faults of one task keep the order of the plan, and the faults of no task come first.
 function byTask(faults: readonly string[]): string[] {
   const task = (fault: string): number => Number(/^Task (\d+):/.exec(fault)?.[1] ?? -1)

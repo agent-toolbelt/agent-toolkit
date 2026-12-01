@@ -111,7 +111,11 @@ export const TOOLS: ToolDef[] = [
       'and fold, outline and plan resume the newest of those three ' +
       'runs. Refuses a lane that closed. Refuses while the staffing of the lane waits, a task purpose before ' +
       'plan_check passed or for a complete or dropped task, and a template slot that the cut leaves without a ' +
-      'value. Answers the reference, the action (resume or start), the agent type, the model, the one-line prompt ' +
+      'value. Refuses a writer run, which is a run of the role implementer, while another writer run reads as ' +
+      'prepared or started in the worktree of the lane, in the lane or in another open lane with the same worktree, ' +
+      'unless the call gives reason. Refuses an implement while a task that its task depends on is not complete. A ' +
+      'dropped one counts as complete with a ruling for the task, and reason does not lift this refusal. ' +
+      'Answers the reference, the action (resume or start), the agent type, the model, the one-line prompt ' +
       'and, for a resume, the agent to resume. The prompt goes to the Agent tool with the agent type and no model.',
     inputSchema: {
       type: 'object',
@@ -137,6 +141,13 @@ export const TOOLS: ToolDef[] = [
             'the spec of a lane that shares little context with the other lanes of its prep, and for the spec of a ' +
             'lane that runs in another session than the other lanes of its prep. A fix ' +
             'with fresh takes its round again while the dispatch of that round has not started.',
+        },
+        reason: {
+          type: 'string',
+          description:
+            'Why a writer dispatch goes ahead while a writer run of the worktree reads as prepared or started, for a ' +
+            'run that will not start or that ended without its record. A run of the same lane that the reason ' +
+            "overrides ends. The journal marks the dispatch for the owner's eye.",
         },
       },
       required: ['purpose'],
@@ -718,7 +729,8 @@ export const TOOLS: ToolDef[] = [
       'those that handed in a report. It also needs each commit of the task below the HEAD of the worktree, and a ' +
       'ruling for the task stands in for the approving verdict. A drop needs such a ruling. A close by a ruling gets ' +
       "a journal line marked for the owner's eye. Answers the inbox entries that the lane had not seen, each with a " +
-      'journal line, and the next task: the lowest open one whose dependencies are complete.',
+      'journal line, and the next task: the lowest open one whose dependencies are complete, where a dropped ' +
+      'dependency counts as complete with a ruling for that next task.',
     inputSchema: {
       type: 'object',
       properties: {
