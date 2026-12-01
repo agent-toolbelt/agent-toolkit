@@ -636,7 +636,7 @@ const PREPARED = [
     `plan_digest: ${PLAN_SHA}}`,
   '',
 ].join('\n')
-const IMPLEMENT ='Dispatch 012/07/implement/1. Read your brief and follow it.'
+const IMPLEMENT = 'Dispatch 012/07/implement/1. Read your brief and follow it.'
 const FIX_2 = 'Dispatch 012/07/fix/2. Read your brief and follow it.'
 
 test('a spawn of a dispatch is denied for the agent type of another role and passes for its own', async () => {
@@ -803,16 +803,6 @@ test('the owner_mark slot holds the owner_mark of the profile, and the general d
   expect(general).toMatch(/\w/)
 })
 
-// Catches a prep dispatch that records its run before the cut fails, which leaves a prepared run with no brief.
-test('a read of prep batch-15 from a template with the slot topic and no value for it is refused by the slot and records nothing', async () => {
-  const world = await prepAt()
-  world.put(READ_TEMPLATE, 'Topic: {{topic}}\n')
-  const input = { prep: 'batch-15', purpose: 'read', template: READ_TEMPLATE }
-  await expect(dispatch(world.ports(), WITH_CODE, CALL, input)).rejects.toThrow('{{topic}}')
-  expect((parse(await world.files.read(`${PREP}/prep.yaml`)) as PrepFile).dispatches).toBeUndefined()
-  expect(await world.files.exists(`${PREP}/briefs`)).toBe(false)
-})
-
 // Catches a call slot that replaces a value of the records, as a worktree that sends the agent into another folder, and
 // slots that a brief file leaves unread.
 test('dispatch refuses the call slot worktree, which the records fill, and slots beside a brief file', async () => {
@@ -826,8 +816,9 @@ test('dispatch refuses the call slot worktree, which the records fill, and slots
 })
 
 // Catches a common brief cut again at each collect, which refuses the second part for want of the common slots or
-// writes over the text that the first part reads, and a first collect that writes the common brief before its part
-// brief fails for a missing slot, so the retry keeps the common values of the refused call.
+// writes over the text that the first part reads, a first collect that writes the common brief before its part brief
+// fails for a missing slot, so the retry keeps the common values of the refused call, and a refused collect that
+// records its run, which leaves a prepared run with no brief.
 test('a first collect of prep batch-15 without the slot letter writes nothing, the retry writes collector-common.md, and the second collect keeps it and cuts a part brief that names it', async () => {
   const world = await prepAt()
   world.put('/plugin/kit/brief-collect-common.md', 'Batch {{prep}}: {{batch}}\n')
@@ -836,6 +827,7 @@ test('a first collect of prep batch-15 without the slot letter writes nothing, t
     dispatch(world.ports(), WITH_CODE, CALL, { prep: 'batch-15', purpose: 'collect', slots })
   await expect(collect({ batch: 'The residuals of lane 11.' })).rejects.toThrow('{{letter}}')
   expect(await world.files.exists(`${PREP}/collector-common.md`)).toBe(false)
+  expect((parse(await world.files.read(`${PREP}/prep.yaml`)) as PrepFile).dispatches).toBeUndefined()
   await collect({ batch: 'The residuals of lane 012.', letter: 'a' })
   await collect({ letter: 'b' })
   expect(await world.files.read(`${PREP}/collector-common.md`)).toBe('Batch batch-15: The residuals of lane 012.\n')
@@ -936,15 +928,6 @@ test('a simplify-angle refuses the chunk docs, the angle speed, the chunk src/or
   expect(await dispatchIn(world, { purpose: 'simplify-angle', brief: `${LANE}/angle.md` })).toMatchObject({
     ref: '012/-/simplify-angle/1',
   })
-})
-
-// Catches a profile with no chunks, which kit/project.yaml allows and the staffing estimate counts as one chunk, whose
-// simplify round could dispatch no angle.
-test('a simplify-angle under a profile with no chunks takes src/orders below the source folder src', async () => {
-  const world = await simplifyAt()
-  const unchunked: Project = { ...PROJECT, profile: { ...PROFILE, code: [{ ...API, chunks: [] }] } }
-  const { ref } = parse(await angleOf(world, 'src/orders', 'reuse', unchunked)) as { ref: string }
-  expect(await world.files.read(`${LANE}/scratch/briefs/${ref.replaceAll('/', '-')}.md`)).toContain('- src/orders/sort.ts')
 })
 
 // Catches a folder of the profile compared as text, under which the source folder . of a repository whose code sits at

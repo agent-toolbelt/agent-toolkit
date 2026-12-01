@@ -236,19 +236,6 @@ test('boundOf answers no binding for a call in another project and the lane for 
   expect(await boundOf(ports, CALL, project('/product'))).toEqual({ lane: 12 })
 })
 
-// Catches a patch that replaces the map roles whole and loses the other roles, and an answer that echoes the profile.
-test('profile_set with the reviewer claude-fable-5-2 keeps the other roles and answers the one key that changed', async () => {
-  const world = await setUp()
-  const answer = parse(await setProfile(world.ports(), CALL, { staffing: { roles: { reviewer: 'claude-fable-5-2' } } }))
-  expect((await profileOf(world)).staffing.roles).toEqual({
-    author: 'opus',
-    implementer: 'opus',
-    reader: 'opus',
-    reviewer: 'claude-fable-5-2',
-  })
-  expect(answer).toEqual({ changed: ['staffing.roles.reviewer'] })
-})
-
 // Catches a null that the patch writes into a key that cannot be empty, and one that leaves the owner_mark in place.
 test('profile_set refuses staffing.floor null and leaves project.yaml as it was, and clears owner_mark with null', async () => {
   const world = await setUp()

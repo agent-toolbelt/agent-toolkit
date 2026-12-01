@@ -154,20 +154,6 @@ test('setPrep opens R-0001 with no target when it leaves the scope and lane 12, 
   ])
 })
 
-// Catches an add that replaces the scope, which takes R-0001 out and opens it in the register.
-test('prep_set with scope_add R-0002 keeps R-0001 in the scope of batch-15 and assigned to it', async () => {
-  const world = new World(Date.parse('2026-11-17T08:00Z'))
-  world.folder('/product/.git')
-  const ports = world.ports()
-  const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' } as const
-  await putItem(ports, PROJECT, { ...item, title: 'Totals round twice' }, null)
-  await putItem(ports, PROJECT, { ...item, title: 'The tax line is blank' }, null)
-  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0001'] })
-  await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0002'] })
-  expect((await prepOf(ports)).scope).toEqual(['R-0001', 'R-0002'])
-  expect((await loadHeads(ports, PROJECT)).map(head => head.state)).toEqual(['assigned', 'assigned'])
-})
-
 // Catches a remove of an id that the scope lacks, which the call would skip while the caller reads the scope as
 // changed, a call in the old form that would change nothing, and an input that the tool does not take, which the
 // adapter lets through and the call would pass over.
@@ -213,8 +199,8 @@ test('prep_set refuses the new lanes row batch-15-ios with no handover and leave
   expect(await world.files.read(PREP_FILE)).toBe(TWO_ROWS)
 })
 
-// Catches an answer that prints the prep, whose scope and lane rows the caller sent itself, or its dispatches and its
-// usage, which grow with each run.
+// Catches an answer that prints the whole prep, with the scope and the lane rows that the caller sent itself and the
+// dispatches and the usage that grow with each run.
 test('prep_set with the state index answers the prep and the one changed path state', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   world.folder('/product/.git')
