@@ -43,7 +43,9 @@ program or set a configuration value: `Bash(git * --ext-diff*)`, `Bash(git * --o
 
 The user settings still load, so a seat gets the owner's env vars and allow rules. A deny rule wins over an allow rule,
 so no allow rule of the owner lifts the deny list. The working directory of the CLI is the folder of the report file,
-which keeps the project settings and the hooks of the code repository out of the seat.
+which keeps the project settings and the hooks of the reviewed checkout out of the seat. The report folder of a lane
+lies inside the product repository, so the project settings and the hooks of the product repository load into a seat
+of a lane.
 
 ## The exit codes
 

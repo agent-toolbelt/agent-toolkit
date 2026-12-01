@@ -48,7 +48,8 @@ case "$repo" in
 esac
 [ -d "$repo" ] || { echo "the repository $repo of the dispatch block $block is no folder" >&2; exit 2; }
 # The CLI starts in the folder of the report file and not in the checkout, so that the project settings and the hooks
-# of the code repository do not load into the seat.
+# of the reviewed checkout do not load into the seat. The report folder of a lane lies inside the product repository,
+# so the project settings and the hooks of the product repository do load.
 report_dir="$(cd "$(dirname "$out")" 2>/dev/null && pwd)" || {
   echo "no folder for the report file $out" >&2
   exit 2
@@ -85,15 +86,21 @@ denied=(
 )
 
 run="$launcher${model:+, $model}, $effort"
+# The block is read and the report redirected outside the subshell, so a relative path of either resolves from the
+# folder of the caller and not from the folder of the report.
+prompt="$(cat "$block")"
 status=0
-env_without_session -C "$report_dir" "${client[@]}" -p "$(cat "$block")" \
-  --system-prompt-file "$template" \
-  --effort "$effort" \
-  --tools "Bash,Glob,Grep,Read" \
-  --permission-mode dontAsk \
-  --allowedTools "${allowed[@]}" \
-  --disallowedTools "${denied[@]}" \
-  --output-format text > "$out" || status=$?
+# errexit does not hold on the left of ||, so the && keeps a failed cd from starting the CLI in the caller's folder.
+(
+  cd "$report_dir" && env_without_session "${client[@]}" -p "$prompt" \
+    --system-prompt-file "$template" \
+    --effort "$effort" \
+    --tools "Bash,Glob,Grep,Read" \
+    --permission-mode dontAsk \
+    --allowedTools "${allowed[@]}" \
+    --disallowedTools "${denied[@]}" \
+    --output-format text
+) > "$out" || status=$?
 if [ "$status" -ne 0 ]; then
   echo "seat $seat ($run) FAILED: the CLI ended with $status, report file $out" >&2
   exit 4
