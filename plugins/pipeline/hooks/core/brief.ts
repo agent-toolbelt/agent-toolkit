@@ -12,6 +12,10 @@ import type { Dispatch } from './types'
 
 /** The text of a slot that a run has no value for, so that one template serves each of its purposes. */
 const NONE = 'none'
+/** The owner mark of a profile with no `owner_mark` of its own. */
+export const GENERAL_OWNER_MARK =
+  'the owner keeps a question whose answer changes a core decision of the product, or a contract that an outside ' +
+  'party acts on.'
 const RUBRICS: Readonly<Record<string, string>> = {
   'final-review': 'rubric-final-review.md',
   rereview: 'rubric-review.md',
@@ -37,21 +41,40 @@ export function fill(template: string, slots: Readonly<Record<string, string>>):
   if (missing !== undefined) {
     throw new Refusal(
       `The brief template has the slot {{${missing}}}, which the cut leaves without a value.`,
-      'Correct the template in the kit, or call dispatch again with a filled brief file as brief.',
+      `Call dispatch again with ${missing} in slots, correct the template, or pass a filled brief file as brief.`,
     )
   }
   return template.replace(SLOT, (_, name: string) => slots[name] as string)
 }
 
 /**
+ * The record slots with the slots of the call. A call slot holds a value that no record holds, so one that a record
+ * slot names would replace a value of the records, such as the worktree that the agent works in.
+ */
+export function withCallSlots(
+  records: Readonly<Record<string, string>>,
+  given: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const taken = Object.keys(given).find(name => Object.hasOwn(records, name))
+  if (taken !== undefined) {
+    throw new Refusal(
+      `The call gives the slot ${taken}, which the module fills from the records.`,
+      `Call again without ${taken} in slots, or give your value a slot name of its own in the template.`,
+    )
+  }
+  return { ...records, ...given }
+}
+
+/**
  * The slots of a brief for a run of the lane. A list holds one `- ` line per entry, and `none` stands where the run
  * has no value.
  *
- * `commits` holds the subjects of the worktree's log since the base, newest first. `findings` holds the critical and
- * important findings of the task's newest review. `items` holds the open lane items for a run outside a task, which the
- * minor pass applies. `range` is the git range of the task's commits on record, and `<base>..HEAD` for a run outside a
- * task or before the task has commits. `round` is the round of a fix or a rereview, and `rubric` the rubric of a
- * reviewer's purpose in the kit. The paths are absolute.
+ * `branch` is the branch of `lane.yaml`, or else the branch that the worktree holds, and `head` is the head of the
+ * worktree. `commits` holds the subjects of the worktree's log since the base, newest first. `findings` holds the
+ * critical and important findings of the task's newest review. `items` holds the open lane items for a run outside a
+ * task, which the minor pass applies. `range` is the git range of the task's commits on record, and `<base>..HEAD` for
+ * a run outside a task or before the task has commits. `round` is the round of a fix or a rereview, and `rubric` the
+ * rubric of a reviewer's purpose in the kit. The paths are absolute.
  */
 export async function slotsFor(
   ports: Ports,
@@ -65,26 +88,26 @@ export async function slotsFor(
   const rulings = inForce(need.rulings ?? (await loadRulings(ports, rulingsFile(lane))), task)
   const rubric = RUBRICS[purpose]
   const range = `${base}..HEAD`
+  const { branch, head } = await checkoutOf(ports, worktree, lane.file.branch)
+  const code = bullets([`${lane.file.code}: the worktree ${worktree} on the branch ${branch} at ${head}`])
   const slots: Record<string, string> = {
+    ...sharedSlots(ports, project, lane.folder, { purpose, ref: need.ref }, code),
     base,
+    branch,
     checks: NONE,
     commits: listOf(log.map(commit => commit.subject)),
     constraints: `${project.product}/${CONSTRAINTS}`,
     entry: NONE,
     findings: NONE,
-    folder: lane.folder,
     handover: (await handoverOf(ports, project, lane)) ?? NONE,
+    head,
     items: NONE,
-    kit: `${ports.pluginRoot}/kit`,
     lane: numberText(lane.number),
-    purpose,
     range,
-    ref: need.ref,
     round: need.round === undefined ? NONE : String(need.round),
     rubric: rubric === undefined ? NONE : `${ports.pluginRoot}/kit/${rubric}`,
     rulings: listOf(rulings.map(rulingLine)),
     spec: `${lane.folder}/spec.md`,
-    statuses: statusesOf(purpose).join(', '),
     task: NONE,
     title: NONE,
     worktree,
@@ -108,6 +131,68 @@ export async function slotsFor(
     task: String(task),
     title: plan.outline?.tasks.find(row => row.id === task)?.title ?? NONE,
   }
+}
+
+/**
+ * The slots of a brief for a run of the prep. `code` holds one line per code repository of the profile with the branch
+ * and the head that its checkout holds, since a reader of the prep reads the files of the checkout, whatever branch the
+ * profile names as its default.
+ */
+export async function prepSlotsFor(
+  ports: Ports,
+  project: Project,
+  prep: string,
+  need: { purpose: string; ref: string },
+): Promise<Record<string, string>> {
+  const lines: string[] = []
+  for (const { name, path } of project.profile.code) {
+    const { branch, head } = await checkoutOf(ports, path)
+    lines.push(`${name}: the checkout ${path} on the branch ${branch} at ${head}`)
+  }
+  const folder = `${project.product}/${prepFolder(prep)}`
+  return { ...sharedSlots(ports, project, folder, need, listOf(lines)), prep }
+}
+
+/** The slots that a run of a lane and a run of a prep share. `folder` is the folder of the lane or the prep. */
+function sharedSlots(
+  ports: Ports,
+  project: Project,
+  folder: string,
+  need: { purpose: string; ref: string },
+  code: string,
+): Record<string, string> {
+  return {
+    code,
+    folder,
+    kit: `${ports.pluginRoot}/kit`,
+    notes: `${folder}/notes`,
+    owner_mark: project.profile.owner_mark ?? GENERAL_OWNER_MARK,
+    product: project.product,
+    purpose: need.purpose,
+    ref: need.ref,
+    statuses: statusesOf(need.purpose).join(', '),
+  }
+}
+
+/**
+ * The branch and the head of the checkout at `path`, each `none` where git fails or prints nothing. A branch on record
+ * wins over the branch that git reads.
+ */
+async function checkoutOf(
+  ports: Ports,
+  path: string,
+  branch?: string | null,
+): Promise<{ branch: string; head: string }> {
+  return {
+    branch: branch ?? (await revParse(ports, path, ['--abbrev-ref', 'HEAD'])),
+    head: await revParse(ports, path, ['HEAD']),
+  }
+}
+
+async function revParse(ports: Ports, path: string, args: readonly string[]): Promise<string> {
+  const ran = await ports.host.run(['git', '-C', path, 'rev-parse', ...args])
+  const line = ran.stdout.trim()
+  return ran.exitCode === 0 && line !== '' ? line : NONE
 }
 
 function listOf(lines: readonly string[]): string {

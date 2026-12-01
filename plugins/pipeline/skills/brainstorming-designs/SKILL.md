@@ -44,9 +44,12 @@ A research step that costs agents is a run of a role agent of the prep, such as 
 run will look at (the files, the modules, the outside sources or the records) and wait for the owner's answer, so the
 owner can cut a source or add one before agents are spent on it.
 
-The kit's brief templates take the records of a lane, so the dispatch of a prep needs `brief`: write the brief into the
-folder of the prep, name its output file under `notes/` in it, and pass its absolute path. Pass the prompt of the answer
-to the Agent tool with the agent type of the answer and no model. The reader's report lands in `notes/` of the prep.
+A read has no kit template, so its brief is yours to write: what to read and its one output file under `notes/` of the
+prep. Write the filled brief into the folder of the prep and pass its absolute path as `brief`, or write one template
+with `{{slot}}` placeholders there and pass its absolute path as `template` with the values of each run as `slots`. The
+module fills the slots that the records hold, such as `code`, `notes` and `prep`, and cuts the brief into `briefs/` of
+the prep. Pass the prompt of the answer to the Agent tool with the agent type of the answer and no model. The reader's
+report lands in `notes/` of the prep.
 
 ## Decisions
 

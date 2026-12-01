@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { fill } from '../hooks/core/brief'
+import { fill, GENERAL_OWNER_MARK } from '../hooks/core/brief'
 import { dispatch } from '../hooks/core/dispatch'
 import { laneOf, readState } from '../hooks/core/lanes'
 import { checkPlan } from '../hooks/core/plan'
@@ -701,6 +701,73 @@ test('a dispatch of the prep batch-15 takes collect/2 when another session recor
   ])
 })
 
+const MARK = 'A question on prices stays with the owner.'
+const API = { name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: ['src/orders'] }
+const WITH_CODE: Project = { ...PROJECT, profile: { ...PROFILE, code: [API], owner_mark: MARK } }
+const READ_TEMPLATE = `${PREP}/read-template.md`
+
+/**
+ * Lane 012 at open, the prep batch-15 at collect, and the checkout of api on the branch feature/csv-export at
+ * 9f1c2d3e4b5a, while main, the branch of the profile, is at 7c3e9a1b2d4f.
+ */
+async function prepAt(): Promise<World> {
+  const world = await laneAt('stage: open\ntasks: {}\n')
+  world.put(`${PREP}/prep.yaml`, 'prep: batch-15\nstate: collect\nscope: []\nlanes: []\nnext: null\n')
+  const git = ['git', '-C', '/work/shop-api', 'rev-parse']
+  world.script([...git, 'HEAD'], { exitCode: 0, stdout: '9f1c2d3e4b5a\n', stderr: '' })
+  world.script([...git, '--abbrev-ref', 'HEAD'], { exitCode: 0, stdout: 'feature/csv-export\n', stderr: '' })
+  world.script([...git, 'main'], { exitCode: 0, stdout: '7c3e9a1b2d4f\n', stderr: '' })
+  return world
+}
+
+// Catches record slots that stay empty for a prep, call slots that do not reach the brief, and a code line that names
+// the branch of the profile and its head in place of the branch and the head that the checkout holds.
+test('a read of prep batch-15 from a template fills prep and code from the records and topic from slots', async () => {
+  const world = await prepAt()
+  world.put(READ_TEMPLATE, 'Prep {{prep}}.\n{{code}}\nTopic: {{topic}}\n')
+  const input = { prep: 'batch-15', purpose: 'read', template: READ_TEMPLATE, slots: { topic: 'the CSV export' } }
+  await dispatch(world.ports(), WITH_CODE, CALL, input)
+  expect(await world.files.read(`${PREP}/briefs/batch-15---read-1.md`)).toBe(
+    'Prep batch-15.\n- api: the checkout /work/shop-api on the branch feature/csv-export at 9f1c2d3e4b5a\n' +
+      'Topic: the CSV export\n',
+  )
+})
+
+// Catches an owner mark slot that leaves out the definition of the product, which the collectors and the walk read in
+// place of the general one.
+test('the owner_mark slot holds the owner_mark of the profile, and the general definition for a profile with none', async () => {
+  const world = await prepAt()
+  world.put(READ_TEMPLATE, '{{owner_mark}}\n')
+  const input = { prep: 'batch-15', purpose: 'read', template: READ_TEMPLATE }
+  await dispatch(world.ports(), WITH_CODE, CALL, input)
+  await dispatch(world.ports(), PROJECT, CALL, input)
+  expect(await world.files.read(`${PREP}/briefs/batch-15---read-1.md`)).toBe(`${MARK}\n`)
+  expect(await world.files.read(`${PREP}/briefs/batch-15---read-2.md`)).toBe(`${GENERAL_OWNER_MARK}\n`)
+})
+
+// Review Focus 4. Catches a prep dispatch that records its run before the cut fails, which leaves a prepared run with no
+// brief.
+test('a read of prep batch-15 from a template with the slot topic and no value for it is refused by the slot and records nothing', async () => {
+  const world = await prepAt()
+  world.put(READ_TEMPLATE, 'Topic: {{topic}}\n')
+  const input = { prep: 'batch-15', purpose: 'read', template: READ_TEMPLATE }
+  await expect(dispatch(world.ports(), WITH_CODE, CALL, input)).rejects.toThrow('{{topic}}')
+  expect((parse(await world.files.read(`${PREP}/prep.yaml`)) as PrepFile).dispatches).toBeUndefined()
+  expect(await world.files.exists(`${PREP}/briefs`)).toBe(false)
+})
+
+// Catches a call slot that replaces a value of the records, as a worktree that sends the agent into another folder, and
+// slots that a brief file leaves unread.
+test('dispatch refuses the call slot worktree, which the records fill, and slots beside a brief file', async () => {
+  const world = await laneAt('stage: open\ntasks: {}\n')
+  world.put(`${LANE}/read-template.md`, 'Read {{worktree}}.\n')
+  world.put(`${LANE}/read.md`, 'Read the worktree.\n')
+  const template = { purpose: 'read', template: `${LANE}/read-template.md`, slots: { worktree: '/elsewhere' } }
+  await expect(dispatchIn(world, template)).rejects.toThrow('worktree')
+  const brief = { purpose: 'read', brief: `${LANE}/read.md`, slots: { topic: 'the CSV export' } }
+  await expect(dispatchIn(world, brief)).rejects.toThrow('reads no template and no slots')
+})
+
 const ON_LANE = { lane: 12, purpose: 'walk-draft', brief: `${PREP}/brief-walk.md` }
 const ON_PREP = { prep: 'batch-15', purpose: 'walk-draft', brief: `${PREP}/brief-walk.md` }
 
@@ -716,7 +783,6 @@ async function walkAt(): Promise<World> {
 // on a lane or on a prep, whose recommendations the owner reads as the controller's.
 test('a walk-draft of lane 012 and of the prep batch-15 runs on the model of the main loop and not on the model of the reader', async () => {
   const world = await walkAt()
-  world.sessionModel = 'claude-opus-5-5[1m]'
   const staffed = { agent_type: 'pipeline:reader', model: 'inherit' }
   expect(parse(await dispatch(world.ports(), PROJECT, CALL, ON_LANE))).toMatchObject(staffed)
   expect(parse(await dispatch(world.ports(), PROJECT, CALL, ON_PREP))).toMatchObject(staffed)

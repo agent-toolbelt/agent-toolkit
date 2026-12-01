@@ -133,12 +133,25 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'dispatch',
     description:
-      'Prepares the run of a role agent of a lane or a prep, which is the one way to start one. Cuts the brief from ' +
-      "the kit's template of the purpose into tasks/NN/brief.md for the first implement of a task, into " +
-      'tasks/NN/brief-<n>.md for implement/<n> from n 2 on, and into scratch/briefs/ of the lane for each other ' +
-      'purpose, or takes the filled brief file of the call. Records the dispatch as prepared with its ' +
-      'role, model and brief, sets the task of an implement or a fix to running, adds a journal line for a lane and ' +
-      'binds the session to the lane or the prep. It makes no commit, and the next commit of the folder of the lane ' +
+      'Prepares the run of a role agent of a lane or a prep, which is the one way to start one. Takes the filled ' +
+      'brief file of the call as it stands, or else cuts the brief from the template file of the call, or else from ' +
+      "the kit's template of the purpose. The kit has templates for these purposes of a lane: final-review, fix, " +
+      'fold, implement, minor-pass, outline, plan, rereview, review, spec, test-gate-scan and wave, and none for a ' +
+      'purpose of a prep. A cut fills each {{slot}} of the template from the records and from slots, the values of ' +
+      'the call that no record holds. The record slots of a lane and of a prep are code, folder, kit, notes, ' +
+      'owner_mark (the owner_mark of the profile, or the general definition of the owner mark), product, purpose, ' +
+      'ref and statuses. For a lane, code is one line with the code repository of the lane, its worktree, its ' +
+      'branch and its head, and the lane adds base, branch (the branch of lane.yaml, or else the branch that the ' +
+      'worktree holds), checks, commits, constraints, entry, findings, handover, head, items, lane, range, round, ' +
+      'rubric, rulings, spec, task, title and worktree. For a prep, code holds one line per code repository of the ' +
+      'profile with the branch and the head that its checkout holds, and the prep adds prep. A cut writes the brief ' +
+      'into tasks/NN/brief.md for the first implement of a task, into tasks/NN/brief-<n>.md for implement/<n> from ' +
+      'n 2 on, into scratch/briefs/ of the lane for each other purpose of a lane, and into briefs/ of the folder of ' +
+      'the prep for a run of a prep, which the next prep_set commits. A run of a prep takes its reference and cuts ' +
+      'its brief under the lock before its record, so a refused cut records no run. Records the dispatch as ' +
+      'prepared with its role, model and brief, sets the task of an implement or a fix to running, adds a journal ' +
+      'line for a lane and binds the session to the lane or the prep. It makes no commit, and the next commit of ' +
+      'the folder of the lane ' +
       'or the prep takes the records along. A fix takes the next round: rounds 1 and 2 resume the ' +
       "task's implementer, round 3 starts on the escalation model of the profile, and a later round needs a ruling " +
       'for the task after the round before and resumes the implementer. A rereview takes the round of the task, and ' +
@@ -152,9 +165,12 @@ export const TOOLS: ToolDef[] = [
       'runs. A walk-draft runs on the model of the main loop: the dispatch records the model inherit, and the spawn ' +
       'starts the run on the model of the main loop as the engine names it. The dispatch and the spawn each refuse ' +
       'a walk-draft while that model ranks below the floor of the profile, and a model of no known family passes. ' +
-      'Refuses a lane that closed. Refuses while the staffing of the lane waits, a task purpose before ' +
-      'plan_check passed or for a complete or dropped task, and a template slot that the cut leaves without a ' +
-      'value. A pass of plan_check holds for the text of plan.md that passed and the staffing that it saw, so a ' +
+      'Refuses a lane that closed. Refuses brief beside template or slots, a call slot that holds no text or a ' +
+      'blank one, a call slot whose name a record slot holds, since it would replace a value of the records, and a ' +
+      'purpose with no kit template for its lane or prep when the call gives neither brief nor template. Refuses ' +
+      'while the staffing of the lane waits, a task purpose before plan_check passed or for a complete or dropped ' +
+      'task, and a template slot that neither the records nor slots fill. A pass of plan_check holds for the text ' +
+      'of plan.md that passed and the staffing that it saw, so a ' +
       'change of either after the pass needs plan_check again, and the spawn of a prepared run of a task purpose is ' +
       'refused until then. Refuses a writer run, which is a run of the role ' +
       'implementer, while another writer run reads as prepared or started in the worktree of the lane, in the lane ' +
@@ -178,8 +194,21 @@ export const TOOLS: ToolDef[] = [
         brief: {
           type: 'string',
           description:
-            "The absolute path of a filled brief file, which wins over the kit's template. Needed for a purpose " +
-            'with no template and for each run of a prep.',
+            'The absolute path of a filled brief file, which the dispatch takes as it stands. It wins over each ' +
+            'template, and the call then gives no template and no slots.',
+        },
+        template: {
+          type: 'string',
+          description:
+            "The absolute path of a template file with {{slot}} placeholders, which wins over the kit's template. " +
+            'Needed, where the call gives no brief, for a purpose with no kit template for its lane or prep.',
+        },
+        slots: {
+          type: 'object',
+          additionalProperties: { type: 'string' },
+          description:
+            'The values of the slots of the template that no record holds, by slot name, each a text that is not ' +
+            'blank. A slot that the template does not name is no fault.',
         },
         fresh: {
           type: 'boolean',

@@ -57,10 +57,13 @@ its reference.
 | `delegated-rulings-brief.md` | The one agent of the delegated read | `delegated-rulings` | A Fable-type model, which the profile staffs for `delegated-rulings` |
 
 Every other mechanical read of a run (an inventory, a count, a list of places) is a dispatch of the purpose `read` on
-the profile's model for it. No template serves it, so the controller writes its brief into the folder of the prep: what
-to read, the head to read it at, and its one output file `notes/read-<topic>.md`, named by a word for its topic, because
-the report of the run lands as `notes/read-<n>.md` and replaces a file of that name. The spec author runs on the
-profile's model of the author.
+the profile's model for it. The kit has no template for it, so the controller writes its brief: what to read, the head
+to read it at, and its one output file `notes/read-<topic>.md`, named by a word for its topic, because the report of the
+run lands as `notes/read-<n>.md` and replaces a file of that name. Write the filled brief into the folder of the prep
+and pass its absolute path as `brief`, or write one template with `{{slot}}` placeholders there and pass its absolute
+path as `template` with the values of each run as `slots`. The module fills the slots that the records hold, among them
+`code` with the branch and the head of each checkout, and cuts the brief into `briefs/` of the prep. The spec author
+runs on the profile's model of the author.
 
 ## The parts
 

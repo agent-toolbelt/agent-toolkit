@@ -80,10 +80,10 @@ export async function changePrep(
   ports: Ports,
   project: Project,
   name: string,
-  change: (file: PrepFile) => PrepFile,
+  change: (file: PrepFile) => PrepFile | Promise<PrepFile>,
 ): Promise<PrepFile> {
   return withLock(ports, project.gitDir, async () => {
-    const changed = change(await prepOf(ports, project, name))
+    const changed = await change(await prepOf(ports, project, name))
     await writeYaml(ports, `${project.product}/${prepFile(name)}`, changed)
     return changed
   })

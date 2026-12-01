@@ -1,4 +1,4 @@
-import { type BriefNeed, fill, slotsFor } from './brief'
+import { type BriefNeed, fill, prepSlotsFor, slotsFor, withCallSlots } from './brief'
 import {
   hasPlanPass,
   isTaskClosed,
@@ -17,14 +17,14 @@ import {
 import { ESCALATION, floorFault, INHERIT, modelFor, type Need, rank } from './models'
 import { type Option, optionOfStaffing, type Plan, readPlan, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
-import { changePrep, checkPrepName, loadPrep } from './preps'
+import { changePrep, checkPrepName, loadPrep, prepFolder } from './preps'
 import { bind, type Project } from './project'
 import { OTHER, ROLE_OF, ROLES, WALK_DRAFT } from './purposes'
 import { numberText, readText, writeText } from './records'
 import { Refusal } from './refusal'
 import { newestDispatch, numberedName, TASK_PURPOSES } from './reportform'
 import { hasTaskRuling, loadRulings, type Ruling, rulingsFile } from './rulings'
-import { laneOrPrep, textOf } from './schema'
+import { isText, laneOrPrep, textOf } from './schema'
 import { RECOMMENDED } from './staffing'
 import type { Dispatch, PrepFile, Profile, Role, State } from './types'
 import { print } from './yaml'
@@ -34,7 +34,8 @@ import { print } from './yaml'
 // the lane's plan author and never the spec author that the lanes share.
 const AUTHOR_RESUMES = ['fold', 'outline', 'plan']
 const AUTHOR_PARTS = [...AUTHOR_RESUMES, 'spec']
-const TEMPLATES: Readonly<Record<string, string>> = {
+/** The kit's brief template of each purpose of a lane run that the module cuts with no template of the call. */
+const LANE_TEMPLATES: Readonly<Record<string, string>> = {
   'final-review': 'brief-reviewer.md',
   fix: 'brief-fix.md',
   fold: 'brief-author.md',
@@ -48,22 +49,32 @@ const TEMPLATES: Readonly<Record<string, string>> = {
   'test-gate-scan': 'brief-reviewer.md',
   wave: 'brief-implementer.md',
 }
+/** The kit's brief template of each purpose of a prep run that the module cuts with no template of the call. */
+const PREP_TEMPLATES: Readonly<Record<string, string>> = {}
 /** The folder of the cut briefs of a lane, which `pipeline/.gitignore` keeps out of the commits of the lane. */
 const BRIEFS = 'scratch/briefs'
+/** The folder of the cut briefs of a prep, which the next prep_set commits with the folder of the prep. */
+const PREP_BRIEFS = 'briefs'
 // One key per agent, since a write of a shared map could drop the entry that another session wrote at the same time.
 export const RUN = 'run/'
 
 /** The newest dispatch of an agent: the product repository of its project and the reference. */
 type Run = { product: string; ref: string }
 type Task = State['tasks'][number]
+/**
+ * `brief` is a filled file of the call, and `template` a template file of the call. `slots` holds the values of the call
+ * that no record holds. `isMainLoopModel` tells that the run takes the model of the main loop.
+ */
 type Request = {
   purpose: string
   role: Role
   task?: number
   brief?: string
+  template?: string
+  slots: Record<string, string>
   isFresh: boolean
   reason?: string
-  sessionModel?: string
+  isMainLoopModel: boolean
 }
 /** `agent` names the agent that a resume continues. */
 type Prepared = { ref: string; model: string; agent?: string; round?: number }
@@ -113,22 +124,32 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
   if (TASK_PURPOSES.includes(purpose) && task === undefined) {
     throw new Refusal(`A dispatch of ${purpose} needs task.`, 'Call again with the task.')
   }
+  const holder = laneOrPrep(input, 'dispatch')
   const brief = textOf(input, 'brief')
-  if (brief === undefined && TEMPLATES[purpose] === undefined) {
+  const template = textOf(input, 'template')
+  if (brief !== undefined && (template !== undefined || input['slots'] !== undefined)) {
     throw new Refusal(
-      `The kit has no brief template for the purpose ${purpose}.`,
-      'Write the brief into a file and call again with its absolute path as brief.',
+      'A dispatch with brief takes the file as it stands, so it reads no template and no slots.',
+      'Call again with brief alone, or with template and slots in its place.',
     )
   }
-  if (brief !== undefined && !(brief.startsWith('/') && (await ports.files.exists(brief)))) {
-    throw new Refusal(`The brief ${brief} is no file at an absolute path.`, 'Call again with the path of the file.')
+  const slots = callSlotsOf(input)
+  const kind = 'lane' in holder ? 'lane' : 'prep'
+  const templates = kind === 'lane' ? LANE_TEMPLATES : PREP_TEMPLATES
+  if (brief === undefined && template === undefined && templates[purpose] === undefined) {
+    throw new Refusal(
+      `The kit has no brief template for a ${purpose} of a ${kind}.`,
+      'Pass a filled file as brief, or a template file as template with its values as slots.',
+    )
   }
+  await checkFile(ports, 'brief', brief)
+  await checkFile(ports, 'template', template)
   const isFresh = input['fresh'] === true
-  if (purpose === WALK_DRAFT) await mainLoopModel(ports, project.profile)
-  const sessionModel = purpose === WALK_DRAFT ? INHERIT : undefined
-  const request: Request = { purpose, role, task, brief, isFresh, reason: textOf(input, 'reason'), sessionModel }
+  const isMainLoopModel = purpose === WALK_DRAFT
+  if (isMainLoopModel) await mainLoopModel(ports, project.profile)
+  const reason = textOf(input, 'reason')
+  const request: Request = { purpose, role, task, brief, template, slots, isFresh, reason, isMainLoopModel }
 
-  const holder = laneOrPrep(input, 'dispatch')
   if ('lane' in holder) {
     const lane = await laneOf(ports, project, holder.lane)
     const answer = await laneDispatch(ports, project, lane, request)
@@ -138,6 +159,22 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
   const answer = await prepDispatch(ports, project, holder.prep, request)
   await bind(ports, call, project, { prep: holder.prep })
   return answer
+}
+
+/** The slots of the call. The adapter holds the input to a mapping, and each value has to be a text that is not blank. */
+function callSlotsOf(input: Input): Record<string, string> {
+  const slots = (input['slots'] ?? {}) as Record<string, unknown>
+  const [name] = Object.entries(slots).find(([, value]) => !isText(value)) ?? []
+  if (name !== undefined) {
+    throw new Refusal(`The slot ${name} of the call holds no text, or a blank one.`, `Call again with a text for ${name}.`)
+  }
+  return slots as Record<string, string>
+}
+
+async function checkFile(ports: Ports, name: string, path: string | undefined): Promise<void> {
+  if (path !== undefined && !(path.startsWith('/') && (await ports.files.exists(path)))) {
+    throw new Refusal(`The ${name} ${path} is no file at an absolute path.`, 'Call again with the path of the file.')
+  }
 }
 
 /**
@@ -219,7 +256,7 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
     need,
     row,
     request.isFresh,
-    request.sessionModel,
+    request.isMainLoopModel,
     prep !== undefined,
     prepLanes,
   )
@@ -234,7 +271,8 @@ async function laneDispatch(ports: Ports, project: Project, lane: LaneRef, reque
     )
   }
 
-  const path = request.brief ?? (await cutBrief(ports, project, lane, { ...need, dispatches, plan, rulings }, run, row))
+  const briefNeed = { ...need, dispatches, plan, rulings }
+  const path = request.brief ?? (await cutBrief(ports, project, lane, request, briefNeed, run, row))
 
   const isRunning = row !== undefined && task !== undefined && isWriter
   const tasks = isRunning
@@ -264,6 +302,7 @@ async function cutBrief(
   ports: Ports,
   project: Project,
   lane: LaneRef,
+  request: Request,
   need: BriefNeed,
   run: Prepared,
   row: Task | undefined,
@@ -272,15 +311,34 @@ async function cutBrief(
   const path =
     purpose === 'implement' && task !== undefined
       ? `${taskFolder(lane, task)}/${numberedName('brief', parseRef(run.ref).n)}`
-      : `${lane.folder}/${BRIEFS}/${run.ref.replaceAll('/', '-')}.md`
-  const slots = await slotsFor(ports, project, lane, {
+      : `${lane.folder}/${BRIEFS}/${briefName(run)}`
+  const records = await slotsFor(ports, project, lane, {
     ...need,
     round: run.round,
     ref: run.ref,
     commits: row?.commits ?? [],
   })
-  await writeText(ports, path, fill(await templateOf(ports, purpose), slots))
+  const text = await templateOf(ports, request, LANE_TEMPLATES)
+  await writeText(ports, path, fill(text, withCallSlots(records, request.slots)))
   return path
+}
+
+async function cutPrepBrief(
+  ports: Ports,
+  project: Project,
+  name: string,
+  request: Request,
+  run: Prepared,
+): Promise<string> {
+  const path = `${project.product}/${prepFolder(name)}/${PREP_BRIEFS}/${briefName(run)}`
+  const records = await prepSlotsFor(ports, project, name, { purpose: request.purpose, ref: run.ref })
+  const text = await templateOf(ports, request, PREP_TEMPLATES)
+  await writeText(ports, path, fill(text, withCallSlots(records, request.slots)))
+  return path
+}
+
+function briefName(run: Prepared): string {
+  return `${run.ref.replaceAll('/', '-')}.md`
 }
 
 /**
@@ -381,20 +439,14 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
   if (request.task !== undefined) {
     throw new Refusal(`The prep ${name} has no tasks, so its dispatch takes no task.`, 'Call again without task.')
   }
-  const path = request.brief
-  if (path === undefined) {
-    throw new Refusal(
-      `The brief templates of the kit take the records of a lane, so a run of the prep ${name} needs a brief file.`,
-      'Write the brief into a file and call again with its absolute path as brief.',
-    )
-  }
 
   const need: Need = { role: request.role, purpose: request.purpose }
-  const { isFresh, sessionModel } = request
+  const { isFresh, isMainLoopModel } = request
   let answer = ''
   // Two sessions can dispatch runs of one prep, so the count of its dispatches and the record of the new one share the
-  // lock, and the two cannot take the same reference.
-  await changePrep(ports, project, name, file => {
+  // lock, and the two cannot take the same reference. The cut needs the reference and comes before the record, so a
+  // refused cut records no run.
+  await changePrep(ports, project, name, async file => {
     const dispatches = file.dispatches ?? {}
     const run = prepare(
       project.profile,
@@ -404,8 +456,9 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
       need,
       undefined,
       isFresh,
-      sessionModel,
+      isMainLoopModel,
     )
+    const path = request.brief ?? (await cutPrepBrief(ports, project, name, request, run))
     answer = answerOf(run, request.role, path)
     return { ...file, dispatches: added(dispatches, run, request.role, path) }
   })
@@ -413,7 +466,7 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
 }
 
 /**
- * `sessionModel`, where defined, is the model of the run in place of the staffing. `isShared` tells that the lane's
+ * `isMainLoopModel` gives the run the model of the main loop in place of the staffing. `isShared` tells that the lane's
  * prep lists more than one row in `lanes`, and `prepLanes` holds the dispatches of the prep's lanes for a spec of such
  * a lane.
  */
@@ -425,7 +478,7 @@ function prepare(
   need: Need,
   row: Task | undefined,
   isFresh: boolean,
-  sessionModel: string | undefined,
+  isMainLoopModel: boolean,
   isShared = false,
   prepLanes: ReadonlyArray<Readonly<Record<string, Dispatch>>> = [],
 ): Prepared {
@@ -436,7 +489,7 @@ function prepare(
   const n = round ?? Object.keys(dispatches).filter(ref => ref.startsWith(headOf(scope, task, purpose))).length + 1
   const ref = refOf(scope, task, purpose, n)
   if (round !== undefined) checkRereview(dispatches[ref], task, round)
-  const model = sessionModel ?? modelFor(profile, option, { ...need, round })
+  const model = isMainLoopModel ? INHERIT : modelFor(profile, option, { ...need, round })
   if (purpose === 'spec' && isShared) {
     const isSpec = (key: string, dispatch: Dispatch): boolean =>
       dispatch.role === 'author' && parseRef(key).purpose === 'spec'
@@ -582,10 +635,11 @@ function agentOf(run: Prepared): { agent?: string } {
   return run.agent === undefined ? {} : { agent: run.agent }
 }
 
-async function templateOf(ports: Ports, purpose: string): Promise<string> {
-  const path = `${ports.pluginRoot}/kit/${TEMPLATES[purpose]}`
+/** The template of the call, or else the kit's template of the purpose in `kit`. */
+async function templateOf(ports: Ports, request: Request, kit: Readonly<Record<string, string>>): Promise<string> {
+  const path = request.template ?? `${ports.pluginRoot}/kit/${kit[request.purpose]}`
   const text = await readText(ports, path)
-  if (text === undefined) throw new Error(`The kit of the plugin has no brief template ${path}.`)
+  if (text === undefined) throw new Error(`The brief template ${path} is no file.`)
   return text
 }
 
