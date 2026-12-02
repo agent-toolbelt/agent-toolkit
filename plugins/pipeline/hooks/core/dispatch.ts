@@ -320,7 +320,7 @@ async function laneDispatch(
     numberText(lane.number),
     need,
     row,
-    request.isFresh,
+    request,
     prep !== undefined,
     prepLanes,
   )
@@ -576,14 +576,14 @@ async function prepDispatch(ports: Ports, called: Project, name: string, request
   }
 
   const need: Need = { role: request.role, purpose: request.purpose }
-  const { isFresh, source } = request
+  const { source } = request
   // Two sessions can dispatch runs of one prep, so the count of its dispatches and the record of the new one share the
   // lock, and the two cannot take the same reference. The cut needs the reference and comes before the record, so a
   // refused cut records no run. The model and the cut take the profile under the lock, as `laneDispatch` does.
   return changePrepWith(ports, called, name, async (file, locked) => {
     const project = await projectIn(locked, called)
     const dispatches = file.dispatches ?? {}
-    const run = prepare(project.profile, { name: RECOMMENDED }, dispatches, name, need, undefined, isFresh)
+    const run = prepare(project.profile, { name: RECOMMENDED }, dispatches, name, need, undefined, request)
     const { path, common } =
       'brief' in source
         ? { path: source.brief }
@@ -594,8 +594,8 @@ async function prepDispatch(ports: Ports, called: Project, name: string, request
 }
 
 /**
- * `isShared` tells that the lane's prep lists more than one row in `lanes`, and `prepLanes` holds the dispatches of the
- * prep's lanes for a spec of such a lane.
+ * `asked` holds the inputs fresh and reason of the call. `isShared` tells that the lane's prep lists more than one row
+ * in `lanes`, and `prepLanes` holds the dispatches of the prep's lanes for a spec of such a lane.
  */
 function prepare(
   profile: Profile,
@@ -604,15 +604,22 @@ function prepare(
   scope: string,
   need: Need,
   row: Task | undefined,
-  isFresh: boolean,
+  asked: Pick<Request, 'isFresh' | 'reason'>,
   isShared = false,
   prepLanes: ReadonlyArray<Readonly<Record<string, Dispatch>>> = [],
 ): Prepared {
   const { purpose, task } = need
-  if (purpose === 'fix' && row !== undefined) return fixRound(profile, option, dispatches, scope, need, row, isFresh)
+  const { isFresh } = asked
+  if (purpose === 'fix' && row !== undefined) return fixRound(profile, option, dispatches, scope, need, row, asked)
 
   const round = purpose === 'rereview' ? row?.round : undefined
-  const n = round ?? Object.keys(dispatches).filter(ref => ref.startsWith(headOf(scope, task, purpose))).length + 1
+  const count = Object.keys(dispatches).filter(ref => ref.startsWith(headOf(scope, task, purpose))).length
+  // A fresh author part after a resume of its purpose that never started takes that reference again, as a fresh fix
+  // takes its round, since the resume would otherwise stay prepared and hold back lane_set, a move of the code
+  // repository and project_use.
+  const isRetake =
+    isFresh && AUTHOR_PARTS.includes(purpose) && dispatches[refOf(scope, task, purpose, count)]?.state === 'prepared'
+  const n = round ?? (isRetake ? count : count + 1)
   const ref = refOf(scope, task, purpose, n)
   const model = purpose === WALK_DRAFT ? INHERIT : modelFor(profile, option, { ...need, round })
   if (purpose === 'spec' && isShared) {
@@ -673,11 +680,15 @@ function fixRound(
   scope: string,
   need: Need,
   row: Task,
-  isFresh: boolean,
+  asked: Pick<Request, 'isFresh' | 'reason'>,
 ): Prepared {
   const { task } = need
-  // A fresh call after a resume that never started takes that round again, so the failed resume uses up no round.
-  const isRetake = isFresh && dispatches[refOf(scope, task, 'fix', row.round)]?.state === 'prepared'
+  const { isFresh, reason } = asked
+  // A fresh call after a resume that never started takes that round again, so the failed resume uses up no round. So
+  // does a call with reason, the way past a run that will not start: the dispatch then takes back the writer of that
+  // round itself, and the round that never ran does not bring the escalation one round closer.
+  const isAsked = isFresh || reason !== undefined
+  const isRetake = isAsked && dispatches[refOf(scope, task, 'fix', row.round)]?.state === 'prepared'
   const round = isRetake ? row.round : row.round + 1
   if (round > ESCALATION && row.ruled_round !== round - 1) {
     throw new Refusal(

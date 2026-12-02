@@ -324,7 +324,9 @@ export const TOOLS: ToolDef[] = [
             'that shares little context with the other lanes of its prep, and for the spec of a lane that runs in ' +
             'another session than the other lanes of its prep. The new agent runs on the model of the agent that it ' +
             'replaces, or on the model of the staffing where that model ranks below the floor of the profile. A fix ' +
-            'with fresh takes its round again while the dispatch of that round has not started.',
+            'with fresh or with reason takes its round again while the dispatch of that round has not started, and ' +
+            'a fold, an outline, a plan or a spec with fresh takes the reference of the newest dispatch of its ' +
+            'purpose again while that dispatch is prepared.',
         },
         reason: {
           type: 'string',

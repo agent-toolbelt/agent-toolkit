@@ -351,6 +351,23 @@ test("a fresh spec in a two-lane prep starts a new author on the model of the pr
   expect(await dispatchIn(world, fresh)).toMatchObject({ action: 'start', model: 'claude-fable-5-2' })
 })
 
+// The resume of the spec author w1 of lane 013 for 012/-/spec/1 never started, and the controller makes the same call
+// with fresh. Catches a fresh spec that takes spec/2 and leaves spec/1 prepared for good, which holds back lane_set, a
+// move of the code repository and project_use, and a retake of a spec of lane 013 that ended.
+test('a fresh spec of lane 012 after the resume 012/-/spec/1 never started takes 012/-/spec/1 again at attempt 2, and one of lane 013 after its ended spec/1 takes spec/2', async () => {
+  const resume: Dispatch = { state: 'prepared', role: 'author', model: 'opus', brief: '/product/s.md', agent: 'w1' }
+  const world = prepsAt({
+    'batch-15': [
+      { lane: 12, state: stateOf({ '012/-/spec/1': resume }) },
+      { lane: 13, state: stateOf({ '013/-/spec/1': authorRun('w1', { started_at: '2026-11-17T09:00Z' }) }) },
+    ],
+  })
+
+  const fresh = { purpose: 'spec', fresh: true }
+  expect(await dispatchIn(world, fresh)).toMatchObject({ ref: '012/-/spec/1', attempt: 2, action: 'start' })
+  expect(await dispatchIn(world, { ...fresh, lane: 13 })).toMatchObject({ ref: '013/-/spec/2', attempt: 1 })
+})
+
 // The spec of lane 013 starts at 09:00 and the fresh spec of lane 012 at 10:00, so the times run against the rows.
 test('a spec resumes the spec author whose start was recorded last in its prep, though its lane comes first in the rows', async () => {
   const world = prepsAt({
@@ -559,6 +576,31 @@ test('a fresh fix takes its round again while the resume of the round has not st
   expect(await dispatchIn(crashed, { ...fresh, reason })).toMatchObject({ ref: '012/07/fix/2', action: 'start' })
   const state = await laneState(crashed, LANE)
   expect(state.dispatches['012/07/fix/1']).toEqual({ state: 'ended', role: 'implementer', model: 'opus', brief: `${LANE}/fix-1.md`, agent: 'a1' })
+})
+
+/** Task 7 at fix round 2, whose resume of the implementer a1 is prepared, after round 1 handed in its report. */
+const FIX_2_PREPARED = [
+  'stage: tasks',
+  `plan_checked: ${PLAN_SHA}`,
+  'tasks: {7: {state: running, class: design, round: 2, commits: []}}',
+  'dispatches:',
+  `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1, ` +
+    'started_at: 2026-11-17T08:00:00Z}',
+  `  012/07/fix/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/fix-1.md, agent: a1, ` +
+    `started_at: 2026-11-17T08:30:00Z, report: ${LANE}/tasks/07/fix-1.md}`,
+  `  012/07/fix/2: {state: prepared, role: implementer, model: opus, brief: ${LANE}/fix-2.md, agent: a1, ` +
+    `plan_digest: ${PLAN_SHA}}`,
+  '',
+].join('\n')
+
+// The resume of fix/2 will not start, and the controller dispatches a fix with reason, as the refusal of a second writer
+// says. Catches a reason that takes round 3 for a round 2 that never ran, so the escalation model and the ruling of
+// later rounds come one round early.
+test('a fix with reason that replaces the prepared fix round 2 of task 7 records round 2 again', async () => {
+  const world = await laneAt(FIX_2_PREPARED)
+  const reason = 'The resume of fix/2 will not start.'
+  expect(await dispatchIn(world, { purpose: 'fix', task: 7, reason })).toMatchObject({ ref: '012/07/fix/2', attempt: 2 })
+  expect((await laneState(world, LANE)).tasks[7]?.round).toBe(2)
 })
 
 /** Task 7 after fix round 1 with its report, whose implementer a1 ran on claude-sonnet-5. */
