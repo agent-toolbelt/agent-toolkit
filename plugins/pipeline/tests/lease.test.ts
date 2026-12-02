@@ -4,7 +4,7 @@ import { moveStage, openLane } from '../hooks/core/lanes'
 import type { Ports } from '../hooks/core/ports'
 import { boundOf, type Project } from '../hooks/core/project'
 import { ledgerOfCall, releaseLeases, useProduct } from '../hooks/core/selection'
-import { decideSpawn } from '../hooks/core/spawn'
+import { decideSpawn, recordSpawn, releaseStart } from '../hooks/core/spawn'
 import { statusText } from '../hooks/core/status'
 import { recordTurn } from '../hooks/core/usage'
 import { parse, print } from '../hooks/core/yaml'
@@ -336,6 +336,40 @@ test('status of lane 12 with take from process-2 sets read/1, which process-1 cl
   await statusText(two, PROJECT, SESSION_2, { lane: 12, take: true })
   expect((await laneState(world, LANE)).dispatches['012/-/read/1']?.state).toBe('prepared')
   expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'start-release', refs: ['012/-/read/1'], eye: true })
+})
+
+/**
+ * Lane 012 after process-1 claimed read/1, and process-2 took the lane on a mistaken word of the owner and claimed
+ * read/1 again at the same attempt, while the engine still starts the agent of process-1.
+ */
+async function claimedAgain(): Promise<{ world: World; one: Ports }> {
+  const { world, one, two } = lane012(READ_PREPARED)
+  const spawn = { subagentType: 'pipeline:reader', prompt: READ_PROMPT, parentModel: 'claude-opus-5-5' }
+  await decideSpawn(one, SESSION_1, spawn)
+  await statusText(two, PROJECT, SESSION_2, { lane: 12, take: true })
+  await decideSpawn(two, SESSION_2, spawn)
+  return { world, one }
+}
+
+// Catches a late record of process-1 that writes its agent onto the claim of process-2, whose own record then finds no
+// claim, so the records name the agent of the process that lost the lane.
+test('a record of the start of process-1 after process-2 took lane 012 and claimed 012/-/read/1 again leaves the claim of process-2', async () => {
+  const { world, one } = await claimedAgain()
+  expect(await recordSpawn(one, '/product', '012/-/read/1', 1, 'a1', 'opus')).toBeUndefined()
+  expect((await laneState(world, LANE)).dispatches['012/-/read/1']).toEqual({
+    state: 'starting',
+    role: 'reader',
+    model: 'opus',
+    brief: 'pipeline/b.md',
+  })
+})
+
+// The engine denies the start of process-1 after that take. Catches a late release of process-1 that sets the claim of
+// process-2 back to prepared while its agent starts, so a second spawn of read/1 passes.
+test('a release of the start of process-1 after that take leaves 012/-/read/1 starting for process-2', async () => {
+  const { world, one } = await claimedAgain()
+  await releaseStart(one, '/product', '012/-/read/1', 1)
+  expect((await laneState(world, LANE)).dispatches['012/-/read/1']?.state).toBe('starting')
 })
 
 // The owner merges in /product while session-1 of process-1 controls lane 012. Catches a status of the holder that

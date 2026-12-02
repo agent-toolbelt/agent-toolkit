@@ -15,7 +15,7 @@ import {
   releasedClaim,
   writeState,
 } from './lanes'
-import { dropLeaseNote } from './lease'
+import { dropLeaseNote, isHolder } from './lease'
 import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep, changePrepWith } from './preps'
@@ -37,8 +37,9 @@ export type SpawnDecision =
 
 /**
  * The project of a start, and its lane where the lane was open and took the record. `recordSpawn` answers undefined
- * where the records took no start: the lane closed, or a reason, a close or another attempt of the reference ended the
- * claim of the attempt or took the reference while the engine started the agent.
+ * where the records took no start: the lane closed, or a close, a reason, a take of the lane by another process or
+ * another attempt of the reference ended the claim of the attempt or took the reference while the engine started the
+ * agent.
  */
 export type Recorded = { project: Project; lane?: LaneRef }
 
@@ -279,7 +280,8 @@ function isClaimOf(record: Dispatch | undefined, attempt: number): record is Dis
  * Takes back the claim of attempt `attempt` of `ref` in the project of `product` after its start failed: in a prep it
  * goes back to prepared, and in a lane `releasedClaim` decides. A lane that closed takes no write, since its close made
  * the last commit of the lane, and it refuses each spawn. A dispatch in another state or of another attempt stays as it
- * is.
+ * is, and so does each dispatch of a lane whose lease names another process: a take of the lane sets the claim back at
+ * the same attempt, so the claim there can be the one of the process that took the lane.
  */
 export async function releaseStart(ports: Ports, product: string, ref: string, attempt: number): Promise<void> {
   const project = await projectAt(ports, product)
@@ -296,7 +298,7 @@ export async function releaseStart(ports: Ports, product: string, ref: string, a
   await withRecords(ports, project, async locked => {
     const state = await readState(locked, lane)
     const record = state.dispatches?.[ref]
-    if (state.closed !== undefined || !isClaimOf(record, attempt)) return
+    if (state.closed !== undefined || !isHolder(locked, state) || !isClaimOf(record, attempt)) return
     await writeState(locked, lane, releasedClaim(state, ref, record).state)
   })
 }
@@ -304,8 +306,9 @@ export async function releaseStart(ports: Ports, product: string, ref: string, a
 /**
  * Marks the claim of attempt `attempt` of `ref` in the project of `product` as started at the current second with the
  * agent and the model that the engine answered, and points the store key of the agent at it, so that a resumed agent's
- * key names its newest dispatch. A reason, a close or another attempt that ended the claim or took the reference while
- * the engine started the agent stays as it is, and the answer is undefined.
+ * key names its newest dispatch. A close, a reason or another attempt that ended the claim or took the reference while
+ * the engine started the agent stays as it is, and so does a lane whose lease another process took, as `releaseStart`
+ * says. The answer is undefined then.
  */
 export async function recordSpawn(
   ports: Ports,
@@ -328,9 +331,9 @@ export async function recordSpawn(
       ? await withRecords(ports, project, async locked => {
           const { lane } = holder
           const state = await readState(locked, lane)
-          // The agent runs already, so a refusal would only fail the hook, and a lane that closed takes no
-          // record of it.
-          if (state.closed !== undefined) return undefined
+          // The agent runs already, so a refusal would only fail the hook, and a lane that closed or that another
+          // process took takes no record of it.
+          if (state.closed !== undefined || !isHolder(locked, state)) return undefined
           const marked = started(state.dispatches?.[ref])
           if (marked !== undefined) {
             await writeState(locked, lane, { ...state, dispatches: { ...state.dispatches, [ref]: marked } })

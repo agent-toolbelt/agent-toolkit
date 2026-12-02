@@ -251,7 +251,9 @@ export const TOOLS: ToolDef[] = [
       'it. A spawn that passes claims its run as starting in the same span as its checks, so neither a pass of ' +
       'plan_check, a change of the staffing or the profile nor a second spawn ends the run or starts it again, and ' +
       'the record of the start marks it started. A start that the engine denies sets the run back to prepared, or ' +
-      'ends it where its task closed in the meantime. ' +
+      'ends it where its task closed in the meantime. In a lane that another process took in the meantime, the ' +
+      'record and the release of the start leave the run as it is, since that process can hold a claim of the same ' +
+      'attempt. ' +
       'Refuses a writer ' +
       'run, which is a run of the role ' +
       'implementer, while another writer run reads as prepared, starting or started in the worktree of the lane, in ' +

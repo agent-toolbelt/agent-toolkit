@@ -223,8 +223,8 @@ async function tellUnrecorded(
   await tell($, text)
 }
 
-// A reason, a close or another attempt took the claim while the engine started the agent, so the records hold no run
-// for an agent that works.
+// A close, a reason, a take of the lane or another attempt took the claim while the engine started the agent, so the
+// records hold no run for an agent that works.
 async function tellUnclaimed(
   $: EngineInterface,
   ref: string,
@@ -235,9 +235,10 @@ async function tellUnclaimed(
   const agent = agentText(started)
   const text =
     `The pipeline started ${agent} for attempt ${attempt} of the dispatch ${ref}, and the records hold no start of ` +
-    'it, since a reason, a close or another attempt of the reference ended that attempt while the engine started ' +
-    `the agent. The agent works with no run on record. ${landsText(ref, isResume)}, so take what it hands back in ` +
-    'its answer, and stop it where another run took over its work.'
+    'it, since a close, a reason, a take of the lane or another attempt of the reference ended that attempt while ' +
+    'the engine started the agent. The agent works with no run on record. ' +
+    `${landsText(ref, isResume)}, so take what it hands back in its answer, and stop it where another run took over ` +
+    'its work.'
   await tell($, text)
 }
 
