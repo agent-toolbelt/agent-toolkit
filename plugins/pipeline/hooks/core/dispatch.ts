@@ -42,7 +42,7 @@ import { type Option, optionOfStaffing, type Plan, RECOMMENDED, readPlan, unmetD
 import type { Call, Input, Ports } from './ports'
 import { changePrepWith, checkPrepName, loadPrep, prepPath } from './preps'
 import { bind, type Project, projectIn } from './project'
-import { OTHER, ROLE_OF, ROLES, WALK_DRAFT } from './purposes'
+import { agentTypeOf, OTHER, ROLE_OF, ROLES, WALK_DRAFT } from './purposes'
 import { fromRecord, kitOf, numberText, readText, toRecord, writeText } from './records'
 import { Refusal } from './refusal'
 import { newestDispatch, numberedName, TASK_PURPOSES } from './reportform'
@@ -864,7 +864,7 @@ function answerOf(run: Prepared, record: Dispatch, product: string, common?: str
     ref: run.ref,
     attempt: attemptOf(record),
     action: actionOf(run),
-    agent_type: `pipeline:${record.role}`,
+    agent_type: agentTypeOf(record.role),
     model: run.model,
     prompt: promptOf(product, run.ref, record),
     agent: run.agent,

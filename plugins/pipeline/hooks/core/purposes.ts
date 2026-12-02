@@ -30,3 +30,8 @@ export const ROLE_OF: Readonly<Record<string, Role>> = {
 export const OTHER = 'other'
 export const PURPOSES: readonly string[] = [...Object.keys(ROLE_OF), OTHER].sort()
 export const ROLES: readonly Role[] = [...new Set(Object.values(ROLE_OF))].sort()
+export const AGENT_PREFIX = 'pipeline:'
+
+export function agentTypeOf(role: Role): string {
+  return `${AGENT_PREFIX}${role}`
+}

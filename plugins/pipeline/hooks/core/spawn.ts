@@ -21,6 +21,7 @@ import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep, changePrepWith } from './preps'
 import { type Project, projectAt, projectIn } from './project'
+import { AGENT_PREFIX } from './purposes'
 import { branchOf, fromRecord, numberText, readText, stampToSecond } from './records'
 import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
@@ -55,12 +56,11 @@ type Outcome = { record: Dispatch; decision: Started } | { record: Dispatch; ref
  */
 type LaneFacts = { isWaiting: boolean; isPlanStale: boolean; cwd?: string }
 
-const PREFIX = 'pipeline:'
 const PROMPT = /^Dispatch ([^\s/]+\/[^\s/]+\/[^\s/]+\/\d+)/
 
 /** Whether an agent type is one of this plugin, which the spawn hook holds to a dispatch. */
 export function isPipelineAgent(subagentType: string | undefined): subagentType is string {
-  return subagentType !== undefined && subagentType.startsWith(PREFIX)
+  return subagentType !== undefined && subagentType.startsWith(AGENT_PREFIX)
 }
 
 /** The reference of the dispatch that the first line of a prompt names. */
@@ -98,7 +98,7 @@ export async function decideSpawn(
       )
     }
     const { prompt, resumeAgentId, parentModel } = e
-    const role = e.subagentType.slice(PREFIX.length)
+    const role = e.subagentType.slice(AGENT_PREFIX.length)
     return await decide(ports, call, { ref, role, prompt, resumeAgentId, parentModel })
   } catch (error) {
     if (error instanceof Refusal) return { deny: error.message }
@@ -212,8 +212,8 @@ function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined,
   }
   if (record.role !== role) {
     throw new Refusal(
-      `The dispatch ${ref} is a run of the role ${record.role}, and the call spawns ${PREFIX}${role}.`,
-      `Spawn the agent type ${PREFIX}${record.role}.`,
+      `The dispatch ${ref} is a run of the role ${record.role}, and the call spawns ${AGENT_PREFIX}${role}.`,
+      `Spawn the agent type ${AGENT_PREFIX}${record.role}.`,
     )
   }
   // A brief that the module cut names absolute paths of the place of its cut, as the spec, the constraints and the

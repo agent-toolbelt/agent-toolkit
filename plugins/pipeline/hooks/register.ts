@@ -11,7 +11,7 @@ import { journal, readState } from './core/lanes'
 import { rank } from './core/models'
 import type { Project } from './core/project'
 import type { Call, Input, Ports } from './core/ports'
-import { ROLES } from './core/purposes'
+import { agentTypeOf, ROLES } from './core/purposes'
 import { reasonOf, Refusal } from './core/refusal'
 import { faultOf } from './core/schema'
 import { projectFor, releaseLeases } from './core/selection'
@@ -27,7 +27,7 @@ const PROCESS = crypto.randomUUID()
 
 const RESERVED = new Set(['agentId', 'consent', 'requestMeta', 'tool', 'tool_use_id'])
 
-const ROLE_TYPES = new Set<string | undefined>(ROLES.map(role => `pipeline:${role}`))
+const ROLE_TYPES = new Set<string | undefined>(ROLES.map(agentTypeOf))
 
 type Started = Exclude<AgentSpawnResult, { deny: string }>
 
@@ -296,18 +296,19 @@ export const register: Register = on => {
   })
 
   for (const tool of TOOLS) {
+    const qualified = `mcp__pipeline__${tool.name}` as const
     // A role agent calls only the tools marked for role agents, and the texts of the others would ride in each of its
     // requests. ROLE_TYPES holds the role types rather than the prefix of the plugin, so an agent type of the plugin
     // that is no role gets none. The matcher takes the list alone and leaves each call to the guard of the tool.call
     // handler. A fork keeps the list of the loop that it forks from, and a loop that started before a load of the
     // plugin keeps the list that it was sent until a new thread or a compaction, whatever this hook answers.
-    on('tool.offer', { tool: `mcp__pipeline__${tool.name}`, for: 'list' }, (_, e, next) =>
+    on('tool.offer', { tool: qualified, for: 'list' }, (_, e, next) =>
       e.agentId === undefined || (tool.isForRoleAgents && ROLE_TYPES.has(e.subagentType))
         ? next(e)
         : { isOffered: false },
     )
     // The engine skips a hook that fails and lets the call go on unchecked, so the handler refuses in its place.
-    on('tool.call', { tool: `mcp__pipeline__${tool.name}` }, ($, e, next) => answer($, e, tool, next.signal)).catch(
+    on('tool.call', { tool: qualified }, ($, e, next) => answer($, e, tool, next.signal)).catch(
       ($, e, next) => (next.called ? next(e) : failed(tool, e, next.error)),
     )
   }

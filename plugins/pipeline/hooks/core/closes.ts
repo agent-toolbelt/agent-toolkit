@@ -45,6 +45,8 @@ const FULL = 'full'
 const SHORT = 7
 // A branch or a tag name moves while it keeps its name, so a landed commit takes the digits of a commit alone.
 const COMMIT = new RegExp(`^[0-9a-f]{${SHORT},40}$`)
+/** `COMMIT` in words, for a refusal or a tool description. */
+export const COMMIT_DIGITS = `${SHORT} to 40 lowercase hex digits`
 
 export async function recordCheck(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
@@ -125,7 +127,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   if (landed === undefined) throw new Refusal(`A close of ${label} needs the landed commit.`, 'Call again with landed.')
   if (!COMMIT.test(landed)) {
     throw new Refusal(
-      `The landed ${landed} of ${label} is no commit of ${SHORT} to 40 lowercase hex digits.`,
+      `The landed ${landed} of ${label} is no commit of ${COMMIT_DIGITS}.`,
       'Call again with landed as git rev-parse prints the commit that landed the lane.',
     )
   }

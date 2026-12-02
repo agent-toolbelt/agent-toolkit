@@ -1,4 +1,4 @@
-import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, OUTCOMES, recordCheck } from './closes'
+import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, COMMIT_DIGITS, OUTCOMES, recordCheck } from './closes'
 import { dispatch, LANE_KIT_PURPOSES, PREP_KIT_PURPOSES, runOf } from './dispatch'
 import { sendInbox } from './inbox'
 import { LANE_KINDS, moveStage, openLane, parseRef } from './lanes'
@@ -12,7 +12,7 @@ import { boundOf, initProject, type Project } from './project'
 import { PURPOSES, ROLES } from './purposes'
 import { REPO_FORM } from './records'
 import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
-import { REPORT_STATUSES } from './reportform'
+import { REPORT_STATUSES, statusesOf } from './reportform'
 import { ITEM_STATES, SEVERITIES, setLaneItem, submitReport } from './reports'
 import { addRuling, RULERS } from './rulings'
 import { POINTS, SEAT_CHOICES, seatCommands } from './seats'
@@ -52,8 +52,8 @@ async function laneOfCall(ports: Ports, project: Project, call: Call): Promise<n
   return bound !== undefined && 'lane' in bound ? bound.lane : null
 }
 
-function joinWithAnd(items: readonly string[]): string {
-  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
+function joinWith(items: readonly string[], conjunction: 'and' | 'or'): string {
+  return `${items.slice(0, -1).join(', ')} ${conjunction} ${items.at(-1)}`
 }
 
 const LANE = { type: 'integer' }
@@ -74,6 +74,8 @@ const CODE_ROW = {
   },
 }
 
+const LAUNCHER_FILE = 'The file name of a seat launcher in ~/.claude/seat-launchers/'
+
 /** The fields of a row of seats in project_init and profile_set. */
 const SEAT_ROW = {
   name: {
@@ -82,7 +84,7 @@ const SEAT_ROW = {
       'Lowercase letters, digits and hyphens. Each seat of the row and its report file take the name ' +
       '<template>-<name>.',
   },
-  launcher: { type: 'string', description: 'The file name of a seat launcher in ~/.claude/seat-launchers/.' },
+  launcher: { type: 'string', description: `${LAUNCHER_FILE}.` },
   effort: { type: 'string', enum: [...EFFORTS] },
   model: {
     type: 'string',
@@ -104,15 +106,30 @@ const TARGET = {
   },
 }
 
+/** The lane and the prep of dispatch and ruling_add, of which `laneOrPrep` takes one. */
+const LANE_OR_PREP = {
+  lane: { ...LANE, description: 'Give lane or prep.' },
+  prep: { type: 'string', description: 'Give lane or prep.' },
+}
+
 /** The end of the description of each tool of the main loop that a lease of a lane holds back. */
 const HELD = ' Refuses a lane that another process holds, as status describes.'
+
+/** The end that `releasedClaim` gives a starting run, in dispatch and status. */
+const CLAIM_END =
+  'where its task closed or the pass of plan_check no longer covers it, and a task that such an end gives back to ' +
+  'open needs plan_check again'
+
+/** What `givenBack` gives back for a run that `endPrepared` ends, in plan_check and STAFFING_CHANGE. */
+const GIVEN_BACK =
+  'a task whose implement and fix runs never started goes back to open, and a fix round that never started gives ' +
+  'its round back'
 
 /** What a changed staffing does to a plan_check pass and to prepared runs, in staffing_apply and staffing_propose. */
 const STAFFING_CHANGE =
   'A staffing other than the one that a passed plan_check saw takes the pass back, and the journal line and the ' +
-  'answer say so. A staffing other than the one on record ends each prepared run of a task purpose of the lane: a ' +
-  'task whose implement and fix runs never started goes back to open, a fix round that never started gives its ' +
-  'round back, and the journal line and the answer name the ended runs under ended. '
+  'answer say so. A staffing other than the one on record ends each prepared run of a task purpose of the lane: ' +
+  `${GIVEN_BACK}. The journal line and the answer name the ended runs under ended. `
 
 export const TOOLS: ToolDef[] = [
   {
@@ -160,7 +177,7 @@ export const TOOLS: ToolDef[] = [
       'Prepares the run of a role agent of a lane or a prep, the one way to start one. Takes the brief file of the ' +
       "call as it stands, or else cuts the brief from the template file of the call, or else from the kit's template " +
       'of the purpose. The kit has templates for these purposes of a lane: ' +
-      `${joinWithAnd(LANE_KIT_PURPOSES)}, and of a prep: ${joinWithAnd(PREP_KIT_PURPOSES)}. A cut fills each ` +
+      `${joinWith(LANE_KIT_PURPOSES, 'and')}, and of a prep: ${joinWith(PREP_KIT_PURPOSES, 'and')}. A cut fills each ` +
       '{{slot}} from the records and from slots, the values of the call that no record holds, as ' +
       'pipeline:running-lanes describes. A run of a lane with brief or template, or a walk-draft, gets a wrapper ' +
       'brief that names the worktree, the instruction files and that brief, and the record and the prompt name the ' +
@@ -170,8 +187,7 @@ export const TOOLS: ToolDef[] = [
       'to running, adds a journal line for a lane and binds the session to the lane or the prep. It makes no commit, ' +
       'and the next commit of the folder takes the records. A run is prepared after the dispatch, starting while ' +
       'its spawn runs, started once the spawn recorded its agent, and ended after its report or an end. A ' +
-      'start that the engine denies goes back to prepared, or ends where its task closed or the pass of plan_check ' +
-      'no longer covers it, and a task that such an end gives back to open needs plan_check again. Refuses a run of ' +
+      `start that the engine denies goes back to prepared, or ends ${CLAIM_END}. Refuses a run of ` +
       "a lane while its staffing waits for the owner's words, and a task purpose before a pass of plan_check for the " +
       'current text of plan.md. Refuses a writer run, a run of the role implementer, while another writer run in ' +
       'this lane or another open lane of the worktree is prepared, starting or started, unless reason passes it, and ' +
@@ -188,8 +204,7 @@ export const TOOLS: ToolDef[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        lane: { type: 'integer', description: 'Give lane or prep.' },
-        prep: { type: 'string', description: 'Give lane or prep.' },
+        ...LANE_OR_PREP,
         purpose: {
           type: 'string',
           enum: [...PURPOSES],
@@ -295,7 +310,7 @@ export const TOOLS: ToolDef[] = [
       type: 'object',
       properties: {
         lane: LANE,
-        landed: { type: 'string', description: 'The commit that landed the lane, of 7 to 40 lowercase hex digits.' },
+        landed: { type: 'string', description: `The commit that landed the lane, of ${COMMIT_DIGITS}.` },
         ruling: {
           type: 'string',
           description: "The id of a ruling of the owner's words that lets the lane close without the full gate.",
@@ -414,8 +429,7 @@ export const TOOLS: ToolDef[] = [
       "Checks plan.md of a lane against the register, the profile, the lane's applied staffing and the tasks of " +
       'its state, and refuses with the faults by task. Refuses while the staffing is not applied. A check that ' +
       'faults takes back an earlier pass. A pass ends each prepared run of a task purpose whose brief was cut from ' +
-      'another text of plan.md: a task whose implement and fix runs never started goes back to open, and a fix round ' +
-      'that never started gives its round back. A pass also adds each new task to the state as open, removes each ' +
+      `another text of plan.md: ${GIVEN_BACK}. A pass also adds each new task to the state as open, removes each ` +
       'open task with no entry, no dispatch and no ruling in force, records the SHA-256 of the text, adds a journal ' +
       'line, and answers the task table and the ended runs under ended. The pass holds for that text alone, so a ' +
       'change of plan.md after it needs plan_check again. Makes no commit.' +
@@ -698,8 +712,9 @@ export const TOOLS: ToolDef[] = [
       'dispatch by the agent. The main loop gives ref and attempt instead. Writes the report with a YAML head into ' +
       'reviews/ of the lane, notes/ of the prep or the folder of the task, where the first implement and review ' +
       'write report.md and review.md, later ones report-<n>.md and review-<n>.md, a fix fix-<round>.md and a ' +
-      'rereview rereview-<round>.md. A review and a rereview take approved or needs-fixes, and needs-fixes needs a ' +
-      'critical or important finding. Each other run takes blocked, done, done-with-concerns or needs-ruling. Each ' +
+      `rereview rereview-<round>.md. A review and a rereview take ${joinWith(statusesOf('review'), 'or')}, and ` +
+      'needs-fixes needs a critical or important finding. Each other run takes ' +
+      `${joinWith(statusesOf('implement'), 'or')}. Each ` +
       'minor finding of a lane run becomes a lane item. Marks the dispatch ended and records the commits on the ' +
       'task. A report of an implement, fix, review or rereview sets the state of its task (approved after approved, ' +
       'fixes after needs-fixes, waiting after blocked or needs-ruling, and review after done or done-with-concerns ' +
@@ -754,8 +769,7 @@ export const TOOLS: ToolDef[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        lane: { type: 'integer', description: 'Give lane or prep.' },
-        prep: { type: 'string', description: 'Give lane or prep.' },
+        ...LANE_OR_PREP,
         by: { type: 'string', enum: [...RULERS] },
         text: { type: 'string' },
         reason: { type: 'string', description: 'Why the ruling holds. Needed when by is controller.' },
@@ -836,8 +850,7 @@ export const TOOLS: ToolDef[] = [
         launcher: {
           type: 'string',
           description:
-            'The file name of a seat launcher in ~/.claude/seat-launchers/, in place of the launcher and the model ' +
-            'of each row. Without it the launcher of the row.',
+            `${LAUNCHER_FILE}, in place of the launcher and the model of each row. Without it the launcher of the row.`,
         },
         model: {
           type: 'string',
@@ -919,8 +932,7 @@ export const TOOLS: ToolDef[] = [
       'stays over a /clear. Another process is refused each writing call on the lane, with the holder and that time ' +
       'named, and its status binds nothing and writes nothing. A take from another process marks the move for the ' +
       "owner's eye and sets each starting run back to prepared, under released with its prompt, or ends it, under " +
-      'ended, where its task closed or the pass of plan_check does not cover it, and a task that such an end gives ' +
-      'back to open needs plan_check again. A session end other than a /clear releases the leases of its process, ' +
+      `ended, ${CLAIM_END}. A session end other than a /clear releases the leases of its process, ` +
       'except after a resume the lease of a lane with a starting run, and a lease that the release had no time for ' +
       'stays for take. The answer of a lane holds lease with session, at and yours, whether this process holds it, ' +
       'or null.',
