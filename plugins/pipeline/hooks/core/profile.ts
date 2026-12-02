@@ -20,7 +20,7 @@ import { Refusal } from './refusal'
 import { checkInputNames, clearableTextOf } from './schema'
 import { ledgerOfCall } from './selection'
 import { restaffedState, staffingUnder } from './staffing'
-import type { Ledger } from './types'
+import type { Ledger, State } from './types'
 import { print } from './yaml'
 
 const INPUTS = [
@@ -101,12 +101,13 @@ async function checkCodeMoves(
   for (const code of project.profile.code) {
     if (!changed.includes(`code.${code.name}.path`)) continue
     const reach = `the change of the path of ${code.name} reaches each open lane on it, so the call changed nothing`
-    const open: LaneRef[] = []
+    const open: Array<{ lane: LaneRef; state: State }> = []
     for (const lane of lanes) {
       if (lane.file.code !== code.name) continue
-      if ((await laneStateOrRefusal(locked, lane, reach)).closed === undefined) open.push(lane)
+      const state = await laneStateOrRefusal(locked, lane, reach)
+      if (state.closed === undefined) open.push({ lane, state })
     }
-    origins.push([code.name, await checkCodeMove(locked, project, code.name, codePathOf(project, code), open)])
+    origins.push([code.name, await checkCodeMove(locked, code, codePathOf(project, code), open)])
   }
   return Object.fromEntries(origins)
 }

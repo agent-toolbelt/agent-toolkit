@@ -1,4 +1,4 @@
-import { gitDirOf, withRecords, writeAndCommit } from './commit'
+import { commitIn, gitDirOf, withRecords } from './commit'
 import { laneFileIn, laneOf, type LaneRef, openState, pathOf, PLAN, writeState } from './lanes'
 import { leased } from './lease'
 import type { Locked } from './lock'
@@ -218,10 +218,8 @@ async function pointOne(
 ): Promise<string> {
   const folder = `${lane.folder}/reviews/point-1`
   const documents = DOCUMENTS.map(name => `${pathOf(lane)}/${name}`)
-  return writeAndCommit(
-    ports,
-    project,
-    async locked => {
+  return withRecords(ports, project, async locked => {
+    const { lane: opened, state, setup } = await commitIn(locked, project, async locked => {
       const opened = await open(locked)
       for (const name of DOCUMENTS) {
         if (await locked.files.exists(`${lane.folder}/${name}`)) continue
@@ -232,38 +230,37 @@ async function pointOne(
       }
       const subject = `Commit lane ${numberText(lane.number)} for review point 1`
       return { paths: [pathOf(lane)], subject, answer: opened }
-    },
+    })
     // Another call can commit to the product repository once the lock is free, so the commit of the blocks comes from
-    // inside the lock of the commit of the lane folder.
-    async (locked, { lane: opened, state, setup }) => {
-      const commit = await pointOneCommit(locked, project, state, folder)
-      for (const document of documents) {
-        const held = await locked.host.run(['git', '-C', project.product, 'cat-file', '-e', `${commit}:${document}`])
-        if (held.exitCode === 0) continue
-        const name = document.slice(document.lastIndexOf('/') + 1)
-        throw new Refusal(
-          `The commit ${commit} of the product repository holds no ${document}, since an ignore rule or a hand edit ` +
-            'kept it out of the commit of the lane folder.',
-          `Lift what keeps ${name} out of the commit, as git check-ignore -v names an ignore rule, then call again.`,
-        )
-      }
-      const { worktree } = opened.file
-      // A worktree that shares the git folder of the product repository reads the commit with git show itself. The main
-      // checkout would go to the seat as a second folder, and with it the uncommitted and ignored files of each
-      // worktree inside it.
-      const product = (await gitDirOf(locked, worktree)) === project.gitDir ? worktree : project.product
-      const lines = [
-        `Repository: ${worktree}`,
-        `Target: the spec and the plan of lane ${numberText(lane.number)} at a commit of the product repository`,
-        `Product: ${product}`,
-        `Commit: ${commit}`,
-        `Documents: ${documents.join(' ')}`,
-        `Head: ${await headOf(locked, worktree)}`,
-      ]
-      await writeBlocks(locked, folder, 'point1', lines, setup.focus)
-      return answer(setup, runCommands(locked, setup, folder, 'point1'))
-    },
-  )
+    // inside the lock of the commit of the lane folder. The steps below run outside the put-back of commitIn, so a
+    // refusal of one leaves the commit of the lane folder standing and puts no file back.
+    const commit = await pointOneCommit(locked, project, state, folder)
+    for (const document of documents) {
+      const held = await locked.host.run(['git', '-C', project.product, 'cat-file', '-e', `${commit}:${document}`])
+      if (held.exitCode === 0) continue
+      const name = document.slice(document.lastIndexOf('/') + 1)
+      throw new Refusal(
+        `The commit ${commit} of the product repository holds no ${document}, since an ignore rule or a hand edit ` +
+          'kept it out of the commit of the lane folder.',
+        `Lift what keeps ${name} out of the commit, as git check-ignore -v names an ignore rule, then call again.`,
+      )
+    }
+    const { worktree } = opened.file
+    // A worktree that shares the git folder of the product repository reads the commit with git show itself. The main
+    // checkout would go to the seat as a second folder, and with it the uncommitted and ignored files of each
+    // worktree inside it.
+    const product = (await gitDirOf(locked, worktree)) === project.gitDir ? worktree : project.product
+    const lines = [
+      `Repository: ${worktree}`,
+      `Target: the spec and the plan of lane ${numberText(lane.number)} at a commit of the product repository`,
+      `Product: ${product}`,
+      `Commit: ${commit}`,
+      `Documents: ${documents.join(' ')}`,
+      `Head: ${await headOf(locked, worktree)}`,
+    ]
+    await writeBlocks(locked, folder, 'point1', lines, setup.focus)
+    return answer(setup, runCommands(locked, setup, folder, 'point1'))
+  })
 }
 
 /**

@@ -9,7 +9,6 @@ import {
   type LaneRef,
   openState,
   pathOf,
-  readState,
   taskIds,
   worktreeOfInput,
   writeState,
@@ -17,21 +16,21 @@ import {
 import { leased } from './lease'
 import type { Locked } from './lock'
 import type { Call, Input, Ports } from './ports'
-import { type Project, profileIn } from './project'
-import { branchOf, HEADS, numberText, writeYaml } from './records'
+import { type Project, projectIn } from './project'
+import { branchOf, gitLine, HEADS, numberText, revParse, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { checkInputNames } from './schema'
-import type { Dispatch, LaneFile, State } from './types'
+import type { Dispatch, LaneFile, Profile, State } from './types'
 import { print } from './yaml'
 
 const INPUTS = ['lane', 'worktree']
 /** The states of a run whose agent works in the folder of its lane, or starts there at its spawn. */
 const IN_FLIGHT: ReadonlyArray<Dispatch['state']> = ['prepared', 'starting', 'started']
 
-/** Refuses while one of the open `lanes` holds a run that is prepared, starting or started. */
-async function checkIdle(locked: Locked, lanes: readonly LaneRef[], what: string): Promise<void> {
-  for (const lane of lanes) {
-    const dispatches = (await readState(locked, lane)).dispatches ?? {}
+/** Refuses while one of the `open` lanes holds a run that is prepared, starting or started. */
+function checkIdle(open: ReadonlyArray<{ lane: LaneRef; state: State }>, what: string): void {
+  for (const { lane, state } of open) {
+    const dispatches = state.dispatches ?? {}
     const [ref, run] = Object.entries(dispatches).find(([, dispatch]) => IN_FLIGHT.includes(dispatch.state)) ?? []
     if (ref === undefined || run === undefined) continue
     throw new Refusal(
@@ -53,14 +52,18 @@ async function checkCommits(ports: Ports, path: string, lane: LaneRef, state: St
       (state.tasks[task]?.commits ?? []).map(commit => ({ commit, of: `a commit of task ${task}` })),
     ),
   ]
-  for (const { commit, of } of commits) {
-    const held = await ports.host.run(['git', '-C', path, 'cat-file', '-e', `${commit}^{commit}`])
-    if (held.exitCode === 0) continue
-    throw new Refusal(
-      `The checkout ${path} lacks the commit ${commit}, ${of} of lane ${numberText(lane.number)}.`,
-      `Fetch the commit into ${path}, or call again with a checkout that holds it.`,
-    )
-  }
+  const checked = await Promise.all(
+    commits.map(async ({ commit, of }) => {
+      const held = await ports.host.run(['git', '-C', path, 'cat-file', '-e', `${commit}^{commit}`])
+      return { commit, of, isHeld: held.exitCode === 0 }
+    }),
+  )
+  const missing = checked.find(entry => !entry.isHeld)
+  if (missing === undefined) return
+  throw new Refusal(
+    `The checkout ${path} lacks the commit ${missing.commit}, ${missing.of} of lane ${numberText(lane.number)}.`,
+    `Fetch the commit into ${path}, or call again with a checkout that holds it.`,
+  )
 }
 
 /**
@@ -70,37 +73,31 @@ async function checkCommits(ports: Ports, path: string, lane: LaneRef, state: St
  * where the address with its token follows a prefix.
  */
 async function originOf(ports: Ports, path: string): Promise<string | null> {
-  const ran = await ports.host.run(['git', '-C', path, 'remote', 'get-url', 'origin'])
-  const url = ran.stdout.trim()
-  return ran.exitCode === 0 && url !== '' ? url.replace(/:\/\/[^/]*@/g, '://') : null
+  return (await gitLine(ports, path, ['remote', 'get-url', 'origin']))?.replace(/:\/\/[^/]*@/g, '://') ?? null
 }
 
 /**
- * Checks `path`, the resolved new path of the code repository `name` of `project`, against `lanes`, the open lanes of
- * that repository, and answers the origin URL of the checkout for the owner to compare with the former one.
+ * Checks `path`, the resolved new path of the code repository `code`, against `open`, the open lanes of that repository
+ * with their states, and answers the origin URL of the checkout for the owner to compare with the former one.
  */
 export async function checkCodeMove(
   locked: Locked,
-  project: Project,
-  name: string,
+  code: Profile['code'][number],
   path: string,
-  lanes: readonly LaneRef[],
+  open: ReadonlyArray<{ lane: LaneRef; state: State }>,
 ): Promise<string | null> {
-  const code = project.profile.code.find(entry => entry.name === name)
-  if (code === undefined) throw new Error(`The profile names no code repository ${name} to move.`)
   await checkTop(locked, path)
   // A landing merges into the default branch, and a lane_open takes its merge base from it.
-  const { branch } = code
-  const verified = await locked.host.run(['git', '-C', path, 'rev-parse', '--verify', '--quiet', `${HEADS}${branch}`])
-  if (verified.exitCode !== 0) {
+  const { name, branch } = code
+  if ((await revParse(locked, path, ['--verify', '--quiet', `${HEADS}${branch}`])) === undefined) {
     throw new Refusal(
       `The checkout ${path} of the code repository ${name} has no branch ${branch}, the default branch of its row.`,
       `Fetch or create ${branch} in ${path}, or call again with the default branch of the checkout as the branch of ` +
         `${name}.`,
     )
   }
-  for (const lane of lanes) await checkCommits(locked, path, lane, await readState(locked, lane))
-  await checkIdle(locked, lanes, `the new path of ${name}`)
+  for (const { lane, state } of open) await checkCommits(locked, path, lane, state)
+  checkIdle(open, `the new path of ${name}`)
   return originOf(locked, path)
 }
 
@@ -122,7 +119,7 @@ export async function setLane(ports: Ports, project: Project, call: Call, input:
     if (worktree === from) return { paths: [], subject, answer: print({ changed: [] }) }
     const state = await leased(locked, project.product, call, lane, read)
     // From the profile under the lock, since a profile_set can move the code repository while the call waits for it.
-    const codePath = codePathOfLane({ ...project, profile: await profileIn(locked, project) }, lane)
+    const codePath = codePathOfLane(await projectIn(locked, project), lane)
     if (!(await isWorktreeOf(locked, worktree, codePath))) {
       throw new Refusal(
         `The path ${worktree} is no worktree of the code repository ${lane.file.code} at ${codePath}.`,
@@ -146,7 +143,7 @@ export async function setLane(ports: Ports, project: Project, call: Call, input:
       )
     }
     await checkCommits(locked, worktree, lane, state)
-    await checkIdle(locked, [lane], 'the new worktree')
+    checkIdle([{ lane, state }], 'the new worktree')
 
     // A lane with no branch on record takes the branch of the new worktree, so each later move holds it to that branch.
     const file: LaneFile = { ...lane.file, worktree, branch: recorded ?? branch }

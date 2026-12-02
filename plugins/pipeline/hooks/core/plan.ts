@@ -17,7 +17,7 @@ import { isFable, modelFor } from './models'
 import type { Call, Input, Ports } from './ports'
 import { type Project, profileIn } from './project'
 import { ROLES } from './purposes'
-import { bullets, digestOf, numberText, readText } from './records'
+import { bullets, digestOf, firstLineOf, numberText, readText } from './records'
 import { Refusal } from './refusal'
 import { isTakeable, itemStates } from './registry'
 import { loadRulings, rulingsFile, taskRuling } from './rulings'
@@ -339,7 +339,7 @@ function blockWith(
     try {
       value = parse(fence.body)
     } catch (error) {
-      const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0]
+      const reason = firstLineOf(error)
       broken.push(`the yaml block at line ${fence.line + 1} does not parse (${reason})`)
       continue
     }

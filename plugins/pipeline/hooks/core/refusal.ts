@@ -7,3 +7,7 @@ export class Refusal extends Error {
     this.name = 'Refusal'
   }
 }
+
+export function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}

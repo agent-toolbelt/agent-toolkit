@@ -1,6 +1,6 @@
 import type { Option } from './plan'
 import { PURPOSES, ROLES, WALK_DRAFT } from './purposes'
-import { hasDotSegment } from './records'
+import { leavesRepository } from './records'
 import { Refusal } from './refusal'
 import { isMapping, NAME, TYPES } from './schema'
 import type { Profile, Role, SeatRow } from './types'
@@ -195,10 +195,7 @@ export function checkProfile(raw: unknown): Profile {
     // A cut joins the path to the product repository and hands the file to each agent of a lane as the rules of the
     // code repository. An absolute path or a .. segment would hand it a file from elsewhere, and a blank path names the
     // product repository itself.
-    if (
-      constraints !== undefined &&
-      (constraints.trim() === '' || constraints.startsWith('/') || hasDotSegment(constraints))
-    ) {
+    if (constraints !== undefined && (constraints.trim() === '' || leavesRepository(constraints))) {
       throw new Refusal(
         `The constraints ${constraints} of the code repository ${name} leaves the product repository.`,
         FIX,

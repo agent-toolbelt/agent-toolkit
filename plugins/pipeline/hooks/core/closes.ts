@@ -20,7 +20,7 @@ import type { Locked } from './lock'
 import { planOf, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { type Project, profileIn } from './project'
-import { fromRecord, numberText, stamp } from './records'
+import { firstLineOf, fromRecord, numberText, stamp } from './records'
 import { Refusal } from './refusal'
 import { changeItem, isTakeable, type ItemChange, itemStates, writeIndex } from './registry'
 import { isDone, newestDispatch, newestReview, reportHeadOf } from './reportform'
@@ -179,7 +179,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     // An append takes a journal whose earlier entry broke as long as its last line is an entry, so the answer reads the
     // journal before the commit, where a fault puts the records back and the lane stays open for a retry.
     const eye = await forTheEye(locked, lane).catch((error: unknown) => {
-      const fault = (error instanceof Error ? error.message : String(error)).split('\n')[0]
+      const fault = firstLineOf(error)
       throw new Refusal(
         `The journal ledger/journal.yaml or the rulings ledger/rulings.yaml of ${label} do not read as a list ` +
           `(${fault}), so the close cannot answer the marks for the owner's eye.`,

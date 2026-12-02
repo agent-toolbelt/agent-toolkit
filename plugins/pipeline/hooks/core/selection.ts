@@ -8,21 +8,22 @@ import { prepOf } from './preps'
 import {
   boundOf,
   branchWithProfile,
-  checkedProject,
   codePathOf,
   INIT,
   leasesIn,
-  ledgerOf,
+  mergeProcessEntry,
   missingCodePaths,
-  PROCESS_KEY,
-  type ProcessEntry,
+  processKeyOf,
   PROFILE_PATH,
   type Project,
   productRepository,
   projectAt,
-  SESSION,
+  projectOf,
+  type Records,
+  recordsAt,
+  sessionKeyOf,
 } from './project'
-import { numberText, stamp } from './records'
+import { numberText } from './records'
 import { Refusal } from './refusal'
 import { isMapping } from './schema'
 import type { Dispatch, Ledger, State } from './types'
@@ -35,35 +36,41 @@ async function productIn(ports: Ports, key: string): Promise<string | undefined>
 }
 
 /**
- * The ledger of the product of a call, or undefined where the session has no product. A role agent takes the product of
- * its run, since the selection and the folder of the session are the main loop's. The main loop, and a subagent with no
- * run, take the product that the process selected, and else the product whose checkout holds the folder of the session.
- * The selection wins over the folder, so a session that changes its folder keeps its product.
+ * The records of the product of a call, or undefined where the session has no product. A role agent takes the product
+ * of its run, since the selection and the folder of the session are the main loop's. The main loop, and a subagent with
+ * no run, take the product that the process selected, and else the product whose checkout holds the folder of the
+ * session. The selection wins over the folder, so a session that changes its folder keeps its product.
  */
-async function ledgerOrNone(ports: Ports, call: Call): Promise<Ledger | undefined> {
+async function ledgerOrNone(ports: Ports, call: Call): Promise<Records | undefined> {
   const ofRun = call.agentId === undefined ? undefined : await productIn(ports, `${RUN}${call.agentId}`)
   if (ofRun !== undefined) {
-    const ledger = await ledgerOf(ports, ofRun)
-    if (ledger !== undefined) return ledger
-    throw new Refusal(
+    return recordsOrRefusal(
+      ports,
+      ofRun,
       `The product ${ofRun} of the run of the agent ${call.agentId} holds no profile now.`,
       'Give your report to the controller in your answer.',
     )
   }
-  const selected = await productIn(ports, `${PROCESS_KEY}${ports.process}`)
-  if (selected === undefined) return ledgerOf(ports, call.cwd)
-  const ledger = await ledgerOf(ports, selected)
-  if (ledger !== undefined) return ledger
-  throw new Refusal(
+  const selected = await productIn(ports, processKeyOf(ports))
+  if (selected === undefined) return recordsAt(ports, call.cwd)
+  return recordsOrRefusal(
+    ports,
+    selected,
     `The selected product ${selected} holds no profile now.`,
     'Call project_use with the path of the product repository where it lies now.',
   )
 }
 
-/** The ledger of the product of a call, or a refusal that names project_use where the session has no product. */
-export async function ledgerOfCall(ports: Ports, call: Call): Promise<Ledger> {
-  const ledger = await ledgerOrNone(ports, call)
-  if (ledger !== undefined) return ledger
+async function recordsOrRefusal(ports: Ports, path: string, reason: string, nextStep: string): Promise<Records> {
+  const found = await recordsAt(ports, path)
+  if (found !== undefined) return found
+  throw new Refusal(reason, nextStep)
+}
+
+/** The records of the product of a call, or a refusal that names project_use where the session has no product. */
+async function recordsOfCall(ports: Ports, call: Call): Promise<Records> {
+  const found = await ledgerOrNone(ports, call)
+  if (found !== undefined) return found
   throw new Refusal(
     `The session has no product: no product is selected, and its folder ${call.cwd} is in no checkout of a product ` +
       'repository.',
@@ -72,8 +79,13 @@ export async function ledgerOfCall(ports: Ports, call: Call): Promise<Ledger> {
   )
 }
 
+/** The ledger of the product of a call, or a refusal that names project_use where the session has no product. */
+export async function ledgerOfCall(ports: Ports, call: Call): Promise<Ledger> {
+  return (await recordsOfCall(ports, call)).ledger
+}
+
 export async function projectOfCall(ports: Ports, call: Call): Promise<Project> {
-  return checkedProject(ports, await ledgerOfCall(ports, call))
+  return projectOf(await recordsOfCall(ports, call))
 }
 
 /**
@@ -83,8 +95,8 @@ export async function projectOfCall(ports: Ports, call: Call): Promise<Project> 
  */
 export async function projectFor(ports: Ports, call: Call): Promise<Project | undefined> {
   try {
-    const ledger = await ledgerOrNone(ports, call)
-    return ledger === undefined ? undefined : await checkedProject(ports, ledger)
+    const found = await ledgerOrNone(ports, call)
+    return found === undefined ? undefined : projectOf(found)
   } catch (error) {
     if (error instanceof Refusal) throw new Error(`The product of the session does not read: ${error.reason}`)
     throw error
@@ -99,21 +111,18 @@ export async function projectFor(ports: Ports, call: Call): Promise<Project | un
  */
 export async function useProduct(ports: Ports, call: Call, input: Input): Promise<string> {
   const { product: path } = await productRepository(ports, input, 'project_use')
-  const ledger = await ledgerOf(ports, path)
-  if (ledger === undefined) throw await noProfile(ports, path)
-  const project = await checkedProject(ports, ledger)
+  const found = await recordsAt(ports, path)
+  if (found === undefined) throw await noProfile(ports, path)
+  const { ledger } = found
+  const project = projectOf(found)
 
   const before = await productBefore(ports, call)
   const isSame = before.project?.gitDir === ledger.gitDir
   if (!isSame) {
     if (before.project !== undefined) await checkRuns(ports, call, before.project)
-    await ports.store.delete(`${SESSION}${call.sessionId}`)
+    await ports.store.delete(sessionKeyOf(call))
   }
-  const key = `${PROCESS_KEY}${ports.process}`
-  const entry = await ports.store.get(key)
-  const at = stamp(await ports.clock.now())
-  const selected: ProcessEntry = { ...(isMapping(entry) ? entry : {}), product: path, at }
-  await ports.store.set(key, selected)
+  await mergeProcessEntry(ports, () => ({ product: path }))
 
   return print({
     project: project.profile.project,
@@ -144,13 +153,13 @@ type Before = { project?: Project; unchecked?: string }
  * new path.
  */
 async function productBefore(ports: Ports, call: Call): Promise<Before> {
-  const selected = await productIn(ports, `${PROCESS_KEY}${ports.process}`)
+  const selected = await productIn(ports, processKeyOf(ports))
   if (selected !== undefined) return (await readLeniently(ports, selected)) ?? { unchecked: selected }
   const ofFolder = await readLeniently(ports, call.cwd)
   if (ofFolder !== undefined) return ofFolder
   // A session resumed in a new process keeps its id and so its binding, while the key of the new process holds no
   // selection.
-  const bound = await productIn(ports, `${SESSION}${call.sessionId}`)
+  const bound = await productIn(ports, sessionKeyOf(call))
   if (bound === undefined) return {}
   return (await readLeniently(ports, bound)) ?? { unchecked: bound }
 }
@@ -158,8 +167,8 @@ async function productBefore(ports: Ports, call: Call): Promise<Before> {
 /** The project of `path`, undefined outside a checkout of a product, or `unchecked` where its records do not read. */
 async function readLeniently(ports: Ports, path: string): Promise<Before | undefined> {
   try {
-    const ledger = await ledgerOf(ports, path)
-    return ledger === undefined ? undefined : { project: await checkedProject(ports, ledger) }
+    const found = await recordsAt(ports, path)
+    return found === undefined ? undefined : { project: projectOf(found) }
   } catch (error) {
     if (error instanceof Refusal) return { unchecked: path }
     throw error
@@ -175,20 +184,21 @@ async function readLeniently(ports: Ports, path: string): Promise<Before | undef
  */
 async function checkRuns(ports: Ports, call: Call, old: Project): Promise<void> {
   const bound = await boundOf(ports, call, old)
-  const held = leasesIn(await ports.store.get(`${PROCESS_KEY}${ports.process}`))
+  const boundLane = bound !== undefined && 'lane' in bound ? bound.lane : undefined
+  const held = leasesIn(await ports.store.get(processKeyOf(ports)))
     .filter(note => note.product === old.product)
     .map(note => note.lane)
   if (bound === undefined && held.length === 0) return
   const found = await withLock(ports, old.gitDir, async locked => {
-    if (bound !== undefined && !('lane' in bound)) {
+    if (bound !== undefined && 'prep' in bound) {
       const run = openRunOf((await prepOf(locked, old, bound.prep)).dispatches)
       const place = `prep ${bound.prep} of the product ${old.product} to which the session is bound`
       if (run !== undefined) return { ...run, place }
     }
-    const lanes = bound !== undefined && 'lane' in bound ? [bound.lane, ...held] : held
+    const lanes = boundLane === undefined ? held : [boundLane, ...held]
     for (const number of new Set(lanes)) {
       const state = await readState(locked, await laneOf(locked, old, number))
-      const isBound = bound !== undefined && 'lane' in bound && bound.lane === number
+      const isBound = number === boundLane
       if (state.closed !== undefined || !(isBound || isHolder(locked, state))) continue
       const run = openRunOf(state.dispatches)
       const tie = isBound ? 'to which the session is bound' : 'whose lease the process holds'
@@ -217,12 +227,15 @@ function openRunOf(dispatches: Record<string, Dispatch> | undefined): { ref: str
  * key without its leases, since the calls of that session find their product through the selection that the key holds.
  */
 export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean): Promise<void> {
-  const key = `${PROCESS_KEY}${ports.process}`
+  const key = processKeyOf(ports)
   const entry = await ports.store.get(key)
   const faults: string[] = []
+  const projects = new Map<string, Promise<Project>>()
   for (const { product, lane: number } of leasesIn(entry)) {
     try {
-      const project = await projectAt(ports, product)
+      const resolved = projects.get(product) ?? projectAt(ports, product)
+      projects.set(product, resolved)
+      const project = await resolved
       const lane = await laneOf(ports, project, number)
       await withRecords(ports, project, async locked => {
         const state = await readState(locked, lane)

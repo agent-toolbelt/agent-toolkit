@@ -1,5 +1,5 @@
 import type { Ports, Ran } from './ports'
-import { Refusal } from './refusal'
+import { errorText, Refusal } from './refusal'
 import { parse, print, printLine } from './yaml'
 
 const FENCE = '---\n'
@@ -56,11 +56,16 @@ export async function mustRun(ports: Ports, argv: readonly string[], what: strin
   return ran
 }
 
-/** The line that `git rev-parse` prints for the checkout at `path`, or undefined where git fails or prints nothing. */
-export async function revParse(ports: Ports, path: string, args: readonly string[]): Promise<string | undefined> {
-  const ran = await ports.host.run(['git', '-C', path, 'rev-parse', ...args])
+/** The trimmed output of git `args` in the checkout at `path`, or undefined where git fails or prints nothing. */
+export async function gitLine(ports: Ports, path: string, args: readonly string[]): Promise<string | undefined> {
+  const ran = await ports.host.run(['git', '-C', path, ...args])
   const line = ran.stdout.trim()
   return ran.exitCode === 0 && line !== '' ? line : undefined
+}
+
+/** The line that `git rev-parse` prints for the checkout at `path`, or undefined where git fails or prints nothing. */
+export async function revParse(ports: Ports, path: string, args: readonly string[]): Promise<string | undefined> {
+  return gitLine(ports, path, ['rev-parse', ...args])
 }
 
 /** The prefix of the full ref of a branch. */
@@ -72,9 +77,7 @@ export const HEADS = 'refs/heads/'
  * too.
  */
 export async function headRefOf(ports: Ports, path: string): Promise<string | undefined> {
-  const ran = await ports.host.run(['git', '-C', path, 'symbolic-ref', '--quiet', 'HEAD'])
-  const ref = ran.stdout.trim()
-  return ran.exitCode === 0 && ref !== '' ? ref : undefined
+  return gitLine(ports, path, ['symbolic-ref', '--quiet', 'HEAD'])
 }
 
 /** The branch that the checkout at `path` is on, or undefined for a detached HEAD, a ref outside `HEADS` or a fault. */
@@ -165,12 +168,17 @@ export function numberText(number: number): string {
   return String(number).padStart(3, '0')
 }
 
+// js-yaml puts a snippet of the file below the first line of its message.
+export function firstLineOf(error: unknown): string {
+  return errorText(error).split('\n', 1)[0] ?? ''
+}
+
 /**
  * The refusal of a call that meets `file` of lane `number` in a form that does not read, where `reach` says what the
  * call needs from that lane. A lane folder whose open broke off can hold such a file.
  */
 export function unreadableLane(number: number, file: string, fault: unknown, reach: string): Refusal {
-  const first = (fault instanceof Error ? fault.message : String(fault)).split('\n')[0]
+  const first = firstLineOf(fault)
   return new Refusal(
     `The ${file === STATE ? 'state' : 'file'} ${file} of lane ${numberText(number)} does not read (${first}), and ` +
       `${reach}.`,
@@ -198,6 +206,10 @@ export function kitOf(ports: Ports): string {
 
 export function hasDotSegment(path: string): boolean {
   return path.split('/').some(segment => segment === '.' || segment === '..')
+}
+
+export function leavesRepository(path: string): boolean {
+  return path.startsWith('/') || hasDotSegment(path)
 }
 
 /**

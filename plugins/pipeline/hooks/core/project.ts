@@ -2,7 +2,18 @@ import { gitDirOf, writeAndCommit } from './commit'
 import type { Locked } from './lock'
 import { checkProfile } from './models'
 import type { Call, Input, Ports } from './ports'
-import { HEADS, headRefOf, mustRun, readYaml, resolvePath, revParse, stamp, writeText, writeYaml } from './records'
+import {
+  branchOf,
+  firstLineOf,
+  HEADS,
+  mustRun,
+  readYaml,
+  resolvePath,
+  revParse,
+  stamp,
+  writeText,
+  writeYaml,
+} from './records'
 import { Refusal } from './refusal'
 import { writeIndex } from './registry'
 import { isMapping, pathOfInput, textOf } from './schema'
@@ -14,12 +25,12 @@ export type Project = Ledger & { profile: Profile }
 /** The lane or the prep that a session is bound to. */
 export type Scope = { lane: number } | { prep: string }
 
-export const SESSION = 'session/'
+const SESSION = 'session/'
 /**
  * The store key of a process, by its token, which holds a `ProcessEntry`. A /clear keeps the process and so the
  * selection and the leases.
  */
-export const PROCESS_KEY = 'process/'
+const PROCESS_KEY = 'process/'
 
 /** A lane whose lease a process took, by the checkout of the records of its product. */
 export type LeaseNote = { product: string; lane: number }
@@ -38,6 +49,28 @@ export function leasesIn(entry: unknown): LeaseNote[] {
       isMapping(note) && typeof note['product'] === 'string' && typeof note['lane'] === 'number',
   )
 }
+
+export function processKeyOf(ports: Ports): string {
+  return `${PROCESS_KEY}${ports.process}`
+}
+
+export function sessionKeyOf(call: Call): string {
+  return `${SESSION}${call.sessionId}`
+}
+
+export async function mergeProcessEntry(
+  ports: Ports,
+  fields: (entry: unknown) => Omit<Partial<ProcessEntry>, 'at'>,
+): Promise<void> {
+  const key = processKeyOf(ports)
+  const entry = await ports.store.get(key)
+  const next: ProcessEntry = {
+    ...(isMapping(entry) ? entry : {}),
+    ...fields(entry),
+    at: stamp(await ports.clock.now()),
+  }
+  await ports.store.set(key, next)
+}
 const SESSION_KEEP_MS = 30 * 86_400_000
 export const INIT = 'Set the project up with the skill pipeline:init.'
 
@@ -53,19 +86,19 @@ The permanent rules of this project for its implementers and reviewers. A brief 
 
 /** The ledger of the repository of `path` with the checked profile of its checkout of the records. */
 export async function projectAt(ports: Ports, path: string): Promise<Project> {
-  const ledger = await ledgerOf(ports, path)
-  if (ledger === undefined) {
+  const found = await recordsAt(ports, path)
+  if (found === undefined) {
     if ((await gitDirOf(ports, path)) === undefined) {
       throw new Refusal(`The product path ${path} of the project is in no git repository.`, INIT)
     }
     throw new Refusal(`The product repository ${path} has no ${PROFILE_PATH}.`, INIT)
   }
-  return checkedProject(ports, ledger)
+  return projectOf(found)
 }
 
-/** `ledger` with the checked profile of its checkout of the records. */
-export async function checkedProject(ports: Ports, ledger: Ledger): Promise<Project> {
-  return { ...ledger, profile: checkProfile(await readYaml(ports, `${ledger.product}/${PROFILE_PATH}`)) }
+/** The ledger of the records that `recordsAt` found, with the checked profile of their checkout. */
+export function projectOf(found: Records): Project {
+  return { ...found.ledger, profile: checkProfile(found.raw) }
 }
 
 /**
@@ -80,8 +113,13 @@ export async function profileIn(locked: Locked, ledger: Ledger): Promise<Profile
   return checkProfile(raw)
 }
 
+/** `ledger` with the checked profile that `profileIn` reads under the product lock. */
+export async function projectIn(locked: Locked, ledger: Ledger): Promise<Project> {
+  return { ...ledger, profile: await profileIn(locked, ledger) }
+}
+
 /** A checkout that `git worktree list --porcelain` lists, with its branch where it is on one. */
-type Checkout = { path: string; branch?: string; isBare: boolean }
+type Checkout = { path: string; branch?: string }
 
 function checkoutsOf(porcelain: string): Checkout[] {
   const checkouts: Checkout[] = []
@@ -89,11 +127,19 @@ function checkoutsOf(porcelain: string): Checkout[] {
     const lines = block.split('\n')
     // A path can hold spaces, so it is the rest of its line.
     const path = lines.find(line => line.startsWith('worktree '))?.slice('worktree '.length)
-    if (path === undefined) continue
+    if (path === undefined || lines.includes('bare')) continue
     const branch = lines.find(line => line.startsWith(`branch ${HEADS}`))?.slice(`branch ${HEADS}`.length)
-    checkouts.push({ path, ...(branch === undefined ? {} : { branch }), isBare: lines.includes('bare') })
+    checkouts.push({ path, ...(branch === undefined ? {} : { branch }) })
   }
   return checkouts
+}
+
+/** The ledger of a repository and the profile of its checkout of the records as it parsed, before its check. */
+export type Records = { ledger: Ledger; raw: Record<string, unknown> }
+
+/** The ledger of the checkout of the records that `recordsAt` finds. */
+export async function ledgerOf(ports: Ports, path: string, repaired?: string): Promise<Ledger | undefined> {
+  return (await recordsAt(ports, path, repaired))?.ledger
 }
 
 /**
@@ -103,21 +149,29 @@ function checkoutsOf(porcelain: string): Checkout[] {
  * names no product branch stays out while another one matches, as a worktree on a branch made before the profile does.
  * A profile file that does not read counts as no profile only where it is `repaired`, which project_init writes anew.
  */
-export async function ledgerOf(ports: Ports, path: string, repaired?: string): Promise<Ledger | undefined> {
+export async function recordsAt(ports: Ports, path: string, repaired?: string): Promise<Records | undefined> {
   const listed = await ports.host.run(['git', '-C', path, 'worktree', 'list', '--porcelain'])
   if (listed.exitCode !== 0) return undefined
-  const profiled: Array<Checkout & { named: string | undefined }> = []
+  const reads = await Promise.all(
+    checkoutsOf(listed.stdout).map(async checkout => {
+      const file = `${checkout.path}/${PROFILE_PATH}`
+      try {
+        return { checkout, file, profile: await readYaml(ports, file) }
+      } catch (error) {
+        return { checkout, file, fault: firstLineOf(error) }
+      }
+    }),
+  )
+  const profiled: Array<Checkout & { named: string | undefined; profile: Record<string, unknown> }> = []
   const unread: Array<{ file: string; fault: string }> = []
-  for (const checkout of checkoutsOf(listed.stdout)) {
-    if (checkout.isBare) continue
-    const file = `${checkout.path}/${PROFILE_PATH}`
-    const profile = await readYaml(ports, file).catch((error: unknown) => {
-      if (file !== repaired) unread.push({ file, fault: firstLineOf(error) })
-      return undefined
-    })
+  for (const { checkout, file, profile, fault } of reads) {
+    if (fault !== undefined) {
+      if (file !== repaired) unread.push({ file, fault })
+      continue
+    }
     if (!isMapping(profile)) continue
     const named = profile['product_branch']
-    profiled.push({ ...checkout, named: typeof named === 'string' && named.trim() !== '' ? named : undefined })
+    profiled.push({ ...checkout, profile, named: typeof named === 'string' && named.trim() !== '' ? named : undefined })
   }
   if (profiled.length === 0 && unread.length === 0) return undefined
   const gitDir = await gitDirOf(ports, path)
@@ -132,7 +186,9 @@ export async function ledgerOf(ports: Ports, path: string, repaired?: string): P
       'Leave product_branch in the profile of one checkout, then call again.',
     )
   }
-  if (match?.branch !== undefined) return { product: match.path, gitDir, branch: match.branch }
+  if (match?.branch !== undefined) {
+    return { ledger: { product: match.path, gitDir, branch: match.branch }, raw: match.profile }
+  }
 
   // A profile file that does not read can be the one of the checkout of the records, which the refusals below and the
   // refusal of a missing profile would hide.
@@ -157,11 +213,6 @@ function unreadProfile(file: string, fault: string): Refusal {
   return new Refusal(`The profile ${file} does not read (${fault}).`, `Correct ${file} by hand, then call again.`)
 }
 
-// js-yaml puts a snippet of the file below the first line of its message.
-function firstLineOf(error: unknown): string {
-  return (error instanceof Error ? error.message : String(error)).split('\n', 1)[0] ?? ''
-}
-
 /**
  * The name of the first branch of the repository of `path` other than the full ref `except` whose commit holds
  * pipeline/project.yaml, or undefined where none does.
@@ -169,7 +220,7 @@ function firstLineOf(error: unknown): string {
 export async function branchWithProfile(ports: Ports, path: string, except?: string): Promise<string | undefined> {
   const listed = await mustRun(
     ports,
-    ['git', '-C', path, 'for-each-ref', '--format=%(refname)', 'refs/heads'],
+    ['git', '-C', path, 'for-each-ref', '--format=%(refname)', HEADS],
     `git for-each-ref in ${path}`,
   )
   for (const ref of listed.stdout.split('\n').map(line => line.trim())) {
@@ -268,8 +319,8 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
       `Call project_init again with ${top} as product.`,
     )
   }
-  const ref = await headRefOf(ports, product)
-  if (ref === undefined || !ref.startsWith(HEADS)) {
+  const branch = await branchOf(ports, product)
+  if (branch === undefined) {
     throw new Refusal(
       `The product checkout ${product} has a detached HEAD, as in a rebase, so the records would have no branch.`,
       `Check out the branch that is to hold the records in ${product}, then call again.`,
@@ -279,7 +330,7 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
   const recorded = await ledgerOf(ports, product, `${product}/${PROFILE_PATH}`)
   if (recorded !== undefined) throw profileOnRecord(recorded.product)
   // The branch of the checkout stays out, since a profile there that does not parse is one that this call repairs.
-  const other = await branchWithProfile(ports, product, ref)
+  const other = await branchWithProfile(ports, product, `${HEADS}${branch}`)
   if (other !== undefined) {
     throw new Refusal(
       `The branch ${other} of the repository at ${gitDir} holds ${PROFILE_PATH}, so the repository has a product ` +
@@ -288,7 +339,7 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
         'profile_set.',
     )
   }
-  const ledger: Ledger = { product, gitDir, branch: ref.slice(HEADS.length) }
+  const ledger: Ledger = { product, gitDir, branch }
 
   const index = await writeAndCommit(ports, ledger, async ports => {
     // A file that does not parse is one that this call repairs. A profile on record would lose each key that the input
@@ -339,19 +390,21 @@ function profileOnRecord(product: string): Refusal {
 
 export async function bind(ports: Ports, call: Call, project: Project, scope: Scope): Promise<void> {
   const now = await ports.clock.now()
-  await ports.store.set(`${SESSION}${call.sessionId}`, { product: project.product, ...scope, at: stamp(now) })
+  await ports.store.set(sessionKeyOf(call), { product: project.product, ...scope, at: stamp(now) })
 
-  for (const key of await ports.store.keys()) {
-    if (!key.startsWith(SESSION) && !key.startsWith(PROCESS_KEY)) continue
-    const at = Date.parse(String(((await ports.store.get(key)) as { at?: unknown } | null | undefined)?.at))
-    // An entry with no time to read goes too, since the next bind of its session or the next project_use of its
-    // process writes it again.
-    if (Number.isNaN(at) || now - at > SESSION_KEEP_MS) await ports.store.delete(key)
-  }
+  const keys = (await ports.store.keys()).filter(key => key.startsWith(SESSION) || key.startsWith(PROCESS_KEY))
+  await Promise.all(
+    keys.map(async key => {
+      const at = Date.parse(String(((await ports.store.get(key)) as { at?: unknown } | null | undefined)?.at))
+      // An entry with no time to read goes too, since the next bind of its session or the next project_use of its
+      // process writes it again.
+      if (Number.isNaN(at) || now - at > SESSION_KEEP_MS) await ports.store.delete(key)
+    }),
+  )
 }
 
 export async function boundOf(ports: Ports, call: Call, project: Project): Promise<Scope | undefined> {
-  const entry = (await ports.store.get(`${SESSION}${call.sessionId}`)) as
+  const entry = (await ports.store.get(sessionKeyOf(call))) as
     | { product?: unknown; lane?: unknown; prep?: unknown }
     | null
   // A session that changed its folder to another project must not write into a lane of the project it left.

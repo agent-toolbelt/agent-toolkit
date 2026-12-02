@@ -56,14 +56,16 @@ export async function withLock<T>(ports: Ports, gitDir: string, work: (locked: L
     throw error
   }
 
+  let held: boolean | undefined
   try {
     const answer = await work(locked)
-    if (!(await isHeld(locked))) throw new Error(lostText(lock))
+    held = await isHeld(locked)
+    if (!held) throw new Error(lostText(lock))
     return answer
   } finally {
     // A release that fails leaves the folder to the takeover after STALE_MS, so the answer of work stands. A lock that
     // went to another call is that call's to release.
-    if (await isHeld(locked)) await removeLock(ports, lock)
+    if (held ?? (await isHeld(locked))) await removeLock(ports, lock)
   }
 }
 

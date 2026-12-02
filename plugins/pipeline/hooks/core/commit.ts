@@ -1,7 +1,7 @@
 import { isHeld, type Locked, lostText, withLock } from './lock'
 import type { Ports } from './ports'
-import { HEADS, hasDotSegment, headRefOf, mustRun, revParse, writeText } from './records'
-import { Refusal } from './refusal'
+import { HEADS, headRefOf, leavesRepository, mustRun, revParse, writeText } from './records'
+import { errorText, Refusal } from './refusal'
 import type { Ledger } from './types'
 
 /** What the work of `writeAndCommit` answers: the paths to commit, relative to the repository, and the subject. */
@@ -32,7 +32,7 @@ async function commitSteps(
   // With no path, `git commit --` would commit the whole index.
   if (paths.length === 0) return
   // An absolute path or a `.` or `..` segment can name the whole repository and so what another party staged.
-  const wide = paths.find(path => path.startsWith('/') || hasDotSegment(path))
+  const wide = paths.find(leavesRepository)
   if (wide !== undefined) throw new Error(`The commit path ${wide} is absolute or holds a segment . or ..`)
   await git(ports, repo, ['add', '--', ...paths])
   onStaged()
@@ -47,7 +47,11 @@ async function commitSteps(
  */
 export async function checkLedger(ports: Ports, ledger: Ledger): Promise<void> {
   const { product, branch } = ledger
-  const ref = await headRefOf(ports, product)
+  // The git folder of the checkout, since a linked worktree keeps its merge and rebase state in a folder of its own.
+  const [ref, gitFolder] = await Promise.all([
+    headRefOf(ports, product),
+    revParse(ports, product, ['--absolute-git-dir']),
+  ])
   if (ref !== `${HEADS}${branch}`) {
     const name = ref?.startsWith(HEADS) ? ref.slice(HEADS.length) : ref
     const away = name === undefined ? 'a detached HEAD, as in a rebase' : `the branch ${name}`
@@ -57,8 +61,6 @@ export async function checkLedger(ports: Ports, ledger: Ledger): Promise<void> {
       `Check out ${branch} in ${product}, or finish the rebase there, then call again.`,
     )
   }
-  // The git folder of the checkout, since a linked worktree keeps its merge and rebase state in a folder of its own.
-  const gitFolder = await revParse(ports, product, ['--absolute-git-dir'])
   if (gitFolder === undefined) throw new Error(`git rev-parse --absolute-git-dir in ${product} failed.`)
   if (await ports.files.exists(`${gitFolder}/MERGE_HEAD`)) {
     throw new Refusal(
@@ -92,55 +94,47 @@ export async function withRecords<T>(ports: Ports, ledger: Ledger, work: (locked
  * ports that `work` gets are put back. A call whose lock went to another call during the work commits nothing and puts
  * nothing back.
  */
-export function writeAndCommit<T>(
+export async function writeAndCommit<T>(
   ports: Ports,
   ledger: Ledger,
   work: (locked: Locked) => Promise<Written<T>>,
-): Promise<T>
+): Promise<T> {
+  return withRecords(ports, ledger, locked => commitIn(locked, ledger, work))
+}
+
 /**
- * `writeAndCommit` whose answer comes from `after`, which gets the answer of the work once the commit passed. `after`
- * runs inside the lock and outside the put-back, so a refusal of it leaves the commit standing and puts no file back.
+ * The commit and the put-back of `writeAndCommit`, for a caller that runs `withRecords` itself and has more to do
+ * inside the lock once the commit passed.
  */
-export function writeAndCommit<T, U>(
-  ports: Ports,
+export async function commitIn<T>(
+  locked: Locked,
   ledger: Ledger,
   work: (locked: Locked) => Promise<Written<T>>,
-  after: (locked: Locked, answer: T) => Promise<U>,
-): Promise<U>
-export async function writeAndCommit<T, U>(
-  ports: Ports,
-  ledger: Ledger,
-  work: (locked: Locked) => Promise<Written<T>>,
-  after?: (locked: Locked, answer: T) => Promise<U>,
-): Promise<T | U> {
+): Promise<T> {
   const repo = ledger.product
-  return withRecords(ports, ledger, async locked => {
-    const earlier = new Map<string, string | undefined>()
-    const made: string[] = []
-    let staged: readonly string[] = []
-    let answer: T
-    try {
-      const written = await work(recording(locked, earlier, made))
-      if (!(await isHeld(locked))) throw new Error(lostText(locked.lock.path))
-      // The owner's git checkout takes no pipeline lock and can switch the checkout while the work writes. The instant
-      // between this check and git commit stays open.
-      await checkLedger(locked, ledger)
-      // No step follows the commit in this block, since a step that failed after it would take back records that the
-      // commit holds. A failed git add stages nothing, so the paths need a reset only once it passed.
-      await commitSteps(ports, repo, written.paths, written.subject, () => {
-        staged = written.paths
-      })
-      answer = written.answer
-    } catch (failure) {
-      // Once the lock went to another call, the files and the index belong to that call, so a put-back would write over
-      // its writes and a reset would take its paths out of the index.
-      if (!(await isHeld(locked))) throw new Error(lostTouched(locked.lock.path, [...earlier.keys(), ...made]))
-      const faults = await putBack(ports, repo, staged, earlier, made)
-      if (faults.length > 0) throw new Error([messageOf(failure), ...faults].join(' '))
-      throw failure
-    }
-    return after === undefined ? answer : after(locked, answer)
-  })
+  const earlier = new Map<string, string | undefined>()
+  const made: string[] = []
+  let staged: readonly string[] = []
+  try {
+    const written = await work(recording(locked, earlier, made))
+    if (!(await isHeld(locked))) throw new Error(lostText(locked.lock.path))
+    // The owner's git checkout takes no pipeline lock and can switch the checkout while the work writes. The instant
+    // between this check and git commit stays open.
+    await checkLedger(locked, ledger)
+    // No step follows the commit in this block, since a step that failed after it would take back records that the
+    // commit holds. A failed git add stages nothing, so the paths need a reset only once it passed.
+    await commitSteps(locked, repo, written.paths, written.subject, () => {
+      staged = written.paths
+    })
+    return written.answer
+  } catch (failure) {
+    // Once the lock went to another call, the files and the index belong to that call, so a put-back would write over
+    // its writes and a reset would take its paths out of the index.
+    if (!(await isHeld(locked))) throw new Error(lostTouched(locked.lock.path, [...earlier.keys(), ...made]))
+    const faults = await putBack(locked, repo, staged, earlier, made)
+    if (faults.length > 0) throw new Error([errorText(failure), ...faults].join(' '))
+    throw failure
+  }
 }
 
 // A record reaches its path through a temporary file that mv moves (records.ts), so the files that a work changes are
@@ -197,7 +191,7 @@ async function putBack(
       if (text !== undefined) await writeText(ports, path, text)
       else await remove(ports, path)
     } catch (error) {
-      faults.push(`The file ${path} was not put back (${messageOf(error)}).`)
+      faults.push(`The file ${path} was not put back (${errorText(error)}).`)
     }
   }
   for (const folder of [...made].reverse()) {
@@ -207,7 +201,7 @@ async function putBack(
   if (staged.length > 0) {
     await git(ports, repo, ['reset', '-q', '--', ...staged]).catch((error: unknown) => {
       const paths = staged.join(', ')
-      faults.push(`The reset failed (${messageOf(error)}), so the index of ${repo} can still stage ${paths}.`)
+      faults.push(`The reset failed (${errorText(error)}), so the index of ${repo} can still stage ${paths}.`)
     })
   }
   return faults
@@ -224,8 +218,4 @@ function parentOf(path: string): string {
 
 async function remove(ports: Ports, path: string): Promise<void> {
   await mustRun(ports, ['rm', '-f', path], `rm ${path}`)
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

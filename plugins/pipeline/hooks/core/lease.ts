@@ -1,10 +1,9 @@
 import type { LaneRef } from './lanes'
 import type { Locked } from './lock'
 import type { Call } from './ports'
-import { leasesIn, PROCESS_KEY, type ProcessEntry } from './project'
+import { leasesIn, mergeProcessEntry } from './project'
 import { numberText, stamp } from './records'
 import { Refusal } from './refusal'
-import { isMapping } from './schema'
 import type { State } from './types'
 
 type Lease = NonNullable<State['lease']>
@@ -52,14 +51,9 @@ export async function leaseOf(locked: Locked, call: Call): Promise<Lease> {
  * `bind` keeps the key of a process that works.
  */
 export async function noteLease(locked: Locked, product: string, lane: number): Promise<void> {
-  const key = `${PROCESS_KEY}${locked.process}`
-  const entry = await locked.store.get(key)
-  const leases = leasesIn(entry)
-  const isNoted = leases.some(note => note.product === product && note.lane === lane)
-  const next: ProcessEntry = {
-    ...(isMapping(entry) ? entry : {}),
-    leases: isNoted ? leases : [...leases, { product, lane }],
-    at: stamp(await locked.clock.now()),
-  }
-  await locked.store.set(key, next)
+  await mergeProcessEntry(locked, entry => {
+    const leases = leasesIn(entry)
+    const isNoted = leases.some(note => note.product === product && note.lane === lane)
+    return { leases: isNoted ? leases : [...leases, { product, lane }] }
+  })
 }

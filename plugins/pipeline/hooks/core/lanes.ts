@@ -19,6 +19,7 @@ import {
   readYaml,
   REPO,
   REPO_FORM,
+  revParse,
   stamp,
   STATE,
   unreadableLane,
@@ -204,7 +205,7 @@ export async function isWorktreeOf(ports: Ports, path: string, codePath: string)
  * worktree lies below it fails review point 1.
  */
 export async function checkTop(ports: Ports, path: string): Promise<void> {
-  const top = (await ports.host.run(['git', '-C', path, 'rev-parse', '--show-toplevel'])).stdout.trim()
+  const top = (await revParse(ports, path, ['--show-toplevel'])) ?? ''
   if (top !== path) {
     throw new Refusal(`The path ${path} is not the top ${top} of its checkout.`, `Call again with ${top}.`)
   }

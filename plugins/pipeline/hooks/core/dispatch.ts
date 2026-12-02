@@ -41,7 +41,7 @@ import { ESCALATION, INHERIT, modelFor, type Need, startFloorFault } from './mod
 import { type Option, optionOfStaffing, type Plan, RECOMMENDED, readPlan, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { changePrep, checkPrepName, loadPrep, prepPath } from './preps'
-import { bind, type Project, profileIn } from './project'
+import { bind, type Project, projectIn } from './project'
 import { OTHER, ROLE_OF, ROLES, WALK_DRAFT } from './purposes'
 import { fromRecord, kitOf, numberText, readText, toRecord, writeText } from './records'
 import { Refusal } from './refusal'
@@ -248,7 +248,7 @@ async function laneDispatch(
   // profile_set changes the path of a code repository before lane_set moves each of its lanes, so a run dispatched
   // between the two would work in the checkout of the former clone. The path comes from the profile under the lock,
   // since a profile_set can change it while the dispatch waits for the lock.
-  const codePath = codePathOfLane({ ...project, profile: await profileIn(locked, project) }, lane)
+  const codePath = codePathOfLane(await projectIn(locked, project), lane)
   if (!(await isWorktreeOf(locked, lane.file.worktree, codePath))) {
     throw new Refusal(
       `The worktree ${lane.file.worktree} of ${label} is no worktree of the code repository ${lane.file.code} at ` +
