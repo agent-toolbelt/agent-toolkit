@@ -193,14 +193,15 @@ export const TOOLS: ToolDef[] = [
       'it is, and a collect with brief or template leaves it alone. A collect cut from ' +
       'the kit refuses a call slot letter that is not one lowercase letter before it writes either file, since ' +
       'part_files lists the output file of a part by that letter. ' +
-      'A run of a lane with brief, or cut from the template of the call, gets a wrapper brief in scratch/wrappers/ ' +
-      'of the lane, named <purpose>-<task in two digits>-<n>.md for a run of a task and <purpose>-<n>.md otherwise, ' +
+      'A run of a lane with brief, cut from the template of the call, or a walk-draft, gets a wrapper brief in ' +
+      'scratch/wrappers/ of the lane, named <purpose>-<task in two digits>-<n>.md for a run of a task and ' +
+      '<purpose>-<n>.md otherwise, ' +
       'which the dispatch cuts from kit/brief-wrapper-implementer.md for a run of the role implementer and from ' +
       'kit/brief-wrapper.md for each other role. The wrapper names the worktree, the instruction files and the ' +
       'brief of the call or of the cut, the record names the wrapper as the brief of the run, and so does the ' +
       'prompt, since the module cannot check a brief of the controller for the rules of the worktree. A run cut ' +
-      "from the kit's template gets no wrapper, since the kit's templates hold those rules, and a run of a prep " +
-      'keeps its brief as it stands. ' +
+      "from the kit's template gets no wrapper, since the kit's templates of a lane hold those rules, apart from " +
+      'the walk-draft template, which preps share, and a run of a prep keeps its brief as it stands. ' +
       'A cut writes the brief ' +
       'into tasks/NN/brief.md for the first implement of a task, into tasks/NN/brief-<n>.md for implement/<n> from ' +
       'n 2 on, into scratch/briefs/ of the lane for each other purpose of a lane, and into briefs/ of the folder of ' +
@@ -239,7 +240,7 @@ export const TOOLS: ToolDef[] = [
       'the cut of a simplify-angle with no chunk or no angle, with a chunk outside those folders or with a . or .. ' +
       'segment, with an angle that the kit lacks, and with a chunk in which the range changed no file that the ' +
       'head holds. Refuses a run of a lane while the file that constraints of its code row names is no file of the ' +
-      'product repository, as a missing file or a folder. Refuses ' +
+      'product repository, as a missing file, a folder or a symbolic link that leads out of it. Refuses ' +
       'while the staffing of the lane waits, a task purpose before plan_check passed or for a complete or dropped ' +
       'task, and a template slot that neither the records nor slots fill. A pass of plan_check holds for the text ' +
       'of plan.md that passed and the staffing that it saw, so a change of either after the pass needs plan_check ' +

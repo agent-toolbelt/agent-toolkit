@@ -5,7 +5,7 @@ import { type Plan, planOf } from './plan'
 import type { Ports } from './ports'
 import { loadPrep, prepPath } from './preps'
 import { CONSTRAINTS, codePathOf, type Project } from './project'
-import { bullets, hasDotSegment, kitOf, NOTES, numberText, readText, revParse } from './records'
+import { bullets, hasDotSegment, kitOf, mustRun, NOTES, numberText, readText, revParse } from './records'
 import { Refusal } from './refusal'
 import { loadHeads } from './registry'
 import { isBlocking, newestReview, statusesOf } from './reportform'
@@ -153,7 +153,9 @@ export async function slotsFor(
  * The instruction files of the code repository of the lane, one `- ` line each, or `none`: AGENTS.md and CLAUDE.md of
  * the worktree where they exist, then the constraints file that the code row of the profile names in the product
  * repository. A constraints file that the product repository lacks refuses the cut, since the agent would fail to read
- * it in the middle of its run.
+ * it in the middle of its run. So does one that a symbolic link leads out of the product repository, since the
+ * profile check stops an absolute path and a `..` segment alone, and each brief of the lane would hand a file from
+ * elsewhere to its agent as the rules of the code repository.
  */
 export async function instructionsOf(ports: Ports, project: Project, lane: LaneRef): Promise<string> {
   const { code, worktree } = lane.file
@@ -173,7 +175,21 @@ export async function instructionsOf(ports: Ports, project: Project, lane: LaneR
       'Add the file, or clear constraints of the row with profile_set, then call again.',
     )
   })
+  const [real, product] = await Promise.all([realPathOf(ports, path), realPathOf(ports, project.product)])
+  if (!real.startsWith(`${product}/`)) {
+    throw new Refusal(
+      `The constraints file ${constraints} of the code repository ${code} leads to ${real}, outside the product ` +
+        `repository ${project.product}.`,
+      'Put the file itself in the product repository, or clear constraints of the row with profile_set, then call ' +
+        'again.',
+    )
+  }
   return listOf([...paths, path])
+}
+
+/** The absolute path that `path` leads to with each symbolic link followed. */
+async function realPathOf(ports: Ports, path: string): Promise<string> {
+  return (await mustRun(ports, ['realpath', path], `realpath ${path}`)).stdout.trim()
 }
 
 /**

@@ -344,8 +344,8 @@ async function laneDispatch(
     'brief' in source ? source.brief : await cutBrief(locked, project, lane, request, source, briefNeed, run, row)
   // The spawn holds the run to the brief on record. A brief of the controller, supplied or cut from a template of the
   // call, need not hold the rules of the worktree, so the record names a wrapper that holds them and names that brief.
-  // A kit template holds the rules itself.
-  const isKitCut = 'isKit' in source && source.isKit
+  // A kit template of a lane holds the rules itself. The walk-draft template, which preps share, holds none of them.
+  const isKitCut = 'isKit' in source && source.isKit && purpose !== WALK_DRAFT
   const path = isKitCut ? cut : await cutWrapper(locked, project, lane, role, run, cut)
 
   // The writer runs that the reason passes end in their own lanes, so that a later writer needs no second reason for

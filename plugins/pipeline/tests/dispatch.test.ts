@@ -183,6 +183,21 @@ test('an implement of task 7 is refused with docs/api.md named while the product
   await expect(dispatch(world.ports(), project, CALL, { lane: 12, purpose: 'implement', task: 7 })).rejects.toThrow('docs/api.md')
 })
 
+// docs/api.md is a tracked symbolic link in /product that leads to /etc/api.md, which the lexical check of the profile
+// cannot see. Catches a cut that hands each agent of the lane a file from outside the product as the rules of the code
+// repository.
+test('an implement whose constraints file links outside the product is refused', async () => {
+  const world = await laneAt(CHECKED_7)
+  world.put('/product/docs/api.md', '# Rules from elsewhere\n')
+  world.script(['realpath', '/product/docs/api.md'], { exitCode: 0, stdout: '/etc/api.md\n', stderr: '' })
+  world.put('/plugin/kit/brief-implementer.md', '{{instructions}}\n')
+  const project = { ...PROJECT, profile: { ...PROFILE, code: [API_WITH_RULES] } }
+  world.put('/product/pipeline/project.yaml', print(project.profile))
+  const implement = dispatch(world.ports(), project, CALL, { lane: 12, purpose: 'implement', task: 7 })
+  await expect(implement).rejects.toThrow('/etc/api.md')
+  expect(await world.files.exists(`${LANE}/tasks/07/brief.md`)).toBe(false)
+})
+
 // The controller hands the review of task 7 a brief of its own, and the worktree holds AGENTS.md. Catches a supplied
 // lane brief that reaches the agent with no section on the worktree and no instruction files, so that its git commands
 // run in the folder where it started.
@@ -1651,4 +1666,18 @@ test('a walk-draft of lane 012 and of the prep batch-15 from the kit template cu
   expect(await world.files.read(`${PREP}/briefs/batch-15---walk-draft-1.md`)).toBe(
     'batch-15/-/walk-draft/1 1 /plugin/skills\n- Q-07: the sort key, from notes/requirements.md\n',
   )
+})
+
+// kit/brief-walk-draft.md serves preps as well and holds neither the check of the worktree nor the instruction files of
+// the code repository. Catches a walk-draft of a lane cut from the kit that reaches its agent with no wrapper, so that
+// its git commands run in the folder where it started.
+test('a walk-draft of lane 012 records a wrapper brief under scratch/wrappers', async () => {
+  const world = await walkAt()
+  world.put('/plugin/kit/brief-walk-draft.md', '{{ref}} {{walk_items}}\n')
+  world.put('/plugin/kit/brief-wrapper.md', '{{worktree}}\n{{brief}}\n')
+  const slots = { walk_items: '- Q-07: the sort key, from notes/requirements.md' }
+  const { prompt } = await dispatchIn(world, { purpose: 'walk-draft', slots })
+  const wrapper = `${LANE}/scratch/wrappers/walk-draft-1.md`
+  expect(prompt).toBe(`Dispatch 012/-/walk-draft/1. Read your brief at ${wrapper} and follow it.`)
+  expect(await world.files.read(wrapper)).toBe(`/work/shop-api\n${LANE}/scratch/briefs/012---walk-draft-1.md\n`)
 })

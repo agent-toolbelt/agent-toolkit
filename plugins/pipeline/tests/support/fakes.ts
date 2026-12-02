@@ -18,8 +18,9 @@ function nameOf(path: string): string {
 /**
  * One world in memory with the five ports over it. Its files carry the time of the fake clock at their last write, and
  * its folders the time of the last entry added, moved or removed in them. Its host runs `mkdir`, `mv`, `rm`, `rmdir`
- * and `sleep` against the files and the clock and answers `git` and `bash` from the scripts that a test sets. Its
- * session answers `sessionModel` as the model of the main loop.
+ * and `sleep` against the files and the clock and answers `git` and `bash` from the scripts that a test sets. It
+ * answers `realpath` from a script as well, and else with each path itself where it exists, since the world holds no
+ * symbolic links. Its session answers `sessionModel` as the model of the main loop.
  */
 export class World {
   now: number
@@ -156,6 +157,7 @@ export class World {
   private run(argv: readonly string[], cwd?: string): Ran {
     const [command = '', ...rest] = argv
     if (command === 'git' || command === 'bash') return this.scripted(argv, cwd)
+    if (command === 'realpath') return this.realpath(argv, cwd)
     if (command === 'sleep') {
       const seconds = Number(rest[0])
       if (rest.length !== 1 || !Number.isFinite(seconds)) throw new Error(`The fake sleep takes seconds: ${rest}`)
@@ -179,7 +181,7 @@ export class World {
     }
   }
 
-  private scripted(argv: readonly string[], cwd?: string): Ran {
+  private scriptOf(argv: readonly string[]): Script | undefined {
     let found: Script | undefined
     let length = -1
     for (const { lead, script } of this.scripts) {
@@ -188,8 +190,23 @@ export class World {
         length = lead.length
       }
     }
+    return found
+  }
+
+  private scripted(argv: readonly string[], cwd?: string): Ran {
+    const found = this.scriptOf(argv)
     if (found === undefined) return DONE
     return typeof found === 'function' ? found(argv, cwd) : found
+  }
+
+  private realpath(argv: readonly string[], cwd?: string): Ran {
+    if (this.scriptOf(argv) !== undefined) return this.scripted(argv, cwd)
+    const paths = argv.slice(1).map(path => this.absolute(path, cwd))
+    const missing = paths.find(path => !this.entries.has(path))
+    if (missing !== undefined) {
+      return { exitCode: 1, stdout: '', stderr: `realpath: ${missing}: No such file or directory\n` }
+    }
+    return { exitCode: 0, stdout: paths.map(path => `${path}\n`).join(''), stderr: '' }
   }
 
   private each(paths: readonly string[], work: (path: string) => string | undefined): Ran {
