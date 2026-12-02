@@ -452,7 +452,9 @@ contexts_reported() {
     while IFS= read -r skill; do
       ! grep -qw "$skill" <<<"$tools" || { echo "  context: the $role holds the disallowed tool $skill"; ok=1; }
     done < <(card_list "$card" disallowedTools)
-    pipeline=$(line_of "$text" PIPELINE | tr ',' '\n' | tr -d ' ' | grep -v '^$' | LC_ALL=C sort -u | paste -sd, -)
+    # A role agent can join the names with "and", quote them or end the line with a period, so the parse picks each
+    # name out by its pattern.
+    pipeline=$(line_of "$text" PIPELINE | grep -oE 'mcp__pipeline__[a-z_]+' | LC_ALL=C sort -u | paste -sd, -)
     if [[ $pipeline != "$ROLE_TOOLS" ]]; then
       echo "  context: the $role holds the pipeline tools ${pipeline:-none}"
       ok=1
