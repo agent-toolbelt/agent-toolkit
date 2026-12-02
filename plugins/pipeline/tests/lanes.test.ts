@@ -226,7 +226,21 @@ test('lane_set refuses the worktree /work/api-2 of lane 012 with the commit 9f1c
   const task7 = { state: 'complete', class: 'design', round: 0, commits: ['9f1c2d3'] }
   world.put(`${LANE_FOLDER}/ledger/state.yaml`, print({ ...state, tasks: { 7: task7 } }))
   world.script(['git', '-C', MOVED, 'cat-file', '-e', '9f1c2d3^{commit}'], { exitCode: 1, stdout: '', stderr: '' })
+  world.script(['git', '-C', MOVED, 'merge-base', '--is-ancestor', '9f1c2d3'], { exitCode: 128, stdout: '', stderr: '' })
   await expect(setLane(world.ports(), LANE_PROJECT, CALL, { lane: 12, worktree: MOVED })).rejects.toThrow('9f1c2d3')
+})
+
+// The clone of /work/api-2 holds 9f1c2d3 on another ref, and the branch batch-15-api of /work/api-2 is behind it.
+// Catches a move that asks whether the clone holds the commit rather than whether HEAD descends from it, after which
+// the lane goes on without the work of task 7.
+test('lane_set refuses a worktree whose branch lacks the commit of task 7 that the clone holds on another ref', async () => {
+  const world = await laneToMove(onBranch('batch-15-api'))
+  const state = parse(await world.files.read(`${LANE_FOLDER}/ledger/state.yaml`)) as State
+  const task7 = { state: 'complete', class: 'design', round: 0, commits: ['9f1c2d3'] }
+  world.put(`${LANE_FOLDER}/ledger/state.yaml`, print({ ...state, tasks: { 7: task7 } }))
+  world.script(['git', '-C', MOVED, 'merge-base', '--is-ancestor', '9f1c2d3'], { exitCode: 1, stdout: '', stderr: '' })
+  await expect(setLane(world.ports(), LANE_PROJECT, CALL, { lane: 12, worktree: MOVED })).rejects.toThrow('9f1c2d3')
+  expect(await readYaml(world.ports(), `${LANE_FOLDER}/lane.yaml`)).toMatchObject({ worktree: WORKTREE })
 })
 
 // Catches a lane that records no branch where the call names none, so that a later move of its worktree has no branch

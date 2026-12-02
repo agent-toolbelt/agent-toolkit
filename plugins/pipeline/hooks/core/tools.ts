@@ -485,7 +485,8 @@ export const TOOLS: ToolDef[] = [
       'worktree of another form than lane_open takes, a lane that closed, a worktree that shares no git folder with ' +
       'the code repository of the lane at its path in the profile, a folder below the top of its checkout, a ' +
       'worktree with a detached HEAD, one on another branch than the branch of lane.yaml where lane.yaml holds one, ' +
-      'one that lacks the base or a commit of a task of the lane, and a lane that holds a run that is prepared, ' +
+      'one whose HEAD does not descend from the base or a commit of a task of the lane, even where the clone holds ' +
+      'that commit on another ref, and a lane that holds a run that is prepared, ' +
       'starting or started, since its agent starts or works in the worktree. Writes the new worktree into ' +
       'lane.yaml, and the branch of the new worktree where lane.yaml holds none, so each later move holds the lane ' +
       'to that branch. Adds a journal line with the new and the former worktree and commits the folder of the lane. ' +

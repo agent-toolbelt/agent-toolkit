@@ -43,9 +43,17 @@ function checkIdle(open: ReadonlyArray<{ lane: LaneRef; state: State }>, what: s
 
 /**
  * Refuses a checkout at `path` that lacks the base or a commit of a task of `lane`, since each range of the lane and
- * the check of the task commits at task_close would then fail in git.
+ * the check of the task commits at task_close would then fail in git. With `isOnHead`, as for the worktree of the lane,
+ * each commit must be an ancestor of HEAD, since a clone can hold a task commit on another ref while the branch of the
+ * worktree is behind it, and the lane would then go on without that work.
  */
-async function checkCommits(ports: Ports, path: string, lane: LaneRef, state: State): Promise<void> {
+async function checkCommits(
+  ports: Ports,
+  path: string,
+  lane: LaneRef,
+  state: State,
+  isOnHead = false,
+): Promise<void> {
   const commits = [
     { commit: lane.file.base, of: 'the base' },
     ...taskIds(state.tasks).flatMap(task =>
@@ -54,14 +62,22 @@ async function checkCommits(ports: Ports, path: string, lane: LaneRef, state: St
   ]
   const checked = await Promise.all(
     commits.map(async ({ commit, of }) => {
-      const held = await ports.host.run(['git', '-C', path, 'cat-file', '-e', `${commit}^{commit}`])
+      const test = isOnHead ? ['merge-base', '--is-ancestor', commit, 'HEAD'] : ['cat-file', '-e', `${commit}^{commit}`]
+      const held = await ports.host.run(['git', '-C', path, ...test])
       return { commit, of, isHeld: held.exitCode === 0 }
     }),
   )
   const missing = checked.find(entry => !entry.isHeld)
   if (missing === undefined) return
+  const of = `${missing.of} of lane ${numberText(lane.number)}`
+  if (isOnHead) {
+    throw new Refusal(
+      `The HEAD of ${path} does not descend from the commit ${missing.commit}, ${of}.`,
+      `Bring the commit onto the branch of ${path}, or call again with a worktree whose HEAD holds it.`,
+    )
+  }
   throw new Refusal(
-    `The checkout ${path} lacks the commit ${missing.commit}, ${missing.of} of lane ${numberText(lane.number)}.`,
+    `The checkout ${path} lacks the commit ${missing.commit}, ${of}.`,
     `Fetch the commit into ${path}, or call again with a checkout that holds it.`,
   )
 }
@@ -136,7 +152,7 @@ export async function setLane(ports: Ports, project: Project, call: Call, input:
         `Check out ${recorded} in ${worktree}, then call again.`,
       )
     }
-    await checkCommits(locked, worktree, lane, state)
+    await checkCommits(locked, worktree, lane, state, true)
     checkIdle([{ lane, state }], 'the new worktree')
 
     // A lane with no branch on record takes the branch of the new worktree, so each later move holds it to that branch.
