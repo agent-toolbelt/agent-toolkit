@@ -503,6 +503,46 @@ test('a role agent is denied lane_close and answered by status', async ($, on) =
   expect(status.result).toContain('name: batch-15-api')
 })
 
+/** The engine answers an offer that no hook refuses with the tool offered, which a hook beneath the plugin stands for. */
+function engineOffers(on: On): void {
+  on('tool.offer', () => ({ isOffered: true }))
+}
+
+const OFFER = { provider: { plugin: 'pipeline', tier: 'user' }, for: 'list' } as const
+
+// Catches an offer hook that ignores isForRoleAgents, which hands a role agent the texts of each controller tool, or
+// keeps report_submit from it.
+test('a pipeline:implementer is offered report_submit and not dispatch', async ($, on) => {
+  engineOffers(on)
+  const agent = { ...OFFER, agentId: 'a1', subagentType: 'pipeline:implementer' }
+  expect(await $.tool.offer({ ...agent, tool: 'mcp__pipeline__report_submit' })).toEqual({ isOffered: true })
+  expect(await $.tool.offer({ ...agent, tool: 'mcp__pipeline__dispatch' })).toEqual({ isOffered: false })
+})
+
+// Catches an offer hook that takes each subagent, or each agent type with the prefix of the plugin, for a role agent,
+// so an agent that is none of the four roles carries the texts of the tools for role agents.
+test('status is offered to a pipeline:reviewer and not to a pipeline:observer', async ($, on) => {
+  engineOffers(on)
+  const status = { ...OFFER, tool: 'mcp__pipeline__status' }
+  expect(await $.tool.offer({ ...status, agentId: 'r1', subagentType: 'pipeline:reviewer' })).toEqual({ isOffered: true })
+  expect(await $.tool.offer({ ...status, agentId: 'o1', subagentType: 'pipeline:observer' })).toEqual({ isOffered: false })
+})
+
+// Catches an offer hook that keeps a controller tool from the main loop, whose offer names no agent.
+test('the main loop is offered dispatch', async ($, on) => {
+  engineOffers(on)
+  expect(await $.tool.offer({ ...OFFER, tool: 'mcp__pipeline__dispatch' })).toEqual({ isOffered: true })
+})
+
+// A fork keeps the list of its parent, and the engine asks about each of its calls. Catches an offer hook that answers
+// a call as it answers a list, which refuses a status call of such a subagent that passes today and puts the engine's
+// refusal in place of the guard of the tool.call handler.
+test('a call of status by a subagent of another type is left to the guard of the tool.call handler', async ($, on) => {
+  engineOffers(on)
+  const call = { ...OFFER, for: 'call', tool: 'mcp__pipeline__status', agentId: 'e1', subagentType: 'Explore' } as const
+  expect(await $.tool.offer(call)).toEqual({ isOffered: true })
+})
+
 // Catches a release that skips the end of a session, so that the next session of the owner needs take for each lane,
 // and one at a /clear, after which the same process goes on as the controller.
 test('the end of session-1 releases the lease of lane 012 that its status took, and a /clear keeps it', async ($, on) => {

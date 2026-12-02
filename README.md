@@ -18,13 +18,17 @@ Plannotator review in the browser before its pull request opens.
 **pipeline.** Runs a lane of planned work from its spec to its close. The root skill `pipeline:running-lanes` holds the
 order of the stages, and twelve more skills hold the work of a stage or of the owner's open items, among them
 `pipeline:init`, which sets a project up. The four agent types author, implementer, reader and reviewer start through
-`mcp__pipeline__dispatch` alone. A hooks module registers 22 tools under `mcp__pipeline__`. It keeps the records of a
-project under `pipeline/` on the product branch of its product repository and commits them there, sets the model of each
-dispatch from the staffing of the lane, or from the model of the main loop for the agent that drafts the items of an
-owner walk, and counts the tokens of each run. Each lane is held by the main loop of one process at a time through the
-lease of the lane, so a session of another process reads the lane and writes nothing into it. `seats/` holds the runner
-of the review seats, and `kit/` holds the angle texts of a simplify round, the brief templates, the rubrics and the
-templates of the project profile, the spec and the plan. The manifest names `conventions` as a dependency.
+`mcp__pipeline__dispatch` alone. A hooks module registers 22 tools under `mcp__pipeline__`. A role agent, an agent of
+one of the four types, is offered the three tools that it calls (`register_add`, `report_submit` and `status`), and a
+subagent of another type is offered no tool of the plugin, apart from a fork, which keeps the list of the loop that it
+forks from. A loop that started before a load of the plugin keeps the list that it was sent until a new thread or a
+compaction. The hooks module keeps the records of a project under `pipeline/` on the product branch of its product
+repository and commits them there, sets the model of each dispatch from the staffing of the lane, or from the model of
+the main loop for the agent that drafts the items of an owner walk, and counts the tokens of each run. Each lane is held
+by the main loop of one process at a time through the lease of the lane, so a session of another process reads the lane
+and writes nothing into it. `seats/` holds the runner of the review seats, and `kit/` holds the angle texts of a
+simplify round, the brief templates, the rubrics and the templates of the project profile, the spec and the plan. The
+manifest names `conventions` as a dependency.
 
 ## Install on a new machine
 

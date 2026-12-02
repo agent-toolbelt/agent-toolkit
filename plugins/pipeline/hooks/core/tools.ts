@@ -24,6 +24,11 @@ export type ToolDef = {
   name: string
   description: string
   inputSchema: Record<string, unknown>
+  /**
+   * A role agent of the plugin, a subagent of one of the four agent types of the roles, is offered the tool and may
+   * call it. A subagent of another type is offered no pipeline tool, apart from a fork, which keeps the list of the
+   * loop that it forks from.
+   */
   isForRoleAgents: boolean
   run(ports: Ports, call: Call, input: Input): Promise<string>
 }
