@@ -7,7 +7,7 @@ export const STALE_MS = 120_000
 export const WAIT_MS = 6_000
 export const POLL_MS = 250
 
-/** The lock folder that a call holds, and the id that the call wrote into its file `owner`. */
+/** The lock folder that a call holds, and the id of the call, which names its owner file `owner.<id>` there. */
 type Hold = { path: string; id: string }
 /** The ports of a call that holds the product lock. Only `withLock` makes one. */
 export type Locked = Ports & { readonly lock: Hold }
@@ -16,8 +16,8 @@ export type Locked = Ports & { readonly lock: Hold }
 let taken = 0
 
 /**
- * Runs `work` under the product lock, the folder `<gitDir>/pipeline.lock`, whose file `owner` names the call that holds
- * it. A second `mkdir` would wait for the first, so `work` calls no function that takes the lock.
+ * Runs `work` under the product lock, the folder `<gitDir>/pipeline.lock`, whose owner file `owner.<id>` names the call
+ * that holds it. A second `mkdir` would wait for the first, so `work` calls no function that takes the lock.
  *
  * The takeover by age leaves a window: a holder whose process stays suspended for more than STALE_MS between its last
  * check of the owner file and its commit, or its write of a state, still writes once another call took the lock over,
@@ -50,9 +50,9 @@ export async function withLock<T>(ports: Ports, gitDir: string, work: (locked: L
 
   const locked: Locked = { ...ports, lock: { path: lock, id: `${ports.process}.${++taken}` } }
   try {
-    await ports.files.write(`${lock}/owner`, locked.lock.id)
+    await ports.files.write(ownerFileOf(locked.lock), locked.lock.id)
   } catch (error) {
-    await removeLock(ports, lock)
+    await removeLock(ports, locked.lock)
     throw error
   }
 
@@ -65,14 +65,17 @@ export async function withLock<T>(ports: Ports, gitDir: string, work: (locked: L
   } finally {
     // A release that fails leaves the folder to the takeover after STALE_MS, so the answer of work stands. A lock that
     // went to another call is that call's to release.
-    if (held ?? (await isHeld(locked))) await removeLock(ports, lock)
+    if (held ?? (await isHeld(locked))) await removeLock(ports, locked.lock)
   }
 }
 
-/** Whether the owner file of the lock still holds the id of `locked`, false where it is gone or cannot be read. */
+/** Whether the owner file of `locked` is still in the lock folder, false where it is gone or cannot be checked. */
 export async function isHeld(locked: Locked): Promise<boolean> {
-  const id = await locked.files.read(`${locked.lock.path}/owner`).catch(() => undefined)
-  return id === locked.lock.id
+  return locked.files.exists(ownerFileOf(locked.lock)).catch(() => false)
+}
+
+function ownerFileOf(hold: Hold): string {
+  return `${hold.path}/owner.${hold.id}`
 }
 
 /** The text of the fault of a call whose lock another call took over while the call held it. */
@@ -103,23 +106,41 @@ async function takeOver(ports: Ports, lock: string): Promise<boolean> {
     return false
   }
   try {
-    // Another call may have released the lock and made it again since the first read of its age. A call that ended
-    // inside its work left its owner file in the folder, and rmdir fails on a folder that holds a file.
-    return isStale(await modifiedOf(ports, lock), await ports.clock.now()) && (await removeLock(ports, lock))
+    // A call that ended inside its work left its owner file, and rmdir fails on a folder that holds a file. The lock
+    // may have been released and made again since the first read of its age, also between this check and the
+    // removal, so only owner files as old as a stale lock go, and the owner file of the new holder makes rmdir fail.
+    const stale = await staleOwnerFiles(ports, lock)
+    if (!isStale(await modifiedOf(ports, lock), await ports.clock.now())) return false
+    for (const file of stale) await ports.host.run(['rm', '-f', file])
+    return (await ports.host.run(['rmdir', lock])).exitCode === 0
   } finally {
     await ports.host.run(['rmdir', guard])
   }
 }
 
-/** True when rmdir removed the lock folder. */
-async function removeLock(ports: Ports, lock: string): Promise<boolean> {
-  await ports.host.run(['rm', '-f', `${lock}/owner`])
-  return (await ports.host.run(['rmdir', lock])).exitCode === 0
+/** The files in the lock folder older than STALE_MS. Each file there is the owner file of a call. */
+async function staleOwnerFiles(ports: Ports, lock: string): Promise<string[]> {
+  const now = await ports.clock.now()
+  const stale: string[] = []
+  for (const name of await ports.files.list(lock)) {
+    if (isStale(await modifiedOf(ports, `${lock}/${name}`), now)) stale.push(`${lock}/${name}`)
+  }
+  return stale
 }
 
-// A folder that is gone by now was removed after the failed mkdir, so a failed read of its age is no fault.
-async function modifiedOf(ports: Ports, folder: string): Promise<number | undefined> {
-  return ports.files.modified(folder).catch(() => undefined)
+/**
+ * Removes the owner file of `hold` and then the lock folder. A call that took the lock over in the meantime made the
+ * folder again with its own owner file, which this call leaves, so rmdir fails and that lock stays.
+ */
+async function removeLock(ports: Ports, hold: Hold): Promise<void> {
+  await ports.host.run(['rm', '-f', ownerFileOf(hold)])
+  await ports.host.run(['rmdir', hold.path])
+}
+
+// An entry that is gone by now was removed after the failed mkdir or after its listing, so a failed read of its age is
+// no fault.
+async function modifiedOf(ports: Ports, path: string): Promise<number | undefined> {
+  return ports.files.modified(path).catch(() => undefined)
 }
 
 function isStale(modified: number | undefined, now: number): boolean {

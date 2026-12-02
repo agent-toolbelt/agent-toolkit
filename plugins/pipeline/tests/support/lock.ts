@@ -34,7 +34,7 @@ export function behindLock(world: World, change: () => void | Promise<void>, git
  */
 export function whileWaiting(world: World, change: () => void | Promise<void>, gitDir = '/product/.git'): Ports {
   const lock = `${gitDir}/pipeline.lock`
-  world.put(`${lock}/owner`, 'process-2.1')
+  world.put(`${lock}/owner.process-2.1`, 'process-2.1')
   const ports = world.ports()
   let isTaken = true
   return {
