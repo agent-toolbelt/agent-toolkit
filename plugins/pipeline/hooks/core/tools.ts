@@ -98,8 +98,8 @@ const TARGET = {
   type: 'object',
   description: 'The prep, the lane or both that take the item up.',
   properties: {
-    prep: { type: ['string', 'null'], description: 'The name of a prep.' },
-    lane: { type: ['integer', 'null'], description: 'The number of a lane.' },
+    prep: { type: ['string', 'null'] },
+    lane: { type: ['integer', 'null'] },
   },
 }
 
@@ -735,10 +735,9 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'register_add',
     description:
-      'Adds an item to the register of the project, for a point that the current work does not take up. Writes ' +
-      'pipeline/register/items/<id>.md with the head and the body, writes the index pipeline/register/INDEX.md ' +
-      'again, commits both and answers the id. The item is open, or assigned when target names a prep or a lane. ' +
-      'Refuses a blank body and a blank title.',
+      'Adds an item to the register of the project. Writes pipeline/register/items/<id>.md with the head and the ' +
+      'body, writes the index pipeline/register/INDEX.md again, commits both and answers the id. The item is open, ' +
+      'or assigned when target names a prep or a lane.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -789,25 +788,19 @@ export const TOOLS: ToolDef[] = [
     name: 'report_submit',
     description:
       'Hands in the report of a run. A role agent calls it once at the end of its run, and the module finds the ' +
-      'dispatch by the agent. Writes the report with a YAML head into the folder of the task, into reviews/ of the ' +
-      'lane or into notes/ of the prep. In the folder of a task, the first implement and review write report.md ' +
-      'and review.md, a repeated run of either writes report-<n>.md or review-<n>.md, and a fix and a rereview ' +
-      'write fix-<round>.md and rereview-<round>.md. A review and a rereview take approved or needs-fixes, and ' +
-      'needs-fixes needs a critical or important finding. Each other run takes blocked, done, done-with-concerns or ' +
-      'needs-ruling. Each minor finding becomes a lane item. Marks the dispatch ended, records the commits on the ' +
-      "task and sets the task's state: review after a done report of an implementer, fixes after needs-fixes, " +
-      'approved after approved, and waiting after blocked or needs-ruling. A report of an implement, fix, review or ' +
-      'rereview moves the state of its task, unless a later implement, fix, review or rereview of the task followed ' +
-      'it, and a report of another purpose with a task records its commits alone. A report on a task that is ' +
-      'complete or dropped leaves the task as it is, its commits included, and its journal line names the commits ' +
-      'of the report. Refuses a lane that closed. The main loop gives ref and attempt, as the answer of dispatch ' +
-      'names them. Refuses a report for another attempt than the dispatch on record, since a later dispatch of the ' +
-      'same reference took its place, a report for a dispatch whose report is on record, and a report for a ' +
-      'dispatch with no start on record, as a prepared one or one that ended before its start, and takes the first ' +
-      'report of a run that ended with its turn. It makes no commit, and answers the path of the report and the ' +
-      'ids of the lane items that its minor findings made. A report that the main loop hands in for a run of a lane ' +
-      'is refused while another process holds the lane, as status describes, and the report of a role agent lands ' +
-      'whatever process holds it.',
+      'dispatch by the agent. The main loop gives ref and attempt instead. Writes the report with a YAML head into ' +
+      'reviews/ of the lane, notes/ of the prep or the folder of the task, where the first implement and review ' +
+      'write report.md and review.md, later ones report-<n>.md and review-<n>.md, a fix fix-<round>.md and a ' +
+      'rereview rereview-<round>.md. A review and a rereview take approved or needs-fixes, and needs-fixes needs a ' +
+      'critical or important finding. Each other run takes blocked, done, done-with-concerns or needs-ruling. Each ' +
+      'minor finding of a lane run becomes a lane item. Marks the dispatch ended and records the commits on the ' +
+      'task. A report of an implement, fix, review or rereview sets the state of its task (approved after approved, ' +
+      'fixes after needs-fixes, waiting after blocked or needs-ruling, and review after done or done-with-concerns ' +
+      'of an implementer), unless a later implement, fix, review or rereview of the task followed it. A report of ' +
+      'another purpose records its commits alone. A report on a complete or dropped task leaves the task as it is, ' +
+      'and its journal line names the commits. It makes no commit, and answers the path of the report and the ids of ' +
+      'the lane items of its minor findings. A report of the main loop for a lane run is refused while another ' +
+      'process holds the lane, as status describes.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -816,7 +809,7 @@ export const TOOLS: ToolDef[] = [
         commits: { ...STRINGS, description: 'The commits that the run made.' },
         findings: {
           type: 'array',
-          description: 'The findings of a review, each with its severity, title, site by symbol and fix.',
+          description: 'The findings of a review.',
           items: {
             type: 'object',
             properties: {
@@ -836,9 +829,7 @@ export const TOOLS: ToolDef[] = [
         attempt: {
           type: 'integer',
           minimum: 1,
-          description:
-            'The attempt of the dispatch, for a report that the main loop hands in for a run, as the answer of ' +
-            'dispatch gave it.',
+          description: 'With ref, as the answer of dispatch gave it.',
         },
       },
       required: ['status', 'text'],
@@ -1031,66 +1022,45 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'status',
     description:
-      'Answers where a lane, a prep or the project stands. For a lane: its stage, the HEAD of its worktree, the path ' +
-      'of its code repository resolved against the product repository under code_path (null where the profile names ' +
-      'no such repository, as for a closed lane whose code repository left the profile), its tasks by state with ' +
-      "the fix round of each open task, what waits for a ruling or for the owner's words, the " +
-      "inbox notes that the lane had not seen, its open lane items, its use, the rulings marked for the owner's eye " +
-      'under eye and the journal lines marked for it under eye_journal, the next step and the stages of its kind. ' +
-      'The next step after a failed run of a gate, a scan or a seat comes from the newest run of each at the current ' +
-      'stage. A check with no stage counts at each stage until a later run of the same kind and name replaces it. ' +
-      'The use counts cache writes, input and output: of the role agents on Fable-type models against the Fable ' +
-      'limit, of the role agents on all models, and of the main loop. For a prep: its state, its scope, its lanes, ' +
-      "its runs that have not ended, the rulings marked for the owner's eye under eye and its next step. Each row " +
-      'of lanes holds name, lane, stage and closed, a boolean. A row that names no lane has lane and stage null, and ' +
-      'a lane whose records do not read has stage null and closed false. ' +
-      'Without lane and prep: the open lanes with their stages, the preps that are not handed over with their ' +
-      'states and next steps, and the register items that are neither closed nor dropped, by kind. ' +
-      'Each lane is held by the main loop of one process at a time through the lease of the lane, which names the ' +
-      'session, its process and the time of its last turn or call that wrote the lane. The first call of the main ' +
-      'loop on a lane that no process holds takes the lease, and each later call of the same process that writes the ' +
-      'lane refreshes it, so the lease stays with the process over a /clear. Each turn that the process counts in ' +
-      'the lane moves the time of the lease. A status of the holder writes only where its session ' +
-      'changed or new inbox notes wait, so it answers while the checkout of the records is in a merge or on another ' +
-      'branch. A call of another process that would write the lane is refused with the holder and the time ' +
-      'of its last turn or call named. A status from such a process answers with no binding and no inbox take and ' +
-      "writes nothing. take true with lane moves the lease to this session on the owner's word, for a holder that " +
-      "ended without a release, and adds a journal line marked for the owner's eye. A move from another process sets " +
-      'each run that the former holder claimed and never started back to prepared, answered under released with its ' +
-      'ref and the prompt of its dispatch, or ends it where its task closed or the pass of plan_check on record does ' +
-      'not cover it, answered under ended, where a task that the end gives back to open needs plan_check again, and ' +
-      "a second journal line marked for the owner's eye names both. take is " +
-      'refused without lane, from a role agent and on a lane that closed. The end of a session releases the leases ' +
-      'of its process unless the end is a /clear, and an end by a resume keeps the selection of project_use for the ' +
-      'session that goes on in the process. The release sets back or ends each run that the process claimed and ' +
-      'never started by the rule of a move, with the same journal line. An end by a resume leaves a lane that holds ' +
-      'such a claim with its lease and the claim, since the start can still be under way in the process, and the ' +
-      'release at the exit of the process sets the claim back. A lease that the release has no time for ' +
-      'stays for take. The answer of a lane holds lease with the session, the time and ' +
-      'yours, which tells whether the process of the call holds it, or null. ' +
-      'A call of the main loop that names a lane, from the process that holds it or on a free lane, binds the ' +
-      'session to it, and for a lane that has not closed it takes up the new inbox notes, each with a journal line. ' +
-      'A call of the main loop that names a prep binds the session to the prep, except a session bound to a lane of ' +
-      'the project that has not closed, which keeps its lane unless the call gives bind. A role agent gets no inbox ' +
-      'notes, which stay for the controller. It makes no commit, and the next commit of the lane takes the records ' +
-      'along.',
+      'Answers where a lane, a prep or the project stands. For a lane: its stage, head (of its worktree), code_path ' +
+      '(the absolute path of its code repository, null where the profile names none), tasks by state, fix_rounds, ' +
+      "what waits for a ruling or the owner's words, the new inbox notes, open lane items, use, the rulings and " +
+      "journal lines for the owner's eye under eye and eye_journal, the next step and the stages of its kind. The " +
+      'use counts cache writes, input and output of role agents on Fable-type models against the Fable limit, of all ' +
+      'role agents and of the main loop. For a prep: its state, scope, lanes, runs that have not ended, the rulings ' +
+      "for the owner's eye under eye and the next step. A row of lanes holds name, lane, stage and closed, with lane " +
+      'and stage null for a row with no lane, and stage null and closed false for a lane whose records do not read. ' +
+      'Without lane and prep: open lanes with their stages, preps not handed over with their states and next steps, ' +
+      'and register items neither closed nor dropped, by kind. A call of the main loop that names a lane binds the ' +
+      'session to it and takes up the new inbox notes of an open lane, each with a journal line. One that names a ' +
+      'prep binds the session to the prep, except a session bound to an open lane of the project. A role agent gets ' +
+      'no inbox notes. It makes no commit. The main loop of one process at a time holds a lane through the lease, ' +
+      'which names the session, the process and the time of its last turn or writing call on the lane. The first ' +
+      'call of the main loop on a free lane takes the lease, and each later writing call of that process refreshes ' +
+      'it, so it stays over a /clear. Another process is refused each call that would write the lane, with the ' +
+      'holder and that time named, and its status only reads. A take from another process marks the move for the ' +
+      "owner's eye and sets each starting run back to prepared, under released with its prompt, or ends it, under " +
+      'ended, where its task closed or the pass of plan_check does not cover it, and a task that such an end gives ' +
+      'back to open needs plan_check again. A session end other than a /clear releases the leases of its process, ' +
+      'except after a resume the lease of a lane with a starting run, and a lease that the release had no time for ' +
+      'stays for take. The answer of a lane holds lease with session, at and yours, whether the process of the call ' +
+      'holds it, or null.',
     inputSchema: {
       type: 'object',
       properties: {
-        lane: { type: 'integer', description: 'The number of the lane. Give lane, prep or neither.' },
-        prep: { type: 'string', description: 'The name of the prep. Give lane, prep or neither.' },
+        lane: { type: 'integer', description: 'Give lane, prep or neither.' },
+        prep: { type: 'string', description: 'Give lane, prep or neither.' },
         take: {
           type: 'boolean',
           description:
-            "With lane, moves the lease of the lane to this session on the owner's word, for a holder that ended " +
-            'without a release, as after a crash or a reload of the plugin.',
+            "With lane, moves the lease to this session of the main loop on the owner's word, for a holder that " +
+            'ended without a release.',
         },
         bind: {
           type: 'boolean',
           description:
             'With prep, binds a session of the main loop to the prep even while it is bound to a lane that has not ' +
-            'closed, for a session that takes up the work of the prep. Without prep it changes nothing, since a ' +
-            'status of a lane binds the session to the lane in any case and a status of the project binds none.',
+            'closed, and without prep it changes nothing.',
         },
       },
     },
