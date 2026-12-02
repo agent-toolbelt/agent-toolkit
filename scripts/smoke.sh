@@ -347,7 +347,8 @@ commits_are_signed_records() {
   [[ ! -e $product/.git/pipeline.lock ]] || return 1
   # The lane can file items of its own, a residual of lane_close among them, so the count takes the titles of the
   # register sessions alone. Two sessions that took one id would leave fewer than ten.
-  items=$(grep -lE "^title: '?Item register-" "$product"/pipeline/register/items/R-*.md 2>/dev/null | wc -l)
+  # A glob that nullglob empties leaves grep with no file, and grep then reads stdin, which stalls a run on a terminal.
+  items=$(grep -lE "^title: '?Item register-" "$product"/pipeline/register/items/R-*.md 2>/dev/null </dev/null | wc -l)
   echo "  register: $items items of the register sessions"
   [[ $items -eq 10 && -f $product/pipeline/register/items/R-0001.md ]]
 }
@@ -495,8 +496,9 @@ origin_of() {
 role_item_added() {
   local file number by from ok=0
   number=$(sed -n 's/^lane: //p' "$lane/lane.yaml" 2>/dev/null)
-  file=$(grep -lE "^title: '?Smoke item of the implementer'?$" "$product"/pipeline/register/items/R-*.md 2>/dev/null |
-    head -n 1)
+  # A glob that nullglob empties leaves grep with no file, and grep then reads stdin, which stalls a run on a terminal.
+  file=$(grep -lE "^title: '?Smoke item of the implementer'?$" "$product"/pipeline/register/items/R-*.md 2>/dev/null \
+    </dev/null | head -n 1)
   if [[ -z $file ]]; then
     echo "  register: no item has the title Smoke item of the implementer"
     return 1
