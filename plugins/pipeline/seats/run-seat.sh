@@ -97,11 +97,14 @@ done
 allowed+=(Glob Grep Read)
 # A deny rule wins over an allow rule of the user settings, which still load for their env vars. These keep a seat from
 # a push and from the options of the listed subcommands that write a file, start a program or set a configuration
-# value. --ext-diff starts the external diff program of the git configuration.
+# value. --ext-diff starts the external diff program of the git configuration, and --filters and --textconv make
+# git cat-file run its filter and textconv drivers.
 denied=(
   "Bash(git * --ext-diff*)"
+  "Bash(git * --filters*)"
   "Bash(git * --open-files-in-pager*)"
   "Bash(git * --output*)"
+  "Bash(git * --textconv*)"
   "Bash(git * -O*)"
   "Bash(git -C * -c *)"
   "Bash(git -C * push *)"

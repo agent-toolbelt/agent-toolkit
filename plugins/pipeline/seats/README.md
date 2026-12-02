@@ -48,9 +48,11 @@ short options, in forms that no deny rule matches. `rg` stays off the list as we
 revision with `git show <rev>:<path>`.
 
 The deny list holds the rules for a push and for the options of the listed subcommands that write a file, start a
-program or set a configuration value: `Bash(git * --ext-diff*)`, `Bash(git * --open-files-in-pager*)`,
-`Bash(git * --output*)`, `Bash(git * -O*)`, `Bash(git -C * -c *)`, `Bash(git -C * push *)`, `Bash(git -c *)` and
-`Bash(git push:*)`. The option `--ext-diff` starts the external diff program of the git configuration.
+program or set a configuration value: `Bash(git * --ext-diff*)`, `Bash(git * --filters*)`,
+`Bash(git * --open-files-in-pager*)`, `Bash(git * --output*)`, `Bash(git * --textconv*)`, `Bash(git * -O*)`,
+`Bash(git -C * -c *)`, `Bash(git -C * push *)`, `Bash(git -c *)` and `Bash(git push:*)`. The option `--ext-diff` starts
+the external diff program of the git configuration, and the options `--filters` and `--textconv` make `git cat-file` run
+its filter and textconv drivers.
 
 The user settings still load, so a seat gets the owner's env vars and allow rules. A deny rule wins over an allow rule,
 so no allow rule of the owner lifts the deny list.
