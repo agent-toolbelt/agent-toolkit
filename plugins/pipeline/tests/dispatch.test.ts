@@ -689,6 +689,17 @@ test('an implement of lane 012 with reason past the prepared 013/02/implement/1 
   })
 })
 
+// The journal of lane 013 holds a flow list with entries, as a hand edit leaves it, so it refuses the override line.
+// Catches a dispatch that ends the writer of lane 013 before it writes that line, so the call fails with the writer
+// ended, no line for the owner's eye and no new writer, and the retry passes with no reason.
+test("a dispatch with reason whose other lane's journal refuses the line leaves that lane's writer prepared", async () => {
+  const world = await beside013('/work/shop-api')
+  world.put(`${WEB}/ledger/journal.yaml`, '[{event: open}]\n')
+  const reason = 'The implementer of 013/02 will not start.'
+  await expect(dispatchIn(world, { purpose: 'implement', task: 7, reason })).rejects.toThrow(`${WEB}/ledger/journal.yaml`)
+  expect((await laneState(world, WEB)).dispatches['013/02/implement/1']?.state).toBe('prepared')
+})
+
 // Under the lock no session is half way through lane_open, so a state that does not read is a fault. Catches a writer
 // check that reads such a lane as one with no writer, and so lets a second writer into the worktree.
 test('an implement of lane 012 is refused with lane 013 named while the state of lane 013 in its worktree does not parse', async () => {

@@ -350,9 +350,9 @@ async function laneDispatch(
 
   // The writer runs that the reason passes end in their own lanes, so that a later writer needs no second reason for
   // them. The other lanes go first, so a write that fails leaves the new writer unrecorded and the worktree with no
-  // second writer.
+  // second writer. In each such lane the line for the owner's eye goes before the end, so a journal that refuses the
+  // line leaves the writer of that lane as it was.
   for (const other of others) {
-    await writeState(locked, other.lane, writersEnded(other.state, other.writers))
     const refs = other.writers.map(writer => writer.ref)
     await journal(locked, other.lane, {
       event: 'dispatch-override',
@@ -361,6 +361,7 @@ async function laneDispatch(
       reason: request.reason,
       eye: true,
     })
+    await writeState(locked, other.lane, writersEnded(other.state, other.writers))
   }
   const kept = own.length === 0 ? state : writersEnded(state, own)
   const keptRow = task === undefined ? undefined : kept.tasks[task]
