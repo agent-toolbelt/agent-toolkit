@@ -213,7 +213,7 @@ test('initProject writes the owner_mark of the call into project.yaml', async ()
   expect(((await readYaml(ports, '/product/pipeline/project.yaml')) as Profile).owner_mark).toBe(mark)
 })
 
-test("initProject leaves the owner's ignore file as it is and writes the constraints stub that is absent", async () => {
+test("initProject keeps the owner's ignore file and writes the absent constraints stub and attributes", async () => {
   const world = productWorld()
   world.put('/product/pipeline/.gitignore', 'scratch/\nnotes/\n')
   const committed: string[][] = []

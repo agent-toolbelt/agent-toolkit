@@ -5,7 +5,7 @@ import { parse, print, printLine } from './yaml'
 const FENCE = '---\n'
 // The head is the lines between the first two fences. A fence may end in CRLF, which a checkout by Git for Windows
 // writes by default.
-const HEAD = /^---\r?\n((?:[^\n]*\n)*?)---\r?\n/
+const YAML_HEAD = /^---\r?\n((?:[^\n]*\n)*?)---\r?\n/
 
 // Relative to the product repository, as writeAndCommit takes it.
 export const LANES = 'pipeline/lanes'
@@ -140,7 +140,7 @@ function parses(text: string): boolean {
 }
 
 export function splitHead(text: string): { head: unknown; body: string } {
-  const match = HEAD.exec(text)
+  const match = YAML_HEAD.exec(text)
   if (match === null) throw new Error('The text has no YAML head between two --- lines.')
   return { head: parse(match[1] ?? ''), body: text.slice(match[0].length) }
 }
