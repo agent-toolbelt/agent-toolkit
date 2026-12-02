@@ -180,6 +180,18 @@ test('a start that is refused, fails or is denied leaves its dispatch open to th
   expect(answer).toEqual({ model: 'claude-opus-5-5', agentId: 'a1' })
 })
 
+// Nothing beneath the plugin answers the start, so the start that the hook passes on rejects, as a start that the
+// engine fails does. Catches a hook that leaves the claim of implement/1 starting after the failed start, which no
+// spawn passes and which holds back each move of the lane.
+test('a start of implement/1 that rejects beneath the hook leaves 012/07/implement/1 prepared', async ($, on) => {
+  const world = await laneWith('applied')
+  beneath(on, world)
+  // The failed start reaches the caller as well, and the claim is what the test reads.
+  await $.agent.spawn(IMPLEMENT).catch(() => undefined)
+  const state = parse(await world.files.read(STATE)) as State
+  expect(state.dispatches['012/07/implement/1']?.state).toBe('prepared')
+})
+
 test('a spawn under a staffing that waits for the owner is denied and starts no agent', async ($, on) => {
   const world = await laneWith('waiting')
   let isStarted = false

@@ -6,6 +6,7 @@ import { apply, propose } from '../hooks/core/staffing'
 import type { Profile, State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { whileWaiting } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
 import { laneState } from './support/records'
@@ -239,6 +240,17 @@ test('staffing_apply refuses an option on a model below the floor', async () => 
 
   await expect(applied).rejects.toBeInstanceOf(Refusal)
   await expect(applied).rejects.toThrow('tasks.7.implementer')
+})
+
+// The option recommended takes 150,000 tokens on Fable-type models, and profile_set of another session lowers the
+// Fable limit from 2,000,000 to 0 while the apply waits for the lock. Catches an apply that weighs the estimate against
+// the limit of the profile that it read before the lock, which applies the option with no word of the owner.
+test("staffing_apply of recommended without the owner's words is refused behind a profile_set that lowers the Fable limit to 0", async () => {
+  const world = worldWithPlan()
+  const project = projectWith(2_000_000, 100_000)
+  portsUnder(world, project)
+  const ports = whileWaiting(world, () => world.put('/product/pipeline/project.yaml', print(projectWith(0, 100_000).profile)))
+  await expect(apply(ports, project, CALL, { lane: 14, option: 'recommended' })).rejects.toThrow('above the limit 0')
 })
 
 // The option recommended takes 150,000 tokens on Fable-type models, one token above the limit of 149,999.

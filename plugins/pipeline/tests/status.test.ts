@@ -68,6 +68,15 @@ async function prepBatch15(): Promise<World> {
   return world
 }
 
+// The profile names the code repository api at ../shop-api, relative to /product. Catches a code path answered as the
+// profile holds it, which the landing commands of the controller then resolve against the folder of the session.
+test('status of lane 12 answers the code path ../shop-api of api resolved against /product as /shop-api', async () => {
+  const world = await laneAtTasks()
+  const api = { name: 'api', path: '../shop-api', branch: 'main', sources: ['src'], chunks: [] }
+  const project = { ...PROJECT, profile: { ...PROFILE, code: [api] } }
+  expect(parse(await statusText(world.ports(), project, CALL, { lane: 12 }))).toMatchObject({ code_path: '/shop-api' })
+})
+
 test('status of a1 takes no inbox note and binds no session, and status of the main loop takes it', async () => {
   const world = await laneAtTasks()
   world.put(

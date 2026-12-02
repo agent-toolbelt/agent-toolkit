@@ -615,6 +615,21 @@ test('an implement is refused while a writer of another lane is prepared in its 
   expect(web.tasks[2]?.state).toBe('open')
 })
 
+// The reason ends 013/02/implement/1, a writer of lane 013, whose controller reads the journal of its own lane. Catches
+// a dispatch that ends the writer of the other lane with no line for the owner's eye in that lane.
+test('an implement of lane 012 with reason past the prepared 013/02/implement/1 writes a dispatch-override line for the eye into the journal of lane 013', async () => {
+  const world = await beside013('/work/shop-api')
+  const reason = 'The implementer of 013/02 will not start.'
+  await dispatchIn(world, { purpose: 'implement', task: 7, reason })
+  expect(await lastJournalLine(world, WEB)).toMatchObject({
+    event: 'dispatch-override',
+    ref: '012/07/implement/1',
+    ended: ['013/02/implement/1'],
+    reason,
+    eye: true,
+  })
+})
+
 // Under the lock no session is half way through lane_open, so a state that does not read is a fault. Catches a writer
 // check that reads such a lane as one with no writer, and so lets a second writer into the worktree.
 test('an implement of lane 012 is refused with lane 013 named while the state of lane 013 in its worktree does not parse', async () => {

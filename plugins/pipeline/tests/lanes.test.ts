@@ -198,6 +198,17 @@ test('lane_set refuses the worktree /work/api-2 of lane 012 while the lane holds
   await expect(setLane(world.ports(), LANE_PROJECT, CALL, { lane: 12, worktree: MOVED })).rejects.toThrow('012/-/read/1')
 })
 
+// Task 7 of lane 012 committed 9f1c2d3 in the worktree that the lane leaves, and /work/api-2 lacks that commit. Catches
+// a move that checks the base alone, after which task_close and the review ranges of the lane fail in git.
+test('lane_set refuses the worktree /work/api-2 of lane 012 with the commit 9f1c2d3 of task 7 named, which /work/api-2 lacks', async () => {
+  const world = await laneToMove(onBranch('batch-15-api'))
+  const state = parse(await world.files.read(`${LANE_FOLDER}/ledger/state.yaml`)) as State
+  const task7 = { state: 'complete', class: 'design', round: 0, commits: ['9f1c2d3'] }
+  world.put(`${LANE_FOLDER}/ledger/state.yaml`, print({ ...state, tasks: { 7: task7 } }))
+  world.script(['git', '-C', MOVED, 'cat-file', '-e', '9f1c2d3^{commit}'], { exitCode: 1, stdout: '', stderr: '' })
+  await expect(setLane(world.ports(), LANE_PROJECT, CALL, { lane: 12, worktree: MOVED })).rejects.toThrow('9f1c2d3')
+})
+
 // Catches a lane that records no branch where the call names none, so that a later move of its worktree has no branch
 // to hold the new worktree to.
 test('lane_open with no branch records the branch batch-15-api that the worktree holds', async () => {
