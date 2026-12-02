@@ -50,7 +50,7 @@ export function reportText(head: ReportHead, text: string, questions: readonly s
   return joinHead(head, `\n${text.trim()}\n\n## Questions\n\n${bullets(questions)}\n`)
 }
 
-export async function reportHeadOf(ports: Ports, path: string): Promise<ReportHead | undefined> {
+async function reportHeadOf(ports: Ports, path: string): Promise<ReportHead | undefined> {
   const text = await readText(ports, path)
   return text === undefined ? undefined : (splitHead(text).head as ReportHead)
 }

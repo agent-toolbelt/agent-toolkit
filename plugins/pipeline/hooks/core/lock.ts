@@ -8,7 +8,7 @@ export const WAIT_MS = 6_000
 export const POLL_MS = 250
 
 /** The lock folder that a call holds, and the id that the call wrote into its file `owner`. */
-export type Hold = { path: string; id: string }
+type Hold = { path: string; id: string }
 /** The ports of a call that holds the product lock. Only `withLock` makes one. */
 export type Locked = Ports & { readonly lock: Hold }
 

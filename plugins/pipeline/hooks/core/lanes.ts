@@ -559,7 +559,7 @@ export function endPrepared(state: State, digest?: string): { state: State; ende
  * brief came from another text of plan.md, or no digest is given, as after a change of the staffing or of the profile,
  * where the run would start on the model of the old staffing.
  */
-export function isUncoveredTaskRun(ref: string, dispatch: Dispatch, digest: string | undefined): boolean {
+function isUncoveredTaskRun(ref: string, dispatch: Dispatch, digest: string | undefined): boolean {
   return TASK_PURPOSES.includes(parseRef(ref).purpose) && (digest === undefined || dispatch.plan_digest !== digest)
 }
 
@@ -622,7 +622,7 @@ export function releasedClaim(state: State, ref: string, claim: Dispatch): { sta
  * What a take of a lease answers: the state with the lease of the taking session, the session of another process that
  * held the lane, and the claims of that process that the take set back to prepared or ended.
  */
-export type Taken = { state: State; from?: string; released: string[]; ended: string[] }
+type Taken = { state: State; from?: string; released: string[]; ended: string[] }
 
 /**
  * The state of `lane` with the lease of the session and the process of `call`, on the owner's word that the holder

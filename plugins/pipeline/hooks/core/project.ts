@@ -33,12 +33,12 @@ const SESSION = 'session/'
 const PROCESS_KEY = 'process/'
 
 /** A lane whose lease a process took, by the checkout of the records of its product. */
-export type LeaseNote = { product: string; lane: number }
+type LeaseNote = { product: string; lane: number }
 /**
  * The value of the key of a process: `product` is the path that project_use took, and `leases` the lanes that the
  * process took the lease of, which the end of its session releases.
  */
-export type ProcessEntry = { at: string; product?: string; leases?: LeaseNote[] }
+type ProcessEntry = { at: string; product?: string; leases?: LeaseNote[] }
 
 /** The leases that the value of the key of a process notes, none where it holds no list of them. */
 export function leasesIn(entry: unknown): LeaseNote[] {
