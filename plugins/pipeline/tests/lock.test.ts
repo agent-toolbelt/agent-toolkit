@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { writeAndCommit } from '../hooks/core/commit'
-import { type Locked, withLock } from '../hooks/core/lock'
+import { type Locked, LockTooLate, withLock } from '../hooks/core/lock'
 import type { Ports } from '../hooks/core/ports'
 import { writeText } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
@@ -213,6 +213,27 @@ test('withLock refuses a stale lock whose takeover guard is 121 seconds old, nam
   await expect(withLock(world.ports(), GIT_DIR, async () => 'ran')).rejects.toThrow(GUARD)
   expect(world.stat(LOCK)?.kind).toBe('folder')
   expect(world.stat(GUARD)?.kind).toBe('folder')
+})
+
+// The limit of the call passes while its mkdir fails on a lock of 121 seconds. Catches a takeover past the limit, which
+// the bound of the caller can cut after the guard is made, so that the guard stays and each later call is refused
+// until the owner removes it.
+test('withLock whose limit passes during its failed mkdir leaves a stale lock as it is and fails with LockTooLate', async () => {
+  const world = new World(1_000_000)
+  world.folder(LOCK, 879_000)
+  const ports = world.ports()
+  const host: Ports['host'] = {
+    run: async (argv, cwd) => {
+      const ran = await ports.host.run(argv, cwd)
+      if (argv[0] === 'mkdir' && argv[1] === LOCK) world.now += 1_000
+      return ran
+    },
+  }
+
+  const outcome = withLock({ ...ports, host }, GIT_DIR, async () => 'ran', 1_000_500)
+
+  await expect(outcome).rejects.toBeInstanceOf(LockTooLate)
+  expect(world.stat(LOCK)?.modified).toBe(879_000)
 })
 
 test('withLock refuses after 6 seconds while a lock folder of 10 seconds stays, and runs no work', async () => {
