@@ -232,23 +232,25 @@ async function mainLoopModel(ports: Ports, profile: Profile): Promise<void> {
 
 /**
  * Prepares a run of the lane under the lock of the caller, so that the checks of the state, of the plan and of the
- * writers of the worktree hold until the record of the run.
+ * writers of the worktree hold until the record of the run. Each decision on the profile, as the code path, the model
+ * of the run and the cut of its briefs, takes the profile under the lock, since a profile_set of another session can
+ * change it while the dispatch waits for the lock.
  */
 async function laneDispatch(
   locked: Locked,
-  project: Project,
+  called: Project,
   call: Call,
   given: LaneRef,
   request: Request,
 ): Promise<string> {
   const { purpose, role, task } = request
+  const project = await projectIn(locked, called)
   const lane = await laneFileIn(locked, given)
   const label = `lane ${numberText(lane.number)}`
   const state = await openLeased(locked, project, call, lane)
   // profile_set changes the path of a code repository before lane_set moves each of its lanes, so a run dispatched
-  // between the two would work in the checkout of the former clone. The path comes from the profile under the lock,
-  // since a profile_set can change it while the dispatch waits for the lock.
-  const codePath = codePathOfLane(await projectIn(locked, project), lane)
+  // between the two would work in the checkout of the former clone.
+  const codePath = codePathOfLane(project, lane)
   if (!(await isWorktreeOf(locked, lane.file.worktree, codePath))) {
     throw new Refusal(
       `The worktree ${lane.file.worktree} of ${label} is no worktree of the code repository ${lane.file.code} at ` +

@@ -19,7 +19,7 @@ import { dropLeaseNote } from './lease'
 import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep, changePrepWith } from './preps'
-import { type Project, projectAt } from './project'
+import { type Project, projectAt, projectIn } from './project'
 import { fromRecord, readText, stampToSecond } from './records'
 import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
@@ -126,17 +126,19 @@ async function decide(ports: Ports, call: Call, spawn: Spawn): Promise<Started> 
  *
  * The lease comes first, so a process that lost the lane writes nothing into it. A spawn on a free lane takes the lease
  * in the span of its claim, so no other process takes the lane while the run starts: a session of a new process can
- * spawn a run that the release of the old process left prepared.
+ * spawn a run that the release of the old process left prepared. The checks take the profile under the lock, since a
+ * profile_set of another session can raise the floor while the spawn waits for the lock.
  */
 async function outcomeInLane(
   ports: Ports,
-  project: Project,
+  called: Project,
   call: Call,
   given: LaneRef,
   spawn: Spawn,
 ): Promise<Outcome> {
   const { ref } = spawn
-  return withRecords(ports, project, async locked => {
+  return withRecords(ports, called, async locked => {
+    const project = await projectIn(locked, called)
     const lane = await laneFileIn(locked, given)
     const state = await openLeased(locked, project, call, lane)
     const record = state.dispatches?.[ref]

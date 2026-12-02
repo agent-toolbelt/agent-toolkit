@@ -155,6 +155,7 @@ test('the brief of implement/1 of task 7 names /work/shop-api/CLAUDE.md and /pro
   world.put('/product/docs/api.md', '# Constraints of the api\n')
   world.put('/plugin/kit/brief-implementer.md', '{{instructions}}\n')
   const project = { ...PROJECT, profile: { ...PROFILE, code: [API_WITH_RULES] } }
+  world.put('/product/pipeline/project.yaml', print(project.profile))
   await dispatch(world.ports(), project, CALL, { lane: 12, purpose: 'implement', task: 7 })
   expect(await world.files.read(`${LANE}/tasks/07/brief.md`)).toBe('- /work/shop-api/CLAUDE.md\n- /product/docs/api.md\n')
 })
@@ -165,6 +166,7 @@ test('an implement of task 7 is refused with docs/api.md named while the product
   const world = await laneAt(CHECKED_7)
   world.put('/plugin/kit/brief-implementer.md', '{{instructions}}\n')
   const project = { ...PROJECT, profile: { ...PROFILE, code: [API_WITH_RULES] } }
+  world.put('/product/pipeline/project.yaml', print(project.profile))
   await expect(dispatch(world.ports(), project, CALL, { lane: 12, purpose: 'implement', task: 7 })).rejects.toThrow('docs/api.md')
 })
 
@@ -668,6 +670,19 @@ test('an implement of task 7 behind a move of lane 012 to /work/api-2 cuts its b
   const ports = whileWaiting(world, () => world.put(`${LANE}/lane.yaml`, moved))
   await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
   expect(await world.files.read(`${LANE}/tasks/07/brief.md`)).toBe('/work/api-2\n')
+})
+
+// profile_set of another session staffs the reader on claude-fable-5-2 while this dispatch waits for the lock. Catches a
+// dispatch that takes the model of its run from the profile that it read before the lock, so a run starts on the model
+// that the owner just replaced.
+test('a read of lane 012 behind a profile_set that staffs the reader on claude-fable-5-2 records the run on claude-fable-5-2', async () => {
+  const world = await laneAt('stage: open\ntasks: {}\n')
+  world.put('/product-briefs/read.md', 'Read the order list.\n')
+  const roles = { ...PROFILE.staffing.roles, reader: 'claude-fable-5-2' }
+  const restaffed = print({ ...PROFILE, staffing: { ...PROFILE.staffing, roles } })
+  const ports = whileWaiting(world, () => world.put('/product/pipeline/project.yaml', restaffed))
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'read', brief: '/product-briefs/read.md' })
+  expect((await laneState(world, LANE)).dispatches['012/-/read/1']?.model).toBe('claude-fable-5-2')
 })
 
 // Lane 013 works in /work/shop-web, and its implementer 013/02/implement/1 is prepared.
@@ -1346,7 +1361,9 @@ async function simplifyAt(): Promise<World> {
   return world
 }
 
+/** The dispatch reads the profile on record under the lock, so the file holds the profile of `project` first. */
 function angleOf(world: World, chunk: string, angle: string, project = CHUNKED): Promise<string> {
+  world.put('/product/pipeline/project.yaml', print(project.profile))
   return dispatch(world.ports(), project, CALL, { lane: 12, purpose: 'simplify-angle', slots: { chunk, angle } })
 }
 
