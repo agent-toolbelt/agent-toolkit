@@ -163,186 +163,77 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'dispatch',
     description:
-      'Prepares the run of a role agent of a lane or a prep, which is the one way to start one. Takes the filled ' +
-      'brief file of the call as it stands, or else cuts the brief from the template file of the call, or else from ' +
-      "the kit's template of the purpose. The kit has templates for these purposes of a lane: " +
-      `${joinWithAnd(LANE_KIT_PURPOSES)}, and for these purposes of a prep: ${joinWithAnd(PREP_KIT_PURPOSES)}. A ` +
-      'cut fills each {{slot}} of the template from the records and from slots, the values of the call that no ' +
-      'record holds. The record slots of a lane and of a prep are code, folder, kit, n (the number that ends the ' +
-      'reference of the run), notes, owner_mark (the owner_mark of the profile, or the general definition of the ' +
-      'owner mark), product, purpose, ref, skills (the skills folder of the plugin) and statuses. A walk-draft cut ' +
-      'from the kit needs the call slot walk_items, which holds only the items to draft, the ones behind the first ' +
-      "item of the walk, in the walk's order with their source records. For a lane, code is one line with the code " +
-      'repository of the ' +
-      'lane, its worktree, its branch and its head, and the lane adds base, branch (the branch of lane.yaml, or ' +
-      'else the branch that the worktree holds), checks, commits, constraints, entry, findings, handover, head, ' +
-      'instructions, items, lane, range, round, rubric, rulings, spec, task, title and worktree. instructions holds ' +
-      'one line - <path> per instruction file of the code repository of the lane: AGENTS.md and CLAUDE.md of the ' +
-      'worktree where they exist, then the file that constraints of the code row of the profile names in the product ' +
-      'repository, or none. A cut of a simplify-angle needs ' +
-      'the call slots chunk and angle. chunk is a path from the top of the worktree at or below a folder of the ' +
-      "chunks of the lane's code repository, or of its sources where it names no chunks, and angle names a file " +
-      'kit/angles/<angle>.md of the plugin. The cut adds angle_text, the text of that file, and files, one line ' +
-      'per file of the chunk that the range from base to head added, changed or renamed and that head holds. For ' +
-      'a prep, code holds one line per code repository of the profile with the branch and the head that its ' +
-      'checkout holds, and the prep adds common (the path of collector-common.md in the folder of the prep), ' +
-      'part_files, one line - <path>: <n> lines per output file of a collector part in notes/ of the prep, named ' +
-      'requirements-<one lowercase letter>.md, in the order of the names, with its count of line breaks as n, prep ' +
-      'and requests, one line - <id> (<date>): "<words>" per register item of the scope of the prep that the owner ' +
-      'raised, in the order of the scope, with the first ten characters of its origin time as the date. A collect ' +
-      'cut from the kit of a prep whose folder lacks collector-common.md, or whose collects were all cut in another ' +
-      'checkout of the records, as before a move of the product repository, also cuts kit/brief-collect-common.md ' +
-      'into that file from the same slots, since the file names the paths of the place of its cut. It fills both ' +
-      'templates before it writes either file, so a slot that either template names and that neither the records ' +
-      'nor slots fill refuses the call with no file written. A later collect at the same place leaves that file as ' +
-      'it is, and a collect with brief or template leaves it alone. A collect cut from ' +
-      'the kit refuses a call slot letter that is not one lowercase letter before it writes either file, since ' +
-      'part_files lists the output file of a part by that letter. ' +
-      'A run of a lane with brief, cut from the template of the call, or a walk-draft, gets a wrapper brief in ' +
-      'scratch/wrappers/ of the lane, named <purpose>-<task in two digits>-<n>.md for a run of a task and ' +
-      '<purpose>-<n>.md otherwise, ' +
-      'which the dispatch cuts from kit/brief-wrapper-implementer.md for a run of the role implementer and from ' +
-      'kit/brief-wrapper.md for each other role. The wrapper names the worktree, the instruction files and the ' +
-      'brief of the call or of the cut, the record names the wrapper as the brief of the run, and so does the ' +
-      'prompt, since the module cannot check a brief of the controller for the rules of the worktree. A run cut ' +
-      "from the kit's template gets no wrapper, since the kit's templates of a lane hold those rules, apart from " +
-      'the walk-draft template, which preps share, and a run of a prep keeps its brief as it stands. ' +
-      'A cut writes the brief ' +
-      'into tasks/NN/brief.md for the first implement of a task, into tasks/NN/brief-<n>.md for implement/<n> from ' +
-      'n 2 on, into scratch/briefs/ of the lane for each other purpose of a lane, and into briefs/ of the folder of ' +
-      'the prep for a run of a prep, which the next prep_set commits. A run of a prep takes its reference and cuts ' +
-      'its brief under the lock before its record, so a refused cut records no run. Records the dispatch as ' +
-      'prepared with its attempt, which counts the dispatches of its reference, its role, its model, its brief and ' +
-      'the checkout of the records, sets the task of an implement or a fix to running, adds a journal ' +
-      'line for a lane and binds the session to the lane or the prep. It makes no commit, and the next commit of ' +
-      'the folder of the lane ' +
-      'or the prep takes the records along. A fix takes the next round: rounds 1 and 2 resume the ' +
-      "task's implementer, round 3 starts on the escalation model of the profile, and a later round needs a ruling " +
-      'for the task after the round before and resumes the implementer. A rereview takes the round of the task, and ' +
-      'is refused before the first fix round, while the rereview of the round is starting or started with no ' +
-      'report unless the call gives reason, and once that rereview has its report on record. A rereview whose ' +
-      'dispatch is prepared, or whose run ended with no report, takes the round again, and the agent of an ended ' +
-      'run then has no dispatch. A rereview whose run is starting or started with no report takes the round again ' +
-      'with reason, as after its session ended before the record of the run, and the journal marks that dispatch ' +
-      "for the owner's eye. In a lane with no prep and in the one lane " +
-      "of a prep, fold, outline, plan and spec resume the agent of the lane's newest author run. In a lane of a " +
-      "prep that hands over more than one lane, a spec resumes the agent of the lane's newest spec run or, where the " +
-      "lane has none, of the newest spec run of the prep's lanes, the first outline starts the lane's plan author, " +
-      'and fold, outline and plan resume the newest of those three ' +
-      'runs. A walk-draft runs on the model of the main loop: the dispatch records the model inherit, and the spawn ' +
-      'starts the run on the model of the main loop as the engine names it. The dispatch and the spawn each refuse ' +
-      'a walk-draft while that model ranks below the floor of the profile, and a model of no known family passes. ' +
-      'The dispatch refuses a walk-draft with task, since the number of its drafts file counts the walk-drafts of ' +
-      'its lane or prep. ' +
-      'Refuses a lane that closed. Refuses a run of a lane whose code repository the profile does not name, and ' +
-      'one whose worktree shares no git folder with the code repository of the lane at its path in the profile, as ' +
-      'after profile_set changed that path, until lane_set moves the lane to a worktree of the new path. A run of a ' +
-      'lane reads lane.yaml under the lock, so a lane_set of another session while the dispatch or the spawn waits ' +
-      'for the lock gives the run the new worktree. ' +
-      'Refuses brief beside template or slots, a call slot that holds no text or a ' +
-      'blank one, a call slot whose name a record slot holds, since it would replace a value of the records, and a ' +
-      'purpose with no kit template for its lane or prep when the call gives neither brief nor template. Refuses ' +
-      'the cut of a simplify-angle with no chunk or no angle, with a chunk outside those folders or with a . or .. ' +
-      'segment, with an angle that the kit lacks, and with a chunk in which the range changed no file that the ' +
-      'head holds. Refuses a run of a lane while the file that constraints of its code row names is no file of the ' +
-      'product repository, as a missing file, a folder or a symbolic link that leads out of it. Refuses ' +
-      'while the staffing of the lane waits, a task purpose before plan_check passed or for a complete or dropped ' +
-      'task, and a template slot that neither the records nor slots fill. A pass of plan_check holds for the text ' +
-      'of plan.md that passed and the staffing that it saw, so a change of either after the pass needs plan_check ' +
-      'again. A dispatch of a task purpose records the digest of the text whose pass it read, and the spawn of its ' +
-      'prepared run is refused unless that pass holds for the current text. A pass of plan_check for another text ' +
-      'ends the run, and the controller dispatches it again. The spawn of a start is refused while its model ' +
-      'ranks below the floor of the profile at the spawn, and a model of no known family passes. The spawn refuses ' +
-      'a run that was dispatched while the records lay in another checkout, as before a move of the product ' +
-      'repository, since its brief names paths of the old place. The controller then dispatches the run again. That ' +
-      'refusal ends the run and gives back what it took in its task row, so the new dispatch needs no reason for ' +
-      'it. A spawn that passes claims its run as starting in the same span as its checks, so neither a pass of ' +
-      'plan_check, a change of the staffing or the profile nor a second spawn ends the run or starts it again, and ' +
-      'the record of the start marks it started. A start that the engine denies sets the run back to prepared, or ' +
-      'ends it where its task closed or the pass of plan_check on record does not cover it in the meantime, and a ' +
-      'task that such an end gives back to open needs plan_check again, since a pass during the start read the task ' +
-      'as running. In a lane that another process took in the meantime, the ' +
-      'record and the release of the start leave the run as it is, since that process can hold a claim of the same ' +
-      'attempt. ' +
-      'Refuses a writer ' +
-      'run, which is a run of the role ' +
-      'implementer, while another writer run reads as prepared, starting or started in the worktree of the lane, in ' +
-      'the lane ' +
-      'or in another open lane with the same worktree, unless the call gives reason. A reason ends each writer run ' +
-      'that it passes, in this lane and in each other lane of the worktree, and the journal of each such lane marks ' +
-      "the dispatch for the owner's eye. A prepared run that it ends gives back what its dispatch took in its task " +
-      'row: a task none of whose writer runs started goes back to open, and a fix round that never started gives ' +
-      'its round back. Refuses a writer run, with reason or without, while the lane.yaml of a lane or the state of ' +
-      'another lane of the worktree does not read, since a writer may run in that lane. Refuses an implement or a ' +
-      'fix while a task that its task depends on is not complete. A dropped one counts as complete with a ruling for ' +
-      'the task, and reason does not lift this refusal. Refuses a fix of a task that has no implement on record ' +
-      'that started or waits to start, since an implement that ended before it started did none of the work, and ' +
-      'a review or a rereview of a task while the newest implement or fix of the task has no report. ' +
-      'Answers the reference, the attempt, the action (resume or start), the agent type, the model, the one-line ' +
-      'prompt, for a resume the agent to resume, and for a collect that wrote collector-common.md its path as ' +
-      'common. The prompt goes to the Agent tool with the agent type and no model. Its first line names the ' +
-      'reference, from attempt 2 on the attempt, and the brief, and the spawn refuses a prompt whose first line is ' +
-      'not the one of the dispatch on record for that reference, such as the prompt of an earlier attempt that a ' +
-      'later dispatch of the same reference replaced. The spawn starts the agent of a run of a lane in the ' +
-      'worktree of the lane, and a resume keeps the folder of its first start. The spawn of such a run is refused ' +
-      'while the worktree is on another branch than the one that lane.yaml records, or has a detached HEAD. A spec ' +
-      'of a lane of a prep that ' +
-      'hands over more than one lane starts in the folder of the session, since the later resumes of its author ' +
-      'write the specs of lanes on other code repositories. A writer dispatch is refused, with reason or without, ' +
-      'while another lane of the worktree with a writer run is held by another process, since the reason would end ' +
-      'a run that the controller of that lane does not know of. The spawn of a run of a lane is refused while ' +
-      'another process holds the lane, and a spawn on a free lane takes its lease for the session.' +
+      'Prepares the run of a role agent of a lane or a prep, the one way to start one. Takes the brief file of the ' +
+      "call as it stands, or else cuts the brief from the template file of the call, or else from the kit's template " +
+      'of the purpose. The kit has templates for these purposes of a lane: ' +
+      `${joinWithAnd(LANE_KIT_PURPOSES)}, and of a prep: ${joinWithAnd(PREP_KIT_PURPOSES)}. A cut fills each ` +
+      '{{slot}} from the records and from slots, the values of the call that no record holds, as ' +
+      'pipeline:running-lanes describes. A run of a lane with brief or template, or a walk-draft, gets a wrapper ' +
+      'brief that names the worktree, the instruction files and that brief, and the record and the prompt name the ' +
+      'wrapper. A cut writes the brief into the folder of the task for an implement, into scratch/briefs/ for another ' +
+      'run of a lane, and into briefs/ of the prep, which the next prep_set commits. Records the dispatch as prepared ' +
+      'with its attempt, role, model, brief and the checkout of the records, sets the task of an implement or a fix ' +
+      'to running, adds a journal line for a lane and binds the session to the lane or the prep. It makes no commit, ' +
+      'and the next commit of the folder takes the records. A run is prepared after the dispatch, starting while ' +
+      'its spawn runs, started once the spawn recorded its agent, and ended after its report or an end. A ' +
+      'start that the engine denies goes back to prepared, or ends where its task closed or the pass of plan_check ' +
+      'no longer covers it, and a task that such an end gives back to open needs plan_check again. Refuses a run of ' +
+      "a lane while its staffing waits for the owner's words, and a task purpose before a pass of plan_check for the " +
+      'current text of plan.md. Refuses a writer run, a run of the role implementer, while another writer run in ' +
+      'this lane or another open lane of the worktree is prepared, starting or started, unless reason passes it, and ' +
+      'with or without reason while another process holds such a lane. An implement or a fix waits for the ' +
+      'dependencies of its task, a fix for an implement on record that started or waits to start, and a review or a ' +
+      'rereview for the report of the newest implement or fix of its task. Answers the reference, the attempt, the ' +
+      'action (resume or start), the agent type, the model, the one-line prompt, for a resume the agent, and for a ' +
+      'collect that wrote collector-common.md its path as common. Pass the prompt to the Agent tool with the agent ' +
+      'type and no model, or for a resume to that agent with SendMessage. Lines that a caller adds go under the ' +
+      'first line, since the spawn checks that line against the dispatch on record. The spawn starts a run of a lane ' +
+      'in the worktree of the lane, and a resume keeps the folder of its first start, but the spec of a lane of a ' +
+      'prep that hands over more than one lane starts in the folder of the session.' +
       HELD,
     inputSchema: {
       type: 'object',
       properties: {
-        lane: { type: 'integer', description: 'The number of the lane. Give lane or prep.' },
-        prep: { type: 'string', description: 'The name of the prep. Give lane or prep.' },
-        purpose: { type: 'string', enum: [...PURPOSES], description: 'The kind of run, which fixes the role.' },
-        task: {
-          type: 'integer',
-          description: 'The task of the lane that the run is for. Needed for fix, implement, rereview and review.',
+        lane: { type: 'integer', description: 'Give lane or prep.' },
+        prep: { type: 'string', description: 'Give lane or prep.' },
+        purpose: {
+          type: 'string',
+          enum: [...PURPOSES],
+          description: 'It fixes the role, and the purpose other takes it from role.',
         },
-        role: { type: 'string', enum: [...ROLES], description: 'The role of a run of the purpose other.' },
+        task: { type: 'integer', description: 'Needed for fix, implement, rereview and review.' },
+        role: { type: 'string', enum: [...ROLES], description: 'For the purpose other.' },
         brief: {
           type: 'string',
-          description:
-            'The absolute path of a filled brief file, which the dispatch takes as it stands. A run of a lane reads ' +
-            'it through its wrapper brief. It wins over each template, and the call then gives no template and no ' +
-            'slots.',
+          description: 'The absolute path of a filled brief, taken as it stands, with no template and no slots.',
         },
         template: {
           type: 'string',
           description:
-            "The absolute path of a template file with {{slot}} placeholders, which wins over the kit's template. " +
-            'Needed, where the call gives no brief, for a purpose with no kit template for its lane or prep. A run ' +
-            'of a lane reads the brief cut from it through its wrapper brief.',
+            "The absolute path of a template with {{slot}} placeholders in place of the kit's template, needed " +
+            'without brief for a purpose with no kit template.',
         },
         slots: {
           type: 'object',
           additionalProperties: { type: 'string' },
           description:
-            'The values of the slots of the template that no record holds, by slot name, each a text that is not ' +
-            'blank. A slot that the template does not name is no fault.',
+            'The values of the template slots that no record fills, by slot name, each a text that is not blank.',
         },
         fresh: {
           type: 'boolean',
           description:
-            'Starts a new agent where the dispatch would resume one that cannot be resumed, for the spec of a lane ' +
-            'that shares little context with the other lanes of its prep, and for the spec of a lane that runs in ' +
-            'another session than the other lanes of its prep. The new agent runs on the model of the agent that it ' +
-            'replaces, or on the model of the staffing where that model ranks below the floor of the profile. A fix ' +
-            'with fresh or with reason takes its round again while the dispatch of that round has not started, and ' +
-            'a fold, an outline, a plan or a spec with fresh takes the reference of the newest dispatch of its ' +
-            'purpose again while that dispatch is prepared.',
+            'Starts a new agent where the dispatch would resume one. With fresh a fix takes its round again while ' +
+            'the dispatch of that round has not started, and a fold, an outline, a plan or a spec takes the ' +
+            'reference of its newest dispatch again while that dispatch is prepared.',
         },
         reason: {
           type: 'string',
           description:
-            'Why a writer dispatch goes ahead while a writer run of the worktree reads as prepared, starting or ' +
-            'started, for a run that will not start or that ended without its record. Each writer run that the ' +
-            'reason passes ends, in this lane and in each other lane of the worktree, and the journal of each such ' +
-            "lane marks the dispatch for the owner's eye.",
+            'Why a writer run goes ahead past another writer run of the worktree that will not start or that ended ' +
+            'without its record. Each writer run that it passes ends, in each lane of the worktree, with a journal ' +
+            "line for the owner's eye. A fix with reason takes its prepared round again, with the action of that " +
+            'round (a resume in each round but the third), and a rereview takes its round again while its run is ' +
+            'starting or started with no report.',
         },
       },
       required: ['purpose'],

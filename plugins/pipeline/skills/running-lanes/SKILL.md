@@ -7,7 +7,8 @@ description: Use when the owner asks for planned implementation work, when a ses
 
 A lane is one piece of planned implementation work in one worktree, and its records live under `pipeline/lanes/` of the
 product repository. You are its controller. This skill holds the cadence of a lane, the stages `test-gate-scan` and
-`final-gate` and your rules, and it hands each other stage to the skill that the stage list names for it.
+`final-gate`, the briefs and slots of a dispatch and your rules, and it hands each other stage to the skill that the
+stage list names for it.
 
 ## First acts
 
@@ -20,7 +21,9 @@ a session that the status shows as no holder (`yours: false`) only reads the lan
 session holds the lane, name that session and the time of its last turn or call to the owner. That session may still run
 the lane, so call `mcp__pipeline__status` with `lane` and `take: true` only on the owner's word, as after a session that
 ended without a release or a reload of the plugin. Then spawn each run under `released` again with the `prompt` that the
-status names for it, and dispatch each run under `ended` again.
+status names for it, and dispatch each run under `ended` again. A run whose task the take set back to `open` waits for a
+new pass of `mcp__pipeline__plan_check` before its dispatch, since the pass made during its start read the task as
+running.
 
 **No product.** When a tool answers that the session has no product, call `mcp__pipeline__project_use` with the path
 of the product repository, or follow `pipeline:init` where none is set up, then call the tool again.
@@ -162,6 +165,37 @@ on. `mcp__pipeline__lane_close` reads the newest run of the gate at the landed c
 stage. After a fail it asks for the fix and a new run of the gate, and `status` repeats that step until a pass is on
 record. A fix goes to an implementer through a dispatch of the purpose `other` with `role: implementer` and a brief file
 that names the failure.
+
+## Briefs and slots
+
+`mcp__pipeline__dispatch` takes the brief file of the call as it stands, or else cuts the brief from the template file
+of the call, or else from the kit's template of the purpose. The description of `mcp__pipeline__dispatch` names the
+purposes that the kit has templates for, for a lane and for a prep, from the module's own lists, so this section lists
+none of them. A run of another purpose needs `brief` or `template`.
+
+A cut fills each `{{slot}}` of the template from the records and from `slots`. For a lane and for a prep the records
+fill `code`, `folder`, `kit`, `n` (the number that ends the reference of the run), `notes`, `owner_mark` (the owner mark
+of the profile, or the general definition of the owner mark), `product`, `purpose`, `ref`, `skills` (the skills folder
+of the plugin) and `statuses`.
+
+For a lane, `code` is one line with the code repository, its worktree, its branch and its head. The lane adds `base`,
+`branch` (the branch of `lane.yaml`, or else the branch that the worktree holds), `checks`, `commits`, `constraints`,
+`entry`, `findings`, `handover`, `head`, `instructions`, `items`, `lane`, `range`, `round`, `rubric`, `rulings`, `spec`,
+`task`, `title` and `worktree`. `instructions` holds one `- <path>` line per instruction file: `AGENTS.md` and
+`CLAUDE.md` of the worktree where they exist, then the file that `constraints` of the code row names in the product
+repository, or `none`. A cut of a simplify angle also fills `angle_text`, the text of the angle file, and `files`, one
+line per file of the chunk that the range from `base` to `head` added, changed or renamed and that the head holds.
+
+For a prep, `code` holds one line per code repository of the profile with the branch and the head of its checkout, and
+the prep adds `common`, `part_files`, `prep` and `requests`, which `pipeline:collecting-owner-items` describes.
+
+`slots` holds the values of the call, each a text that is not blank. The call refuses a slot that a record fills,
+`angle_text` and `files` of a simplify angle included, because it would replace a value of the records such as the
+worktree of the agent. A slot that neither the records nor `slots` fill refuses the cut.
+
+The call slots of a kit template are in the skill of its stage: those of a collect, an index and a delegated read in
+`pipeline:collecting-owner-items`, `walk_items` of a walk-draft in `pipeline:presenting-owner-items`, and `chunk` and
+`angle` of a simplify angle in `pipeline:running-simplify-rounds`.
 
 ## Your rules
 

@@ -62,15 +62,24 @@ line differs from the one of the dispatch on record. The spawn also refuses a ru
 the product repository, because its brief names paths of the old place. That refusal ends the run, so its new dispatch
 needs no `reason` for it. Dispatch it again, which cuts its brief at the new place, and spawn the prompt of that answer.
 
+A start that the engine denies goes back to prepared, so spawn its prompt again. Where the pass of
+`mcp__pipeline__plan_check` on record no longer covers the run, the start ends instead, and its task goes back to `open`
+where none of its implement and fix runs started. Dispatch such a run again after a new pass of
+`mcp__pipeline__plan_check`. Where its task closed in the meantime, the start ends and the run needs no new dispatch,
+since `mcp__pipeline__dispatch` refuses a run of a task that is complete or dropped.
+
 **One writer.** One implementer works in the worktree at a time, and reviewers and readers can run beside it, because a
 commit of one agent can sweep the change of another. `mcp__pipeline__dispatch` refuses a run of the purpose `fix`,
-`implement`, `minor-pass` or `wave`, or of `other` with the role implementer, while another such run is prepared or
-started in the worktree, in this lane or in another lane that shares the worktree. When that run will not start or
-ended without its record, call again with `reason`. The journal marks the dispatch for the owner's eye. Each run that
-the reason passes ends, also a run of another lane, whose journal then gets a line with the mark for the owner's eye,
-and a prepared run that it ends gives its task back as a change of the staffing does. A lane folder whose `lane.yaml`
-does not read, or a lane of the worktree whose state does not read, stops the dispatch with or without `reason` until
-the owner repairs the file or removes the folder of a lane that never finished opening.
+`implement`, `minor-pass` or `wave`, or of the purpose `other` with the role implementer, while another such run is
+prepared, starting or started in the worktree, in this lane or in another lane that shares the worktree. When that run
+will not start or ended without its record, call again with `reason`. The journal marks the dispatch for the owner's
+eye. Each run that the reason passes ends, also a run of another lane, whose journal then gets a line with the mark for
+the owner's eye, and a prepared run that it ends gives its task back as a change of the staffing does. A lane of the
+worktree that another process holds with such a run stops the dispatch with or without `reason`, since the reason would
+end a run that the controller of that lane does not know of. Leave that lane to its controller, or take it on the
+owner's word as `pipeline:running-lanes` says. A lane folder whose `lane.yaml` does not read, or a lane of the worktree
+whose state does not read, stops the dispatch with or without `reason` until the owner repairs the file or removes the
+folder of a lane that never finished opening.
 
 **No pre-check.** The implementer checks its brief against the tree before its first edit, and no run of its own checks
 the brief before the implementer starts, because 207 of 207 pre-checks found mismatches at 11% of the cached input.
@@ -87,6 +96,11 @@ A round is a `mcp__pipeline__dispatch` with `purpose: fix` and the task, then th
 `purpose: rereview` and the task, which judges each finding of the newest review and the commits of the round. After it,
 close the task or start the next round, as after the review.
 
+A rereview takes the round of its task, so it waits for the first fix round, and a round whose rereview handed in its
+report takes no second one. A rereview whose dispatch is prepared, or whose run ended with no report, takes the round
+again. One whose run is starting or started with no report takes it again with `reason` alone, as after its session
+ended before the record of the run, and the journal marks that dispatch for the owner's eye.
+
 **The ladder.** The module orders the rounds, and you follow its answer:
 
 1. Rounds 1 and 2 answer `action: resume` and the implementer's agent. Send the prompt to that agent with the
@@ -102,7 +116,8 @@ close the task or start the next round, as after the review.
 
 When an agent cannot be resumed, make the same call with `fresh: true`. It starts a new agent on the same model, or on
 the model of the staffing where that model ranks below the floor of the profile, and takes the round again while the
-dispatch of that round has not started.
+dispatch of that round has not started. A call with `reason` in place of `fresh` takes a prepared round again when its
+run will not start, with the action of that round (a resume in each round but the third).
 
 ## Stopped tasks
 

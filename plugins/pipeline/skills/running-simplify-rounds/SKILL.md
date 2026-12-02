@@ -36,11 +36,13 @@ fold and the fix wave.
   `reviews/simplify/simplify-angle-<n>.md`, where n is the last part of the reference of its dispatch.
 - Each reviewer starts through `mcp__pipeline__dispatch` with `lane`, `purpose: simplify-angle` and `slots` with
   `chunk`, the path of the chunk from the top of the worktree, and `angle`, the name of the angle file without `.md`.
-  The module cuts the brief from `kit/brief-simplify-angle.md` with the angle text, the changed files of the chunk, the
-  range from the lane's base to the head, the branch and the worktree. It refuses a chunk with a `.` or `..` segment, a
-  chunk outside the folders above, an angle that the kit lacks and a chunk in which the range changed no file that the
-  head holds. Pass the prompt of the answer to the Agent tool with the agent type of the answer and no model. The brief
-  holds nothing of the plan's intent, its tasks or its fix history, since the diff defines the review.
+  The module cuts the brief from `kit/brief-simplify-angle.md` with the angle text as the record slot `angle_text`, the
+  changed files of the chunk as `files`, the range from the lane's base to the head, the branch and the worktree. A
+  template of the controller can name both record slots, and its call gives neither in `slots`. The module refuses a
+  chunk with a `.` or `..` segment, a chunk outside the folders above, an angle that the kit lacks and a chunk in which
+  the range changed no file that the head holds. Pass the prompt of the answer to the Agent tool with the agent type of
+  the answer and no model. The brief holds nothing of the plan's intent, its tasks or its fix history, since the diff
+  defines the review.
 - Start every reviewer of the round in one message, up to the harness's concurrency limit, and wait for all of their
   reports before the fold.
 
