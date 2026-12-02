@@ -145,8 +145,9 @@ export async function ledgerOf(ports: Ports, path: string, repaired?: string): P
 /**
  * The checkout of the records of the repository of `path`: the one checkout that `git worktree list` names whose own
  * profile names its branch as `product_branch`. Undefined where git lists no checkout or no checkout holds a profile
- * file, and a refusal where checkouts hold one and none or more than one of them matches. A checkout whose profile
- * names no product branch stays out while another one matches, as a worktree on a branch made before the profile does.
+ * file, and a refusal where checkouts hold one and none or more than one of them matches, or where the match has the git
+ * folder of another repository. A checkout whose profile names no product branch stays out while another one matches,
+ * as a worktree on a branch made before the profile does.
  * A profile file that does not read counts as no profile only where it is `repaired`, which project_init writes anew.
  */
 export async function recordsAt(ports: Ports, path: string, repaired?: string): Promise<Records | undefined> {
@@ -187,6 +188,17 @@ export async function recordsAt(ports: Ports, path: string, repaired?: string): 
     )
   }
   if (match?.branch !== undefined) {
+    // git keeps listing a linked worktree that the owner deleted by hand while a .git entry exists at its path, so a
+    // clone placed there would take the writes of this repository under its lock.
+    const matchDir = await gitDirOf(ports, match.path)
+    if (matchDir !== gitDir) {
+      throw new Refusal(
+        `The checkout ${match.path}, which git lists as a worktree of the repository at ${gitDir}, belongs to ` +
+          `${matchDir === undefined ? 'no git repository' : `the repository at ${matchDir}`}.`,
+        `Remove the registration of ${match.path} under ${gitDir}/worktrees, which git keeps for a worktree deleted ` +
+          'by hand, then call again.',
+      )
+    }
     return { ledger: { product: match.path, gitDir, branch: match.branch }, raw: match.profile }
   }
 
@@ -213,20 +225,27 @@ function unreadProfile(file: string, fault: string): Refusal {
   return new Refusal(`The profile ${file} does not read (${fault}).`, `Correct ${file} by hand, then call again.`)
 }
 
+const REMOTES = 'refs/remotes/'
+
 /**
- * The name of the first branch of the repository of `path` other than the full ref `except` whose commit holds
- * pipeline/project.yaml, or undefined where none does.
+ * The name of the first branch of the repository of `path` other than the branch `except` whose commit holds
+ * pipeline/project.yaml, or undefined where none does. Remote-tracking branches count, since a fresh clone holds the
+ * records branch only as `origin/<branch>`. Such a branch is named without its remote, as `git checkout <branch>` then
+ * creates the local branch from it, and so `except` leaves out the remote-tracking branches of that name too. The
+ * symbolic ref `<remote>/HEAD` stays out, since no checkout takes HEAD as its branch.
  */
 export async function branchWithProfile(ports: Ports, path: string, except?: string): Promise<string | undefined> {
   const listed = await mustRun(
     ports,
-    ['git', '-C', path, 'for-each-ref', '--format=%(refname)', HEADS],
+    ['git', '-C', path, 'for-each-ref', '--format=%(refname)', HEADS, REMOTES],
     `git for-each-ref in ${path}`,
   )
   for (const ref of listed.stdout.split('\n').map(line => line.trim())) {
-    if (ref === '' || ref === except) continue
+    if (ref === '') continue
+    const name = ref.startsWith(REMOTES) ? ref.slice(REMOTES.length).replace(/^[^/]*\//, '') : ref.slice(HEADS.length)
+    if (name === 'HEAD' || name === except) continue
     const held = await ports.host.run(['git', '-C', path, 'cat-file', '-e', `${ref}:${PROFILE_PATH}`])
-    if (held.exitCode === 0) return ref.slice(HEADS.length)
+    if (held.exitCode === 0) return name
   }
   return undefined
 }
@@ -326,26 +345,15 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
       `Check out the branch that is to hold the records in ${product}, then call again.`,
     )
   }
-  // A profile of this checkout that does not read is one that this call repairs.
-  const recorded = await ledgerOf(ports, product, `${product}/${PROFILE_PATH}`)
-  if (recorded !== undefined) throw profileOnRecord(recorded.product)
-  // The branch of the checkout stays out, since a profile there that does not parse is one that this call repairs.
-  const other = await branchWithProfile(ports, product, `${HEADS}${branch}`)
-  if (other !== undefined) {
-    throw new Refusal(
-      `The branch ${other} of the repository at ${gitDir} holds ${PROFILE_PATH}, so the repository has a product ` +
-        'branch already.',
-      `Check out ${other} in a checkout of the repository, which then holds the records, and change the profile with ` +
-        'profile_set.',
-    )
-  }
   const ledger: Ledger = { product, gitDir, branch }
+  await checkNoRecords(ports, ledger)
 
   const index = await writeAndCommit(ports, ledger, async ports => {
     // A file that does not parse is one that this call repairs. A profile on record would lose each key that the input
-    // leaves out, so it changes through profile_set. A second project_init can write one while this call waits for
-    // the lock.
+    // leaves out, so it changes through profile_set. A second project_init, in this checkout or in another worktree of
+    // the repository, can commit one while this call waits for the lock.
     if ((await recordedProfile(ports, product)) !== undefined) throw profileOnRecord(product)
+    await checkNoRecords(ports, ledger)
     const ownerMark = textOf(input, 'owner_mark')
     const profile = checkProfile({
       project: projectNameOf(product),
@@ -378,6 +386,25 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
   })
 
   return print({ paths: [PROFILE_PATH, CONSTRAINTS, IGNORE, index].map(path => `${product}/${path}`) })
+}
+
+/**
+ * Refuses a repository that holds records already: a checkout whose profile names its branch, a profile in another
+ * checkout that does not read, or another branch than the branch of `ledger` whose commit holds a profile. A profile of
+ * the checkout of `ledger` that does not read is one that project_init repairs.
+ */
+async function checkNoRecords(ports: Ports, ledger: Ledger): Promise<void> {
+  const { product, gitDir, branch } = ledger
+  const recorded = await ledgerOf(ports, product, `${product}/${PROFILE_PATH}`)
+  if (recorded !== undefined) throw profileOnRecord(recorded.product)
+  const other = await branchWithProfile(ports, product, branch)
+  if (other === undefined) return
+  throw new Refusal(
+    `The branch ${other} of the repository at ${gitDir} holds ${PROFILE_PATH}, so the repository has a product ` +
+      'branch already.',
+    `Check out ${other} in a checkout of the repository, which then holds the records, and change the profile with ` +
+      'profile_set.',
+  )
 }
 
 function profileOnRecord(product: string): Refusal {

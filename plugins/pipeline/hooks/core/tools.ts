@@ -737,8 +737,9 @@ export const TOOLS: ToolDef[] = [
       'Refuses a product path in no checkout with a working tree, as a bare repository or a path inside .git, a ' +
       'product path below the top of its checkout, a product checkout with a detached HEAD, a repository one of ' +
       'whose checkouts holds a profile in pipeline/project.yaml, which profile_set changes, or whose other checkout ' +
-      'holds a pipeline/project.yaml that does not parse, and a repository one of whose other branches holds ' +
-      'pipeline/project.yaml in its commit. Commits what it wrote on the branch of the product checkout and answers ' +
+      'holds a pipeline/project.yaml that does not parse, and a repository one of whose other branches, a ' +
+      'remote-tracking one included, holds pipeline/project.yaml in its commit, with that branch named without its ' +
+      'remote. Commits what it wrote on the branch of the product checkout and answers ' +
       'the paths. It selects no product, so a session outside the product repository then selects it with ' +
       'project_use. The skill pipeline:init calls it.',
     inputSchema: {
@@ -802,7 +803,10 @@ export const TOOLS: ToolDef[] = [
       'product_branch of the profile names. The selection keeps that checkout, which the answer names as product. ' +
       'Refuses a product path that is no absolute path or lies in no git ' +
       'repository, a repository with no profile in a checkout, with the branch named that holds ' +
-      'pipeline/project.yaml where one does, and a profile that fails the check of project_init. The product that the ' +
+      'pipeline/project.yaml where one does, a remote-tracking one named without its remote, a checkout on the ' +
+      'product branch that git lists as a worktree of the repository while its git folder is that of another ' +
+      'repository, as a clone placed where the owner deleted a worktree by hand, and a profile that ' +
+      'fails the check of project_init. The product that the ' +
       'session had is the selection of its process, else the product of its folder, else the product of its binding, ' +
       'which a session resumed in a new process keeps. A switch to another product is refused while the lane or the ' +
       'prep that the session is bound to there, or a lane there whose lease the process holds, holds a run that has ' +

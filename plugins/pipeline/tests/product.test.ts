@@ -1,12 +1,13 @@
 import { expect, test } from 'claude-code/testing'
 import { writeAndCommit } from '../hooks/core/commit'
 import type { Locked } from '../hooks/core/lock'
-import { bind, boundOf, initProject, ledgerOf, type Project, projectAt } from '../hooks/core/project'
+import { bind, boundOf, initProject, ledgerOf, type Project, projectAt, recordsAt } from '../hooks/core/project'
 import { readYaml, writeText } from '../hooks/core/records'
 import { addItem } from '../hooks/core/registry'
 import { TOOLS, type ToolDef } from '../hooks/core/tools'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
+import { whileWaiting } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
 
@@ -81,6 +82,7 @@ test('ledgerOf of the worktree /product-wt on feature answers the checkout /prod
   const world = new World()
   world.script(['git', '-C', '/product-wt', 'worktree', 'list'], { exitCode: 0, stdout: TWO_CHECKOUTS, stderr: '' })
   world.script(['git', '-C', '/product-wt', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   expect(await ledgerOf(world.ports(), '/product-wt')).toEqual(LEDGER)
 })
@@ -94,6 +96,19 @@ test('ledgerOf refuses with the product branch main named while the one checkout
   world.script(['git', '-C', '/product-wt', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   await expect(ledgerOf(world.ports(), '/product-wt')).rejects.toThrow('product branch main')
+})
+
+// The owner deleted the linked worktree /old-wt by hand, so git still lists it, and put a clone of the same project on
+// main there. Catches a lookup that takes the clone as the checkout of the records, so that the writes of /product land
+// in another repository under the lock of /product.
+test('recordsAt refuses a checkout on the product branch whose git folder is another repository\'s', async () => {
+  const world = new World()
+  const listed = 'worktree /product\nHEAD 9f1c2d3\nbranch refs/heads/feature\n\nworktree /old-wt\nHEAD 7652c3e\nbranch refs/heads/main\n\n'
+  world.script(['git', '-C', '/product', 'worktree', 'list'], { exitCode: 0, stdout: listed, stderr: '' })
+  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  world.script(['git', '-C', '/old-wt', 'rev-parse'], { exitCode: 0, stdout: '/old-wt/.git\n', stderr: '' })
+  world.put('/old-wt/pipeline/project.yaml', print(PROFILE))
+  await expect(recordsAt(world.ports(), '/product')).rejects.toThrow('/old-wt')
 })
 
 // The profile of the checkout of the records lost a bracket in a hand edit. Catches a ledger that reads a profile that
@@ -137,6 +152,72 @@ test('project_init refuses /product on the branch old with the branch main named
   }))
   await expect(initProject(world.ports(), CALL, { ...PROFILE, product: '/product', code: [] })).rejects.toThrow('branch main')
   expect(await world.files.exists('/product/pipeline/project.yaml')).toBe(false)
+})
+
+// A fresh clone holds the records branch only as origin/records, and the remote's HEAD names records too. Catches an
+// init that scans the local branches alone and starts a second records branch, and a refusal that names origin/records
+// or HEAD, which no checkout of the clone can take as its branch.
+test('project_init in a clone whose records branch exists only as origin/records refuses and names records', async () => {
+  const world = new World()
+  productAt(world)
+  const refs = ['refs/heads/main', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main', 'refs/remotes/origin/records']
+  world.script(['git', '-C', '/product', 'for-each-ref'], argv => ({
+    exitCode: 0,
+    stdout: refs.filter(ref => argv.some(pattern => pattern.endsWith('/') && ref.startsWith(pattern))).join('\n'),
+    stderr: '',
+  }))
+  const profiled = ['refs/remotes/origin/HEAD:pipeline/project.yaml', 'refs/remotes/origin/records:pipeline/project.yaml']
+  world.script(['git', '-C', '/product', 'cat-file'], argv => ({
+    exitCode: profiled.some(entry => argv.includes(entry)) ? 0 : 1,
+    stdout: '',
+    stderr: '',
+  }))
+  await expect(initProject(world.ports(), CALL, { ...PROFILE, product: '/product', code: [] })).rejects.toThrow(
+    'The branch records of',
+  )
+  expect(await world.files.exists('/product/pipeline/project.yaml')).toBe(false)
+})
+
+// The profile of /product on main lost a bracket in a hand edit that was committed and pushed, so origin/main holds the
+// file too. Catches a scan that counts the upstream of the checkout's own branch as a second records branch, which
+// leaves project_init no way to write that profile anew.
+test('project_init on main writes anew a profile that does not parse while origin/main holds that file too', async () => {
+  const world = new World()
+  productAt(world)
+  world.put('/product/pipeline/project.yaml', 'project: [shop\n')
+  const refs = 'refs/heads/main\nrefs/remotes/origin/main\n'
+  world.script(['git', '-C', '/product', 'for-each-ref'], { exitCode: 0, stdout: refs, stderr: '' })
+  await initProject(world.ports(), CALL, { ...PROFILE, product: '/product', code: [] })
+  expect(await readYaml(world.ports(), '/product/pipeline/project.yaml')).toMatchObject({ product_branch: 'main' })
+})
+
+// project_init in the worktree /product-wt on feature waits for the lock while project_init in /product commits a
+// profile that names main. Catches an init that checks the repository before the lock alone, which commits a second
+// profile on feature, after which each lookup of the records refuses the repository.
+test('project_init in a second worktree refuses when the first committed a profile on another branch while it waited', async () => {
+  const world = new World()
+  world.folder('/product/.git')
+  world.script(['git', '-C', '/product-wt', 'worktree', 'list'], { exitCode: 0, stdout: TWO_CHECKOUTS, stderr: '' })
+  world.script(['git', '-C', '/product-wt', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  world.script(['git', '-C', '/product', 'rev-parse'], { exitCode: 0, stdout: '/product/.git\n', stderr: '' })
+  world.script(['git', '-C', '/product-wt', 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: '/product-wt\n', stderr: '' })
+  world.script(['git', '-C', '/product-wt', 'symbolic-ref'], { exitCode: 0, stdout: 'refs/heads/feature\n', stderr: '' })
+  const branches = 'refs/heads/feature\nrefs/heads/main\n'
+  world.script(['git', '-C', '/product-wt', 'for-each-ref'], { exitCode: 0, stdout: branches, stderr: '' })
+  let isCommitted = false
+  world.script(['git', '-C', '/product-wt', 'cat-file'], argv => ({
+    exitCode: isCommitted && argv.includes('refs/heads/main:pipeline/project.yaml') ? 0 : 1,
+    stdout: '',
+    stderr: '',
+  }))
+  const ports = whileWaiting(world, () => {
+    world.put('/product/pipeline/project.yaml', print(PROFILE))
+    isCommitted = true
+  })
+  await expect(initProject(ports, CALL, { ...PROFILE, product: '/product-wt', code: [] })).rejects.toThrow(
+    'checkout /product of',
+  )
+  expect(await world.files.exists('/product-wt/pipeline/project.yaml')).toBe(false)
 })
 
 // Catches an init in a folder below the top of the checkout, which commits sub/pipeline/project.yaml where no session
