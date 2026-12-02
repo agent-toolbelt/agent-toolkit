@@ -104,8 +104,9 @@ ended before the record of the run, and the journal marks that dispatch for the 
 
 **The ladder.** The module orders the rounds, and you follow its answer:
 
-1. Rounds 1 and 2 answer `action: resume` and the implementer's agent. Send the prompt to that agent with the
-   SendMessage tool, because it holds the task in its context.
+1. Rounds 1 and 2 answer `action: resume` and the implementer's agent only where an implementer of the task started, and
+   `action: start` otherwise. Follow the `action` of the answer. Send the prompt of a resume to that agent with the
+   SendMessage tool, because it holds the task in its context, and pass the prompt of a start to the Agent tool.
 2. Round 3 answers `action: start` on `staffing.escalation` of the profile. Pass the prompt to the Agent tool, so a new
    agent on that model reads the task after two rounds of one agent left it open. The applied estimate counts each fix
    round on the model of the task's implementer, so when the escalation model is of the Fable type and the implementer's
