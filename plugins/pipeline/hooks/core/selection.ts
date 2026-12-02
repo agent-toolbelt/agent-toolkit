@@ -237,18 +237,21 @@ const RELEASE_SPAN_MS = 500
 /**
  * Removes the lease of each lane that the key of the process of `ports` notes, while the lane has no close and its
  * lease names the process. In the same write it releases each claim of the lane that reads as starting by the rule of
- * `releasedClaim`, as a take does, since a take of the freed lane finds no holder and would leave the claim. The lanes
- * of one product take one span of the lock. The engine aborts the calls of the handler at its bound, and a span that it
- * cuts leaves the lock folder to the takeover after STALE_MS, so no span starts with less than RELEASE_SPAN_MS left
- * before `deadline`, a time on `ports.clock`. A fault of one product or lane goes to the next, since a lease that the
- * release did not reach stays for take. The faults come together at the end, so the failure of the hook names them. A
- * process that ends loses its key. One that goes on with another session, as after a resume, keeps the key without its
- * leases, since the calls of that session find their product through the selection that the key holds.
+ * `releasedClaim`, as a take does, since a take of the freed lane finds no holder and would leave the claim, except
+ * where the process goes on (`releaseLane`). The lanes of one product take one span of the lock. The engine aborts the
+ * calls of the handler at its bound, and a span that it cuts leaves the lock folder to the takeover after STALE_MS, so
+ * no span starts with less than RELEASE_SPAN_MS left before `deadline`, a time on `ports.clock`. A fault of one product
+ * or lane goes to the next, since a lease that the release did not reach stays for take. The faults come together at
+ * the end, so the failure of the hook names them. A process that ends loses its key. One that goes on with another
+ * session, as after a resume, keeps the key, since the calls of that session find their product through the selection
+ * that the key holds, and the key keeps the note of each lane whose lease stays, so the release at the exit of the
+ * process visits that lane again.
  */
 export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean, deadline: number): Promise<void> {
   const key = processKeyOf(ports)
   const entry = await ports.store.get(key)
   const faults: string[] = []
+  const kept: Array<{ product: string; lane: number }> = []
   const byProduct = new Map<string, number[]>()
   for (const { product, lane } of leasesIn(entry)) byProduct.set(product, [...(byProduct.get(product) ?? []), lane])
   let isLate = false
@@ -258,17 +261,25 @@ export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean, dea
       numbers.length === 1
         ? `The lease of lane ${listed} of ${product} stays`
         : `The leases of lanes ${listed} of ${product} stay`
+    let staying: readonly number[] = numbers
     try {
-      isLate = isLate || !(await releaseIn(ports, product, numbers, deadline, faults))
-      if (isLate) faults.push(`${stay}: the end of the session had no time left for the release.`)
+      const left = isLate ? undefined : await releaseIn(ports, product, numbers, deadline, isProcessGoingOn, faults)
+      if (left === undefined) {
+        isLate = true
+        faults.push(`${stay}: the end of the session had no time left for the release.`)
+      } else {
+        staying = left
+      }
     } catch (error) {
       faults.push(`${stay}: ${reasonOf(error)}`)
     }
+    kept.push(...staying.map(lane => ({ product, lane })))
   }
   if (isProcessGoingOn && isMapping(entry)) {
-    const kept = { ...entry }
-    delete kept['leases']
-    await ports.store.set(key, kept)
+    const next = { ...entry }
+    if (kept.length === 0) delete next['leases']
+    else next['leases'] = kept
+    await ports.store.set(key, next)
   } else {
     await ports.store.delete(key)
   }
@@ -276,49 +287,78 @@ export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean, dea
 }
 
 /**
- * Releases the lanes `numbers` of `product` in one span of the lock, and answers false with no span where less than
- * RELEASE_SPAN_MS is left before `deadline`, at the start or after a wait for the lock. The fault of one lane goes to
- * `faults`, and the next lane still releases.
+ * Releases the lanes `numbers` of `product` in one span of the lock and answers the lanes whose lease stays, or
+ * undefined with no span where less than RELEASE_SPAN_MS is left before `deadline`, at the start or after a wait for
+ * the lock. The fault of one lane goes to `faults`, and the next lane still releases.
  */
 async function releaseIn(
   ports: Ports,
   product: string,
   numbers: readonly number[],
   deadline: number,
+  isProcessGoingOn: boolean,
   faults: string[],
-): Promise<boolean> {
+): Promise<number[] | undefined> {
   const limit = deadline - RELEASE_SPAN_MS
-  if ((await ports.clock.now()) > limit) return false
+  if ((await ports.clock.now()) > limit) return undefined
   const project = await projectAt(ports, product)
   try {
-    await withRecords(
+    return await withRecords(
       ports,
       project,
       async locked => {
+        const staying: number[] = []
         for (const number of numbers) {
-          await releaseLane(locked, project, number).catch((error: unknown) => {
+          try {
+            if (!(await releaseLane(locked, project, number, isProcessGoingOn, faults))) staying.push(number)
+          } catch (error) {
             faults.push(`The lease of lane ${numberText(number)} of ${product} stays: ${reasonOf(error)}`)
-          })
+            staying.push(number)
+          }
         }
+        return staying
       },
       limit,
     )
   } catch (error) {
-    if (error instanceof LockTooLate) return false
+    if (error instanceof LockTooLate) return undefined
     throw error
   }
-  return true
 }
 
-/** The release of one lane, with the journal line of a take for the claims that it releases. */
-async function releaseLane(locked: Locked, project: Project, number: number): Promise<void> {
+/**
+ * The release of one lane, with the journal line of a take for the claims that it releases. True where the lane holds
+ * no lease of the process now: the state write freed it, or the lane has closed, has another holder or none, or is
+ * missing from the product. A journal line that fails after the state write goes to `faults`.
+ *
+ * A process that goes on keeps a lane that holds a starting claim, as `takeLease` does for a take of its own process:
+ * its spawn hook can be between the claim and the record of the start, which would find no claim and leave the agent
+ * with no run. The release at the exit of the process sets the claim back.
+ */
+async function releaseLane(
+  locked: Locked,
+  project: Project,
+  number: number,
+  isProcessGoingOn: boolean,
+  faults: string[],
+): Promise<boolean> {
+  // A lane_open whose commit failed notes the lease before the commit, and the owner can remove the folder of a lane by
+  // hand, so a noted lane can be missing from the product and holds no lease then.
+  if ((await laneFolderOf(locked, project.product, number)) === undefined) return true
   const lane = await laneOf(locked, project, number)
   const state = await readState(locked, lane)
   const { lease } = state
-  if (state.closed !== undefined || lease === undefined || !isHolder(locked, state)) return
+  if (state.closed !== undefined || lease === undefined || !isHolder(locked, state)) return true
+  if (isProcessGoingOn && Object.values(state.dispatches ?? {}).some(run => run.state === 'starting')) return false
   const back = claimsBack(state)
   const freed: State = { ...back.state }
   delete freed.lease
   await writeState(locked, lane, freed)
-  await journalClaimsBack(locked, lane, lease.session, back.released, back.ended)
+  await journalClaimsBack(locked, lane, lease.session, back.released, back.ended).catch((error: unknown) => {
+    faults.push(
+      `The lease of lane ${numberText(number)} of ${project.product} was released, and the journal line of the ` +
+        `claims that the release set back failed: ${reasonOf(error)}`,
+    )
+  })
+  return true
 }

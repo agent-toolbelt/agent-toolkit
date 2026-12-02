@@ -1143,7 +1143,9 @@ export const TOOLS: ToolDef[] = [
       'refused without lane, from a role agent and on a lane that closed. The end of a session releases the leases ' +
       'of its process unless the end is a /clear, and an end by a resume keeps the selection of project_use for the ' +
       'session that goes on in the process. The release sets back or ends each run that the process claimed and ' +
-      'never started by the rule of a move, with the same journal line. A lease that the release has no time for ' +
+      'never started by the rule of a move, with the same journal line. An end by a resume leaves a lane that holds ' +
+      'such a claim with its lease and the claim, since the start can still be under way in the process, and the ' +
+      'release at the exit of the process sets the claim back. A lease that the release has no time for ' +
       'stays for take. The answer of a lane holds lease with the session, the time and ' +
       'yours, which tells whether the process of the call holds it, or null. ' +
       'A call of the main loop that names a lane, from the process that holds it or on a free lane, binds the ' +

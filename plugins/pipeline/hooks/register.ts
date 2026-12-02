@@ -359,9 +359,9 @@ export const register: Register = on => {
   )
 
   // The process goes on after a /clear and keeps its lanes. After a resume it goes on with another session, which keeps
-  // the selection of project_use and takes the lanes anew. The engine gives the whole end 1.5 seconds, hooks and its own
-  // step together, so a lease that the release did not reach stays for take, and the handler passes the end on, since
-  // an end that the plugin held up would hold up the exit.
+  // the selection of project_use and takes the lanes anew, except a lane whose start may be under way. The engine gives
+  // the whole end 1.5 seconds, hooks and its own step together, so a lease that the release did not reach stays for
+  // take, and the handler passes the end on, since an end that the plugin held up would hold up the exit.
   on('session.end', async ($, e, next) => {
     if (e.reason !== 'clear') {
       const ports = portsOf($)

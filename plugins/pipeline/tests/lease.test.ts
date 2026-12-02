@@ -232,13 +232,49 @@ test('the release of process-1 sets read/1 of lane 012, which process-1 claimed 
   expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'start-release', refs: ['012/-/read/1'], eye: true })
 })
 
-// The commit of lane_open fails once the lease of lane 013 is noted in the key of process-1, so /product holds no lane
-// 013. Catches a switch that reads the state of each noted lane and refuses on a lane that the product lacks until the
-// process ends.
-test('project_use of /other passes after a lane_open of process-1 whose commit failed', async () => {
+// Catches a fault of one lane that ends the span of its product, so that lane 013 after it stays held for take.
+test('a release whose state write of lane 012 fails still frees lane 013 in the same span', async () => {
   const { world, one } = lane012()
-  productAt(world, '/other')
-  world.put('/other/pipeline/project.yaml', print(PROFILE))
+  const lane13 = '/product/pipeline/lanes/013-batch-15-web'
+  world.put(
+    `${lane13}/lane.yaml`,
+    'lane: 13\nname: batch-15-web\nkind: plan\nprep: null\ncode: web\nbase: 7652c3e\nworktree: /work/shop-web\n',
+  )
+  world.put(`${lane13}/ledger/state.yaml`, FREE)
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await statusText(one, PROJECT, SESSION_1, { lane: 13 })
+  const failing: Ports = {
+    ...one,
+    files: {
+      ...one.files,
+      write: async (path, text) => {
+        if (path.startsWith(`${LANE}/ledger/state.yaml`)) throw new Error('EACCES: permission denied')
+        await one.files.write(path, text)
+      },
+    },
+  }
+  await expect(releaseLeases(failing, false, Infinity)).rejects.toThrow('EACCES')
+  expect((await laneState(world, lane13)).lease).toBeUndefined()
+})
+
+// session-1 ends by a resume while the engine starts the agent of read/1 for process-1, which goes on. Catches a resume
+// that sets the claim of its own process back to prepared, so that the record of the start finds no claim and the
+// controller spawns read/1 a second time.
+test('a resume leaves 012/-/read/1, which process-1 claimed, starting and lane 012 held by process-1', async () => {
+  const { world, one } = lane012(READ_PREPARED)
+  const spawn = { subagentType: 'pipeline:reader', prompt: READ_PROMPT, parentModel: 'claude-opus-5-5' }
+  await decideSpawn(one, SESSION_1, spawn)
+  await releaseLeases(one, true, Infinity)
+  const state = await laneState(world, LANE)
+  expect(state.dispatches['012/-/read/1']?.state).toBe('starting')
+  expect(state.lease?.token).toBe('process-1')
+})
+
+/**
+ * A lane_open of lane 013 by `ports` whose commit fails once the lease of lane 013 is noted in the key of the process,
+ * so /product holds no lane 013.
+ */
+async function failedLaneOpen(world: World, ports: Ports): Promise<void> {
   const web = { name: 'web', path: '/work/shop-web', branch: 'main', sources: ['src'], chunks: [] }
   const project: Project = { ...PROJECT, profile: { ...PROFILE, code: [web] } }
   world.put('/product/pipeline/project.yaml', print(project.profile))
@@ -247,8 +283,38 @@ test('project_use of /other passes after a lane_open of process-1 whose commit f
   world.script([...GIT, 'status'], { exitCode: 0, stdout: 'A  pipeline/lanes/013-batch-15-web/lane.yaml\n', stderr: '' })
   world.script([...GIT, 'commit'], { exitCode: 1, stdout: '', stderr: 'error: cannot run ssh-keygen\n' })
   const open = { name: 'batch-15-web', kind: 'plan', code: 'web', worktree: '/work/shop-web', base: '7652c3e' }
-  await expect(openLane(one, project, SESSION_1, open)).rejects.toThrow('ssh-keygen')
+  await expect(openLane(ports, project, SESSION_1, open)).rejects.toThrow('ssh-keygen')
+}
+
+// Catches a switch that reads the state of each noted lane and refuses on a lane that the product lacks until the
+// process ends.
+test('project_use of /other passes after a lane_open of process-1 whose commit failed', async () => {
+  const { world, one } = lane012()
+  productAt(world, '/other')
+  world.put('/other/pipeline/project.yaml', print(PROFILE))
+  await failedLaneOpen(world, one)
   expect(parse(await useProduct(one, SESSION_1, { product: '/other' }))).toMatchObject({ product: '/other' })
+})
+
+// The owner merges in /product when session-1 of process-1 ends by a resume, and the merge is over when the process
+// exits. Catches a resume that drops the note of each lane, released or not, so that the release at the exit of the
+// process never visits lane 012 and the lane waits for a take.
+test('a resume whose release of lane 012 a merge in /product refuses keeps the note of lane 012 in the key of process-1', async () => {
+  const { world, one } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  world.put('/product/.git/MERGE_HEAD', '9f1c2d3e4b5a\n')
+  await expect(releaseLeases(one, true, Infinity)).rejects.toThrow('in a merge')
+  await world.host.run(['rm', '/product/.git/MERGE_HEAD'])
+  await releaseLeases(one, false, Infinity)
+  expect((await laneState(world, LANE)).lease).toBeUndefined()
+})
+
+// Catches a release that looks each noted lane up and fails on lane 013, which the product lacks, so that the end of
+// each session of the process reports a lease that stays.
+test('the end of process-1 after a lane_open whose commit failed ends with no fault', async () => {
+  const { world, one } = lane012()
+  await failedLaneOpen(world, one)
+  await expect(releaseLeases(one, false, Infinity)).resolves.toBeUndefined()
 })
 
 // process-1 holds lane 012, whose read/1 is prepared, and a /clear gave it session-2, which no binding names. Catches a
