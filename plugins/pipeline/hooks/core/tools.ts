@@ -185,10 +185,12 @@ export const TOOLS: ToolDef[] = [
       'requirements-<one lowercase letter>.md, in the order of the names, with its count of line breaks as n, prep ' +
       'and requests, one line - <id> (<date>): "<words>" per register item of the scope of the prep that the owner ' +
       'raised, in the order of the scope, with the first ten characters of its origin time as the date. A collect ' +
-      'cut from the kit of a prep whose folder lacks collector-common.md also cuts kit/brief-collect-common.md into ' +
-      'that file from the same slots. It fills both templates before it writes either file, so a slot that either ' +
-      'template names and that neither the records nor slots fill refuses the call with no file written. A later ' +
-      'collect leaves that file as it is, and a collect with brief or template leaves it alone. A collect cut from ' +
+      'cut from the kit of a prep whose folder lacks collector-common.md, or whose collects were all cut in another ' +
+      'checkout of the records, as before a move of the product repository, also cuts kit/brief-collect-common.md ' +
+      'into that file from the same slots, since the file names the paths of the place of its cut. It fills both ' +
+      'templates before it writes either file, so a slot that either template names and that neither the records ' +
+      'nor slots fill refuses the call with no file written. A later collect at the same place leaves that file as ' +
+      'it is, and a collect with brief or template leaves it alone. A collect cut from ' +
       'the kit refuses a call slot letter that is not one lowercase letter before it writes either file, since ' +
       'part_files lists the output file of a part by that letter. ' +
       'A run of a lane with brief, or cut from the template of the call, gets a wrapper brief in scratch/wrappers/ ' +

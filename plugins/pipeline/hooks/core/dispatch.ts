@@ -445,13 +445,16 @@ async function cutWrapper(
  * Cuts the brief of a run of the prep and answers its path. The first collect cut from the kit also cuts the common
  * brief of the collectors and answers its path as `common`. It fills both templates before it writes either file, so a
  * slot that one of them lacks refuses the call with no file written, and the retry writes the common values of its own
- * call. A later collect leaves the common brief as it is, since the parts that run already read it.
+ * call. A later collect leaves the common brief as it is, since the parts that run already read it. A collect after a
+ * move of the product repository counts as the first at the new place, since the common brief names the paths of the
+ * place of its cut. `dispatches` holds the dispatches of the prep before this one.
  */
 async function cutPrepBrief(
   ports: Ports,
   project: Project,
   name: string,
   scope: readonly string[],
+  dispatches: Readonly<Record<string, Dispatch>>,
   request: Request,
   source: Template,
   run: Prepared,
@@ -463,7 +466,8 @@ async function cutPrepBrief(
   const records = await prepSlotsFor(ports, project, name, scope, need)
   const slots = withCallSlots(records, request.slots)
   const common = commonBriefOf(project, name)
-  const isFirstCollect = isKitCollect && !(await ports.files.exists(common))
+  const isFirstCollect =
+    isKitCollect && (!hasCollectAt(dispatches, project.product) || !(await ports.files.exists(common)))
   const commonText = isFirstCollect
     ? fill(await readTemplate(ports, `${kitOf(ports)}/${COMMON_TEMPLATE}`), slots)
     : undefined
@@ -475,6 +479,16 @@ async function cutPrepBrief(
 
 function briefName(run: Prepared): string {
   return `${run.ref.replaceAll('/', '-')}.md`
+}
+
+/**
+ * Whether one of `dispatches` is a collect cut with the records in `product`. A dispatch with no checkout comes from
+ * before the record kept one, so it counts as cut there.
+ */
+function hasCollectAt(dispatches: Readonly<Record<string, Dispatch>>, product: string): boolean {
+  return Object.entries(dispatches).some(
+    ([ref, dispatch]) => parseRef(ref).purpose === 'collect' && (dispatch.checkout ?? product) === product,
+  )
 }
 
 /**
@@ -588,7 +602,7 @@ async function prepDispatch(ports: Ports, called: Project, name: string, request
     const { path, common } =
       'brief' in source
         ? { path: source.brief }
-        : await cutPrepBrief(ports, project, name, file.scope ?? [], request, source, run)
+        : await cutPrepBrief(ports, project, name, file.scope ?? [], dispatches, request, source, run)
     const { dispatches: dispatched, record } = added(dispatches, run, request.role, path, project.product)
     return { file: { ...file, dispatches: dispatched }, value: answerOf(run, record, project.product, common) }
   })

@@ -1472,6 +1472,24 @@ test('a first collect of prep batch-15 from the kit with the letter A is refused
   expect(await world.files.exists(`${PREP}/briefs/batch-15---collect-1.md`)).toBe(false)
 })
 
+// The owner moved the product repository from /product to /product-2 after the first collect of prep batch-15 cut
+// collector-common.md there. Catches a kit collect at /product-2 that keeps that common brief, which sends each later
+// part to the output folder of the old place.
+test('a kit collect of prep batch-15 after a move of the product to /product-2 cuts collector-common.md with /product-2', async () => {
+  const world = await prepAt()
+  world.put('/plugin/kit/brief-collect-common.md', 'Notes in {{notes}}.\n')
+  world.put('/plugin/kit/brief-collect.md', 'Read {{common}}. Part {{letter}}.\n')
+  const collect = (letter: string) => ({ prep: 'batch-15', purpose: 'collect', slots: { letter } })
+  await dispatch(world.ports(), PROJECT, CALL, collect('a'))
+  await world.host.run(['mv', '/product', '/product-2'])
+  productAt(world, '/product-2')
+  const moved: Project = { ...PROJECT, product: '/product-2', gitDir: '/product-2/.git' }
+  await dispatch(world.ports(), moved, { ...CALL, cwd: '/product-2' }, collect('b'))
+  expect(await world.files.read('/product-2/pipeline/preps/batch-15/collector-common.md')).toBe(
+    'Notes in /product-2/pipeline/preps/batch-15/notes.\n',
+  )
+})
+
 /** The text of a register item of the kind request with the origin `by` and, for the owner, the words `words`. */
 function requestText(id: string, by: string, at: string, words: string | null): string {
   const said = words === null ? 'null' : words

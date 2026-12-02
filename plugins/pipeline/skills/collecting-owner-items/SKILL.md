@@ -46,17 +46,17 @@ The module cuts the briefs of the collectors, the index and the delegated read f
 
 | Template | Who reads it | Purpose | Model |
 |---|---|---|---|
-| `kit/brief-collect-common.md` | Every collector, first | `collect`, cut once into `collector-common.md` of the prep | The profile's model for `collect` |
+| `kit/brief-collect-common.md` | Every collector, first | `collect`, cut into `collector-common.md` of the prep | The profile's model for `collect` |
 | `kit/brief-collect.md` | One collector per part, second | `collect` | The profile's model for `collect` |
 | `kit/brief-index.md` | The index agent | `index` | The profile's model for `index` |
 | `kit/brief-delegated-rulings.md` | The one agent of the delegated read | `delegated-rulings` | A Fable-type model, which the profile staffs for `delegated-rulings` |
 
 Each run is a call of `mcp__pipeline__dispatch` with `prep`, the purpose of the table and `slots`, the values of the
 call slots below. The module fills the other slots from the records and cuts the brief into `briefs/` of the prep. The
-first `collect` of the prep also cuts the common brief into `collector-common.md` of the prep, so it needs the slots of
-both templates of a collector, and its answer names that file as `common`. Each later `collect` gives the slots of its
-part, and the module leaves `collector-common.md` as it is. A correction of the common brief after the first dispatch
-is a hand edit of `collector-common.md`.
+first `collect` of the prep, and the first one after a move of the product repository, also cuts the common brief into
+`collector-common.md` of the prep, so it needs the slots of both templates of a collector, and its answer names that
+file as `common`. Each later `collect` gives the slots of its part, and the module leaves `collector-common.md` as it
+is. A correction of the common brief after the first dispatch is a hand edit of `collector-common.md`.
 
 The call slots of `kit/brief-collect-common.md`:
 
