@@ -15,7 +15,7 @@ import {
   projectNameOf,
   recordedProfile,
 } from './project'
-import { numberText, writeYaml } from './records'
+import { numberText, STATE, unreadableLane, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { checkInputNames, clearableTextOf } from './schema'
 import { ledgerOfCall } from './selection'
@@ -238,9 +238,20 @@ async function changeOpenLanes(
   if (!isReread && !isRestaffed) return { rechecked, ended, held, written }
   const taken = isRestaffed ? 'the pass of plan_check, the prepared runs and the staffing' : 'the pass of plan_check'
   const reach = `the change reaches ${taken} of each open lane, so the call changed nothing`
-  const staffingOfLane = staffingUnder(locked, project)
+  // The loop and the mean use of the roles that staffingUnder computes share one read of each state. A read can be
+  // older than the write of its lane by this loop, but the means count the closed lanes alone, and the loop writes no
+  // closed lane.
+  const reads = new Map<number, Promise<State>>()
+  const stateOf = (lane: LaneRef): Promise<State> => {
+    const read = reads.get(lane.number) ?? readState(locked, lane)
+    reads.set(lane.number, read)
+    return read
+  }
+  const staffingOfLane = staffingUnder(locked, project, stateOf)
   for (const lane of lanes) {
-    const state = await laneStateOrRefusal(locked, lane, reach)
+    const state = await stateOf(lane).catch((error: unknown) => {
+      throw unreadableLane(lane.number, STATE, error, reach)
+    })
     if (state.closed !== undefined) continue
     const isTaken = isReread && state.plan_checked !== undefined
     const end = restaffedState(state, isRestaffed, isTaken)

@@ -191,6 +191,12 @@ export function numberOfLane(name: string): number | undefined {
   return digits === undefined ? undefined : Number(digits)
 }
 
+export async function laneFolderOf(ports: Ports, product: string, number: number): Promise<string | undefined> {
+  const lanes = `${product}/${LANES}`
+  const name = (await ports.files.list(lanes)).find(entry => numberOfLane(entry) === number)
+  return name === undefined ? undefined : `${lanes}/${name}`
+}
+
 /**
  * A repository path as run-seat.sh and the lane briefs take it. The seat starts in the folder of its report, from which
  * a relative path names another folder. The path stands unquoted in the allow rules of the seat and in the `cd` and

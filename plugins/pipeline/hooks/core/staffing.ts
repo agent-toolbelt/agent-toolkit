@@ -7,16 +7,15 @@ import {
   type LaneRef,
   laneOf,
   lanesOf,
-  openState,
+  openLeased,
   readState,
   writeState,
 } from './lanes'
-import { leased } from './lease'
 import type { Locked } from './lock'
 import { floorFault, isFable, limitTokens, modelFor, type Need } from './models'
 import { implementerOf, type Option, optionOfStaffing, type Outline, planOf, RECOMMENDED } from './plan'
 import type { Call, Input, Ports } from './ports'
-import { type Project, profileIn } from './project'
+import { type Project, projectIn } from './project'
 import { ROLE_OF } from './purposes'
 import { bullets, numberText } from './records'
 import { Refusal } from './refusal'
@@ -72,12 +71,7 @@ function fableEstimate(
 export async function propose(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
   const label = `lane ${numberText(lane.number)}`
-  return withRecords(ports, project, async locked => {
-    const state = await leased(locked, project.product, call, lane, await openState(locked, lane))
-    // profile_set of another session can change the staffing while the call waits for the lock, so the call reads the
-    // profile on record in its span.
-    const current: Project = { ...project, profile: await profileIn(locked, project) }
-    const outline = await outlineOf(locked, lane)
+  return withStaffingLane(ports, project, call, lane, async (locked, state, current, outline) => {
     const recommended = outline.options.find(option => option.name === RECOMMENDED)
     if (recommended === undefined) {
       throw new Refusal(
@@ -118,12 +112,7 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
   const label = `lane ${numberText(lane.number)}`
   const name = input['option'] as string
   const words = textOf(input, 'words')
-  return withRecords(ports, project, async locked => {
-    const state = await leased(locked, project.product, call, lane, await openState(locked, lane))
-    // profile_set of another session can change the staffing while the call waits for the lock, so the call reads the
-    // profile on record in its span.
-    const profile = await profileIn(locked, project)
-    const outline = await outlineOf(locked, lane)
+  return withStaffingLane(ports, project, call, lane, async (locked, state, current, outline) => {
     const option = outline.options.find(entry => entry.name === name)
     if (option === undefined) {
       throw new Refusal(
@@ -131,9 +120,9 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
         `Call again with an option of the outline: ${outline.options.map(entry => entry.name).join(', ')}.`,
       )
     }
-    checkFloor(profile, option)
-    const estimate = (await estimator(locked, { ...project, profile }, lane, outline))(option)
-    const limit = profile.staffing.fable_limit
+    checkFloor(current.profile, option)
+    const estimate = (await estimator(locked, current, lane, outline))(option)
+    const limit = current.profile.staffing.fable_limit
     if (estimate > limit && words === undefined) {
       throw new Refusal(
         `The option ${name} takes an estimated ${estimate} tokens on Fable-type models, above the limit ${limit} ` +
@@ -150,8 +139,8 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
     const tasks = outline.tasks.map(({ id: task, class: taskClass }) => ({
       task,
       class: taskClass,
-      implementer: implementerOf(profile, option, task, taskClass),
-      reviewer: modelFor(profile, option, { role: 'reviewer', purpose: 'review', taskClass, task }),
+      implementer: implementerOf(current.profile, option, task, taskClass),
+      reviewer: modelFor(current.profile, option, { role: 'reviewer', purpose: 'review', taskClass, task }),
     }))
     return print({
       option: name,
@@ -161,6 +150,22 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
       ...(recheck ? { plan_check: RECHECK } : {}),
       ...endedOf(ended),
     })
+  })
+}
+
+async function withStaffingLane<T>(
+  ports: Ports,
+  project: Project,
+  call: Call,
+  lane: LaneRef,
+  work: (locked: Locked, state: State, current: Project, outline: Outline) => Promise<T>,
+): Promise<T> {
+  return withRecords(ports, project, async locked => {
+    const state = await openLeased(locked, project, call, lane)
+    // profile_set of another session can change the staffing while the call waits for the lock, so the call reads the
+    // profile on record in its span.
+    const current = await projectIn(locked, project)
+    return work(locked, state, current, await outlineOf(locked, lane))
   })
 }
 
@@ -282,6 +287,7 @@ async function estimator(
 export function staffingUnder(
   locked: Locked,
   project: Project,
+  stateOf: (lane: LaneRef) => Promise<State>,
 ): (lane: LaneRef, staffing: Staffing) => Promise<Staffing> {
   let means: Promise<Record<Role, number>> | undefined
   return async (lane, staffing) => {
@@ -297,7 +303,7 @@ export function staffingUnder(
           'profile_set again. The call changed nothing.',
       )
     }
-    means ??= meansOf(locked, project)
+    means ??= meansOf(locked, project, stateOf)
     const estimate = (await estimator(locked, project, lane, outline, means))(optionOfStaffing(staffing))
     if (estimate <= project.profile.staffing.fable_limit) return staffing
     const held: Staffing = { ...staffing, state: 'waiting', estimate }
@@ -306,7 +312,11 @@ export function staffingUnder(
   }
 }
 
-async function meansOf(locked: Locked, project: Project): Promise<Record<Role, number>> {
+async function meansOf(
+  locked: Locked,
+  project: Project,
+  stateOf: (lane: LaneRef) => Promise<State> = lane => readState(locked, lane),
+): Promise<Record<Role, number>> {
   const { estimates } = project.profile.staffing
   // The estimate counts no run of a reader, so the profile holds no start value for that role.
   const means: Record<Role, number> = {
@@ -315,10 +325,13 @@ async function meansOf(locked: Locked, project: Project): Promise<Record<Role, n
     reader: 0,
     reviewer: estimates.reviewer,
   }
+  const reads = await Promise.allSettled((await lanesOf(locked, project)).map(stateOf))
+  // In the order of the listing, as in lanesOf, so that the first lane of the listing whose state fails to read
+  // surfaces.
   const closed: State[] = []
-  for (const lane of await lanesOf(locked, project)) {
-    const state = await readState(locked, lane)
-    if (state.closed !== undefined) closed.push(state)
+  for (const read of reads) {
+    if (read.status === 'rejected') throw read.reason
+    if (read.value.closed !== undefined) closed.push(read.value)
   }
   for (const role of Object.keys(means) as Role[]) {
     let runs = 0

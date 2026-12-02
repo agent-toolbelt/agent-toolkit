@@ -3,7 +3,7 @@ import type { Locked } from './lock'
 import { addRemove, changedPaths, namesOf, patchRows } from './patch'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
-import { LANES, numberOfLane, numberText, readYaml, STATE, unreadableLane, writeYaml } from './records'
+import { laneFolderOf, numberText, readYaml, STATE, unreadableLane, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { changeItem, isTakeable, type ItemChange, loadHeads, writeIndex } from './registry'
 import { checkInputNames, checkName, clearableTextOf, isMapping, isText, NAME } from './schema'
@@ -194,7 +194,9 @@ async function moveScope(
   const paths: string[] = []
   for (const id of entering) {
     const change: ItemChange = { note: `scope of ${name}`, state: 'assigned', target: { prep: name } }
-    paths.push(...(await changeItem(locked, project, id, change)).paths)
+    const written = await changeItem(locked, project, id, change)
+    heads.set(written.id, written.head)
+    paths.push(...written.paths)
   }
   // The loop writes register items alone, so the answer for a lane holds for the whole call.
   const openLanes = new Map<number, boolean>()
@@ -211,21 +213,23 @@ async function moveScope(
     const change: ItemChange = isHeld
       ? { note, state: head.state, target: { prep: null } }
       : { note, state: 'open', target: { prep: null, lane: null } }
-    paths.push(...(await changeItem(locked, project, id, change)).paths)
+    const written = await changeItem(locked, project, id, change)
+    heads.set(written.id, written.head)
+    paths.push(...written.paths)
   }
-  if (paths.length > 0) paths.push(await writeIndex(locked, project))
+  // A set of a key keeps its place in the map, so the heads stay in the order that loadHeads read them.
+  if (paths.length > 0) paths.push(await writeIndex(locked, project, [...heads.values()]))
   return paths
 }
 
-// lanes.ts imports this module, so the lane is found and read through the files, as laneOf and readState find and read
-// it there. No session is half way through lane_open while this call holds the lock, so a state that does not read is a
-// fault of the file.
+// lanes.ts imports this module, so the state of the lane is read through the files, as readState reads it there. No
+// session is half way through lane_open while this call holds the lock, so a state that does not read is a fault of the
+// file.
 async function isLaneOpen(locked: Locked, project: Project, number: number): Promise<boolean> {
-  const lanes = `${project.product}/${LANES}`
-  const name = (await locked.files.list(lanes)).find(entry => numberOfLane(entry) === number)
-  if (name === undefined) return false
+  const folder = await laneFolderOf(locked, project.product, number)
+  if (folder === undefined) return false
   const reach = 'the item may still belong to that lane'
-  const state = await readYaml(locked, `${lanes}/${name}/${STATE}`).catch((error: unknown) => {
+  const state = await readYaml(locked, `${folder}/${STATE}`).catch((error: unknown) => {
     throw unreadableLane(number, STATE, error, reach)
   })
   if (!isMapping(state)) throw unreadableLane(number, STATE, `The lane ${numberText(number)} has no ${STATE}.`, reach)

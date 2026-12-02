@@ -9,6 +9,7 @@ import {
   branchOf,
   digestOf,
   entryLine,
+  laneFolderOf,
   LANES,
   lastLine,
   nextId,
@@ -47,16 +48,15 @@ export const PLAN = 'plan.md'
 export const SPEC = 'spec.md'
 
 export async function laneOf(ports: Ports, project: Project, number: number): Promise<LaneRef> {
-  const lanes = `${project.product}/${LANES}`
-  const name = (await ports.files.list(lanes)).find(entry => numberOfLane(entry) === number)
-  const file = name === undefined ? undefined : await readYaml(ports, `${lanes}/${name}/lane.yaml`)
-  if (name === undefined || file === undefined) {
+  const folder = await laneFolderOf(ports, project.product, number)
+  const file = folder === undefined ? undefined : await readYaml(ports, `${folder}/lane.yaml`)
+  if (folder === undefined || file === undefined) {
     throw new Refusal(
       `The project holds no lane ${numberText(number)}.`,
       `Find the number in ${LANES}/ and call again.`,
     )
   }
-  return { number, folder: `${lanes}/${name}`, file: file as LaneFile }
+  return { number, folder, file: file as LaneFile }
 }
 
 /**

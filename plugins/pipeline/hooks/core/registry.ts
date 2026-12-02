@@ -204,9 +204,12 @@ export function isSettled(state: ItemHead['state']): boolean {
   return state === 'closed' || state === 'dropped'
 }
 
-/** The path that it answers is relative to the product repository. */
-export async function writeIndex(ports: Ports, project: Project): Promise<string> {
-  await writeText(ports, `${project.product}/${INDEX}`, indexOf(await loadHeads(ports, project)))
+/**
+ * The path that it answers is relative to the product repository. A caller that passes `heads` passes the head of each
+ * item as written, in the order that loadHeads reads them.
+ */
+export async function writeIndex(ports: Ports, project: Project, heads?: readonly ItemHead[]): Promise<string> {
+  await writeText(ports, `${project.product}/${INDEX}`, indexOf(heads ?? (await loadHeads(ports, project))))
   return INDEX
 }
 
