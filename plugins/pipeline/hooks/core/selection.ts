@@ -2,7 +2,7 @@ import { withRecords } from './commit'
 import { RUN } from './dispatch'
 import { claimsBack, journalClaimsBack, laneOf, readState, writeState } from './lanes'
 import { isHolder } from './lease'
-import { type Locked, withLock } from './lock'
+import { type Locked, LockTooLate, withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { prepOf } from './preps'
 import {
@@ -277,7 +277,8 @@ export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean, dea
 
 /**
  * Releases the lanes `numbers` of `product` in one span of the lock, and answers false with no span where less than
- * RELEASE_SPAN_MS is left before `deadline`. The fault of one lane goes to `faults`, and the next lane still releases.
+ * RELEASE_SPAN_MS is left before `deadline`, at the start or after a wait for the lock. The fault of one lane goes to
+ * `faults`, and the next lane still releases.
  */
 async function releaseIn(
   ports: Ports,
@@ -286,15 +287,26 @@ async function releaseIn(
   deadline: number,
   faults: string[],
 ): Promise<boolean> {
+  const limit = deadline - RELEASE_SPAN_MS
+  if ((await ports.clock.now()) > limit) return false
   const project = await projectAt(ports, product)
-  if (deadline - (await ports.clock.now()) < RELEASE_SPAN_MS) return false
-  await withRecords(ports, project, async locked => {
-    for (const number of numbers) {
-      await releaseLane(locked, project, number).catch((error: unknown) => {
-        faults.push(`The lease of lane ${numberText(number)} of ${product} stays: ${reasonOf(error)}`)
-      })
-    }
-  })
+  try {
+    await withRecords(
+      ports,
+      project,
+      async locked => {
+        for (const number of numbers) {
+          await releaseLane(locked, project, number).catch((error: unknown) => {
+            faults.push(`The lease of lane ${numberText(number)} of ${product} stays: ${reasonOf(error)}`)
+          })
+        }
+      },
+      limit,
+    )
+  } catch (error) {
+    if (error instanceof LockTooLate) return false
+    throw error
+  }
   return true
 }
 

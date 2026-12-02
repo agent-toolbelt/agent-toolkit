@@ -10,6 +10,7 @@ import { recordTurn } from '../hooks/core/usage'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
+import { whileWaiting } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
 import { laneState } from './support/records'
@@ -203,6 +204,18 @@ test('the release of process-1 makes no lock and leaves the lease of lane 012 wh
   const { world, one } = lane012()
   await statusText(one, PROJECT, SESSION_1, { lane: 12 })
   await expect(releaseLeases(cutAtLock(world), false, world.now + 100)).rejects.toThrow('lane 012')
+  expect(await world.files.exists('/product/.git/pipeline.lock')).toBe(false)
+  expect((await laneState(world, LANE)).lease?.session).toBe('session-1')
+})
+
+// The release starts with 600 ms left, and another session frees the lock of /product after the first wait of 250 ms,
+// which leaves 350 ms for a span that needs 500. Catches a wait for the lock that ignores the margin before the
+// deadline, so that the release makes the lock in a span that the bound cuts.
+test('the release of process-1 makes no lock that another session frees with less than the margin left, and lane 012 keeps its lease', async () => {
+  const { world, one } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  const ports = { ...cutAtLock(world), clock: whileWaiting(world, () => undefined).clock }
+  await expect(releaseLeases(ports, false, world.now + 600)).rejects.toThrow('lane 012')
   expect(await world.files.exists('/product/.git/pipeline.lock')).toBe(false)
   expect((await laneState(world, LANE)).lease?.session).toBe('session-1')
 })

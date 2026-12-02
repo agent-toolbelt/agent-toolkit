@@ -79,12 +79,22 @@ export async function checkLedger(ports: Ports, ledger: Ledger): Promise<void> {
   }
 }
 
-/** Runs `work` under the product lock, once `checkLedger` passed inside the lock. */
-export async function withRecords<T>(ports: Ports, ledger: Ledger, work: (locked: Locked) => Promise<T>): Promise<T> {
-  return withLock(ports, ledger.gitDir, async locked => {
-    await checkLedger(locked, ledger)
-    return work(locked)
-  })
+/** Runs `work` under the product lock, once `checkLedger` passed inside the lock. `until` is the one of `withLock`. */
+export async function withRecords<T>(
+  ports: Ports,
+  ledger: Ledger,
+  work: (locked: Locked) => Promise<T>,
+  until?: number,
+): Promise<T> {
+  return withLock(
+    ports,
+    ledger.gitDir,
+    async locked => {
+      await checkLedger(locked, ledger)
+      return work(locked)
+    },
+    until,
+  )
 }
 
 /**

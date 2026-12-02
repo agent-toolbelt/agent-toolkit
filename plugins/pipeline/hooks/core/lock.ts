@@ -15,24 +15,40 @@ export type Locked = Ports & { readonly lock: Hold }
 // The token alone is the same for each call of a process, so the count tells two locks of one process apart.
 let taken = 0
 
+/** The fault of a call whose limit for the lock passed before it made the lock, so it ran no work. */
+export class LockTooLate extends Error {}
+
 /**
  * Runs `work` under the product lock, the folder `<gitDir>/pipeline.lock`, whose owner file `owner.<id>` names the call
  * that holds it. A second `mkdir` would wait for the first, so `work` calls no function that takes the lock.
+ *
+ * Past `until`, a time on `ports.clock`, the call makes no further mkdir, of the lock or of a takeover guard, and
+ * fails with LockTooLate, for a caller whose calls on the engine stop at a bound.
  *
  * The takeover by age leaves a window: a holder whose process stays suspended for more than STALE_MS between its last
  * check of the owner file and its commit, or its write of a state, still writes once another call took the lock over,
  * since the module has no sign that a holder lives other than the age of its folder.
  */
-export async function withLock<T>(ports: Ports, gitDir: string, work: (locked: Locked) => Promise<T>): Promise<T> {
+export async function withLock<T>(
+  ports: Ports,
+  gitDir: string,
+  work: (locked: Locked) => Promise<T>,
+  until?: number,
+): Promise<T> {
   const lock = `${gitDir}/pipeline.lock`
   const deadline = (await ports.clock.now()) + WAIT_MS
+  const checkLimit = (now: number): void => {
+    if (until !== undefined && now > until) throw new LockTooLate(`The limit for the lock ${lock} passed.`)
+  }
 
   // Without -p, mkdir fails on a folder that exists, so of two calls that race for the lock only one makes it.
   for (;;) {
+    if (until !== undefined) checkLimit(await ports.clock.now())
     const made = await ports.host.run(['mkdir', lock])
     if (made.exitCode === 0) break
     const modified = await modifiedOf(ports, lock)
     const now = await ports.clock.now()
+    checkLimit(now)
     if (isStale(modified, now) && (await takeOver(ports, lock))) continue
     if (now >= deadline) {
       if (modified === undefined) {
