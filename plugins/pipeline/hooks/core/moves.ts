@@ -42,10 +42,29 @@ function checkIdle(open: ReadonlyArray<{ lane: LaneRef; state: State }>, what: s
 }
 
 /**
+ * How a checkout holds a commit of a lane: in its clone, as an ancestor of its HEAD, or as an ancestor of its HEAD or
+ * a patch-equivalent change in it.
+ */
+type Held = 'clone' | 'ancestor' | 'change'
+
+async function isHeld(ports: Ports, path: string, commit: string, held: Held): Promise<boolean> {
+  const git = (args: readonly string[]) => ports.host.run(['git', '-C', path, ...args])
+  if (held === 'clone') return (await git(['cat-file', '-e', `${commit}^{commit}`])).exitCode === 0
+  if ((await git(['merge-base', '--is-ancestor', commit, 'HEAD'])).exitCode === 0) return true
+  if (held === 'ancestor') return false
+  // git cherry lists the commit with - where HEAD holds a patch-equivalent change and with + where it does not.
+  const cherry = await git(['cherry', 'HEAD', commit, `${commit}^`])
+  const lines = cherry.stdout.split('\n').filter(line => line !== '')
+  return cherry.exitCode === 0 && lines.length > 0 && lines.every(line => line.startsWith('- '))
+}
+
+/**
  * Refuses a checkout at `path` that lacks the base or a commit of a task of `lane`, since each range of the lane and
  * the check of the task commits at task_close would then fail in git. With `isOnHead`, as for the worktree of the lane,
- * each commit must be an ancestor of HEAD, since a clone can hold a task commit on another ref while the branch of the
- * worktree is behind it, and the lane would then go on without that work.
+ * the base must be an ancestor of HEAD, since a clone can hold a commit on another ref while the branch of the
+ * worktree is behind it, and the lane would then go on without that work. A task commit there may also stand in HEAD
+ * as a patch-equivalent change, since closing-out-lanes rebases the branch of an open lane onto the default branch
+ * when the base moved, which rewrites each task commit.
  */
 async function checkCommits(
   ports: Ports,
@@ -55,26 +74,30 @@ async function checkCommits(
   isOnHead = false,
 ): Promise<void> {
   const commits = [
-    { commit: lane.file.base, of: 'the base' },
+    { commit: lane.file.base, of: 'the base', held: isOnHead ? ('ancestor' as const) : ('clone' as const) },
     ...taskIds(state.tasks).flatMap(task =>
-      (state.tasks[task]?.commits ?? []).map(commit => ({ commit, of: `a commit of task ${task}` })),
+      (state.tasks[task]?.commits ?? []).map(commit => ({
+        commit,
+        of: `a commit of task ${task}`,
+        held: isOnHead ? ('change' as const) : ('clone' as const),
+      })),
     ),
   ]
   const checked = await Promise.all(
-    commits.map(async ({ commit, of }) => {
-      const test = isOnHead ? ['merge-base', '--is-ancestor', commit, 'HEAD'] : ['cat-file', '-e', `${commit}^{commit}`]
-      const held = await ports.host.run(['git', '-C', path, ...test])
-      return { commit, of, isHeld: held.exitCode === 0 }
-    }),
+    commits.map(async entry => ({ ...entry, isHeld: await isHeld(ports, path, entry.commit, entry.held) })),
   )
   const missing = checked.find(entry => !entry.isHeld)
   if (missing === undefined) return
   const of = `${missing.of} of lane ${numberText(lane.number)}`
-  if (isOnHead) {
+  const next = `Bring that work onto the branch of ${path}, or call again with a worktree whose HEAD holds it.`
+  if (missing.held === 'change') {
     throw new Refusal(
-      `The HEAD of ${path} does not descend from the commit ${missing.commit}, ${of}.`,
-      `Bring the commit onto the branch of ${path}, or call again with a worktree whose HEAD holds it.`,
+      `The HEAD of ${path} neither descends from the commit ${missing.commit}, ${of}, nor holds an equivalent change.`,
+      next,
     )
+  }
+  if (missing.held === 'ancestor') {
+    throw new Refusal(`The HEAD of ${path} does not descend from the commit ${missing.commit}, ${of}.`, next)
   }
   throw new Refusal(
     `The checkout ${path} lacks the commit ${missing.commit}, ${of}.`,

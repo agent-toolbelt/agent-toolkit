@@ -227,6 +227,7 @@ test('lane_set refuses the worktree /work/api-2 of lane 012 with the commit 9f1c
   world.put(`${LANE_FOLDER}/ledger/state.yaml`, print({ ...state, tasks: { 7: task7 } }))
   world.script(['git', '-C', MOVED, 'cat-file', '-e', '9f1c2d3^{commit}'], { exitCode: 1, stdout: '', stderr: '' })
   world.script(['git', '-C', MOVED, 'merge-base', '--is-ancestor', '9f1c2d3'], { exitCode: 128, stdout: '', stderr: '' })
+  world.script(['git', '-C', MOVED, 'cherry'], { exitCode: 128, stdout: '', stderr: 'fatal: unknown commit 9f1c2d3\n' })
   await expect(setLane(world.ports(), LANE_PROJECT, CALL, { lane: 12, worktree: MOVED })).rejects.toThrow('9f1c2d3')
 })
 
@@ -239,8 +240,24 @@ test('lane_set refuses a worktree whose branch lacks the commit of task 7 that t
   const task7 = { state: 'complete', class: 'design', round: 0, commits: ['9f1c2d3'] }
   world.put(`${LANE_FOLDER}/ledger/state.yaml`, print({ ...state, tasks: { 7: task7 } }))
   world.script(['git', '-C', MOVED, 'merge-base', '--is-ancestor', '9f1c2d3'], { exitCode: 1, stdout: '', stderr: '' })
+  world.script(['git', '-C', MOVED, 'cherry'], { exitCode: 0, stdout: '+ 9f1c2d3\n', stderr: '' })
   await expect(setLane(world.ports(), LANE_PROJECT, CALL, { lane: 12, worktree: MOVED })).rejects.toThrow('9f1c2d3')
   expect(await readYaml(world.ports(), `${LANE_FOLDER}/lane.yaml`)).toMatchObject({ worktree: WORKTREE })
+})
+
+// The controller rebased the lane branch onto the default branch after task 7 closed, as closing-out-lanes orders when
+// the base moved, so HEAD holds the change of 9f1c2d3 under another commit. Catches a move that asks for the recorded
+// commit as an ancestor alone, which refuses each lane_set of the lane from then on.
+test('lane_set to the worktree of a lane whose branch was rebased after task 7 closed passes', async () => {
+  const world = await laneToMove(onBranch('batch-15-api'))
+  const state = parse(await world.files.read(`${LANE_FOLDER}/ledger/state.yaml`)) as State
+  const task7 = { state: 'complete', class: 'design', round: 0, commits: ['9f1c2d3'] }
+  world.put(`${LANE_FOLDER}/ledger/state.yaml`, print({ ...state, tasks: { 7: task7 } }))
+  world.script(['git', '-C', MOVED, 'merge-base', '--is-ancestor', '9f1c2d3'], { exitCode: 1, stdout: '', stderr: '' })
+  const equivalent = { exitCode: 0, stdout: '- 9f1c2d3\n', stderr: '' }
+  world.script(['git', '-C', MOVED, 'cherry', 'HEAD', '9f1c2d3', '9f1c2d3^'], equivalent)
+  await setLane(world.ports(), LANE_PROJECT, CALL, { lane: 12, worktree: MOVED })
+  expect(await readYaml(world.ports(), `${LANE_FOLDER}/lane.yaml`)).toMatchObject({ worktree: MOVED })
 })
 
 // The origin of /work/api-2 carries a signed token in its query string, and the answer lands in the transcript. Catches
