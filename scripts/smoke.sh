@@ -538,7 +538,7 @@ seats_prepared() {
   return "$ok"
 }
 
-start_contexts() {
+run_inputs() {
   local n ref role line write input ok=0
   for n in 1 2 3 4; do
     ref=$id/-/other/$n
@@ -574,7 +574,7 @@ role_item_added
 check $? 'the implementer added a register item whose origin names agent and the lane of its run'
 seats_prepared
 check $? 'the blocks of review point 1 name the product commit and make-seat-blocks.sh wrote the two blocks of point 2'
-start_contexts
+run_inputs
 check $? 'the run of each role has a run line with its cache writes and uncached input'
 
 finish "$failed"
