@@ -2,7 +2,6 @@ import { stepAfterCheck } from './closes'
 import { checkLedger } from './commit'
 import { promptOf } from './dispatch'
 import {
-  attemptOf,
   codeOf,
   endedOf,
   failedChecks,
@@ -25,7 +24,7 @@ import { limitTokens } from './models'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
 import { bind, boundOf, codePathOf, type Project } from './project'
-import { fromRecord, numberText, revParse } from './records'
+import { numberText, revParse } from './records'
 import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
 import { eyeLines, forTheEye, loadRulings, prepRulingsFile } from './rulings'
@@ -170,7 +169,7 @@ function releasedRuns(
   return refs.flatMap(ref => {
     const run = state.dispatches[ref]
     if (run === undefined) return []
-    return [{ ref, prompt: promptOf(ref, fromRecord(project.product, run.brief), attemptOf(run)) }]
+    return [{ ref, prompt: promptOf(project.product, ref, run) }]
   })
 }
 

@@ -1,5 +1,5 @@
 import { withRecords } from './commit'
-import { promptOf, RUN, runOf, sharedPrepOf, staffingWaits } from './dispatch'
+import { promptOf, rememberRun, RUN, runOf, sharedPrepOf, staffingWaits } from './dispatch'
 import {
   attemptOf,
   givenBack,
@@ -17,7 +17,7 @@ import {
 } from './lanes'
 import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
-import { changePrep } from './preps'
+import { changePrep, changePrepWith } from './preps'
 import { type Project, projectAt } from './project'
 import { fromRecord, readText, stampToSecond } from './records'
 import { Refusal } from './refusal'
@@ -27,19 +27,19 @@ import type { Dispatch, Profile } from './types'
 
 /**
  * `product` is the checkout of the records in which the decision claimed the dispatch. The record and the release of
- * the start go there, since a project_use of the session can run while the engine starts the agent. `cwd` is the
+ * the start go there, since a project_use of the session can run while the engine starts the agent. `start.cwd` is the
  * folder that the start of the agent runs in, the worktree of its lane.
  */
 export type SpawnDecision =
   | { deny: string }
-  | { ref: string; attempt: number; product: string; model?: string; cwd?: string }
+  | { ref: string; attempt: number; product: string; start?: { model: string; cwd?: string } }
 
 /**
- * The project of a start, and its lane where the lane was open and took the record. `isRecorded` is false where the
- * records took no start: the lane closed, or a reason, a close or another attempt of the reference ended the claim of
- * the attempt or took the reference while the engine started the agent.
+ * The project of a start, and its lane where the lane was open and took the record. `recordSpawn` answers undefined
+ * where the records took no start: the lane closed, or a reason, a close or another attempt of the reference ended the
+ * claim of the attempt or took the reference while the engine started the agent.
  */
-export type Recorded = { project: Project; lane?: LaneRef; isRecorded: boolean }
+export type Recorded = { project: Project; lane?: LaneRef }
 
 type Started = Exclude<SpawnDecision, { deny: string }>
 /** A spawn of a pipeline agent, with the role that its agent type names. */
@@ -106,11 +106,11 @@ export async function decideSpawn(
  */
 async function decide(ports: Ports, call: Call, spawn: Spawn): Promise<Started> {
   const project = await projectOfCall(ports, call)
-  const { scope, lane } = parseRef(spawn.ref)
+  const holder = await holderOf(ports, project, spawn.ref)
   const outcome =
-    lane === undefined
-      ? await outcomeInPrep(ports, project, scope, spawn)
-      : await outcomeInLane(ports, project, call, await laneOf(ports, project, lane), spawn)
+    'prep' in holder
+      ? await outcomeInPrep(ports, project, holder.prep, spawn)
+      : await outcomeInLane(ports, project, call, holder.lane, spawn)
   if ('refusal' in outcome) throw outcome.refusal
   return outcome.decision
 }
@@ -168,14 +168,10 @@ async function startFolderOf(ports: Ports, project: Project, lane: LaneRef, ref:
 
 async function outcomeInPrep(ports: Ports, project: Project, name: string, spawn: Spawn): Promise<Outcome> {
   const facts = { isWaiting: false, isPlanStale: false }
-  let outcome: Outcome | undefined
-  await changePrep(ports, project, name, prep => {
+  return changePrepWith(ports, project, name, prep => {
     const found = outcomeOf(project, spawn, prep.dispatches?.[spawn.ref], facts)
-    outcome = found
-    return { ...prep, dispatches: { ...prep.dispatches, [spawn.ref]: found.record } }
+    return { file: { ...prep, dispatches: { ...prep.dispatches, [spawn.ref]: found.record } }, value: found }
   })
-  if (outcome === undefined) throw new Error(`The spawn of ${spawn.ref} changed the prep ${name} with no outcome.`)
-  return outcome
 }
 
 /** The outcome of the checks of `spawn` on `record`, its dispatch. A refusal that changes no record throws. */
@@ -204,7 +200,7 @@ function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined,
   const brief = fromRecord(project.product, record.brief)
   // After a give-back the next dispatch takes the same reference and can name the same brief, cut anew, so the prompt
   // of an earlier answer would send the agent to the work of the ended attempt.
-  if (prompt.split('\n', 1)[0] !== promptOf(ref, brief, attempt)) {
+  if (prompt.split('\n', 1)[0] !== promptOf(project.product, ref, record)) {
     throw new Refusal(
       `The first line of the prompt differs from the one of the dispatch ${ref} on record, which is attempt ` +
         `${attempt} and names the brief ${brief}, as the prompt of an earlier attempt of the same reference does.`,
@@ -233,9 +229,12 @@ function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined,
   const decision = { ref, attempt, product: project.product }
   // The engine keeps the folder of the first start for a resume.
   if (record.agent !== undefined) return { record: claimed, decision }
-  const start = facts.cwd === undefined ? decision : { ...decision, cwd: facts.cwd }
+  const folder = facts.cwd === undefined ? {} : { cwd: facts.cwd }
   if (record.model === INHERIT) {
-    return { record: claimed, decision: { ...start, model: heldToFloor(parentModel, project.profile, ref) } }
+    return {
+      record: claimed,
+      decision: { ...decision, start: { model: heldToFloor(parentModel, project.profile, ref), ...folder } },
+    }
   }
   // The floor can rise between the dispatch and the spawn.
   if (startFloorFault(record.model, project.profile) !== undefined) {
@@ -245,7 +244,7 @@ function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined,
       'Dispatch the run again, and where the staffing of its lane names that model, propose the staffing again.',
     )
   }
-  return { record: claimed, decision: { ...start, model: record.model } }
+  return { record: claimed, decision: { ...decision, start: { model: record.model, ...folder } } }
 }
 
 /** The parent's model for the start of `ref`, held to the floor as the dispatch holds the model of the main loop. */
@@ -298,7 +297,7 @@ export async function releaseStart(ports: Ports, product: string, ref: string, a
  * Marks the claim of attempt `attempt` of `ref` in the project of `product` as started at the current second with the
  * agent and the model that the engine answered, and points the store key of the agent at it, so that a resumed agent's
  * key names its newest dispatch. A reason, a close or another attempt that ended the claim or took the reference while
- * the engine started the agent stays as it is, and the answer says that the records took no start.
+ * the engine started the agent stays as it is, and the answer is undefined.
  */
 export async function recordSpawn(
   ports: Ports,
@@ -307,7 +306,7 @@ export async function recordSpawn(
   attempt: number,
   agentId: string | undefined,
   model: string,
-): Promise<Recorded> {
+): Promise<Recorded | undefined> {
   const project = await projectAt(ports, product)
   const holder = await holderOf(ports, project, ref)
   const at = stampToSecond(await ports.clock.now())
@@ -316,30 +315,28 @@ export async function recordSpawn(
     return { ...record, state: 'started', model, started_at: at, ...(agentId === undefined ? {} : { agent: agentId }) }
   }
 
-  let record: Dispatch | undefined
-  if ('lane' in holder) {
-    const { lane } = holder
-    record = await withRecords(ports, project, async locked => {
-      const state = await readState(locked, lane)
-      // The agent runs already, so a refusal would only fail the hook, and a lane that closed takes no record of it.
-      if (state.closed !== undefined) return undefined
-      const marked = started(state.dispatches?.[ref])
-      if (marked !== undefined) {
-        await writeState(locked, lane, { ...state, dispatches: { ...state.dispatches, [ref]: marked } })
-      }
-      return marked
-    })
-  } else {
-    await changePrep(ports, project, holder.prep, prep => {
-      record = started(prep.dispatches?.[ref])
-      return record === undefined ? prep : { ...prep, dispatches: { ...prep.dispatches, [ref]: record } }
-    })
-  }
-  if (record === undefined) return { project, isRecorded: false }
+  const record =
+    'lane' in holder
+      ? await withRecords(ports, project, async locked => {
+          const { lane } = holder
+          const state = await readState(locked, lane)
+          // The agent runs already, so a refusal would only fail the hook, and a lane that closed takes no
+          // record of it.
+          if (state.closed !== undefined) return undefined
+          const marked = started(state.dispatches?.[ref])
+          if (marked !== undefined) {
+            await writeState(locked, lane, { ...state, dispatches: { ...state.dispatches, [ref]: marked } })
+          }
+          return marked
+        })
+      : await changePrepWith(ports, project, holder.prep, prep => {
+          const marked = started(prep.dispatches?.[ref])
+          const file = marked === undefined ? prep : { ...prep, dispatches: { ...prep.dispatches, [ref]: marked } }
+          return { file, value: marked }
+        })
+  if (record === undefined) return undefined
 
   // After the record, so that the key names no dispatch whose start the records lack.
-  if (record.agent !== undefined) {
-    await ports.store.set(`${RUN}${record.agent}`, { product: project.product, ref, attempt })
-  }
-  return 'lane' in holder ? { project, lane: holder.lane, isRecorded: true } : { project, isRecorded: true }
+  if (record.agent !== undefined) await rememberRun(ports, record.agent, { product: project.product, ref, attempt })
+  return 'lane' in holder ? { project, lane: holder.lane } : { project }
 }

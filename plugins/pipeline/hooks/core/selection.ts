@@ -24,7 +24,7 @@ import {
   sessionKeyOf,
 } from './project'
 import { numberText } from './records'
-import { Refusal } from './refusal'
+import { reasonOf, Refusal } from './refusal'
 import { isMapping } from './schema'
 import type { Dispatch, Ledger, State } from './types'
 import { print } from './yaml'
@@ -245,7 +245,7 @@ export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean): Pr
         await writeState(locked, lane, freed)
       })
     } catch (error) {
-      const fault = error instanceof Refusal ? error.reason : error instanceof Error ? error.message : String(error)
+      const fault = reasonOf(error)
       faults.push(`The lease of lane ${numberText(number)} of ${product} stays: ${fault}`)
     }
   }

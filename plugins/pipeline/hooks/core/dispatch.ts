@@ -40,7 +40,7 @@ import type { Locked } from './lock'
 import { ESCALATION, INHERIT, modelFor, type Need, startFloorFault } from './models'
 import { type Option, optionOfStaffing, type Plan, RECOMMENDED, readPlan, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
-import { changePrep, checkPrepName, loadPrep, prepPath } from './preps'
+import { changePrepWith, checkPrepName, loadPrep, prepPath } from './preps'
 import { bind, type Project, projectIn } from './project'
 import { OTHER, ROLE_OF, ROLES, WALK_DRAFT } from './purposes'
 import { fromRecord, kitOf, numberText, readText, toRecord, writeText } from './records'
@@ -324,8 +324,9 @@ async function laneDispatch(
   )
   const isRereviewByReason =
     purpose === 'rereview' && checkRereview(dispatches[run.ref], task, run.round ?? 0, request.reason)
-  const lanesWithWriters = role === 'implementer' ? await writersAt(locked, project, lane, state, run.ref) : []
-  const first = lanesWithWriters[0]?.writers[0]
+  const { own, others } =
+    role === 'implementer' ? await writersAt(locked, project, lane, state, run.ref) : { own: [], others: [] }
+  const first = own[0] ?? others[0]?.writers[0]
   if (first !== undefined && request.reason === undefined) {
     throw new Refusal(
       `The writer run ${first.ref} is ${first.state} in the worktree ${lane.file.worktree}, and one writer works in ` +
@@ -348,9 +349,7 @@ async function laneDispatch(
   // The writer runs that the reason passes end in their own lanes, so that a later writer needs no second reason for
   // them. The other lanes go first, so a write that fails leaves the new writer unrecorded and the worktree with no
   // second writer.
-  const own = lanesWithWriters.find(entry => entry.lane.number === lane.number)
-  for (const other of lanesWithWriters) {
-    if (other === own) continue
+  for (const other of others) {
     await writeState(locked, other.lane, writersEnded(other.state, other.writers))
     const refs = other.writers.map(writer => writer.ref)
     await journal(locked, other.lane, {
@@ -361,7 +360,7 @@ async function laneDispatch(
       eye: true,
     })
   }
-  const kept = own === undefined ? state : writersEnded(state, own.writers)
+  const kept = own.length === 0 ? state : writersEnded(state, own)
   const keptRow = task === undefined ? undefined : kept.tasks[task]
   const isRunning = keptRow !== undefined && task !== undefined && isWriter
   const tasks = isRunning
@@ -369,8 +368,7 @@ async function laneDispatch(
     : kept.tasks
   // The pass above holds for the text that the brief came from, so its digest names that text.
   const digest = isTaskPurpose ? state.plan_checked : undefined
-  const brief = toRecord(project.product, path)
-  const dispatched = added(kept.dispatches ?? {}, run, role, brief, project.product, digest)
+  const { dispatches: dispatched, record } = added(kept.dispatches ?? {}, run, role, path, project.product, digest)
   await writeState(locked, lane, { ...kept, tasks, dispatches: dispatched })
   // A late report of the agent of a retaken run would otherwise land as the report of the retry.
   const earlier = dispatches[run.ref]?.agent
@@ -384,7 +382,7 @@ async function laneDispatch(
     ...(first === undefined && !isRereviewByReason ? {} : { reason: request.reason, eye: true }),
   }
   await journal(locked, lane, line)
-  return answerOf(run, role, fromRecord(project.product, brief), attemptOf(dispatched[run.ref]))
+  return answerOf(run, record, project.product)
 }
 
 async function cutBrief(
@@ -522,10 +520,10 @@ function checkDependencies(state: State, blocks: Plan['blocks'], rulings: readon
 }
 
 /**
- * The lanes of the worktree of `lane` that hold writer runs, each with its state and those runs: first the lane, with
- * its runs but the one of `ref`, which the dispatch takes again, and then each other open lane of the product whose
- * `lane.yaml` names the same worktree. A commit of one writer can sweep the change of another, also across lanes. It
- * refuses such another lane while another process holds it, since a reason would end a writer there that the
+ * The writer runs of the worktree of `lane`: `own` holds the runs of the lane but the one of `ref`, which the dispatch
+ * takes again, and `others` each other open lane of the product whose `lane.yaml` names the same worktree and that
+ * holds writer runs, with its state and those runs. A commit of one writer can sweep the change of another, also across
+ * lanes. It refuses such another lane while another process holds it, since a reason would end a writer there that the
  * controller of that lane does not know of.
  */
 async function writersAt(
@@ -534,23 +532,23 @@ async function writersAt(
   lane: LaneRef,
   state: State,
   ref: string,
-): Promise<LaneWriters[]> {
-  const found: LaneWriters[] = [
-    { lane, state, writers: writersOf(state.dispatches ?? {}).filter(writer => writer.ref !== ref) },
-  ]
-  const others = (await lanesOf(locked, project)).filter(
+): Promise<{ own: Writer[]; others: LaneWriters[] }> {
+  const own = writersOf(state.dispatches ?? {}).filter(writer => writer.ref !== ref)
+  const others: LaneWriters[] = []
+  const lanes = (await lanesOf(locked, project)).filter(
     other => other.number !== lane.number && other.file.worktree === lane.file.worktree,
   )
-  for (const other of others) {
+  for (const other of lanes) {
     // No session is half way through lane_open while this call holds the lock, so a state that does not read is a
     // fault of the file.
     const otherState = await laneStateOrRefusal(locked, other, 'a writer of the worktree may run in that lane')
     if (otherState.closed !== undefined) continue
     const writers = writersOf(otherState.dispatches ?? {})
-    if (writers.length > 0) checkHolder(locked, other, otherState)
-    found.push({ lane: other, state: otherState, writers })
+    if (writers.length === 0) continue
+    checkHolder(locked, other, otherState)
+    others.push({ lane: other, state: otherState, writers })
   }
-  return found.filter(entry => entry.writers.length > 0)
+  return { own, others }
 }
 
 /**
@@ -577,23 +575,19 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
 
   const need: Need = { role: request.role, purpose: request.purpose }
   const { isFresh, source } = request
-  let answer = ''
   // Two sessions can dispatch runs of one prep, so the count of its dispatches and the record of the new one share the
   // lock, and the two cannot take the same reference. The cut needs the reference and comes before the record, so a
   // refused cut records no run.
-  await changePrep(ports, project, name, async file => {
+  return changePrepWith(ports, project, name, async file => {
     const dispatches = file.dispatches ?? {}
     const run = prepare(project.profile, { name: RECOMMENDED }, dispatches, name, need, undefined, isFresh)
     const { path, common } =
       'brief' in source
         ? { path: source.brief }
         : await cutPrepBrief(ports, project, name, file.scope ?? [], request, source, run)
-    const brief = toRecord(project.product, path)
-    const dispatched = added(dispatches, run, request.role, brief, project.product)
-    answer = answerOf(run, request.role, fromRecord(project.product, brief), attemptOf(dispatched[run.ref]), common)
-    return { ...file, dispatches: dispatched }
+    const { dispatches: dispatched, record } = added(dispatches, run, request.role, path, project.product)
+    return { file: { ...file, dispatches: dispatched }, value: answerOf(run, record, project.product, common) }
   })
-  return answer
 }
 
 /**
@@ -751,36 +745,54 @@ function startOf(dispatch: Dispatch): number {
 }
 
 /**
- * `brief` is the path of the brief as the record holds it, and `checkout` the checkout of the records in which the
- * dispatch cut it. A dispatch that replaces one of its reference moves to the end as well, since the order of the map
- * tells the newest, and counts one attempt more than the one it replaces, so that the prompt, the record of the start,
- * a turn and a report of the earlier attempt cannot land on it.
+ * `path` is the path of the brief, and `product` the checkout of the records in which the dispatch cut it. A dispatch
+ * that replaces one of its reference moves to the end as well, since the order of the map tells the newest, and counts
+ * one attempt more than the one it replaces, so that the prompt, the record of the start, a turn and a report of the
+ * earlier attempt cannot land on it.
  */
 function added(
   dispatches: Readonly<Record<string, Dispatch>>,
   run: Prepared,
   role: Role,
-  brief: string,
-  checkout: string,
+  path: string,
+  product: string,
   planDigest?: string,
-): Record<string, Dispatch> {
+): { dispatches: Record<string, Dispatch>; record: Dispatch } {
   const next = { ...dispatches }
   const earlier = next[run.ref]
   const attempt = earlier === undefined ? 1 : attemptOf(earlier) + 1
   delete next[run.ref]
   const digest = planDigest === undefined ? {} : { plan_digest: planDigest }
-  next[run.ref] = { state: 'prepared', attempt, role, model: run.model, brief, checkout, ...agentOf(run), ...digest }
-  return next
+  const record: Dispatch = {
+    state: 'prepared',
+    attempt,
+    role,
+    model: run.model,
+    brief: toRecord(product, path),
+    checkout: product,
+    ...agentOf(run),
+    ...digest,
+  }
+  next[run.ref] = record
+  return { dispatches: next, record }
 }
 
 /**
  * The run of `agentId` in the project of `product`. The store holds the runs of each project, and the lane number of a
  * run of another project names a lane there. A key that holds no attempt names attempt 1.
  */
-export async function runOf(ports: Ports, agentId: string, product: string): Promise<Run | undefined> {
+export async function runOf(
+  ports: Ports,
+  agentId: string,
+  product: string,
+): Promise<Pick<Run, 'ref' | 'attempt'> | undefined> {
   const run = (await ports.store.get(`${RUN}${agentId}`)) as Partial<Run> | null | undefined
   if (typeof run?.product !== 'string' || typeof run.ref !== 'string' || run.product !== product) return undefined
-  return { product: run.product, ref: run.ref, attempt: typeof run.attempt === 'number' ? run.attempt : 1 }
+  return { ref: run.ref, attempt: typeof run.attempt === 'number' ? run.attempt : 1 }
+}
+
+export async function rememberRun(ports: Ports, agentId: string, run: Run): Promise<void> {
+  await ports.store.set(`${RUN}${agentId}`, run)
 }
 
 /** Deletes the store key of `agent` when it still names the dispatch `ref` of the project. */
@@ -808,24 +820,24 @@ function actionOf(run: Prepared): 'resume' | 'start' {
  * reference again with another brief, or with a brief cut anew at the same path, so the line names the brief beside
  * the reference, and the attempt from attempt 2 on.
  */
-export function promptOf(ref: string, brief: string, attempt: number): string {
+export function promptOf(product: string, ref: string, record: Dispatch): string {
+  const attempt = attemptOf(record)
   const run = attempt === 1 ? ref : `${ref} attempt ${attempt}`
-  return `Dispatch ${run}. Read your brief at ${brief} and follow it.`
+  return `Dispatch ${run}. Read your brief at ${fromRecord(product, record.brief)} and follow it.`
 }
 
 /**
- * `brief` is the absolute path that the record of the run resolves to, so the prompt matches the first line that the
- * spawn rebuilds from the record. `common` is the path of the common brief of the collectors, for the dispatch that
- * wrote it.
+ * `record` is the record of the run as written, so the prompt matches the first line that the spawn rebuilds from the
+ * record. `common` is the path of the common brief of the collectors, for the dispatch that wrote it.
  */
-function answerOf(run: Prepared, role: Role, brief: string, attempt: number, common?: string): string {
+function answerOf(run: Prepared, record: Dispatch, product: string, common?: string): string {
   return print({
     ref: run.ref,
-    attempt,
+    attempt: attemptOf(record),
     action: actionOf(run),
-    agent_type: `pipeline:${role}`,
+    agent_type: `pipeline:${record.role}`,
     model: run.model,
-    prompt: promptOf(run.ref, brief, attempt),
+    prompt: promptOf(product, run.ref, record),
     agent: run.agent,
     common,
   })

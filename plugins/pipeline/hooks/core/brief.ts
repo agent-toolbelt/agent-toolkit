@@ -1,4 +1,4 @@
-import { chunkFoldersOf, type LaneRef, readLaneItems, SPEC } from './lanes'
+import { chunkFoldersOf, codeOf, type LaneRef, readLaneItems, SPEC } from './lanes'
 import type { Locked } from './lock'
 import type { Need } from './models'
 import { type Plan, planOf } from './plan'
@@ -162,7 +162,7 @@ export async function instructionsOf(ports: Ports, project: Project, lane: LaneR
     const path = `${worktree}/${name}`
     if (await ports.files.exists(path)) paths.push(path)
   }
-  const constraints = project.profile.code.find(entry => entry.name === code)?.constraints
+  const constraints = codeOf(project, lane)?.constraints
   if (constraints === undefined) return listOf(paths)
   const path = `${project.product}/${constraints}`
   // A read, since exists answers true for a folder.

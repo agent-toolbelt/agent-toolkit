@@ -3,6 +3,7 @@ import {
   checkOpen,
   ended,
   isTaskClosed,
+  isWriterOf,
   journal,
   type LaneRef,
   laneOf,
@@ -20,10 +21,10 @@ import type { Locked } from './lock'
 import { planOf, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { type Project, profileIn } from './project'
-import { firstLineOf, fromRecord, numberText, stamp } from './records'
+import { firstLineOf, numberText, stamp } from './records'
 import { Refusal } from './refusal'
 import { changeItem, isTakeable, type ItemChange, itemStates, writeIndex } from './registry'
-import { isDone, newestDispatch, newestReview, reportHeadOf } from './reportform'
+import { isDone, newestReportHead, newestReview } from './reportform'
 import { fileOpenItems } from './reports'
 import { forTheEye, hasTaskRuling, inForce, loadRulings, type Ruling, rulingsFile } from './rulings'
 import { textOf } from './schema'
@@ -363,11 +364,7 @@ async function checkCompleteClose(
 // The newest report of an implement or a fix speaks for the task. A run of other can name the task but carries none of
 // its contract, so it stays out.
 async function hasDoneReport(ports: Ports, product: string, state: State, task: number): Promise<boolean> {
-  const report = newestDispatch(state.dispatches ?? {}, (ref, dispatch) => {
-    const { task: of, purpose } = parseRef(ref)
-    return of === task && (purpose === 'implement' || purpose === 'fix') && dispatch.report !== undefined
-  })?.report
-  return report !== undefined && isDone((await reportHeadOf(ports, fromRecord(product, report)))?.status)
+  return isDone((await newestReportHead(ports, product, state.dispatches ?? {}, ref => isWriterOf(ref, task)))?.status)
 }
 
 async function missingCommit(ports: Ports, lane: LaneRef, commits: readonly string[]): Promise<string | undefined> {

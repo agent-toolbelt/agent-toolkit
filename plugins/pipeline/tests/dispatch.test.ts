@@ -456,10 +456,10 @@ test('the spawn of spec/1 of lane 012 in the two-lane prep batch-15 names no fol
     ref: '012/-/spec/1',
     attempt: 1,
     product: '/product',
-    model: 'opus',
+    start: { model: 'opus' },
   })
   expect(await decideSpawn(world.ports(), CALL, spawn('outline', '/product/o.md'))).toMatchObject({
-    cwd: '/work/batch-15-12',
+    start: { cwd: '/work/batch-15-12' },
   })
 })
 
@@ -566,8 +566,7 @@ test('a fresh fix of task 7 whose implementer ran on claude-sonnet-5 below the f
     ref: '012/07/fix/2',
     attempt: 1,
     product: '/product',
-    model: 'opus',
-    cwd: '/work/shop-api',
+    start: { model: 'opus', cwd: '/work/shop-api' },
   })
 })
 
@@ -896,8 +895,7 @@ test('a spawn of a dispatch is denied for the agent type of another role and pas
     ref: '012/07/implement/1',
     attempt: 1,
     product: '/product',
-    model: 'opus',
-    cwd: '/work/shop-api',
+    start: { model: 'opus', cwd: '/work/shop-api' },
   })
 })
 
@@ -915,8 +913,7 @@ test('the spawn of an implement of task 7 passes on the plan that it was cut fro
     ref: '012/07/implement/1',
     attempt: 1,
     product: '/product',
-    model: 'opus',
-    cwd: '/work/shop-api',
+    start: { model: 'opus', cwd: '/work/shop-api' },
   })
 })
 

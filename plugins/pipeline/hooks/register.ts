@@ -10,7 +10,7 @@ import { withRecords } from './core/commit'
 import { journal, readState } from './core/lanes'
 import { rank } from './core/models'
 import type { Call, Input, Ports } from './core/ports'
-import { Refusal } from './core/refusal'
+import { reasonOf, Refusal } from './core/refusal'
 import { faultOf } from './core/schema'
 import { projectFor, releaseLeases } from './core/selection'
 import { decideSpawn, isPipelineAgent, type Recorded, recordSpawn, refOf, releaseStart } from './core/spawn'
@@ -111,19 +111,13 @@ function denial(reason: string, nextStep: string): { deny: string } {
   return { deny: new Refusal(reason, nextStep).message }
 }
 
-// The next step of a refusal would mislead where the text goes on with steps of its own.
-function messageOf(error: unknown): string {
-  if (error instanceof Refusal) return error.reason
-  return error instanceof Error ? error.message : String(error)
-}
-
 // The line comes after a change that already landed, so its fault shows in the line and fails no call and no turn.
 async function showStatus($: EngineInterface, lineOf: () => Promise<string | undefined>): Promise<void> {
   let line: string | undefined
   try {
     line = await lineOf()
   } catch (error) {
-    line = `pipeline: no status (${messageOf(error)})`
+    line = `pipeline: no status (${reasonOf(error)})`
   }
   $.ui.status(line)
 }
@@ -222,7 +216,7 @@ async function tellUnrecorded(
   const agent = agentText(started)
   const text =
     `The pipeline started ${agent} for attempt ${attempt} of the dispatch ${ref} and could not record the start: ` +
-    `${messageOf(error)} The dispatch reads as starting, so neither a second spawn nor a change of the plan or the ` +
+    `${reasonOf(error)} The dispatch reads as starting, so neither a second spawn nor a change of the plan or the ` +
     `staffing takes it back. ${landsText(ref, isResume)}, so have the agent hand its report back in its answer, and ` +
     `call report_submit with ref ${ref}, attempt ${attempt} and that report.`
   await tell($, text)
@@ -251,7 +245,7 @@ async function release($: EngineInterface, ports: Ports, product: string, ref: s
   try {
     await queued(() => releaseStart(ports, product, ref, attempt))
   } catch (error) {
-    const fault = messageOf(error)
+    const fault = reasonOf(error)
     await tell(
       $,
       `The pipeline could not set the dispatch ${ref} back to prepared after its start failed: ${fault} Call ` +
@@ -270,7 +264,7 @@ async function tellUnmarked(
   const agent = agentText(started)
   const text =
     `The pipeline started ${agent} for the dispatch ${ref} on the model ${started.model}, staffed on ${staffed}, ` +
-    `and could not mark a model of another rank for the owner's eye: ${messageOf(error)} If the two models differ ` +
+    `and could not mark a model of another rank for the owner's eye: ${reasonOf(error)} If the two models differ ` +
     `in rank, tell the owner that the agent ran on ${started.model}.`
   await tell($, text)
 }
@@ -278,7 +272,7 @@ async function tellUnmarked(
 // A failed record of a turn refuses nothing, since the turn is over. The use and the Fable count of the lane then miss
 // the turn, so the controller tells the owner.
 async function tellUncounted($: EngineInterface, error: unknown): Promise<void> {
-  await tell($, `${messageOf(error)} Tell the owner that the usage figures of the pipeline miss this turn.`)
+  await tell($, `${reasonOf(error)} Tell the owner that the usage figures of the pipeline miss this turn.`)
 }
 
 export const register: Register = on => {
@@ -322,9 +316,9 @@ export const register: Register = on => {
       if ('deny' in decision) return { deny: decision.deny }
 
       // A resume keeps the model and the folder of its agent's first start, and the engine ignores a rewrite of either.
-      const { ref, attempt, product, model: staffed, cwd } = decision
-      const start = staffed === undefined ? e : { ...e, model: staffed, ...(cwd === undefined ? {} : { cwd }) }
-      const started = await next(start).catch(async (error: unknown) => {
+      const { ref, attempt, product, start } = decision
+      const spawned = start === undefined ? e : { ...e, ...start }
+      const started = await next(spawned).catch(async (error: unknown) => {
         await release($, ports, product, ref, attempt)
         throw error
       })
@@ -333,22 +327,22 @@ export const register: Register = on => {
         return started
       }
       const isResume = e.resume !== undefined
-      let recorded: Recorded
+      let recorded: Recorded | undefined
       try {
         recorded = await queued(() => recordSpawn(ports, product, ref, attempt, started.agentId, started.model))
       } catch (error) {
         await tellUnrecorded($, ref, attempt, started, isResume, error)
         return started
       }
-      if (!recorded.isRecorded) {
+      if (recorded === undefined) {
         await tellUnclaimed($, ref, attempt, started, isResume)
         return started
       }
-      if (staffed !== undefined) {
+      if (start !== undefined) {
         try {
-          await queued(() => markModel(ports, recorded, ref, staffed, started))
+          await queued(() => markModel(ports, recorded, ref, start.model, started))
         } catch (error) {
-          await tellUnmarked($, ref, staffed, started, error)
+          await tellUnmarked($, ref, start.model, started, error)
         }
       }
       return started

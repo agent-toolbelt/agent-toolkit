@@ -75,6 +75,15 @@ export async function newestReview(
     const [, of, purpose] = ref.split('/')
     return Number(of) === task && VERDICT_PURPOSES.includes(purpose ?? '')
   }
-  const report = newestDispatch(dispatches, (ref, dispatch) => dispatch.report !== undefined && isVerdict(ref))?.report
+  return newestReportHead(ports, product, dispatches, isVerdict)
+}
+
+export async function newestReportHead(
+  ports: Ports,
+  product: string,
+  dispatches: Readonly<Record<string, Dispatch>>,
+  isMatch: (ref: string) => boolean,
+): Promise<ReportHead | undefined> {
+  const report = newestDispatch(dispatches, (ref, dispatch) => isMatch(ref) && dispatch.report !== undefined)?.report
   return report === undefined ? undefined : reportHeadOf(ports, fromRecord(product, report))
 }

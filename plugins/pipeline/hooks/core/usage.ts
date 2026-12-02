@@ -1,13 +1,13 @@
 import { withRecords } from './commit'
 import { runOf } from './dispatch'
-import { attemptOf, journal, laneOf, parseRef, readState, writeState } from './lanes'
+import { attemptOf, ended, journal, laneOf, parseRef, readState, writeState } from './lanes'
 import { isHolder } from './lease'
 import { isFable, limitTokens } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep } from './preps'
-import { boundOf, type Project } from './project'
+import { boundOf, type Project, type Scope } from './project'
 import { numberText } from './records'
-import { Refusal } from './refusal'
+import { reasonOf } from './refusal'
 import type { Dispatch, Profile, State } from './types'
 
 /** The end of a turn of the main loop, or of a run of the agent `agentId`, as the engine reports it. */
@@ -44,27 +44,24 @@ type Source = { ref: string; attempt: number } | { counter: 'controller' | 'othe
 export async function recordTurn(ports: Ports, project: Project | undefined, call: Call, turn: Turn): Promise<void> {
   if (project === undefined) return
   const run = turn.agentId === undefined ? undefined : await runOf(ports, turn.agentId, project.product)
-  if (run !== undefined) {
-    const { scope, lane } = parseRef(run.ref)
-    const source = { ref: run.ref, attempt: run.attempt }
-    if (lane === undefined) {
-      await countedIn(`prep ${scope}`, turn, () => countInPrep(ports, project, scope, source, turn))
-    } else {
-      await countedIn(`lane ${numberText(lane)}`, turn, () => countInLane(ports, project, lane, source, turn))
-    }
-    return
-  }
-
-  const source: Source = { counter: turn.agentId === undefined ? 'controller' : 'other' }
-  const bound = await boundOf(ports, call, project)
-  if (bound === undefined) return
-  if ('lane' in bound) {
-    const { lane } = bound
+  const source: Source =
+    run === undefined
+      ? { counter: turn.agentId === undefined ? 'controller' : 'other' }
+      : { ref: run.ref, attempt: run.attempt }
+  const scope = run === undefined ? await boundOf(ports, call, project) : scopeOfRef(run.ref)
+  if (scope === undefined) return
+  if ('lane' in scope) {
+    const { lane } = scope
     await countedIn(`lane ${numberText(lane)}`, turn, () => countInLane(ports, project, lane, source, turn))
   } else {
-    const { prep } = bound
+    const { prep } = scope
     await countedIn(`prep ${prep}`, turn, () => countInPrep(ports, project, prep, source, turn))
   }
+}
+
+function scopeOfRef(ref: string): Scope {
+  const { scope, lane } = parseRef(ref)
+  return lane === undefined ? { prep: scope } : { lane }
 }
 
 /**
@@ -76,8 +73,7 @@ async function countedIn(place: string, turn: Turn, count: () => Promise<void>):
     await count()
   } catch (error) {
     const who = turn.agentId === undefined ? 'the main loop' : `the agent ${turn.agentId}`
-    // The next step of a refusal names a call of a tool, and the note of the hook gives steps of its own.
-    const reason = error instanceof Refusal ? error.reason : error instanceof Error ? error.message : String(error)
+    const reason = reasonOf(error)
     throw new Error(`The pipeline could not count the turn of ${who} in ${place}: ${reason}`)
   }
 }
@@ -93,7 +89,7 @@ async function countInLane(ports: Ports, project: Project, number: number, sourc
     const counter = counterOf(source, state.dispatches)
     const next: State = {
       ...state,
-      dispatches: ended(state.dispatches ?? {}, source),
+      dispatches: endedByTurn(state.dispatches ?? {}, source),
       usage: added(state.usage, counter, turn.usage),
     }
     if (counter !== 'controller') next.fable_use = (state.fable_use ?? 0) + fableUse(turn, project.profile)
@@ -105,7 +101,7 @@ async function countInLane(ports: Ports, project: Project, number: number, sourc
 async function countInPrep(ports: Ports, project: Project, name: string, source: Source, turn: Turn): Promise<void> {
   await changePrep(ports, project, name, file => {
     const counter = counterOf(source, file.dispatches)
-    const dispatches = file.dispatches && ended(file.dispatches, source)
+    const dispatches = file.dispatches && endedByTurn(file.dispatches, source)
     return { ...file, dispatches, usage: added(file.usage, counter, turn.usage) }
   })
 }
@@ -119,11 +115,12 @@ function counterOf(source: Source, dispatches: Dispatches | undefined): Counter 
  * before the lock, so another call can take the reference again while the turn waits, and the turn then ends no
  * dispatch.
  */
-function ended(dispatches: Dispatches, source: Source): Dispatches {
+function endedByTurn(dispatches: Dispatches, source: Source): Dispatches {
   if (!('ref' in source)) return dispatches
-  const record = dispatches[source.ref]
-  if (record?.state !== 'started' || attemptOf(record) !== source.attempt) return dispatches
-  return { ...dispatches, [source.ref]: { ...record, state: 'ended' } }
+  return ended(
+    dispatches,
+    (ref, record) => ref === source.ref && record.state === 'started' && attemptOf(record) === source.attempt,
+  )
 }
 
 function added<T extends Totals | undefined>(totals: T, counter: Counter, usage: Turn['usage']): T | Totals {

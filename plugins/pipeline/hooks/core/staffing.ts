@@ -18,7 +18,7 @@ import type { Call, Input, Ports } from './ports'
 import { type Project, projectIn } from './project'
 import { ROLE_OF } from './purposes'
 import { bullets, numberText } from './records'
-import { Refusal } from './refusal'
+import { reasonOf, Refusal } from './refusal'
 import { textOf } from './schema'
 import type { Dispatch, Profile, Role, State } from './types'
 import { print } from './yaml'
@@ -293,7 +293,7 @@ export function staffingUnder(
   return async (lane, staffing) => {
     const { outline, faults } = await planOf(locked, lane).catch((error: unknown) => ({
       outline: undefined,
-      faults: [error instanceof Refusal ? error.reason : error instanceof Error ? error.message : String(error)],
+      faults: [reasonOf(error)],
     }))
     if (outline === undefined) {
       throw new Refusal(
