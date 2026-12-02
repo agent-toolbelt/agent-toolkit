@@ -9,6 +9,7 @@ import type {
 import { withRecords } from './core/commit'
 import { journal, readState } from './core/lanes'
 import { rank } from './core/models'
+import type { Project } from './core/project'
 import type { Call, Input, Ports } from './core/ports'
 import { reasonOf, Refusal } from './core/refusal'
 import { faultOf } from './core/schema'
@@ -386,14 +387,19 @@ export const register: Register = on => {
     if (e.agentId !== undefined) turn.agentId = e.agentId
     if (e.usage !== undefined) turn.usage = e.usage
     await queued(async () => {
-      // A turn of a role agent counts in the product of its run.
-      const project = await projectFor(ports, { ...call, agentId: e.agentId })
+      // A product that does not read, as while the checkout of the records is off the product branch, leaves the turn
+      // uncounted as a failed record does, so its fault gets the same note.
+      let resolved: { project: Project | undefined } | undefined
       try {
-        await recordTurn(ports, project, call, turn)
+        // A turn of a role agent counts in the product of its run.
+        resolved = { project: await projectFor(ports, { ...call, agentId: e.agentId }) }
+        await recordTurn(ports, resolved.project, call, turn)
       } catch (error) {
         await tellUncounted($, error)
       }
-      await showStatus($, () => statusLineOf(ports, call, project))
+      await showStatus($, () =>
+        resolved === undefined ? statusLine(ports, call) : statusLineOf(ports, call, resolved.project),
+      )
     })
     return done
   }).catch(($, e, next) => (next.called ? next(e) : undefined))

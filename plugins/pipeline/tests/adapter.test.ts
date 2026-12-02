@@ -681,6 +681,33 @@ test('a turn of a1 whose record a merge in the checkout of the records refuses t
   ])
 })
 
+// The checkout of the records has a detached HEAD, as in a rebase, when a1 ends its turn, so the product of its run does
+// not read. Catches a hook that resolves the product outside the record of the turn and so drops the turn with no
+// note, while the same turn during a merge gets one.
+test('a turn of a1 while the checkout of the records has a detached HEAD tells the controller that the turn is uncounted', async ($, on) => {
+  const world = await laneWith('applied')
+  await world.store.set('run/a1', { product: '/product', ref: '012/07/implement/1' })
+  world.script(['git', '-C', '/product', 'worktree', 'list', '--porcelain'], {
+    exitCode: 0,
+    stdout: 'worktree /product\nHEAD 7652c3e\ndetached\n\n',
+    stderr: '',
+  })
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  const session = mock.session(on)
+  beneath(on, world)
+
+  await $.turn.complete(TURN_OF_A1)
+
+  expect(session.appended()).toMatchObject([
+    {
+      message: {
+        type: 'user',
+        content: [{ type: 'text', text: expect.stringMatching(/does not read: .*product branch main.* miss this turn/) }],
+      },
+    },
+  ])
+})
+
 // A turn that happened is counted whatever became of its hook, since the staffing limit reads the counts.
 test('a turn whose hook the engine gave up on while its record waited is counted', { plugins: [GIVE_UP] }, async (
   $,
