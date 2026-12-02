@@ -35,8 +35,8 @@ const PROCESS_KEY = 'process/'
 /** A lane whose lease a process took, by the checkout of the records of its product. */
 type LeaseNote = { product: string; lane: number }
 /**
- * The value of the key of a process: `product` is the path that project_use took, and `leases` the lanes that the
- * process took the lease of, which the end of its session releases.
+ * The value of the key of a process: `product` is the checkout of the records that project_use selected, and `leases`
+ * the lanes that the process took the lease of, which the end of its session releases.
  */
 type ProcessEntry = { at: string; product?: string; leases?: LeaseNote[] }
 

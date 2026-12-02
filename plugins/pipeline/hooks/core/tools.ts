@@ -788,7 +788,8 @@ export const TOOLS: ToolDef[] = [
       'A session in a checkout of the product repository finds its product with no selection, and a selection wins ' +
       'over that folder. A role agent takes the product of its run. product can name any checkout of the product ' +
       'repository, and the calls read and write the records in the checkout on the product branch, which ' +
-      'product_branch of the profile names. Refuses a product path that is no absolute path or lies in no git ' +
+      'product_branch of the profile names. The selection keeps that checkout, which the answer names as product. ' +
+      'Refuses a product path that is no absolute path or lies in no git ' +
       'repository, a repository with no profile in a checkout, with the branch named that holds ' +
       'pipeline/project.yaml where one does, and a profile that fails the check of project_init. The product that the ' +
       'session had is the selection of its process, else the product of its folder, else the product of its binding, ' +

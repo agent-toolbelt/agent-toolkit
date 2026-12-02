@@ -129,7 +129,8 @@ export async function useProduct(ports: Ports, call: Call, input: Input): Promis
     if (before.project !== undefined) await checkRuns(ports, call, before.project)
     await ports.store.delete(sessionKeyOf(call))
   }
-  await mergeProcessEntry(ports, () => ({ product: path }))
+  // The checkout of the records, since the input can name a linked worktree that the owner removes later.
+  await mergeProcessEntry(ports, () => ({ product: ledger.product }))
 
   return print({
     project: project.profile.project,

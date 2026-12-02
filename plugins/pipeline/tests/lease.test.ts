@@ -3,7 +3,7 @@ import { closeLane } from '../hooks/core/closes'
 import { moveStage, openLane } from '../hooks/core/lanes'
 import type { Ports } from '../hooks/core/ports'
 import { boundOf, type Project } from '../hooks/core/project'
-import { releaseLeases, useProduct } from '../hooks/core/selection'
+import { ledgerOfCall, releaseLeases, useProduct } from '../hooks/core/selection'
 import { decideSpawn } from '../hooks/core/spawn'
 import { statusText } from '../hooks/core/status'
 import { recordTurn } from '../hooks/core/usage'
@@ -367,4 +367,25 @@ test('status of lane 12 from process-2 answers while /product holds MERGE_HEAD a
   await statusText(one, PROJECT, SESSION_1, { lane: 12 })
   world.put('/product/.git/MERGE_HEAD', '9f1c2d3e4b5a\n')
   expect(parse(await statusText(two, PROJECT, SESSION_2, { lane: 12 }))).toMatchObject({ lane: 12, stage: 'a' })
+})
+
+// The owner selects /product through its linked worktree /work/product-wt on the branch notes, and removes that worktree
+// later. Catches a selection that keeps the path of the input, after which each call of the process refuses that the
+// selected product holds no profile now.
+test('project_use with a linked worktree of the product repository keeps working after that worktree is removed', async () => {
+  const { world, one } = lane012()
+  const worktree = '/work/product-wt'
+  let isRemoved = false
+  world.script(['git', '-C', worktree], argv => {
+    if (isRemoved) return { exitCode: 128, stdout: '', stderr: `fatal: cannot change to '${worktree}'\n` }
+    if (argv.includes('worktree')) {
+      const listed = `worktree /product\nHEAD 7652c3e\nbranch refs/heads/main\n\nworktree ${worktree}\nHEAD 7652c3e\nbranch refs/heads/notes\n\n`
+      return { exitCode: 0, stdout: listed, stderr: '' }
+    }
+    return { exitCode: 0, stdout: '/product/.git\n', stderr: '' }
+  })
+  const call = { sessionId: 'session-1', cwd: '/work' }
+  await useProduct(one, call, { product: worktree })
+  isRemoved = true
+  expect((await ledgerOfCall(one, call)).product).toBe('/product')
 })
