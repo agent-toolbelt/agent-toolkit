@@ -251,7 +251,9 @@ export const TOOLS: ToolDef[] = [
       'it. A spawn that passes claims its run as starting in the same span as its checks, so neither a pass of ' +
       'plan_check, a change of the staffing or the profile nor a second spawn ends the run or starts it again, and ' +
       'the record of the start marks it started. A start that the engine denies sets the run back to prepared, or ' +
-      'ends it where its task closed in the meantime. In a lane that another process took in the meantime, the ' +
+      'ends it where its task closed or the pass of plan_check on record does not cover it in the meantime, and a ' +
+      'task that such an end gives back to open needs plan_check again, since a pass during the start read the task ' +
+      'as running. In a lane that another process took in the meantime, the ' +
       'record and the release of the start leave the run as it is, since that process can hold a claim of the same ' +
       'attempt. ' +
       'Refuses a writer ' +
@@ -1145,7 +1147,8 @@ export const TOOLS: ToolDef[] = [
       "ended without a release, and adds a journal line marked for the owner's eye. A move from another process sets " +
       'each run that the former holder claimed and never started back to prepared, answered under released with its ' +
       'ref and the prompt of its dispatch, or ends it where its task closed or the pass of plan_check on record does ' +
-      "not cover it, answered under ended, and a second journal line marked for the owner's eye names both. take is " +
+      'not cover it, answered under ended, where a task that the end gives back to open needs plan_check again, and ' +
+      "a second journal line marked for the owner's eye names both. take is " +
       'refused without lane, from a role agent and on a lane that closed. The end of a session releases the leases ' +
       'of its process unless the end is a /clear, and an end by a resume keeps the selection of project_use for the ' +
       'session that goes on in the process. The release sets back or ends each run that the process claimed and ' +

@@ -1049,6 +1049,27 @@ test('a start of implement/1 that the engine denies after staffing_apply of anot
   expect((await laneState(world, LANE)).tasks[7]?.state).toBe('open')
 })
 
+// In the same order of calls, the pass of plan_check after staffing_apply skips the detail of task 7, which reads as
+// running while its claim waits for the engine. Catches a release that gives task 7 back to open with that pass kept,
+// so the next implement starts on a detail that no pass held to the implementer of the new staffing.
+test('after the start of implement/1 is denied behind a staffing change, the next implement of task 7 is refused until plan_check', async () => {
+  const world = await laneAt('stage: plan\ntasks: {}\n')
+  world.put(`${LANE}/plan.md`, TWO_OPTIONS_PLAN)
+  const ports = world.ports()
+  await propose(ports, PROJECT, CALL, { lane: 12 })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
+  const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
+  await decideSpawn(ports, CALL, spawn)
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'opus-review' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await releaseStart(ports, '/product', '012/07/implement/1', 1)
+  await expect(dispatchIn(world, { purpose: 'implement', task: 7 })).rejects.toThrow('plan_check')
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  expect(await dispatchIn(world, { purpose: 'implement', task: 7 })).toMatchObject({ ref: '012/07/implement/2' })
+})
+
 // While the start of implement/1 waits for the engine, profile_set of gates.full takes back the pass of lane 012, and a
 // profile_set of the implementer model then finds no pass to take back and no prepared run to end. Catches a profile
 // change that skips the write of such a lane, so that the claim keeps the digest that the next pass of the same text

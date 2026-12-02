@@ -609,7 +609,9 @@ export function endedOf(refs: readonly string[]): { ended?: readonly string[] } 
  * otherwise. A change of the staffing or of the profile and a pass of an edited plan.md end prepared task runs alone as
  * well, so a claim of a task run that the pass of plan_check on record does not cover ends and gives back its task row.
  * Back at prepared, it would start on the model of the old staffing once plan_check passed the same text again, or, cut
- * from an older text, hold back the next writer of its task.
+ * from an older text, hold back the next writer of its task. Where that give-back sets the task back to open, the pass
+ * of plan_check goes as well: a pass made while the claim was starting read the task as running, so it did not hold
+ * the detail of the task to the implementer, which plan_check does for an open task alone.
  */
 export function releasedClaim(state: State, ref: string, claim: Dispatch): { state: State; isPrepared: boolean } {
   const { task } = parseRef(ref)
@@ -618,7 +620,11 @@ export function releasedClaim(state: State, ref: string, claim: Dispatch): { sta
   const isPrepared = isTaskOpen && !isUncovered
   const released: Dispatch = { ...claim, state: isPrepared ? 'prepared' : 'ended' }
   const next = { ...state, dispatches: { ...state.dispatches, [ref]: released } }
-  return { state: isUncovered ? givenBack(next, [ref]) : next, isPrepared }
+  if (!isUncovered) return { state: next, isPrepared }
+  const back = givenBack(next, [ref])
+  const isReopened = task !== undefined && state.tasks[task]?.state !== 'open' && back.tasks[task]?.state === 'open'
+  if (isReopened) delete back.plan_checked
+  return { state: back, isPrepared }
 }
 
 /**
