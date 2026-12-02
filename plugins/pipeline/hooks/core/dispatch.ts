@@ -569,7 +569,7 @@ function writersOf(dispatches: Readonly<Record<string, Dispatch>>): Writer[] {
     .map(([ref, dispatch]) => ({ ref, state: dispatch.state }))
 }
 
-async function prepDispatch(ports: Ports, project: Project, name: string, request: Request): Promise<string> {
+async function prepDispatch(ports: Ports, called: Project, name: string, request: Request): Promise<string> {
   checkPrepName(name)
   if (request.task !== undefined) {
     throw new Refusal(`The prep ${name} has no tasks, so its dispatch takes no task.`, 'Call again without task.')
@@ -579,8 +579,9 @@ async function prepDispatch(ports: Ports, project: Project, name: string, reques
   const { isFresh, source } = request
   // Two sessions can dispatch runs of one prep, so the count of its dispatches and the record of the new one share the
   // lock, and the two cannot take the same reference. The cut needs the reference and comes before the record, so a
-  // refused cut records no run.
-  return changePrepWith(ports, project, name, async file => {
+  // refused cut records no run. The model and the cut take the profile under the lock, as `laneDispatch` does.
+  return changePrepWith(ports, called, name, async (file, locked) => {
+    const project = await projectIn(locked, called)
     const dispatches = file.dispatches ?? {}
     const run = prepare(project.profile, { name: RECOMMENDED }, dispatches, name, need, undefined, isFresh)
     const { path, common } =

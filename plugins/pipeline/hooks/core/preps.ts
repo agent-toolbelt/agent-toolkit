@@ -79,16 +79,17 @@ export async function prepsOf(ports: Ports, project: Project): Promise<PrepFile[
 /**
  * Changes the file of a prep outside a commit point, with no commit, and answers the value that `change` hands back
  * beside the file. The read and the write hold the lock, because the session that opens a lane of the prep writes the
- * same file through `linkLane`. A caller that holds the lock already writes the file itself.
+ * same file through `linkLane`. A caller that holds the lock already writes the file itself. `change` gets the ports of
+ * the lock, so that a decision on the profile can read it under the lock.
  */
 export async function changePrepWith<T>(
   ports: Ports,
   project: Project,
   name: string,
-  change: (file: PrepFile) => { file: PrepFile; value: T } | Promise<{ file: PrepFile; value: T }>,
+  change: (file: PrepFile, locked: Locked) => { file: PrepFile; value: T } | Promise<{ file: PrepFile; value: T }>,
 ): Promise<T> {
-  return withRecords(ports, project, async () => {
-    const { file, value } = await change(await prepOf(ports, project, name))
+  return withRecords(ports, project, async locked => {
+    const { file, value } = await change(await prepOf(ports, project, name), locked)
     await writeYaml(ports, `${project.product}/${prepFile(name)}`, file)
     return value
   })

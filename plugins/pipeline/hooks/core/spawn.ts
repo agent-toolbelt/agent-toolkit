@@ -173,10 +173,11 @@ async function startFolderOf(ports: Ports, project: Project, lane: LaneRef, ref:
   return isSharedSpec ? undefined : lane.file.worktree
 }
 
-async function outcomeInPrep(ports: Ports, project: Project, name: string, spawn: Spawn): Promise<Outcome> {
+/** The checks take the profile under the lock, as `outcomeInLane` does. */
+async function outcomeInPrep(ports: Ports, called: Project, name: string, spawn: Spawn): Promise<Outcome> {
   const facts = { isWaiting: false, isPlanStale: false }
-  return changePrepWith(ports, project, name, prep => {
-    const found = outcomeOf(project, spawn, prep.dispatches?.[spawn.ref], facts)
+  return changePrepWith(ports, called, name, async (prep, locked) => {
+    const found = outcomeOf(await projectIn(locked, called), spawn, prep.dispatches?.[spawn.ref], facts)
     return { file: { ...prep, dispatches: { ...prep.dispatches, [spawn.ref]: found.record } }, value: found }
   })
 }
