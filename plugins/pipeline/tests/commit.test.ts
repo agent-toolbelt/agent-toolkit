@@ -1,5 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { writeAndCommit } from '../hooks/core/commit'
+import type { Locked } from '../hooks/core/lock'
+import { writeText } from '../hooks/core/records'
 import { World } from './support/fakes'
 import { productAt } from './support/product'
 
@@ -51,4 +53,31 @@ test('writeAndCommit commits nothing when its paths hold no change', async () =>
   world.script(COMMIT, { exitCode: 1, stdout: 'nothing to commit, working tree clean\n', stderr: '' })
 
   await expect(commitOf(world, ['pipeline/lanes/012-api'])).resolves.toBe('done')
+})
+
+// The owner switches the checkout of the records to the branch notes, which holds its own INDEX.md, while the work
+// writes INDEX.md, so the check of the ledger after the work refuses. Catches a put-back by path, which writes the
+// earlier text over the file of the branch that the checkout holds now.
+test('a put-back leaves a records file that changed after the work wrote it and names it in the fault', async () => {
+  const world = new World()
+  let branch = 'main'
+  world.script(['git', '-C', '/product', 'symbolic-ref'], () => ({
+    exitCode: 0,
+    stdout: `refs/heads/${branch}\n`,
+    stderr: '',
+  }))
+  productAt(world)
+  const index = '/product/pipeline/register/INDEX.md'
+  world.put(index, '# Register\n')
+  const work = async (locked: Locked) => {
+    await writeText(locked, index, '# Register\n\n- R-0001\n')
+    branch = 'notes'
+    world.put(index, '# Notes\n')
+    return { paths: ['pipeline/register/INDEX.md'], subject: 'Add register item R-0001', answer: undefined }
+  }
+  const ledger = { product: '/product', gitDir: '/product/.git', branch: 'main' }
+
+  await expect(writeAndCommit(world.ports(), ledger, work)).rejects.toThrow(index)
+
+  expect(await world.files.read(index)).toBe('# Notes\n')
 })

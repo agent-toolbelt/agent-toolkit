@@ -1,6 +1,6 @@
 import { isHeld, type Locked, lostText, withLock } from './lock'
 import type { Ports } from './ports'
-import { HEADS, headRefOf, leavesRepository, mustRun, revParse, writeText } from './records'
+import { HEADS, headRefOf, leavesRepository, mustRun, readText, revParse, writeText } from './records'
 import { errorText, Refusal } from './refusal'
 import type { Ledger } from './types'
 
@@ -101,8 +101,8 @@ export async function withRecords<T>(
  * Runs `work` in `withRecords` and commits the paths that it answers in the checkout of the records. When the work or
  * the commit fails, each file that the work wrote gets its earlier text back, a file or a folder that it made is
  * removed and the paths leave the index, so that a retry finds the records as they were. Only the writes through the
- * ports that `work` gets are put back. A call whose lock went to another call during the work commits nothing and puts
- * nothing back.
+ * ports that `work` gets are put back, and a file that no longer holds the text of the work stays as it is, with its
+ * path in the fault. A call whose lock went to another call during the work commits nothing and puts nothing back.
  */
 export async function writeAndCommit<T>(
   ports: Ports,
@@ -123,10 +123,11 @@ export async function commitIn<T>(
 ): Promise<T> {
   const repo = ledger.product
   const earlier = new Map<string, string | undefined>()
+  const left = new Map<string, string | undefined>()
   const made: string[] = []
   let staged: readonly string[] = []
   try {
-    const written = await work(recording(locked, earlier, made))
+    const written = await work(recording(locked, earlier, left, made))
     if (!(await isHeld(locked))) throw new Error(lostText(locked.lock.path))
     // The owner's git checkout takes no pipeline lock and can switch the checkout while the work writes. The instant
     // between this check and git commit stays open.
@@ -141,16 +142,22 @@ export async function commitIn<T>(
     // Once the lock went to another call, the files and the index belong to that call, so a put-back would write over
     // its writes and a reset would take its paths out of the index.
     if (!(await isHeld(locked))) throw new Error(lostTouched(locked.lock.path, [...earlier.keys(), ...made]))
-    const faults = await putBack(locked, repo, staged, earlier, made)
+    const faults = await putBack(locked, repo, staged, earlier, left, made)
     if (faults.length > 0) throw new Error([errorText(failure), ...faults].join(' '))
     throw failure
   }
 }
 
 // A record reaches its path through a temporary file that mv moves (records.ts), so the files that a work changes are
-// the ones that it writes and the targets of its mv calls. A write makes the folders that its path lacks, and an empty
-// folder left behind would count as a lane in the numbers of the next one.
-function recording(ports: Locked, earlier: Map<string, string | undefined>, made: string[]): Locked {
+// the ones that it writes and the targets of its mv calls. `left` holds the text that the work left at such a path:
+// for an mv target the text of the temporary file, and for that file none. A write makes the folders that its path
+// lacks, and an empty folder left behind would count as a lane in the numbers of the next one.
+function recording(
+  ports: Locked,
+  earlier: Map<string, string | undefined>,
+  left: Map<string, string | undefined>,
+  made: string[],
+): Locked {
   const remember = async (path: string): Promise<void> => {
     if (earlier.has(path)) return
     earlier.set(path, (await ports.files.exists(path)) ? await ports.files.read(path) : undefined)
@@ -173,12 +180,20 @@ function recording(ports: Locked, earlier: Map<string, string | undefined>, made
         await remember(path)
         await rememberFolders(path)
         await ports.files.write(path, text)
+        left.set(path, text)
       },
     },
     host: {
       run: async (argv, cwd) => {
-        if (argv[0] === 'mv' && argv[2] !== undefined) await remember(argv[2])
-        return ports.host.run(argv, cwd)
+        const [command, from, to] = argv
+        if (command !== 'mv' || from === undefined || to === undefined) return ports.host.run(argv, cwd)
+        await remember(to)
+        const ran = await ports.host.run(argv, cwd)
+        if (ran.exitCode === 0) {
+          left.set(to, left.get(from))
+          left.set(from, undefined)
+        }
+        return ran
       },
     },
   }
@@ -193,11 +208,18 @@ async function putBack(
   repo: string,
   staged: readonly string[],
   earlier: ReadonlyMap<string, string | undefined>,
+  left: ReadonlyMap<string, string | undefined>,
   made: readonly string[],
 ): Promise<string[]> {
   const faults: string[] = []
   for (const [path, text] of earlier) {
     try {
+      // A forced switch or a stash of the owner's checkout during the work can leave another text at the path, which
+      // a put-back by path would overwrite.
+      if (left.has(path) && (await readText(ports, path)) !== left.get(path)) {
+        faults.push(`The file ${path} changed after this call wrote it, so it was not put back.`)
+        continue
+      }
       if (text !== undefined) await writeText(ports, path, text)
       else await remove(ports, path)
     } catch (error) {
