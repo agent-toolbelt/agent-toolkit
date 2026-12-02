@@ -3,7 +3,7 @@ import { grantLease, isHeldElsewhere, leased } from './lease'
 import type { Locked } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { linkLane } from './preps'
-import { bind, codePathOf, PROFILE_PATH, type Project } from './project'
+import { bind, codePathOf, type Project, projectIn } from './project'
 import {
   appendLine,
   branchOf,
@@ -29,7 +29,7 @@ import {
 } from './records'
 import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
-import { checkName, isMapping, pathOfInput, textOf } from './schema'
+import { checkName, pathOfInput, textOf } from './schema'
 import { loadStages, needsReason, type Stage, stageList, stagesOf } from './stages'
 import type { Check, Dispatch, InboxEntry, LaneFile, LaneItem, Profile, State } from './types'
 import { print } from './yaml'
@@ -228,17 +228,20 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
   const prep = textOf(input, 'prep')
 
   const lane = await writeAndCommit(ports, project, async ports => {
-    // A profile_set of another session can remove or move the code repository while this call waits for the lock.
-    const profile = await readYaml(ports, `${project.product}/${PROFILE_PATH}`)
-    const codes = isMapping(profile) && Array.isArray(profile['code']) ? (profile['code'] as unknown[]) : []
-    if (!codes.some(entry => isMapping(entry) && entry['name'] === code.name && entry['path'] === code.path)) {
+    // A profile_set of another session can remove the code repository, move it, change the branch that the base came
+    // from or change the first lane number while this call waits for the lock.
+    const { profile } = await projectIn(ports, project)
+    const isOnRecord = profile.code.some(
+      entry => entry.name === code.name && entry.path === code.path && entry.branch === code.branch,
+    )
+    if (!isOnRecord) {
       throw new Refusal(
-        `The profile names no code repository ${code.name} at ${code.path} now, since it changed while the lane ` +
-          'opened.',
+        `The profile names no code repository ${code.name} at ${code.path} on the branch ${code.branch} now, since ` +
+          'it changed while the lane opened.',
         'Call lane_open again, which reads the profile anew.',
       )
     }
-    const number = nextId(await ports.files.list(`${project.product}/${LANES}`), '', 3, project.profile.lanes.first)
+    const number = nextId(await ports.files.list(`${project.product}/${LANES}`), '', 3, profile.lanes.first)
     // Before the lane's files, so a prep that refuses the link leaves no folder of the lane behind.
     const linked = prep === undefined ? [] : await linkLane(ports, project, prep, name, Number(number))
     const file: LaneFile = {

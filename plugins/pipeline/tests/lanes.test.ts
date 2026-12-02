@@ -141,6 +141,26 @@ test('openLane refuses the code repository api that project.yaml no longer names
   expect(await ports.files.list('/product/pipeline/lanes')).toEqual([])
 })
 
+// project.yaml names develop as the branch of api after the call read main to find the base of the lane, as a
+// profile_set of another session changes it while the lane waits for the lock. Catches a lane that opens on a base of
+// the branch that the profile no longer names.
+test('lane_open with no base behind a profile_set that changes the branch of api to develop is refused and opens no lane', async () => {
+  const world = await laneWorld(STAGES)
+  const code = [{ ...CODE[0], branch: 'develop' }]
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, code, lanes: { first: 12 } }))
+  await expect(openLane(world.ports(), LANE_PROJECT, CALL, { ...LANE, base: undefined })).rejects.toBeInstanceOf(Refusal)
+  expect(await world.files.list('/product/pipeline/lanes')).toEqual([])
+})
+
+// project.yaml sets lanes.first to 20 after the call read 12, as a profile_set of another session changes it while the
+// lane waits for the lock. Catches a first lane numbered from the profile that the call read before the lock.
+test('the first lane_open behind a profile_set that sets lanes.first to 20 opens lane 020', async () => {
+  const world = await laneWorld(STAGES)
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, code: CODE, lanes: { first: 20 } }))
+  await openLane(world.ports(), LANE_PROJECT, CALL, LANE)
+  expect(await world.files.list('/product/pipeline/lanes')).toEqual(['020-batch-15-api'])
+})
+
 // Catches a relative code path handed to git as it stands, which git reads from the folder of the session.
 test('lane_open resolves the code path ../shop-api of the profile against /product and opens lane 012 in /shop-api', async () => {
   const world = await laneWorld(STAGES)
