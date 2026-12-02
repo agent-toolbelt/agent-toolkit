@@ -21,9 +21,10 @@ a session that the status shows as no holder (`yours: false`) only reads the lan
 session holds the lane, name that session and the time of its last turn or call to the owner. That session may still run
 the lane, so call `mcp__pipeline__status` with `lane` and `take: true` only on the owner's word, as after a session that
 ended without a release or a reload of the plugin. Then spawn each run under `released` again with the `prompt` that the
-status names for it, and dispatch each run under `ended` again. A run whose task the take set back to `open` waits for a
-new pass of `mcp__pipeline__plan_check` before its dispatch, since the pass made during its start read the task as
-running.
+status names for it, and dispatch each run under `ended` again. A run whose task closed in the meantime needs no new
+dispatch, since `mcp__pipeline__dispatch` refuses a run of a task that is complete or dropped. A run whose task the take
+set back to `open` waits for a new pass of `mcp__pipeline__plan_check` before its dispatch, since the pass made during
+its start read the task as running.
 
 **No product.** When a tool answers that the session has no product, call `mcp__pipeline__project_use` with the path
 of the product repository, or follow `pipeline:init` where none is set up, then call the tool again.
@@ -187,7 +188,8 @@ repository, or `none`. A cut of a simplify angle also fills `angle_text`, the te
 line per file of the chunk that the range from `base` to `head` added, changed or renamed and that the head holds.
 
 For a prep, `code` holds one line per code repository of the profile with the branch and the head of its checkout, and
-the prep adds `common`, `part_files`, `prep` and `requests`, which `pipeline:collecting-owner-items` describes.
+the prep adds `common`, `part_files`, `prep` (the name of the prep) and `requests`, which
+`pipeline:collecting-owner-items` describes.
 
 `slots` holds the values of the call, each a text that is not blank. The call refuses a slot that a record fills,
 `angle_text` and `files` of a simplify angle included, because it would replace a value of the records such as the
