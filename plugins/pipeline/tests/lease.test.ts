@@ -95,6 +95,16 @@ test('a turn of the main loop of session-1 of process-1 counts nothing in lane 0
   expect((await laneState(world, LANE)).usage).toEqual({})
 })
 
+// session-1 talks with the owner for an hour and writes lane 012 with its turns alone. Catches a lease whose time stays
+// at the last call, which an owner who weighs a take reads as a holder that ended.
+test('a turn of the main loop of session-1 of process-1, which holds lane 012, moves the time of its lease to 10:00', async () => {
+  const { world, one } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  world.now = Date.parse('2026-11-17T10:00Z')
+  await recordTurn(one, PROJECT, SESSION_1, { durationMs: 1000, reason: 'answer' })
+  expect((await laneState(world, LANE)).lease?.at).toBe('2026-11-17T10:00Z')
+})
+
 // Catches a close that leaves the lease in the state, which the release at the end of the session would then write in
 // a closed lane after its last commit.
 test('lane_close of lane 012 clears the lease of session-1', async () => {

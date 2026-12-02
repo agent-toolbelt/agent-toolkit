@@ -54,8 +54,8 @@ export function checkHolder(locked: Locked, lane: LaneRef, state: State): void {
   if (!isHeldElsewhere(locked, state)) return
   const { lease } = state
   throw new Refusal(
-    `The lane ${numberText(lane.number)} is held by the session ${lease.session} of another process, whose last call ` +
-      `on it was at ${lease.at}.`,
+    `The lane ${numberText(lane.number)} is held by the session ${lease.session} of another process, whose last turn ` +
+      `or call on it was at ${lease.at}.`,
     `Leave the lane to that session. When it ended without a release, as after a crash, call status with lane ` +
       `${lane.number} and take true on the owner's word, which moves the lease to this session and marks the move ` +
       "for the owner's eye.",

@@ -6,7 +6,7 @@ import { isFable, limitTokens } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep } from './preps'
 import { boundOf, type Project, type Scope } from './project'
-import { numberText } from './records'
+import { numberText, stamp } from './records'
 import { reasonOf } from './refusal'
 import type { Dispatch, Profile, State } from './types'
 
@@ -37,9 +37,10 @@ type Source = { ref: string; attempt: number } | { counter: 'controller' | 'othe
  * Counts the tokens of a turn in the lane or the prep of the newest dispatch of `turn.agentId`, or else in the lane or
  * the prep that the session of `call` is bound to, a lane only while the process of the session holds its lease, and
  * ends that dispatch while it is still started as the attempt of the run key. The turn counts its tokens whichever
- * attempt the dispatch holds now. A lane gets a journal line and its totals, and a prep its totals. It makes no commit,
- * so the next commit of the folder takes the records along. A turn outside a project, whose `project` is undefined,
- * counts nowhere. A count that fails names the turn and its lane or prep in its fault.
+ * attempt the dispatch holds now. A lane gets a journal line and its totals, and the time of its lease moves to now
+ * where the process of the turn holds it. A prep gets its totals. It makes no commit, so the next commit of the folder
+ * takes the records along. A turn outside a project, whose `project` is undefined, counts nowhere. A count that fails
+ * names the turn and its lane or prep in its fault.
  */
 export async function recordTurn(ports: Ports, project: Project | undefined, call: Call, turn: Turn): Promise<void> {
   if (project === undefined) return
@@ -93,6 +94,11 @@ async function countInLane(ports: Ports, project: Project, number: number, sourc
       usage: added(state.usage, counter, turn.usage),
     }
     if (counter !== 'controller') next.fable_use = (state.fable_use ?? 0) + fableUse(turn, project.profile)
+    // An owner reads the time of the lease to tell a holder that ended from one that works, and a controller that only
+    // talks with the owner writes the lane with its turns alone.
+    if (state.lease !== undefined && isHolder(locked, state)) {
+      next.lease = { ...state.lease, at: stamp(await locked.clock.now()) }
+    }
     await writeState(locked, lane, next)
     await journal(locked, lane, lineOf(source, turn))
   })

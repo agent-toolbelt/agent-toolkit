@@ -1127,18 +1127,19 @@ export const TOOLS: ToolDef[] = [
       'a lane whose records do not read has stage null and closed false. ' +
       'Without lane and prep: the open lanes with their stages, the preps that are not handed over with their ' +
       'states and next steps, and the register items that are neither closed nor dropped, by kind. ' +
-      'The main loop of one process holds a lane at a time through the lease of the lane, which names the session, ' +
-      'its process and the time of its last call that wrote the lane. The first call of the main loop on a lane that ' +
-      'no process holds takes the lease, and each later call of the same process that writes the lane refreshes it, ' +
-      'so the lease stays with the process over a /clear. A status of the holder writes only where its session ' +
+      'Each lane is held by the main loop of one process at a time through the lease of the lane, which names the ' +
+      'session, its process and the time of its last turn or call that wrote the lane. The first call of the main ' +
+      'loop on a lane that no process holds takes the lease, and each later call of the same process that writes the ' +
+      'lane refreshes it, so the lease stays with the process over a /clear. Each turn that the process counts in ' +
+      'the lane moves the time of the lease. A status of the holder writes only where its session ' +
       'changed or new inbox notes wait, so it answers while the checkout of the records is in a merge or on another ' +
       'branch. A call of another process that would write the lane is refused with the holder and the time ' +
-      'of its last call named. A status from such a process answers with no binding and no inbox take and writes ' +
-      "nothing. take true with lane moves the lease to this session on the owner's word, for a holder that ended " +
-      "without a release, and adds a journal line marked for the owner's eye. A move from another process sets each " +
-      'run that the former holder claimed and never started back to prepared, answered under released with its ref ' +
-      'and the prompt of its dispatch, or ends it where its task closed or the pass of plan_check on record does not ' +
-      "cover it, answered under ended, and a second journal line marked for the owner's eye names both. take is " +
+      'of its last turn or call named. A status from such a process answers with no binding and no inbox take and ' +
+      "writes nothing. take true with lane moves the lease to this session on the owner's word, for a holder that " +
+      "ended without a release, and adds a journal line marked for the owner's eye. A move from another process sets " +
+      'each run that the former holder claimed and never started back to prepared, answered under released with its ' +
+      'ref and the prompt of its dispatch, or ends it where its task closed or the pass of plan_check on record does ' +
+      "not cover it, answered under ended, and a second journal line marked for the owner's eye names both. take is " +
       'refused without lane, from a role agent and on a lane that closed. The end of a session releases the leases ' +
       'of its process unless the end is a /clear, and an end by a resume keeps the selection of project_use for the ' +
       'session that goes on in the process. The release sets back or ends each run that the process claimed and ' +
