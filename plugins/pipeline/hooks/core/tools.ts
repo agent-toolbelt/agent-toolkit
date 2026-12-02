@@ -577,11 +577,12 @@ export const TOOLS: ToolDef[] = [
     name: 'project_init',
     description:
       'Sets up the records of a project under pipeline/ of its product checkout: project.yaml from the input, with ' +
-      'the branch of the product checkout as product_branch, a stub of constraints.md, a .gitignore with the rules ' +
-      'for scratch/ and *.tmp, and the register index. It leaves constraints.md or the .gitignore that exists as it ' +
-      'is, and writes a project.yaml of the product checkout that does not parse anew. Commits what it wrote on the ' +
-      'branch of the product checkout and answers the paths. It selects no product, so a session outside the ' +
-      'product repository then selects it with project_use.',
+      'the branch of the product checkout as product_branch, a stub of constraints.md, a .gitattributes that keeps ' +
+      'LF line endings, a .gitignore with the rules for scratch/ and *.tmp, and the register index. It leaves ' +
+      'constraints.md, the .gitattributes or the .gitignore that exists as it is, and writes a project.yaml of the ' +
+      'product checkout that does not parse anew. Commits what it wrote on the branch of the product checkout and ' +
+      'answers the paths. It selects no product, so a session outside the product repository then selects it with ' +
+      'project_use.',
     inputSchema: {
       type: 'object',
       properties: {

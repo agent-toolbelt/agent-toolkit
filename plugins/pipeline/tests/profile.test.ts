@@ -226,7 +226,9 @@ test("initProject leaves the owner's ignore file as it is and writes the constra
   await initProject(ports, CALL, INIT)
 
   expect(await ports.files.read('/product/pipeline/.gitignore')).toBe('scratch/\nnotes/\n')
-  expect(committed).toEqual([['pipeline/project.yaml', 'pipeline/constraints.md', 'pipeline/register/INDEX.md']])
+  expect(committed).toEqual([
+    ['pipeline/project.yaml', 'pipeline/constraints.md', 'pipeline/.gitattributes', 'pipeline/register/INDEX.md'],
+  ])
 })
 
 // The first lane 0 stands for a hand edit that leaves project.yaml a profile that does not read.

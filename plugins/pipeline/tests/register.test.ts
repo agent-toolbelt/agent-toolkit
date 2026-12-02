@@ -294,3 +294,34 @@ test('addItem whose git add fails puts the files back and runs no git reset', as
   expect(isReset).toBe(false)
   expect(await loadHeads(ports, PROJECT)).toEqual([])
 })
+
+// Git for Windows checks text out with CRLF line endings by default. Catches a head split that needs fences that end in
+// LF, which fails the index of each register_add once one item has CRLF.
+test('addItem lists an item with CRLF line endings in the register index', async () => {
+  const world = new World(Date.parse('2026-11-17T02:00Z'))
+  productAt(world)
+  world.put(
+    '/product/pipeline/register/items/R-0001.md',
+    [
+      '---',
+      'id: R-0001',
+      'kind: defect',
+      'state: open',
+      'title: Totals round twice',
+      'origin: {by: controller, at: 2026-11-16T21:55Z, lane: null, words: null}',
+      'target: {prep: null, lane: null}',
+      'history: []',
+      '---',
+      '',
+      'The invoice differs.',
+      '',
+    ].join('\r\n'),
+  )
+  const ports = world.ports()
+
+  await addItem(ports, PROJECT, CALL, IDEA, null)
+
+  expect(await ports.files.read('/product/pipeline/register/INDEX.md')).toContain(
+    '| R-0001 | open | Totals round twice | none | 2026-11-16 |',
+  )
+})

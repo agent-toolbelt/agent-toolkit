@@ -77,6 +77,7 @@ export const INIT = 'Set the project up with the skill pipeline:init.'
 // Relative to the product repository, as writeAndCommit takes them.
 export const PROFILE_PATH = 'pipeline/project.yaml'
 export const CONSTRAINTS = 'pipeline/constraints.md'
+const ATTRIBUTES = 'pipeline/.gitattributes'
 const IGNORE = 'pipeline/.gitignore'
 
 const CONSTRAINTS_STUB = `# Constraints
@@ -370,10 +371,12 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
 
     await writeYaml(ports, `${product}/${PROFILE_PATH}`, profile)
     const written = [PROFILE_PATH]
-    // The owner edits these two files, so a later call leaves them as they are. The rule for *.tmp keeps a temporary
-    // file of a write that a crashed process left behind (records.ts) out of each commit.
+    // The owner edits these three files, so a later call leaves them as they are. The attributes keep the records in LF
+    // in a checkout by Git for Windows, which writes CRLF by default. The rule for *.tmp keeps a temporary file of a
+    // write that a crashed process left behind (records.ts) out of each commit.
     for (const [path, text] of [
       [CONSTRAINTS, CONSTRAINTS_STUB],
+      [ATTRIBUTES, '* text=auto eol=lf\n'],
       [IGNORE, 'scratch/\n*.tmp\n'],
     ] as const) {
       if (await ports.files.exists(`${product}/${path}`)) continue
@@ -385,7 +388,7 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
     return { paths: [...written, index], subject: 'Set up the pipeline records', answer: index }
   })
 
-  return print({ paths: [PROFILE_PATH, CONSTRAINTS, IGNORE, index].map(path => `${product}/${path}`) })
+  return print({ paths: [PROFILE_PATH, CONSTRAINTS, ATTRIBUTES, IGNORE, index].map(path => `${product}/${path}`) })
 }
 
 /**

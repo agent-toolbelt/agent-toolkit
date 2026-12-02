@@ -68,10 +68,11 @@ when the owner named one, and with `owner_mark` when the confirmed YAML holds on
 takes 1.
 
 **What it writes.** It writes `pipeline/project.yaml`, with the branch of the product checkout as `product_branch`, and
-the register index, and a stub of `pipeline/constraints.md` and the ignore rules for `scratch/` and `*.tmp` in
-`pipeline/.gitignore` each only when its file is absent, because the owner edits those two files. It commits what it
-wrote on that branch of the product repository and answers the paths. Tell the owner that `constraints.md` holds the
-project's permanent rules for its implementers and reviewers, because each brief names it.
+the register index, and a stub of `pipeline/constraints.md`, the rule for LF line endings in `pipeline/.gitattributes`
+and the ignore rules for `scratch/` and `*.tmp` in `pipeline/.gitignore` each only when its file is absent, because the
+owner edits those three files. It commits what it wrote on that branch of the product repository and answers the paths.
+Tell the owner that `constraints.md` holds the project's permanent rules for its implementers and reviewers, because
+each brief names it.
 
 **What it refuses.** It refuses a product repository whose `pipeline/project.yaml` holds a profile in the product
 checkout or in another checkout, or does not parse in another checkout, or whose other branch, a remote-tracking one
