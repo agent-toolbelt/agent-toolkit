@@ -398,20 +398,6 @@ test('closeLane refuses the landed feature/api, which is no commit, though a pas
   await expect(closeLane(world.ports(), PROJECT, CALL, { lane: 12, landed: 'feature/api' })).rejects.toThrow('feature/api')
 })
 
-// Catches a close that counts a pass of the gate full under the command that gates.full held before a change, which
-// leaves out the check that the new command adds, and one that refuses the pass of the command that the profile holds.
-test('closeLane refuses landed 9f1c2d3e4b5a, whose gate full passed under make gate, once gates.full reads make gate-all, and closes it under make gate', async () => {
-  const world = landingWith([])
-  world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: landing, skill: s}\n  - {id: close-out, skill: s}\n')
-  const ports = world.ports()
-  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'pass', head: '9f1c2d3e4b5a' })
-  const close = { lane: 12, landed: '9f1c2d3e4b5a' }
-  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, gates: { full: 'make gate-all' } }))
-  await expect(closeLane(ports, PROJECT, CALL, close)).rejects.toThrow('make gate-all')
-  world.put('/product/pipeline/project.yaml', print(PROFILE))
-  expect(parse(await closeLane(ports, PROJECT, CALL, close))).toMatchObject({ landed: '9f1c2d3e4b5a' })
-})
-
 // Another session closes lane 012 right after the report of a7 releases the lock. Catches a report that reads the state
 // in an earlier span of the lock than the one that writes it, which writes over the close or after it.
 test('the report of a7 before a close of lane 012 that follows its lock leaves the close in the state and last in the journal', async () => {
@@ -438,16 +424,23 @@ test('lane_close of 9f1c2d3e4b5a before a failed run of the gate full there that
   expect(await lastJournalLine(world, LANE)).toMatchObject(line)
 })
 
-// profile_set of another session changes gates.full to make gate-all while lane_close waits for the lock. Catches a gate
-// check on the profile that the call read before the lock, which closes on a pass of a command that no longer holds and
-// so lands a lane whose new gate never ran.
-test('lane_close of 9f1c2d3e4b5a behind a change of gates.full to make gate-all is refused though the gate full passed under make gate', async () => {
-  const pass = '{at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a, command: make gate}'
-  const world = landingWith([pass])
+// check_record records the pass of the gate full under make gate, then profile_set of another session changes
+// gates.full to make gate-all while lane_close waits for the lock, and the owner later sets it back to make gate.
+// Catches a gate check on the profile that the call read before the lock, which closes on a pass of a command that no
+// longer holds and so lands a lane whose new gate never ran. Also catches a record of the pass without its command,
+// which counts under any command, and a close that refuses the pass of the command that the profile holds.
+test('lane_close of 9f1c2d3e4b5a behind a change of gates.full to make gate-all is refused though the gate full passed under make gate, and closes lane 012 once gates.full reads make gate again', async () => {
+  const world = landingWith([])
+  world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: landing, skill: s}\n  - {id: close-out, skill: s}\n')
+  const pass = { lane: 12, kind: 'gate', name: 'full', result: 'pass', head: '9f1c2d3e4b5a' }
+  await recordCheck(world.ports(), PROJECT, CALL, pass)
   const changed = print({ ...PROFILE, gates: { full: 'make gate-all' } })
   const ports = whileWaiting(world, () => world.put('/product/pipeline/project.yaml', changed))
-  await expect(closeLane(ports, PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' })).rejects.toThrow('make gate-all')
+  const close = { lane: 12, landed: '9f1c2d3e4b5a' }
+  await expect(closeLane(ports, PROJECT, CALL, close)).rejects.toThrow('make gate-all')
   expect((await laneState(world, LANE)).closed).toBeUndefined()
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
+  expect(parse(await closeLane(ports, PROJECT, CALL, close))).toMatchObject({ landed: '9f1c2d3e4b5a' })
 })
 
 test("closeLane refuses the owner's ruling that a later one revises and passes with the later one", async () => {

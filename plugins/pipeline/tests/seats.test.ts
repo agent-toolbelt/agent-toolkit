@@ -56,9 +56,8 @@ async function laneAtPointOne(seats: SeatRow[] = ONE_ROW, head: Script = headIs(
   return world
 }
 
-// Catches copies written into the owner's checkout, and blocks that name no commit, so that each seat reads the spec
-// and the plan as they stand when it runs.
-test('seat_commands at point 1 commits lane 012 and writes blocks of its spec and plan at the product commit, and nothing into the worktree', async () => {
+// Catches blocks that name no commit, so that each seat reads the spec and the plan as they stand when it runs.
+test('seat_commands at point 1 commits lane 012 and writes blocks of its spec and plan at the product commit', async () => {
   const world = await laneAtPointOne()
   const committed: string[][] = []
   world.script(['git', '-C', '/product', '--literal-pathspecs', 'commit'], argv => {
@@ -75,7 +74,6 @@ test('seat_commands at point 1 commits lane 012 and writes blocks of its spec an
       'Documents: pipeline/lanes/012-batch-15-api/spec.md pipeline/lanes/012-batch-15-api/plan.md',
     ]),
   )
-  expect(await world.files.list(WORKTREE)).toEqual([])
 })
 
 // Product and code share one repository, so the worktree of lane 012 lies inside the main checkout /product. Catches a

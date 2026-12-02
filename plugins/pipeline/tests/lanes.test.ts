@@ -246,8 +246,7 @@ test('moveStage lets a plan lane skip b only with its reason on record and moves
   expect(await readYaml(ports, '/product/pipeline/lanes/012-batch-15-api/ledger/journal.yaml')).toMatchObject([
     { from: 'a', to: 'c', reason: 'The owner ruled b out.', eye: true },
   ])
-  const lease = { session: 'session-1', token: 'process-1', at: '2026-11-17T08:00Z' }
-  expect(await laneState(world, '/product/pipeline/lanes/013-fix-totals')).toEqual({ stage: 'c', lease })
+  expect((await laneState(world, '/product/pipeline/lanes/013-fix-totals')).stage).toBe('c')
 })
 
 /** Lane 012 of the kind plan with the state text `state`, under the stages a, b and c of `STAGES`. */

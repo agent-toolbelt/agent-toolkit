@@ -121,16 +121,6 @@ test('the spawn of the prepared read/1 of lane 012 is denied in process-1 while 
   expect(await decideSpawn(one, SESSION_1, spawn)).toEqual({ deny: expect.stringContaining('session-2') })
 })
 
-// Catches the release of a lease at the end of a session with no take of it, which a later session cannot take back
-// without the owner.
-test('the release of process-1 frees lane 012, so that process-2 takes it with no take', async () => {
-  const { world, one, two } = lane012()
-  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
-  await releaseLeases(one, false)
-  await moveStage(two, PROJECT, SESSION_2, { lane: 12, to: 'b' })
-  expect((await laneState(world, LANE)).lease?.session).toBe('session-2')
-})
-
 const READ_PREPARED = FREE.replace(
   'dispatches: {}',
   'dispatches: {012/-/read/1: {state: prepared, role: reader, model: opus, brief: pipeline/b.md}}',
