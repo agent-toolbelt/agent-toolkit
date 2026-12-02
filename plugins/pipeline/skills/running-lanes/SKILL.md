@@ -46,11 +46,11 @@ stages: their order, the skill of each and the kinds that skip one. The module r
 `mcp__pipeline__lane_open`, `mcp__pipeline__lane_stage` and `mcp__pipeline__status` print it. This skill holds no copy
 of the order, because a copy would drift from the file, so the paragraphs below go by id in alphabetical order.
 
-`mcp__pipeline__lane_stage` moves the lane and answers the stage, its skill and the new inbox notes. A move past the
-next stage needs `reason`, and so does a move out of a stage whose newest run of a gate, a scan or a seat failed with no
-pass after it. A move with `reason` gets a mark for the owner's eye. No `reason` lifts two refusals: a move that leaves
-or skips `spec` before `spec.md` ends with `SPEC COMPLETE`, and one that leaves or skips `plan` before a pass of
-`mcp__pipeline__plan_check` and a `plan.md` that ends with `PLAN COMPLETE`.
+`mcp__pipeline__lane_stage` moves the lane and answers the stage, its skill and the new inbox notes. A move to another
+stage than the next one needs `reason`, and so does a move out of a stage whose newest run of a gate, a scan or a seat
+failed with no pass after it. A move with `reason` gets a mark for the owner's eye. No `reason` lifts two refusals: a
+move that leaves or skips `spec` before `spec.md` ends with `SPEC COMPLETE`, and one that leaves or skips `plan` before
+a pass of `mcp__pipeline__plan_check` and a `plan.md` that ends with `PLAN COMPLETE`.
 
 **`branch-review`.** `pipeline:running-review-seats` runs the seats of review point 2 over the branch diff of the
 worktree against the lane's base, through `mcp__pipeline__seat_commands` with `point: 2`. The whole-branch review runs

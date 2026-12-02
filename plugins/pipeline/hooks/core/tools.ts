@@ -56,7 +56,7 @@ function joinWithAnd(items: readonly string[]): string {
   return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
 }
 
-const LANE = { type: 'integer', description: 'The number of the lane.' }
+const LANE = { type: 'integer' }
 const STRINGS = { type: 'array', items: { type: 'string' } }
 
 /** The fields of a row of code in project_init and profile_set. */
@@ -69,7 +69,8 @@ const CODE_ROW = {
   constraints: {
     type: 'string',
     description:
-      'The path of a file of rules of the code repository in the product repository, which each lane brief names.',
+      'The path, relative to the product repository, of a file of rules of the code repository that each lane brief ' +
+      'names.',
   },
 }
 
@@ -78,10 +79,10 @@ const SEAT_ROW = {
   name: {
     type: 'string',
     description:
-      'The name of the row, of lowercase letters, digits and hyphens. It goes into the name and the report file of ' +
-      'each seat of the row.',
+      'Lowercase letters, digits and hyphens. Each seat of the row and its report file take the name ' +
+      '<template>-<name>.',
   },
-  launcher: { type: 'string', description: 'The name of a seat launcher, a file in ~/.claude/seat-launchers/.' },
+  launcher: { type: 'string', description: 'The file name of a seat launcher in ~/.claude/seat-launchers/.' },
   effort: { type: 'string', enum: [...EFFORTS] },
   model: {
     type: 'string',
@@ -90,7 +91,7 @@ const SEAT_ROW = {
   templates: {
     type: 'array',
     items: { type: 'string', enum: [...TEMPLATES] },
-    description: 'The templates that the row runs. Without it each of them.',
+    description: 'Without it each template.',
   },
 }
 
@@ -109,26 +110,19 @@ const HELD = ' Refuses a lane that another process holds, as status describes.'
 /** What a changed staffing does to a plan_check pass and to prepared runs, in staffing_apply and staffing_propose. */
 const STAFFING_CHANGE =
   'A staffing other than the one that a passed plan_check saw takes the pass back, and the journal line and the ' +
-  'answer say to run plan_check again. A staffing other than the one on record also ends each prepared run of a ' +
-  'task purpose of the lane, whether or not a pass is on record: a task whose implement and fix runs never started ' +
-  'goes back to open, and a fix round that never started gives its round back. The journal line and the answer ' +
-  'name the ended runs under ended, and the controller dispatches them again after the next pass of plan_check. '
+  'answer say so. A staffing other than the one on record ends each prepared run of a task purpose of the lane: a ' +
+  'task whose implement and fix runs never started goes back to open, a fix round that never started gives its ' +
+  'round back, and the journal line and the answer name the ended runs under ended. '
 
 export const TOOLS: ToolDef[] = [
   {
     name: 'check_record',
     description:
       "Records a run of a gate, a scan or a seat of a lane in the checks of the lane's state, with its time and the " +
-      'stage at which it ran, and in the journal, and answers the check and the next step: after a pass at a stage ' +
-      "other than the lane's the skill of the lane's stage, which the pass moves nowhere, after a pass of a seat " +
-      'the wait for the other seats, after another pass the stage that follows the current one, after a fail the ' +
-      'fix and a new run, after a failed run of a gate or a scan a new run, and after a failed run of a seat a line ' +
-      'to the owner, who says when the seat runs again. status and lane_stage weigh the checks of the current ' +
-      'stage. A check with no stage counts at each stage until a later run of the same kind and name replaces it. ' +
-      'A run of the gate full also records the command of gates.full that the profile holds. lane_close takes the ' +
-      'newest run of the gate full with head at the landed commit under the command that gates.full holds at the ' +
-      'close, which needs to be a pass. Refuses a lane that closed, and a stage that the kind of the lane lacks, ' +
-      'before it records anything. It makes no commit, and the next commit of the lane takes the records along.' +
+      'stage at which it ran, and in the journal, and answers the check and the next step. status and lane_stage ' +
+      'weigh the checks of the current stage. A check with no stage counts at each stage until a later run of the ' +
+      'same kind and name replaces it. A run of the gate full also records the command of gates.full. Makes no ' +
+      'commit, and the next commit of the lane takes the records.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -138,8 +132,8 @@ export const TOOLS: ToolDef[] = [
         name: {
           type: 'string',
           description:
-            'What ran: the name of a gate of the profile such as full, a scan, or a seat by its name in the answer ' +
-            'of seat_commands, such as regular-default.',
+            'A gate of the profile such as full, a scan, or a seat by its name in the answer of seat_commands such ' +
+            'as regular-default.',
         },
         result: {
           type: 'string',
@@ -151,8 +145,8 @@ export const TOOLS: ToolDef[] = [
         stage: {
           type: 'string',
           description:
-            "The stage at which the run ran, one of the stages of the lane's kind, such as review-point-1 for a " +
-            'retry of a seat of review point 1 after the lane moved on. The stage of the lane when left out.',
+            "One of the stages of the lane's kind, for a run of an earlier stage such as the retry of a seat of " +
+            "review point 1, and the lane's stage when left out.",
         },
       },
       required: ['lane', 'kind', 'name', 'result'],
@@ -245,14 +239,13 @@ export const TOOLS: ToolDef[] = [
     name: 'inbox_send',
     description:
       'Leaves a note in the inbox of a lane of the project as ledger/inbox/<time>-<sender>.yaml and commits the ' +
-      'file. The sender is the lane or the prep that the session is bound to. For a session bound to a lane, status ' +
-      'with a prep and bind makes that prep the sender. The lane gets the note in the answer of the next of three ' +
-      'calls of its main loop: lane_stage, status with the lane, or task_close. That call adds the journal line of ' +
-      'the note. Refuses a blank text and a lane that closed. Answers the path of the note.',
+      'file. The sender is the lane or the prep that the session is bound to. The lane gets the note in the answer ' +
+      'of the next of three calls of its main loop: lane_stage, status with the lane, or task_close. That call adds ' +
+      'the journal line of the note. Answers the path of the note.',
     inputSchema: {
       type: 'object',
       properties: {
-        to: { type: 'integer', description: 'The number of the lane that gets the note.' },
+        to: { type: 'integer', description: 'The lane that gets the note.' },
         text: { type: 'string', description: 'The note, such as a landing that the lane has to rebase onto.' },
         ruling: { type: 'string', description: 'The id of the ruling of the sender that the note passes on.' },
       },
@@ -267,8 +260,7 @@ export const TOOLS: ToolDef[] = [
       'Adds a lane item to ledger/open-items.yaml of a lane, or changes the item that id names. A new item needs ' +
       'title and site, takes the next M- id and is open unless state says otherwise. A change sets the fields that ' +
       'the call gives and keeps the others, and null in task or note clears it. Adds a journal line and answers the ' +
-      'id and the state of the item. It makes no commit, and the next commit of the lane takes the records along. ' +
-      'lane_close files each item that is still open as a residual of the register. Refuses a lane that closed.' +
+      'id and the state of the item. Makes no commit, and the next commit of the lane takes the records along.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -277,7 +269,7 @@ export const TOOLS: ToolDef[] = [
         id: { type: 'string', description: 'The id of the item to change, as M-03. Without it the call adds an item.' },
         title: { type: 'string', description: 'One line on the point.' },
         site: { type: 'string', description: 'Where the point is, by symbol, as orders::sort_key.' },
-        task: { type: ['integer', 'null'], description: 'The task of the lane that the point belongs to.' },
+        task: { type: ['integer', 'null'], description: 'The task that the point belongs to.' },
         state: { type: 'string', enum: [...ITEM_STATES] },
         note: { type: ['string', 'null'], description: 'Why the item changes, such as the reason of a decline.' },
       },
@@ -289,26 +281,21 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'lane_close',
     description:
-      'Closes a lane whose tasks are each complete or dropped, at the commit that landed it, and refuses a lane that ' +
-      'closed already, and a landed that is no commit of 7 to 40 lowercase hex digits. A lane with a complete task ' +
-      'needs the newest run of the gate full at that commit in its checks to be a pass, or a ruling of the owner ' +
-      "with words, and a close by such a ruling gets a journal line marked for the owner's eye. It counts a run of " +
-      'the gate full only under the command that gates.full of the profile holds at the close, or a run with no ' +
-      'command on record. ' +
-      'Closes each register id in delivers of a complete task that the register holds as open or assigned with the ' +
-      'lane and the commit, and leaves an id in another state as it is. Files each open lane item as a register ' +
-      'item of the kind residual, ends each prepared dispatch of the lane, records the close in the state with a ' +
-      'journal line, clears the lease of the lane, and commits the lane with the register files. Answers the landed ' +
-      'commit, the filed points with their register ids, each id of delivers that it left with its state, the ' +
-      'rulings marked for the eye under eye, the journal lines marked for it under eye_journal and the token use. ' +
-      'Refuses a lane whose journal or rulings file does not read as a list, and the close then leaves its records ' +
-      'as they were.' +
+      'Closes a lane whose tasks are each complete or dropped, at the commit that landed it. With a complete task, ' +
+      "the newest run of the gate full at that commit needs to pass, or the call names a ruling of the owner's " +
+      "words, and such a close gets a journal line for the owner's eye. A run counts only under the command of " +
+      'gates.full at the close, or with no command on record. Closes each id in delivers of a complete task that ' +
+      'the register holds as open or assigned, and leaves the others. Files each open lane item as a register ' +
+      'residual, ends each prepared dispatch, records the close with a journal line, clears the lease and commits ' +
+      'the lane with the register files. Answers the landed commit, the filed points with their register ids, each ' +
+      "id of delivers that it left with its state, the rulings and journal lines for the owner's eye under eye and " +
+      'eye_journal, and the token use.' +
       HELD,
     inputSchema: {
       type: 'object',
       properties: {
         lane: LANE,
-        landed: { type: 'string', description: 'The commit that landed the lane, in hex digits as git prints it.' },
+        landed: { type: 'string', description: 'The commit that landed the lane, of 7 to 40 lowercase hex digits.' },
         ruling: {
           type: 'string',
           description: "The id of a ruling of the owner's words that lets the lane close without the full gate.",
@@ -325,10 +312,8 @@ export const TOOLS: ToolDef[] = [
       'Opens a lane in the project. Takes the next lane number, writes pipeline/lanes/<nnn>-<name>/ with lane.yaml, ' +
       'ledger/state.yaml at the stage open and the first journal line, and commits the folder. With prep it writes ' +
       "the number into the prep's row of the lane and commits prep.yaml with the folder. The state holds the lease " +
-      'of the session and its process, as status describes. A call with no branch records the branch that the ' +
-      'worktree holds, or none for a worktree with a detached HEAD, and lane_set holds a later move of the lane to ' +
-      'the branch on record. Binds the session to the lane and answers the number, the folder and the stages of the ' +
-      'kind.',
+      'of the session and its process, as status describes. Binds the session to the lane and answers the number, ' +
+      'the folder and the stages of the kind.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -345,9 +330,8 @@ export const TOOLS: ToolDef[] = [
         worktree: {
           type: 'string',
           description:
-            'The absolute path of the worktree of that code repository that the lane works in, a ' +
-            `${REPO_FORM}, since the lane briefs and the seats name it unquoted. It is the top of its checkout, and ` +
-            'the call refuses a folder below it and a path of another form before any other check.',
+            `The absolute path of the worktree of that code repository, a ${REPO_FORM}, at the top of its ` +
+            'checkout.',
         },
         base: {
           type: 'string',
@@ -363,9 +347,7 @@ export const TOOLS: ToolDef[] = [
         },
         prep: {
           type: 'string',
-          description:
-            'The name of the prep that handed the lane over. Its lanes need a row with the name of the lane, which ' +
-            'gets the number of the lane.',
+          description: 'The prep that handed the lane over, whose lanes hold a row of the name of the lane.',
         },
       },
       required: ['name', 'kind', 'code', 'worktree'],
@@ -376,21 +358,12 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'lane_set',
     description:
-      'Moves a lane to another worktree of its code repository, as after the owner moved its worktree or ' +
-      'profile_set changed the path of the code repository. A call with the worktree on record answers changed as ' +
-      'an empty list before any other check and writes nothing. Refuses an input other than lane and worktree, a ' +
-      'worktree of another form than lane_open takes, a lane that closed, a worktree that shares no git folder with ' +
-      'the code repository of the lane at its path in the profile, a folder below the top of its checkout, a ' +
-      'worktree with a detached HEAD, one on another branch than the branch of lane.yaml where lane.yaml holds one, ' +
-      'one whose HEAD does not descend from the base of the lane, or for a commit of a task of the lane neither ' +
-      'descends from it nor holds an equivalent change, as a rebase of the lane branch leaves, even where the clone ' +
-      'holds that commit on another ref, and a lane that holds a run that is prepared, ' +
-      'starting or started, since its agent starts or works in the worktree. Writes the new worktree into ' +
-      'lane.yaml, and the branch of the new worktree where lane.yaml holds none, so each later move holds the lane ' +
-      'to that branch. Adds a journal line with the new and the former worktree and commits the folder of the lane. ' +
-      'Answers the changed keys of lane.yaml under changed and the origin URL of the new worktree under origin, ' +
-      'with the user, the password, the query and the fragment of a URL with a scheme taken out, or null where git ' +
-      'names no origin.' +
+      'Moves a lane to another worktree of its code repository. A call with the worktree on record answers changed ' +
+      'as an empty list before any check and writes nothing. Refuses a lane with a run that is prepared, starting ' +
+      'or started. Writes the worktree into lane.yaml, and its branch where lane.yaml holds none, so each later move ' +
+      'keeps that branch. Adds a journal line with both worktrees and commits the lane folder. ' +
+      'Answers the changed keys under changed and the origin URL of the worktree under origin, with the user, the ' +
+      'password, the query and the fragment of a URL with a scheme taken out, or null where git names no origin.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -399,8 +372,8 @@ export const TOOLS: ToolDef[] = [
         worktree: {
           type: 'string',
           description:
-            `The absolute path of the new worktree of the lane, a ${REPO_FORM}, at the top of its checkout, as ` +
-            'lane_open takes it.',
+            `The absolute path of the new worktree, a ${REPO_FORM}, at the top of its checkout, as lane_open takes ` +
+            'it.',
         },
       },
       required: ['lane', 'worktree'],
@@ -412,16 +385,13 @@ export const TOOLS: ToolDef[] = [
     name: 'lane_stage',
     description:
       'Moves a lane to a stage of its kind, adds a journal line and commits the lane. A move to another stage than ' +
-      'the next one needs a reason. So does a move out of a stage whose newest run of a gate, a scan or a seat at ' +
-      'that stage failed, until a pass of it is on record. A check with no stage counts at each stage until a later ' +
-      'run of the same kind and name replaces it. A move that leaves or skips the stage spec is refused until the ' +
-      'last line of spec.md that is not blank is SPEC COMPLETE, and one that leaves or skips the stage plan until ' +
-      'plan_check passed for the current text of plan.md and the last such line of plan.md is PLAN COMPLETE, so a ' +
-      'change of plan.md after the pass needs plan_check again. No reason lifts these two refusals. A ' +
-      "move with a reason gets a journal line marked for the owner's eye, and where the reason passed failed " +
-      'checks, the line and the answer list the kind and the name of each under failed_checks. Refuses a lane that ' +
-      'closed. Answers the stage, its skill, the stages of the kind and the inbox entries that the lane had not ' +
-      'seen, each with a journal line.' +
+      'the next one needs a reason, and so does a move out of a stage whose newest run of a gate, a scan or a seat ' +
+      'there failed. No reason lifts two refusals: a move that leaves or skips spec before the last line of spec.md ' +
+      'that is not blank is SPEC COMPLETE, and one that leaves or skips plan before plan_check passed for the ' +
+      'current text of plan.md and its last such line is PLAN COMPLETE. A move with a reason gets a journal line ' +
+      "for the owner's eye, and the line and the answer name each failed check that the reason passed under " +
+      'failed_checks. Answers the stage, its skill, the stages of the kind and the unseen inbox entries, each with a ' +
+      'journal line.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -442,23 +412,13 @@ export const TOOLS: ToolDef[] = [
     name: 'plan_check',
     description:
       "Checks plan.md of a lane against the register, the profile, the lane's applied staffing and the tasks of " +
-      'its state, and refuses with the faults by task: a task id below 1, a task without an entry or an outline ' +
-      'row, a task block with a missing key or with another class than its outline row, an id in delivers that the ' +
-      'register holds neither open nor assigned, a dependency on an unknown task or on the task itself, a chain of ' +
-      'dependencies that leads back to its task (the fault names the path), a check that is the full gate, for a ' +
-      'task that has not started a detail other than full for an opus implementer or contract for a Fable-type ' +
-      'one, and a task with no entry that the state holds past open, or open with a dispatch or a ruling in force ' +
-      'that names it. Refuses a lane that closed. Refuses while the staffing is not applied. A check that faults ' +
-      'takes back an earlier pass. A pass ends each prepared run of a task purpose whose brief was cut from another ' +
-      'text of plan.md, since the spawn would refuse it: a task whose implement and fix runs never started goes back ' +
-      'to open, and a fix round that never started gives its round back. The detail check counts such a task as ' +
-      'not started. A pass also adds each new task to the state as open, removes each open task that has no entry, ' +
-      'no dispatch and no ruling in force, records the SHA-256 of the text of plan.md that passed, adds a journal ' +
-      'line with the added and the removed tasks and the ended runs, and answers the task table and the ended runs ' +
-      'under ended, which it leaves out when it ended none. The controller dispatches the ended runs again, and an ' +
-      'ended run no longer counts as the writer of the worktree. The pass holds for that text alone, so a change of ' +
-      'plan.md after it needs plan_check again. It makes no commit, and the next commit of the lane takes the ' +
-      'records along.' +
+      'its state, and refuses with the faults by task. Refuses while the staffing is not applied. A check that ' +
+      'faults takes back an earlier pass. A pass ends each prepared run of a task purpose whose brief was cut from ' +
+      'another text of plan.md: a task whose implement and fix runs never started goes back to open, and a fix round ' +
+      'that never started gives its round back. A pass also adds each new task to the state as open, removes each ' +
+      'open task with no entry, no dispatch and no ruling in force, records the SHA-256 of the text, adds a journal ' +
+      'line, and answers the task table and the ended runs under ended. The pass holds for that text alone, so a ' +
+      'change of plan.md after it needs plan_check again. Makes no commit.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -475,22 +435,16 @@ export const TOOLS: ToolDef[] = [
       'pipeline/preps/<name>/prep.yaml with the fields that the call gives and keeps the others. scope_add and ' +
       'scope_remove take register ids. Each id that enters the scope becomes assigned to the prep in the register. ' +
       'Each id that leaves it becomes open again with no target, except one that a lane holds that has not closed, ' +
-      'which stays assigned to that lane. lanes takes rows by name: a row of a name on record changes the fields ' +
-      'that it gives, and a row of a new name needs handover. lanes_remove takes names. null or a blank text in next ' +
-      'clears the next step. Refuses scope, an input that the tool does not take, a remove of an id or a name that ' +
-      'the prep lacks, an id or a name that the call both gives and removes, and the removal of an id from the scope ' +
-      'while the state of the lane that holds it does not read, since the item may still belong to that lane. ' +
-      'Commits the folder of the prep with ' +
-      'the changed register files and answers the name of the prep and the paths that changed, such as ' +
-      'lanes.<name>.handover.',
+      'which stays assigned to that lane. Commits the folder of the prep with the changed register files and ' +
+      'answers the name of the prep and the paths that changed, such as lanes.<name>.handover.',
     inputSchema: {
       type: 'object',
       properties: {
         name: {
           type: 'string',
           description:
-            'Lowercase letters, digits and hyphens, with a letter or a hyphen in it, since a reference reads digits ' +
-            'alone as a lane number and the call refuses them. The folder of the prep takes it.',
+            'Lowercase letters, digits and hyphens with a letter or a hyphen in it, since a reference reads digits ' +
+            'alone as a lane number, and the folder of the prep takes it.',
         },
         state: { type: 'string', enum: [...PREP_STATES] },
         scope_add: {
@@ -530,57 +484,32 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'profile_set',
     description:
-      'Changes the profile pipeline/project.yaml of a project by the keys that the call gives. Without product it ' +
-      "changes the profile of the session's product, and product names a product for this one call. product can " +
-      'name any checkout of the product repository, and the call changes the profile in the checkout on the product ' +
-      'branch, which product_branch of the profile names and no input changes. A key that the call leaves out keeps ' +
-      'its value, and gates, landing and staffing change key by key. code and seats take rows by name: a row of a ' +
-      'name on record changes the fields that it ' +
-      'gives, a list field that it gives (chunks, sources, templates) replaces that list, and a row of a new name ' +
-      'follows the rows on record and needs the fields that project_init needs. code_remove and seats_remove take ' +
-      'names. null clears a key that can be empty, as the constraints of a code row, the model or the templates of ' +
-      'a seat row, or an entry of ' +
-      'staffing.classes or staffing.purposes, and it clears owner_mark whether or not the profile holds it. ' +
-      'staffing.fable_models_add and staffing.fable_models_remove change the Fable-type model patterns by entry. ' +
-      'The result passes the full profile check of project_init. Refuses an input that the tool does not take, ' +
-      'staffing.fable_models, a key that the profile does not know, null for a key that cannot be empty, null for a ' +
-      'key other than owner_mark that the profile lacks, a remove of a name that the profile lacks, a name that the ' +
-      'call both gives and removes, the removal of a code repository that an open lane names, and a change under ' +
-      'staffing or of gates.full while the state of a lane does not read, since such a change reaches each open ' +
-      'lane. A change of the path of a code repository is refused where the new path is not the top of its ' +
-      'checkout, where that checkout lacks the default branch of the row or the base or a commit of a task of an ' +
-      'open lane of the repository, where the state of a lane of the repository does not read, and while an open ' +
-      'lane of the repository holds a run that is prepared, starting or started. A repository that no open lane ' +
-      'names gets the same checks, since a lane can open on it next. Each open lane of the repository then moves to ' +
-      'a worktree of the new path with lane_set, and dispatch refuses its runs until then. ' +
-      'It reads a profile that fails the check as it stands, so a call can repair it, and a profile without ' +
-      'project takes the folder name of the product repository. A change under staffing or of gates.full takes ' +
-      'back the pass of plan_check of each open lane that holds one, since plan_check reads both. ' +
-      'A change under staffing ' +
-      'also ends each prepared run of a task purpose of each open lane, whether or not the lane holds a pass: a ' +
-      'task whose implement and fix runs never started goes back to open, a fix round that never started gives its ' +
-      'round back, and the controller dispatches the ended runs again after the next pass of plan_check. With such a ' +
-      'change it estimates the applied staffing option of each open lane again under the changed profile. A lane ' +
-      "whose estimate is now above staffing.fable_limit goes back to the staffing state waiting without the owner's " +
-      'words, since those words approved the option under the earlier profile, and dispatch and the spawn refuse ' +
-      "each run of the lane until staffing_apply gets the owner's words. Such a change is refused while the plan of " +
-      'a lane with applied staffing has no outline that reads, since no estimate shows its option under the limit, ' +
-      'and the author repairs the outline through a dispatch of outline. ' +
-      'Each lane that it changes gets a journal line, which names the ended runs under ended and, for a lane that it ' +
-      'set to waiting, has the event staffing with the option and the estimate. Commits project.yaml with the folder ' +
-      'of each such lane, and a call that changes nothing writes and commits nothing. Answers the changed paths ' +
-      'under changed, such as staffing.roles.reviewer or code.web, under origin the origin URL of the checkout of ' +
-      'each code repository whose path changed by its name, with the user, the password, the query and the ' +
-      'fragment of a URL with a scheme taken out, or null where git names no origin, the lanes whose pass it took ' +
-      'back under plan_check, the ended ' +
-      'runs under ended and the lanes that it set to waiting under staffing. The skill pipeline:init calls it.',
+      'Changes pipeline/project.yaml in the checkout on product_branch by the keys that the call gives. A key left ' +
+      'out keeps its value, and gates, landing and staffing change key by key. code and seats take rows by name: a ' +
+      'row on record changes the fields that it gives, a list field that it gives (chunks, sources, templates) ' +
+      'replaces that list, and a new row needs the fields of project_init. code_remove and seats_remove take names. ' +
+      'null clears a key that can be empty, as an entry of staffing.classes or staffing.purposes, and owner_mark ' +
+      'whether or not the profile holds it. staffing.fable_models_add and staffing.fable_models_remove change the ' +
+      'Fable-type model patterns by entry. The result passes the profile check of project_init, while the profile ' +
+      'on record may fail it, so a call can repair it, and a profile without project takes the folder name of the ' +
+      'product repository. A change of the path of a code repository is checked against its open lanes and refused ' +
+      'while one holds a run that has not ended. Each open lane of the repository then moves to a worktree of the ' +
+      'new path with lane_set, and dispatch refuses its runs until then. A change under staffing or ' +
+      'of gates.full takes back the pass of plan_check of each open lane. A change under staffing also ends the ' +
+      'prepared task runs of each open lane, as staffing_apply describes, and estimates its applied option again: a ' +
+      'lane now above staffing.fable_limit goes back to waiting, and dispatch and the spawn refuse its runs until ' +
+      "staffing_apply gets the owner's words. Each changed lane gets a journal line with the ended runs under ended, " +
+      'and the event staffing where it now waits. Commits project.yaml with the folder of each changed lane, and a ' +
+      'call that changes nothing writes nothing. Answers the changed paths under changed, the origin URL of each ' +
+      'moved code repository by name under origin, as lane_set answers it, the lanes whose pass it took back under ' +
+      'plan_check, the ended runs under ended and the lanes set to waiting under staffing.',
     inputSchema: {
       type: 'object',
       properties: {
         product: {
           type: 'string',
           description:
-            'The absolute path of the product repository, which holds the records, for this one call. Without it the ' +
+            'The absolute path of any checkout of the product repository, for this one call, and without it the ' +
             "session's product.",
         },
         code: {
@@ -633,15 +562,9 @@ export const TOOLS: ToolDef[] = [
       'Sets up the records of a project under pipeline/ of its product checkout: project.yaml from the input, with ' +
       'the branch of the product checkout as product_branch, a stub of constraints.md, a .gitignore with the rules ' +
       'for scratch/ and *.tmp, and the register index. It leaves constraints.md or the .gitignore that exists as it ' +
-      'is, since the owner edits them, and writes a project.yaml of the product checkout that does not parse anew. ' +
-      'Refuses a product path in no checkout with a working tree, as a bare repository or a path inside .git, a ' +
-      'product path below the top of its checkout, a product checkout with a detached HEAD, a repository one of ' +
-      'whose checkouts holds a profile in pipeline/project.yaml, which profile_set changes, or whose other checkout ' +
-      'holds a pipeline/project.yaml that does not parse, and a repository one of whose other branches, a ' +
-      'remote-tracking one included, holds pipeline/project.yaml in its commit, with that branch named without its ' +
-      'remote. Commits what it wrote on the branch of the product checkout and answers ' +
-      'the paths. It selects no product, so a session outside the product repository then selects it with ' +
-      'project_use. The skill pipeline:init calls it.',
+      'is, and writes a project.yaml of the product checkout that does not parse anew. Commits what it wrote on the ' +
+      'branch of the product checkout and answers the paths. It selects no product, so a session outside the ' +
+      'product repository then selects it with project_use.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -668,9 +591,7 @@ export const TOOLS: ToolDef[] = [
         },
         seats: {
           type: 'array',
-          description:
-            'The seat matrix, one row per launcher, model and effort. Each template of each row is one seat of a ' +
-            'review point.',
+          description: 'One row per launcher, model and effort.',
           items: { type: 'object', properties: SEAT_ROW, required: rowFields('seats') },
         },
         staffing: { type: 'object', description: 'The staffing block, in the form of kit/project.yaml of the plugin.' },
@@ -682,9 +603,8 @@ export const TOOLS: ToolDef[] = [
         owner_mark: {
           type: 'string',
           description:
-            "The product's own definition, in words, of the questions that stay with the owner, which the " +
-            'collectors and the controller of an owner walk read in place of the general one. Without it, or with ' +
-            'a blank text, project.yaml holds no owner_mark.',
+            "The product's own definition, in words, of the questions that stay with the owner. Without it or with a " +
+            'blank text the profile holds none.',
         },
       },
       required: ['product', 'code', 'gates', 'landing', 'seats', 'staffing'],
@@ -695,30 +615,17 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'project_use',
     description:
-      'Selects a product repository for the process of the session, so that each later call of the main loop takes ' +
-      'that product, whatever the folder of the session, also in a new session of the same process after a /clear. ' +
-      'A session in a checkout of the product repository finds its product with no selection, and a selection wins ' +
-      'over that folder. A role agent takes the product of its run. product can name any checkout of the product ' +
-      'repository, and the calls read and write the records in the checkout on the product branch, which ' +
-      'product_branch of the profile names. The selection keeps that checkout, which the answer names as product. ' +
-      'Refuses a product path that is no absolute path or lies in no git ' +
-      'repository, a repository with no profile in a checkout, with the branch named that holds ' +
-      'pipeline/project.yaml where one does, a remote-tracking one named without its remote, a checkout on the ' +
-      'product branch that git lists as a worktree of the repository while its git folder is that of another ' +
-      'repository, as a clone placed where the owner deleted a worktree by hand, and a profile that ' +
-      'fails the check of project_init. The product that the ' +
-      'session had is the selection of its process, else the product of its folder, else the product of its binding, ' +
-      'which a session resumed in a new process keeps. A switch to another product is refused while the lane or the ' +
-      'prep that the session is bound to there, or a lane there whose lease the process holds, holds a run that has ' +
-      'not ended, and the switch drops that binding. A ' +
-      'lane that closed lets the switch pass, since it refuses each spawn and each report of its runs, and so does a ' +
-      'lane that the product no longer holds, as after a lane_open whose commit failed. A ' +
-      'selection of the same product keeps the binding. ' +
-      'A product of the session that does not read now, as after a move of the product repository, gives way with no ' +
-      'check of its runs, and the answer names its path under unchecked. Answers the name of the project, the ' +
-      'checkout of the records under product, the product branch under branch, the code repositories with name, ' +
-      'branch and the path resolved against the product repository, and under missing the resolved code paths that ' +
-      'are in no git repository.',
+      'Selects a product repository for the process, so that each later call of the main loop takes it, whatever ' +
+      'the folder, also after a /clear. A session in a checkout of the product repository finds its product with no ' +
+      'selection, and a selection wins over that folder. A role agent takes the product of its run. product can ' +
+      'name any checkout of the product repository, and the records live in the checkout on product_branch, which ' +
+      'the selection keeps and the answer names as product. A switch to another product is refused while the prep ' +
+      'or the open lane that the session is bound to there, or an open lane there whose lease the process holds, ' +
+      'holds a run that has not ended, and the switch drops that binding. A product of the session that does not ' +
+      'read, as after a move of the product repository, gives way with no check of its runs, and the answer names ' +
+      'its path under unchecked. Answers the name of the project, the product branch under branch, the code ' +
+      'repositories with name, branch and the path resolved against the product repository, and under missing the ' +
+      'resolved code paths that are in no git repository.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -766,9 +673,9 @@ export const TOOLS: ToolDef[] = [
     name: 'register_set',
     description:
       'Changes a register item. Adds a history line with the time, the state and the note, and sets the state and ' +
-      "the target that the call gives. A key of target replaces the item's value, and null clears it. Refuses a " +
-      "blank note, closed without a lane in the target and a commit, and dropped without the owner's words. Writes " +
-      'the index again, commits the item and the index and answers the id, the state and the target.',
+      "the target that the call gives. A key of target replaces the item's value, and null clears it. The state " +
+      'closed needs a lane in the target. Writes the index again, commits the item and the index and answers the ' +
+      'id, the state and the target.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -840,22 +747,20 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'ruling_add',
     description:
-      'Records a ruling of a lane or of a prep as a line of its rulings.yaml and answers the id. Refuses a blank ' +
-      "text, a controller's ruling without its reason and an owner's ruling without the owner's words as typed. A " +
-      "ruling for a task records the task's current round, which the fix ladder reads. For a lane it adds a journal " +
-      'line. Refuses a lane that closed. It makes no commit, and the next commit of the folder of the lane or of the ' +
-      'prep takes the ruling along.' +
+      'Records a ruling of a lane or of a prep as a line of its rulings.yaml and answers the id. A ruling for a task ' +
+      "records the task's current round, which the fix ladder reads. For a lane it adds a journal line. Makes no " +
+      'commit, and the next commit of the folder of the lane or the prep takes the ruling.' +
       HELD,
     inputSchema: {
       type: 'object',
       properties: {
-        lane: { type: 'integer', description: 'The number of the lane. Give lane or prep.' },
-        prep: { type: 'string', description: 'The name of the prep. Give lane or prep.' },
+        lane: { type: 'integer', description: 'Give lane or prep.' },
+        prep: { type: 'string', description: 'Give lane or prep.' },
         by: { type: 'string', enum: [...RULERS] },
-        text: { type: 'string', description: 'The ruling.' },
+        text: { type: 'string' },
         reason: { type: 'string', description: 'Why the ruling holds. Needed when by is controller.' },
         words: { type: 'string', description: "The owner's words as typed. Needed when by is owner." },
-        task: { type: 'integer', description: 'The task of the lane that the ruling is for.' },
+        task: { type: 'integer', description: 'The task that the ruling is for.' },
         eye: { type: 'boolean', description: "Marks the ruling for the owner's eye." },
         revises: {
           type: 'string',
@@ -870,36 +775,21 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'seat_commands',
     description:
-      'Answers the names and the commands of the review seats, one command per line, each a bare Bash command with ' +
-      'the absolute path of make-seat-blocks.sh or run-seat.sh in seats/ of the plugin, and starts no seat. A seat ' +
-      'is one template on one row of the seat matrix, seats of the profile, and its name is <template>-<row>, which ' +
-      'is also the name of its report file and its name for check_record. The answer holds each template of each ' +
-      'row, and the seats run side by side. With lane and point, it refuses a lane that closed. With lane and ' +
-      "point 2: the blocks of the branch diff of the lane's worktree against its base into reviews/point-2/ of the " +
-      'lane, and one run per seat with its report there. The blocks take HEAD as the head, and once a seat check of ' +
-      'the stage branch-review is on record they keep the Head of the earlier blocks, so that a new run of a failed ' +
-      'seat reviews the revision of the other seats. With lane and point 1, at any stage: commits the lane folder ' +
-      'in the product repository, refuses when that commit lacks spec.md or plan.md of the lane, as where an ignore ' +
-      'rule kept one out, or holds one as a symbolic link, of which a seat would read the link text alone, writes ' +
-      'the blocks of a document target into reviews/point-1/ and answers the runs alone. ' +
-      "The blocks name the lane's worktree as the repository, the commit and the paths of spec.md and plan.md in " +
-      'it, so that each seat reads the documents as that commit holds them. They name the checkout of the records ' +
-      'as the product, or the worktree where it shares the git folder of the product repository, so that the seat ' +
-      'gets no folder that holds the other worktrees of that repository. Once a seat check of the stage ' +
-      'review-point-1 is on record they keep the Commit of the earlier blocks, so that a new run of a failed seat ' +
-      'reads the documents of the other seats. With repo, base and head: the commands of point 2 for that range, in ' +
-      'pipeline/scratch/reviews/<time>/ of the project or in a folder of mktemp -d with no product. With repo and ' +
-      'head working-tree, and no base or the base HEAD: it writes the blocks of the working tree diff itself into ' +
-      'that folder and answers the runs alone, and it refuses another base, since the blocks take HEAD as the base. ' +
-      'The launcher, the model and the effort of a seat come from its row, and a call with no product has the one ' +
-      'row default with the launcher default and the effort max. Before it writes anything, it refuses a repo, or ' +
-      'the worktree of the lane of a call with lane and point, or at point 1 the product that its blocks name, ' +
-      `that is no ${REPO_FORM}, a row that the matrix lacks, a model of the call that is no ${MODEL_FORM}, a call ` +
-      'whose rows run none of its templates, and a launcher that is no executable file in ' +
-      '~/.claude/seat-launchers/, with a line that names it and the launchers that are installed. At point 2 and ' +
-      'for a range or a working tree it ' +
-      'makes no commit. The blocks of point 1 follow its commit, and the next commit of the lane takes them along, ' +
-      'as it takes the files of point 2.' +
+      'Answers the names and the commands of the review seats, one bare Bash command per line with the absolute path ' +
+      'of make-seat-blocks.sh or run-seat.sh, and starts no seat. A seat is one template on one row of the seat ' +
+      'matrix, seats of the profile, named <template>-<row>, the name of its report file and its name for ' +
+      'check_record. The answer holds each template of each row. With lane and point 2: the blocks of the branch ' +
+      "diff of the lane's worktree from its base to HEAD into reviews/point-2/ of the lane, and one run per seat " +
+      'with its report there. Once a seat check of the stage branch-review is on record, the blocks keep their Head. ' +
+      'With lane and point 1, at any stage: commits the lane folder in the product repository, writes the blocks of ' +
+      'a document target into reviews/point-1/ and answers the runs alone. Once a seat check of the stage ' +
+      'review-point-1 is on record, the blocks keep their Commit. With repo, base and head: the commands of point 2 ' +
+      'for that range, in pipeline/scratch/reviews/<time>/ of the project or in a folder of mktemp -d with no ' +
+      'product. With repo and head working-tree: it writes the blocks of the working tree diff itself into that ' +
+      'folder and answers the runs alone. The launcher, the model and the effort of a seat come from its row, and a ' +
+      'call with no product has the one row default with the launcher default and the effort max. It makes no ' +
+      'commit at point 2 or for a range or a working tree, and the next commit of the lane takes the blocks of ' +
+      'either point.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -916,15 +806,13 @@ export const TOOLS: ToolDef[] = [
         },
         repo: {
           type: 'string',
-          description:
-            `The absolute path of the checkout to review, a ${REPO_FORM}, since run-seat.sh writes it unquoted ` +
-            'into the allow rules of the seat.',
+          description: `The absolute path of the checkout to review, a ${REPO_FORM}.`,
         },
         base: {
           type: 'string',
           description:
-            'The base ref of the branch diff, needed with repo and a head other than working-tree. A working tree ' +
-            'review takes no base or the base HEAD, since its blocks take HEAD as the base.',
+            'The base ref of the branch diff, needed with repo and a head other than working-tree, whose review ' +
+            'takes no base or the base HEAD.',
         },
         head: {
           type: 'string',
@@ -948,15 +836,14 @@ export const TOOLS: ToolDef[] = [
         launcher: {
           type: 'string',
           description:
-            'The name of the seat launcher that starts each seat of the call, in place of the launcher and the ' +
-            'model of its row. Without it the launcher of the row.',
+            'The file name of a seat launcher in ~/.claude/seat-launchers/, in place of the launcher and the model ' +
+            'of each row. Without it the launcher of the row.',
         },
         model: {
           type: 'string',
           description:
-            'The model that goes to the launcher of each seat of the call. Without it the model of the row, and ' +
-            `with launcher and no model the launcher sets its own. Refused when it is no ${MODEL_FORM}, since the ` +
-            'launcher would read a model such as --some-flag as a flag of its own.',
+            `The model of each seat of the call, a ${MODEL_FORM}, and without it the model of the row, or with ` +
+            "launcher and no model the launcher's own.",
         },
         focus: {
           type: 'string',
@@ -971,15 +858,11 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'staffing_apply',
     description:
-      "Applies an option of the outline in the lane's plan.md as the staffing of the lane: records the option with " +
-      "its deviations, its estimated Fable use and the owner's words, and adds a journal line with the words. It " +
-      'makes no commit, and the next commit of the lane takes the records along. Refuses a lane that closed. ' +
-      'Refuses an option that the outline lacks, an option whose deviation names a model below the floor of the ' +
-      "profile or of no known family, and an option above the Fable limit of the profile without the owner's " +
-      "words. An option at or below the limit passes without words, and its journal line is marked for the owner's " +
-      'eye. ' +
+      "Applies an option of the outline in plan.md as the lane's staffing: records the option with its deviations, " +
+      "its estimated Fable use and the owner's words, with a journal line. An option above the Fable limit needs the " +
+      "owner's words, and one at or below it passes without, with a journal line for the owner's eye. " +
       STAFFING_CHANGE +
-      'Answers the models of each task by role.' +
+      'Answers the models of each task by role. Makes no commit.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -999,17 +882,13 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'staffing_propose',
     description:
-      "Estimates the Fable use of each option of the outline in the lane's plan.md, from the mean use of a run " +
-      "per role in the project's closed lanes or the profile's start values. Refuses a lane that closed. Refuses an " +
-      'outline with no option recommended, and an outline with an option whose deviation names a model below the ' +
-      'floor of the profile or of no known family. Writes the option ' +
-      "recommended as the staffing of the lane: applied, with a journal line marked for the owner's eye, at or below " +
-      "the Fable limit of the profile, and waiting above it, which holds the lane until staffing_apply gets the " +
-      "owner's words. " +
+      'Estimates the Fable use of each option of the outline in plan.md from the mean use of a run per role in the ' +
+      "closed lanes or the profile's start values. Writes the recommended option as the staffing: applied, with a " +
+      "journal line for the owner's eye, at or below the Fable limit, and waiting above it until staffing_apply gets " +
+      "the owner's words. " +
       STAFFING_CHANGE +
-      'It makes no commit, and the next commit of the lane takes the records along. ' +
-      'Answers one row per option with its deviations and its estimate, the limit and the state, and under replaced ' +
-      "an applied staffing that the write took the place of, with the owner's words." +
+      'Makes no commit. Answers one row per option with deviations and estimate, the limit and the state, and ' +
+      "under replaced the applied staffing that it replaced, with the owner's words." +
       HELD,
     inputSchema: {
       type: 'object',
@@ -1070,23 +949,20 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'task_close',
     description:
-      'Closes a task of a lane as complete or dropped, ends each prepared dispatch of the task, adds a journal line ' +
-      'and commits the lane. Refuses a lane that closed, and a task that is complete or dropped. A close as ' +
-      'complete reads the newest report of an implement or a fix of the task, which needs the status done or ' +
-      'done-with-concerns, and the newest report of a review or rereview of the task, which needs to be approved. ' +
-      'Newest means the run dispatched last among ' +
-      'those that handed in a report. The approving run needs a dispatch after the last dispatch of an implement or ' +
-      'a fix of the task, with a report or not. The close also needs each commit of the task below the HEAD of the ' +
-      'worktree, and a ruling for the task stands in for the approving verdict. A drop needs such a ruling. A close ' +
-      "by a ruling gets a journal line marked for the owner's eye. Answers the inbox entries that the lane had not " +
-      'seen, each with a journal line, and the next task: the lowest open one whose dependencies are complete, where ' +
-      'a dropped dependency counts as complete with a ruling for that next task.' +
+      'Closes a task as complete or dropped, ends its prepared dispatches, adds a journal line and commits the lane. ' +
+      'A close as complete needs the newest implement or fix report to be done or done-with-concerns, the newest ' +
+      'review or rereview report to be approved and dispatched after the last implement or fix, newest meaning ' +
+      'dispatched last among the runs with a report, and each commit of the task below the HEAD of the worktree. A ' +
+      'ruling for the task stands in for the approving verdict, and a drop needs one. A close by a ruling gets a ' +
+      "journal line for the owner's eye. Answers the unseen inbox entries, each with a journal line, and the next " +
+      'task: the lowest open one whose dependencies are complete, where a dropped dependency counts as complete with ' +
+      'a ruling for that next task.' +
       HELD,
     inputSchema: {
       type: 'object',
       properties: {
         lane: LANE,
-        task: { type: 'integer', description: 'The task of the lane.' },
+        task: { type: 'integer' },
         outcome: { type: 'string', enum: [...OUTCOMES] },
         ruling: { type: 'string', description: 'The id of a ruling of the lane for the task.' },
       },
