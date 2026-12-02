@@ -363,7 +363,13 @@ export const register: Register = on => {
   // step together, so a lease that the release did not reach stays for take, and the handler passes the end on, since
   // an end that the plugin held up would hold up the exit.
   on('session.end', async ($, e, next) => {
-    if (e.reason !== 'clear') await queued(() => releaseLeases(portsOf($), e.reason === 'resume'))
+    if (e.reason !== 'clear') {
+      const ports = portsOf($)
+      // The clock of the bound runs on through each call on $ and through the wait in the queue, so the deadline is
+      // fixed before both.
+      const deadline = (await ports.clock.now()) + next.budget.remainingMs
+      await queued(() => releaseLeases(ports, e.reason === 'resume', deadline))
+    }
     return next(e)
   }).catch(($, e, next) => next(e))
 

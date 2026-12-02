@@ -161,9 +161,71 @@ test('the release of process-1 frees lane 013 that its lane_open took and lane 0
   await statusText(two, PROJECT, SESSION_2, { lane: 12 })
   await statusText(one, PROJECT, SESSION_1, { lane: 12, take: true })
   await useProduct(one, SESSION_1, { product: '/product' })
-  await releaseLeases(one, false)
+  await releaseLeases(one, false, Infinity)
   expect((await laneState(world, LANE)).lease).toBeUndefined()
   expect((await laneState(world, '/product/pipeline/lanes/013-batch-15-web')).lease).toBeUndefined()
+})
+
+/**
+ * Ports over `world` whose host fails each call after the one that makes the lock of /product, as the engine aborts
+ * each call of the end of a session once its bound passed.
+ */
+function cutAtLock(world: World): Ports {
+  const ports = world.ports()
+  let isCut = false
+  return {
+    ...ports,
+    host: {
+      run: async (argv, cwd) => {
+        if (isCut) throw new Error('The engine aborted the call at the bound of the session end.')
+        const ran = await ports.host.run(argv, cwd)
+        if (argv[0] === 'mkdir' && argv[1] === '/product/.git/pipeline.lock' && ran.exitCode === 0) isCut = true
+        return ran
+      },
+    },
+  }
+}
+
+// 100 ms is below the time that one span of the lock takes, and the bound cuts a span that starts. Catches a release
+// that starts a span it cannot finish, which leaves the lock folder to the other sessions of the product for 120
+// seconds, and a check of the time inside the span, after the lock is made.
+test('the release of process-1 makes no lock and leaves the lease of lane 012 when the time left is below the margin', async () => {
+  const { world, one } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await expect(releaseLeases(cutAtLock(world), false, world.now + 100)).rejects.toThrow('lane 012')
+  expect(await world.files.exists('/product/.git/pipeline.lock')).toBe(false)
+  expect((await laneState(world, LANE)).lease?.session).toBe('session-1')
+})
+
+// process-1 ended between the claim of read/1 and the record of its start. Catches a release that frees the lane and
+// leaves the claim starting, which a take of the free lane does not set back and which holds back each move of the
+// lane, and a release that sets it back with no mark for the owner.
+test('the release of process-1 sets read/1 of lane 012, which process-1 claimed and did not start, back to prepared', async () => {
+  const { world, one } = lane012(READ_PREPARED)
+  const spawn = { subagentType: 'pipeline:reader', prompt: READ_PROMPT, parentModel: 'claude-opus-5-5' }
+  await decideSpawn(one, SESSION_1, spawn)
+  await releaseLeases(one, false, Infinity)
+  expect((await laneState(world, LANE)).dispatches['012/-/read/1']?.state).toBe('prepared')
+  expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'start-release', refs: ['012/-/read/1'], eye: true })
+})
+
+// The commit of lane_open fails once the lease of lane 013 is noted in the key of process-1, so /product holds no lane
+// 013. Catches a switch that reads the state of each noted lane and refuses on a lane that the product lacks until the
+// process ends.
+test('project_use of /other passes after a lane_open of process-1 whose commit failed', async () => {
+  const { world, one } = lane012()
+  productAt(world, '/other')
+  world.put('/other/pipeline/project.yaml', print(PROFILE))
+  const web = { name: 'web', path: '/work/shop-web', branch: 'main', sources: ['src'], chunks: [] }
+  const project: Project = { ...PROJECT, profile: { ...PROFILE, code: [web] } }
+  world.put('/product/pipeline/project.yaml', print(project.profile))
+  world.script(['git', '-C', '/work/shop-web', 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: '/work/shop-web\n', stderr: '' })
+  const GIT = ['git', '-C', '/product', '--literal-pathspecs']
+  world.script([...GIT, 'status'], { exitCode: 0, stdout: 'A  pipeline/lanes/013-batch-15-web/lane.yaml\n', stderr: '' })
+  world.script([...GIT, 'commit'], { exitCode: 1, stdout: '', stderr: 'error: cannot run ssh-keygen\n' })
+  const open = { name: 'batch-15-web', kind: 'plan', code: 'web', worktree: '/work/shop-web', base: '7652c3e' }
+  await expect(openLane(one, project, SESSION_1, open)).rejects.toThrow('ssh-keygen')
+  expect(parse(await useProduct(one, SESSION_1, { product: '/other' }))).toMatchObject({ product: '/other' })
 })
 
 // process-1 holds lane 012, whose read/1 is prepared, and a /clear gave it session-2, which no binding names. Catches a

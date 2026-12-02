@@ -795,7 +795,8 @@ export const TOOLS: ToolDef[] = [
       'which a session resumed in a new process keeps. A switch to another product is refused while the lane or the ' +
       'prep that the session is bound to there, or a lane there whose lease the process holds, holds a run that has ' +
       'not ended, and the switch drops that binding. A ' +
-      'lane that closed lets the switch pass, since it refuses each spawn and each report of its runs. A ' +
+      'lane that closed lets the switch pass, since it refuses each spawn and each report of its runs, and so does a ' +
+      'lane that the product no longer holds, as after a lane_open whose commit failed. A ' +
       'selection of the same product keeps the binding. ' +
       'A product of the session that does not read now, as after a move of the product repository, gives way with no ' +
       'check of its runs, and the answer names its path under unchecked. Answers the name of the project, the ' +
@@ -1140,7 +1141,9 @@ export const TOOLS: ToolDef[] = [
       "cover it, answered under ended, and a second journal line marked for the owner's eye names both. take is " +
       'refused without lane, from a role agent and on a lane that closed. The end of a session releases the leases ' +
       'of its process unless the end is a /clear, and an end by a resume keeps the selection of project_use for the ' +
-      'session that goes on in the process. The answer of a lane holds lease with the session, the time and ' +
+      'session that goes on in the process. The release sets back or ends each run that the process claimed and ' +
+      'never started by the rule of a move, with the same journal line. A lease that the release has no time for ' +
+      'stays for take. The answer of a lane holds lease with the session, the time and ' +
       'yours, which tells whether the process of the call holds it, or null. ' +
       'A call of the main loop that names a lane, from the process that holds it or on a free lane, binds the ' +
       'session to it, and for a lane that has not closed it takes up the new inbox notes, each with a journal line. ' +

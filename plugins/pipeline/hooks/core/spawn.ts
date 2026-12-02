@@ -15,6 +15,7 @@ import {
   releasedClaim,
   writeState,
 } from './lanes'
+import { dropLeaseNote } from './lease'
 import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep, changePrepWith } from './preps'
@@ -65,12 +66,16 @@ export function refOf(prompt: string): string | undefined {
   return PROMPT.exec(prompt.split('\n', 1)[0] ?? '')?.[1]
 }
 
-/** Deletes the store key of each agent whose newest dispatch is of the lane, for a lane that has closed. */
+/**
+ * Deletes the store key of each agent whose newest dispatch is of the lane, and the note of its lease in the key of the
+ * process, for a lane that has closed.
+ */
 export async function forgetLane(ports: Ports, product: string, lane: number): Promise<void> {
   for (const key of await ports.store.keys()) {
     const run = key.startsWith(RUN) ? await runOf(ports, key.slice(RUN.length), product) : undefined
     if (run !== undefined && parseRef(run.ref).lane === lane) await ports.store.delete(key)
   }
+  await dropLeaseNote(ports, product, lane)
 }
 
 /**

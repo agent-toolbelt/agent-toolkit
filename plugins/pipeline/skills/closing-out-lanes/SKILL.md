@@ -77,8 +77,9 @@ the landed commit, each filed point with its register id (`open_points`), each i
 with its state (`not_closed`), the rulings marked for the owner's eye (`eye`), the journal lines marked for it
 (`eye_journal`) and the token use. The journal marks a close of a task or of the lane by a ruling, a dispatch of a
 writer that a reason let past another writer run of its worktree, a move past the next stage, a move with a reason past
-failed checks, each of which its line names, a move of the lease by `take` with the claims that it released, a staffing
-that the owner did not see before it applied and a start on a model of another rank than the staffed one. The owner
+failed checks, each of which its line names, a move of the lease by `take` with the claims that it released, the claims
+that the release of a lease at the end of a session released, a staffing that the owner did not see before it applied
+and a start on a model of another rank than the staffed one. The owner
 reads the lane's open ends there, so a summary of your own would drop what the records hold.
 
 **The worktree and the branch.** Remove the worktree and delete the lane's branch only after

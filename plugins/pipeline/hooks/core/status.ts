@@ -7,6 +7,7 @@ import {
   failedChecks,
   isTaskClosed,
   journal,
+  journalClaimsBack,
   type LaneRef,
   laneOf,
   lanesOf,
@@ -121,10 +122,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     if (taken?.from !== undefined) {
       const { from, released, ended } = taken
       await journal(locked, lane, { event: 'lease', from, eye: true })
-      if (released.length + ended.length > 0) {
-        const refs = released.length === 0 ? {} : { refs: released }
-        await journal(locked, lane, { event: 'start-release', ...refs, ...endedOf(ended), from, eye: true })
-      }
+      await journalClaimsBack(locked, lane, from, released, ended)
     }
     const inbox = isTaking ? await takeNew(locked, lane, state) : undefined
     const items = (await readLaneItems(locked, lane)).filter(item => item.state === 'open')

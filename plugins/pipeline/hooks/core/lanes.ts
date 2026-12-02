@@ -648,21 +648,45 @@ export async function takeLease(
     )
   }
   const from = isHeldElsewhere(locked, state) ? state.lease.session : undefined
-  const claims =
-    from === undefined ? [] : Object.entries(state.dispatches ?? {}).filter(([, claim]) => claim.state === 'starting')
-  let next = state
-  const released: string[] = []
-  const ended: string[] = []
-  for (const [ref, claim] of claims) {
-    const release = releasedClaim(next, ref, claim)
-    next = release.state
-    if (release.isPrepared) released.push(ref)
-    else ended.push(ref)
-  }
+  const { state: next, released, ended } = from === undefined ? { state, released: [], ended: [] } : claimsBack(state)
   return {
     state: await grantLease(locked, product, call, lane, next),
     ...(from === undefined ? {} : { from }),
     released,
     ended,
   }
+}
+
+/**
+ * `state` with each claim that reads as starting released by the rule of `releasedClaim`, for a lease that leaves its
+ * process, and the references of the claims that went back to prepared and of those that ended.
+ */
+export function claimsBack(state: State): { state: State; released: string[]; ended: string[] } {
+  let next = state
+  const released: string[] = []
+  const ended: string[] = []
+  for (const [ref, claim] of Object.entries(state.dispatches ?? {})) {
+    if (claim.state !== 'starting') continue
+    const release = releasedClaim(next, ref, claim)
+    next = release.state
+    if (release.isPrepared) released.push(ref)
+    else ended.push(ref)
+  }
+  return { state: next, released, ended }
+}
+
+/**
+ * Adds the journal line, marked for the owner's eye, that names the claims of the session `from` that a take or a
+ * release of its lease set back to prepared or ended, where there are any.
+ */
+export async function journalClaimsBack(
+  locked: Locked,
+  lane: LaneRef,
+  from: string,
+  released: readonly string[],
+  ended: readonly string[],
+): Promise<void> {
+  if (released.length + ended.length === 0) return
+  const refs = released.length === 0 ? {} : { refs: released }
+  await journal(locked, lane, { event: 'start-release', ...refs, ...endedOf(ended), from, eye: true })
 }

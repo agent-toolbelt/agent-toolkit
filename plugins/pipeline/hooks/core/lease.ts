@@ -1,7 +1,7 @@
 import type { LaneRef } from './lanes'
 import type { Locked } from './lock'
-import type { Call } from './ports'
-import { leasesIn, mergeProcessEntry } from './project'
+import type { Call, Ports } from './ports'
+import { leasesIn, mergeProcessEntry, processKeyOf } from './project'
 import { numberText, stamp } from './records'
 import { Refusal } from './refusal'
 import type { State } from './types'
@@ -65,6 +65,17 @@ export function checkHolder(locked: Locked, lane: LaneRef, state: State): void {
 /** The lease of the session and the process of `call`, at the time now. */
 async function leaseOf(locked: Locked, call: Call): Promise<Lease> {
   return { session: call.sessionId, token: locked.process, at: stamp(await locked.clock.now()) }
+}
+
+/**
+ * Drops the note of `lane` of `product` from the key of the process of `ports`, for a lane whose close cleared its
+ * lease, so the end of the session spends no time on it.
+ */
+export async function dropLeaseNote(ports: Ports, product: string, lane: number): Promise<void> {
+  const leases = leasesIn(await ports.store.get(processKeyOf(ports)))
+  if (!leases.some(note => note.product === product && note.lane === lane)) return
+  const kept = leases.filter(note => note.product !== product || note.lane !== lane)
+  await mergeProcessEntry(ports, () => ({ leases: kept }))
 }
 
 /**

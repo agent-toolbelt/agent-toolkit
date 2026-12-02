@@ -1,8 +1,8 @@
 import { withRecords } from './commit'
 import { RUN } from './dispatch'
-import { laneOf, readState, writeState } from './lanes'
+import { claimsBack, journalClaimsBack, laneOf, readState, writeState } from './lanes'
 import { isHolder } from './lease'
-import { withLock } from './lock'
+import { type Locked, withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { prepOf } from './preps'
 import {
@@ -23,7 +23,7 @@ import {
   recordsAt,
   sessionKeyOf,
 } from './project'
-import { numberText } from './records'
+import { laneFolderOf, numberText } from './records'
 import { reasonOf, Refusal } from './refusal'
 import { isMapping } from './schema'
 import type { Dispatch, Ledger, State } from './types'
@@ -181,6 +181,8 @@ async function readLeniently(ports: Ports, path: string): Promise<Before | undef
  * product that the session selects. The leases count beside the binding, since a /clear or a status of another lane
  * moves the binding while the process still holds those lanes. A lane that closed passes: it refuses each spawn and
  * each report, so no run of it looks for its product after the switch, and no call can end a run that its close left.
+ * A lane that the product no longer holds passes as well, since it holds no run: the lease of a lane_open whose commit
+ * failed is noted before the commit, and the owner can remove the folder of a lane by hand.
  */
 async function checkRuns(ports: Ports, call: Call, old: Project): Promise<void> {
   const bound = await boundOf(ports, call, old)
@@ -197,6 +199,7 @@ async function checkRuns(ports: Ports, call: Call, old: Project): Promise<void> 
     }
     const lanes = boundLane === undefined ? held : [boundLane, ...held]
     for (const number of new Set(lanes)) {
+      if ((await laneFolderOf(locked, old.product, number)) === undefined) continue
       const state = await readState(locked, await laneOf(locked, old, number))
       const isBound = number === boundLane
       if (state.closed !== undefined || !(isBound || isHolder(locked, state))) continue
@@ -219,34 +222,40 @@ function openRunOf(dispatches: Record<string, Dispatch> | undefined): { ref: str
   return open === undefined ? undefined : { ref: open[0], state: open[1].state }
 }
 
+// An estimate of the cost of one span of the release, with the lanes of one product, and room to spare: the lock, the
+// check of the ledger and the reads and writes of the lanes take about a dozen calls on the engine. A session end that
+// logs next.budget.remainingMs at the start and at the end of its handler measures the real cost.
+const RELEASE_SPAN_MS = 500
+
 /**
  * Removes the lease of each lane that the key of the process of `ports` notes, while the lane has no close and its
- * lease names the process. Each lane takes its own span of the lock, and a fault of one lane goes to the next, since a
- * lease that the release did not reach stays for take. The faults come together at the end, so the failure of the hook
- * names them. A process that ends loses its key. One that goes on with another session, as after a resume, keeps the
- * key without its leases, since the calls of that session find their product through the selection that the key holds.
+ * lease names the process. In the same write it releases each claim of the lane that reads as starting by the rule of
+ * `releasedClaim`, as a take does, since a take of the freed lane finds no holder and would leave the claim. The lanes
+ * of one product take one span of the lock. The engine aborts the calls of the handler at its bound, and a span that it
+ * cuts leaves the lock folder to the takeover after STALE_MS, so no span starts with less than RELEASE_SPAN_MS left
+ * before `deadline`, a time on `ports.clock`. A fault of one product or lane goes to the next, since a lease that the
+ * release did not reach stays for take. The faults come together at the end, so the failure of the hook names them. A
+ * process that ends loses its key. One that goes on with another session, as after a resume, keeps the key without its
+ * leases, since the calls of that session find their product through the selection that the key holds.
  */
-export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean): Promise<void> {
+export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean, deadline: number): Promise<void> {
   const key = processKeyOf(ports)
   const entry = await ports.store.get(key)
   const faults: string[] = []
-  const projects = new Map<string, Promise<Project>>()
-  for (const { product, lane: number } of leasesIn(entry)) {
+  const byProduct = new Map<string, number[]>()
+  for (const { product, lane } of leasesIn(entry)) byProduct.set(product, [...(byProduct.get(product) ?? []), lane])
+  let isLate = false
+  for (const [product, numbers] of byProduct) {
+    const listed = numbers.map(numberText).join(', ')
+    const stay =
+      numbers.length === 1
+        ? `The lease of lane ${listed} of ${product} stays`
+        : `The leases of lanes ${listed} of ${product} stay`
     try {
-      const resolved = projects.get(product) ?? projectAt(ports, product)
-      projects.set(product, resolved)
-      const project = await resolved
-      const lane = await laneOf(ports, project, number)
-      await withRecords(ports, project, async locked => {
-        const state = await readState(locked, lane)
-        if (state.closed !== undefined || !isHolder(locked, state)) return
-        const freed: State = { ...state }
-        delete freed.lease
-        await writeState(locked, lane, freed)
-      })
+      isLate = isLate || !(await releaseIn(ports, product, numbers, deadline, faults))
+      if (isLate) faults.push(`${stay}: the end of the session had no time left for the release.`)
     } catch (error) {
-      const fault = reasonOf(error)
-      faults.push(`The lease of lane ${numberText(number)} of ${product} stays: ${fault}`)
+      faults.push(`${stay}: ${reasonOf(error)}`)
     }
   }
   if (isProcessGoingOn && isMapping(entry)) {
@@ -257,4 +266,40 @@ export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean): Pr
     await ports.store.delete(key)
   }
   if (faults.length > 0) throw new Error(faults.join(' '))
+}
+
+/**
+ * Releases the lanes `numbers` of `product` in one span of the lock, and answers false with no span where less than
+ * RELEASE_SPAN_MS is left before `deadline`. The fault of one lane goes to `faults`, and the next lane still releases.
+ */
+async function releaseIn(
+  ports: Ports,
+  product: string,
+  numbers: readonly number[],
+  deadline: number,
+  faults: string[],
+): Promise<boolean> {
+  const project = await projectAt(ports, product)
+  if (deadline - (await ports.clock.now()) < RELEASE_SPAN_MS) return false
+  await withRecords(ports, project, async locked => {
+    for (const number of numbers) {
+      await releaseLane(locked, project, number).catch((error: unknown) => {
+        faults.push(`The lease of lane ${numberText(number)} of ${product} stays: ${reasonOf(error)}`)
+      })
+    }
+  })
+  return true
+}
+
+/** The release of one lane, with the journal line of a take for the claims that it releases. */
+async function releaseLane(locked: Locked, project: Project, number: number): Promise<void> {
+  const lane = await laneOf(locked, project, number)
+  const state = await readState(locked, lane)
+  const { lease } = state
+  if (state.closed !== undefined || lease === undefined || !isHolder(locked, state)) return
+  const back = claimsBack(state)
+  const freed: State = { ...back.state }
+  delete freed.lease
+  await writeState(locked, lane, freed)
+  await journalClaimsBack(locked, lane, lease.session, back.released, back.ended)
 }
