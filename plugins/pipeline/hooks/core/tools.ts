@@ -492,7 +492,8 @@ export const TOOLS: ToolDef[] = [
       'lane.yaml, and the branch of the new worktree where lane.yaml holds none, so each later move holds the lane ' +
       'to that branch. Adds a journal line with the new and the former worktree and commits the folder of the lane. ' +
       'Answers the changed keys of lane.yaml under changed and the origin URL of the new worktree under origin, ' +
-      'with the user and the password of a URL with a scheme taken out, or null where git names no origin.' +
+      'with the user, the password, the query and the fragment of a URL with a scheme taken out, or null where git ' +
+      'names no origin.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -672,8 +673,9 @@ export const TOOLS: ToolDef[] = [
       'set to waiting, has the event staffing with the option and the estimate. Commits project.yaml with the folder ' +
       'of each such lane, and a call that changes nothing writes and commits nothing. Answers the changed paths ' +
       'under changed, such as staffing.roles.reviewer or code.web, under origin the origin URL of the checkout of ' +
-      'each code repository whose path changed by its name, with the user and the password of a URL with a scheme ' +
-      'taken out, or null where git names no origin, the lanes whose pass it took back under plan_check, the ended ' +
+      'each code repository whose path changed by its name, with the user, the password, the query and the ' +
+      'fragment of a URL with a scheme taken out, or null where git names no origin, the lanes whose pass it took ' +
+      'back under plan_check, the ended ' +
       'runs under ended and the lanes that it set to waiting under staffing. The skill pipeline:init calls it.',
     inputSchema: {
       type: 'object',

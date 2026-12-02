@@ -243,6 +243,16 @@ test('lane_set refuses a worktree whose branch lacks the commit of task 7 that t
   expect(await readYaml(world.ports(), `${LANE_FOLDER}/lane.yaml`)).toMatchObject({ worktree: WORKTREE })
 })
 
+// The origin of /work/api-2 carries a signed token in its query string, and the answer lands in the transcript. Catches
+// an answer that takes out the user info of the URL alone.
+test('lane_set answers the origin URL without its query string', async () => {
+  const world = await laneToMove(onBranch('batch-15-api'))
+  const signed = 'https://git.example.com/shop/api.git?X-Amz-Signature=9f1c2d3e4b5a\n'
+  world.script(['git', '-C', MOVED, 'remote', 'get-url', 'origin'], { exitCode: 0, stdout: signed, stderr: '' })
+  const answer = parse(await setLane(world.ports(), LANE_PROJECT, CALL, { lane: 12, worktree: MOVED }))
+  expect(answer).toMatchObject({ origin: 'https://git.example.com/shop/api.git' })
+})
+
 // Catches a lane that records no branch where the call names none, so that a later move of its worktree has no branch
 // to hold the new worktree to.
 test('lane_open with no branch records the branch batch-15-api that the worktree holds', async () => {

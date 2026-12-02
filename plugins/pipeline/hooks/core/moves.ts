@@ -84,12 +84,15 @@ async function checkCommits(
 
 /**
  * The URL of the remote origin of the checkout at `path`, or null where git fails. An HTTPS remote can hold a token as
- * its user or its password, and the answer lands in the transcript, so the user info after each `://` of the URL goes.
- * That covers the form `<transport>::<address>` of a remote helper as well, as `https::https://user:token@host/x.git`,
- * where the address with its token follows a prefix.
+ * its user, its password or a signed query, and the answer lands in the transcript, so the user info after each `://`
+ * of the URL goes, and the query and the fragment after the first `://` go as well. That covers the form
+ * `<transport>::<address>` of a remote helper too, as `https::https://user:token@host/x.git`, where the address with
+ * its token follows a prefix. An address with no `://`, as a local path or the scp form, keeps a `?` or a `#`, which is
+ * part of its path there.
  */
 async function originOf(ports: Ports, path: string): Promise<string | null> {
-  return (await gitLine(ports, path, ['remote', 'get-url', 'origin']))?.replace(/:\/\/[^/]*@/g, '://') ?? null
+  const url = await gitLine(ports, path, ['remote', 'get-url', 'origin'])
+  return url?.replace(/:\/\/[^/]*@/g, '://').replace(/(:\/\/[^?#]*)[?#].*$/, '$1') ?? null
 }
 
 /**

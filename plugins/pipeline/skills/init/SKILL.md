@@ -120,9 +120,9 @@ gate before the change runs it again.
 repository: the new path is the top of its checkout, that checkout holds the default branch of the row as well as the
 base and the task commits of each such lane, and no run of such a lane is prepared, starting or started. A repository
 that no open lane names gets the same checks, since a lane can open on it next. The answer names under `origin` the
-origin URL of each moved checkout, with no user and no password, so show it to the owner to compare with the remote of
-the former checkout. Then each open lane of that repository moves its worktree to a worktree of the new path with
-`mcp__pipeline__lane_set`, because `mcp__pipeline__dispatch` refuses its runs until then.
+origin URL of each moved checkout, with no user, password, query or fragment, so show it to the owner to compare with
+the remote of the former checkout. Then each open lane of that repository moves its worktree to a worktree of the new
+path with `mcp__pipeline__lane_set`, because `mcp__pipeline__dispatch` refuses its runs until then.
 
 **Its refusals.** It refuses what `mcp__pipeline__project_init` refuses in a profile, an input that it does not take, a
 key that the profile does not know, `null` for a key that cannot be empty, `null` for a key other than `owner_mark` that
