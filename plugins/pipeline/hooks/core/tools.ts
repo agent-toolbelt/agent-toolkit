@@ -963,12 +963,12 @@ export const TOOLS: ToolDef[] = [
     description:
       'Closes a task as complete or dropped, ends its prepared dispatches, adds a journal line and commits the lane. ' +
       'A close as complete needs the newest implement or fix report to be done or done-with-concerns, the newest ' +
-      'review or rereview report to be approved and dispatched after the last implement or fix, newest meaning ' +
-      'dispatched last among the runs with a report, and each commit of the task below the HEAD of the worktree. A ' +
-      'ruling for the task stands in for the approving verdict, and a drop needs one. A close by a ruling gets a ' +
-      "journal line for the owner's eye. Answers the unseen inbox entries, each with a journal line, and the next " +
-      'task: the lowest open one whose dependencies are complete, where a dropped dependency counts as complete with ' +
-      'a ruling for that next task.' +
+      'review or rereview report to be approved and dispatched after the last dispatch of an implement or a fix, ' +
+      'newest meaning dispatched last among the runs with a report, and each commit of the task below the HEAD of ' +
+      'the worktree. A ruling for the task stands in for the approving verdict, and a drop needs one. A close by a ' +
+      "ruling gets a journal line for the owner's eye. Answers the unseen inbox entries, each with a journal line, " +
+      'and the next task: the lowest open one whose dependencies are complete, where a dropped dependency counts as ' +
+      'complete with a ruling for that next task.' +
       HELD,
     inputSchema: {
       type: 'object',
