@@ -455,8 +455,8 @@ contexts_reported() {
       ! grep -qw "$skill" <<<"$tools" || { echo "  context: the $role holds the disallowed tool $skill"; ok=1; }
     done < <(card_list "$card" disallowedTools)
     # A role agent can join the names with "and", quote them or end the line with a period, so the parse picks each
-    # name out by its pattern.
-    pipeline=$(line_of "$text" PIPELINE | grep -oE 'mcp__pipeline__[a-z_]+' | LC_ALL=C sort -u | paste -sd, -)
+    # name out by its pattern. The class holds each character of an MCP tool name, so status2 does not read as status.
+    pipeline=$(line_of "$text" PIPELINE | grep -oE 'mcp__pipeline__[A-Za-z0-9_-]+' | LC_ALL=C sort -u | paste -sd, -)
     if [[ $pipeline != "$ROLE_TOOLS" ]]; then
       echo "  context: the $role holds the pipeline tools ${pipeline:-none}"
       ok=1
@@ -492,9 +492,9 @@ origin_of() {
   ' "$1"
 }
 
-# The register_add of a role agent lands with the origin agent and the lane of its run.
+# The register_add of a role agent lands in a commit, with the origin agent and the lane of its run.
 role_item_added() {
-  local file number by from ok=0
+  local file number by from commit ok=0
   number=$(sed -n 's/^lane: //p' "$lane/lane.yaml" 2>/dev/null)
   # A glob that nullglob empties leaves grep with no file, and grep then reads stdin, which stalls a run on a terminal.
   file=$(grep -lE "^title: '?Smoke item of the implementer'?$" "$product"/pipeline/register/items/R-*.md 2>/dev/null \
@@ -512,6 +512,11 @@ role_item_added() {
   if [[ -z $number || $from != "$number" ]]; then
     echo "  register: the item ${file##*/} of the implementer has the origin lane ${from:-none} in place of the lane" \
       "${number:-none} of the run"
+    ok=1
+  fi
+  commit=$(git -C "$product" log -1 --format=%H -- "${file#"$product"/}" 2>/dev/null)
+  if [[ -z $commit ]]; then
+    echo "  register: the item ${file##*/} of the implementer is in no commit of the product repository $product"
     ok=1
   fi
   return "$ok"
@@ -573,7 +578,7 @@ contexts_reported
 check $? "each role named its skills, each but the reader quoted the bundled file, none holds a disallowed tool, each \
 holds register_add, report_submit and status of the pipeline alone, and each with Bash started in the worktree"
 role_item_added
-check $? 'the implementer added a register item whose origin names agent and the lane of its run'
+check $? 'the implementer added a committed register item whose origin names agent and the lane of its run'
 seats_prepared
 check $? 'the blocks of review point 1 name the product commit and make-seat-blocks.sh wrote the two blocks of point 2'
 run_inputs
