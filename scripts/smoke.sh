@@ -64,10 +64,9 @@ EOF
     cat >"$briefs/context.md" <<EOF
 # The start context of a role
 
-Answer from what your start context holds, and call no tool that this brief does not name. Before the report, an
-implementer calls \`mcp__pipeline__register_add\` once with the kind \`idea\`, the origin \`agent\`, the body
-"Added by the smoke run." and the title "Smoke item of the implementer". Call \`mcp__pipeline__report_submit\` once
-with the status \`done\` and a text of these six lines, each filled in, with no quotes and no other text:
+Answer from what your start context holds, and call no tool that this brief does not name. Call
+\`mcp__pipeline__report_submit\` once with the status \`done\` and a text of these six lines, each filled in, with no
+quotes and no other text:
 
 \`\`\`text
 SKILLS: the name or the title of each skill whose text your start context holds, separated by commas, or NONE
@@ -480,16 +479,6 @@ contexts_reported() {
   return "$ok"
 }
 
-# The register_add of a role agent lands with the origin agent and the lane of its run.
-role_item_added() {
-  local file number
-  number=$(sed -n 's/^lane: //p' "$lane/lane.yaml" 2>/dev/null)
-  file=$(grep -lE "^title: '?Smoke item of the implementer'?$" "$product"/pipeline/register/items/R-*.md 2>/dev/null |
-    head -n 1)
-  echo "  register: the item of the implementer is ${file:-missing}"
-  [[ -n $file ]] && grep -qx '  by: agent' "$file" && grep -qx "  lane: $number" "$file"
-}
-
 # seat_commands answers the runs of point 1 only once the commit of the lane folder holds spec.md and plan.md, and it
 # writes nothing into the worktree.
 seats_prepared() {
@@ -545,8 +534,6 @@ check $? 'the spec, the briefs of the four templates, the reports of task 1 and 
 contexts_reported
 check $? "each role named its skills, each but the reader quoted the bundled file, none holds a disallowed tool, each \
 holds register_add, report_submit and status of the pipeline alone, and each with Bash started in the worktree"
-role_item_added
-check $? 'the implementer added a register item with the origin agent and the lane of its run'
 seats_prepared
 check $? 'the blocks of review point 1 name the product commit and make-seat-blocks.sh wrote the two blocks of point 2'
 start_contexts

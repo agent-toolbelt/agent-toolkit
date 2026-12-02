@@ -1,5 +1,6 @@
 import type { AgentSpawnInput, On, TurnCompleteInput } from 'claude-code'
 import { expect, mock, type Plugin, test } from 'claude-code/testing'
+import { TOOLS } from '../hooks/core/tools'
 import type { State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { beneath } from './support/engine'
@@ -539,8 +540,15 @@ test('the main loop is offered dispatch', async ($, on) => {
 // refusal in place of the guard of the tool.call handler.
 test('a call of status by a subagent of another type is left to the guard of the tool.call handler', async ($, on) => {
   engineOffers(on)
-  const call = { ...OFFER, for: 'call', tool: 'mcp__pipeline__status', agentId: 'e1', subagentType: 'Explore' } as const
+  const call = { ...OFFER, for: 'call', tool: 'mcp__pipeline__status', agentId: 'e1', subagentType: 'fork' } as const
   expect(await $.tool.offer(call)).toEqual({ isOffered: true })
+})
+
+// The engine shows the model the first 4,096 UTF-16 code units of the description of a tool registered with
+// isDeferred: false. Catches an edit that makes a description longer than that, so the model never reads a rule past
+// the cut.
+test('each tool description fits in the 4,096 UTF-16 code units that the engine shows of an inline tool', () => {
+  expect(TOOLS.filter(tool => tool.description.length > 4096).map(tool => tool.name)).toEqual([])
 })
 
 // Catches a release that skips the end of a session, so that the next session of the owner needs take for each lane,
