@@ -5,6 +5,7 @@ import {
   givenBack,
   hasPlanPass,
   journal,
+  laneFileIn,
   type LaneRef,
   laneOf,
   openState,
@@ -127,11 +128,12 @@ async function outcomeInLane(
   ports: Ports,
   project: Project,
   call: Call,
-  lane: LaneRef,
+  given: LaneRef,
   spawn: Spawn,
 ): Promise<Outcome> {
   const { ref } = spawn
   return withRecords(ports, project, async locked => {
+    const lane = await laneFileIn(locked, given)
     const state = await leased(locked, project.product, call, lane, await openState(locked, lane))
     const record = state.dispatches?.[ref]
     const isTaskRun = TASK_PURPOSES.includes(parseRef(ref).purpose)

@@ -25,6 +25,13 @@ status names for it, and dispatch each run under `ended` again.
 **No product.** When a tool answers that the session has no product, call `mcp__pipeline__project_use` with the path
 of the product repository, or follow `pipeline:init` where none is set up, then call the tool again.
 
+**A moved worktree.** When the owner moves the worktree of an open lane, or `mcp__pipeline__dispatch` names
+`mcp__pipeline__lane_set` after a change of the path of the lane's code repository, call `mcp__pipeline__lane_set` with
+`lane` and the absolute path of the new worktree once each run of the lane has ended. The agent of a run that is
+prepared, starting or started starts or works in the former folder, so the call refuses the move until then. Check out
+the branch of the lane in the new worktree first, because the call refuses a worktree with a detached HEAD or on another
+branch.
+
 **REQUIRED SUB-SKILLS:** Use `conventions:writing-comments`, `conventions:writing-markdown`, `conventions:writing-prose`
 and `conventions:writing-tests`, because you write the folds, the rulings, the entry of a hotfix and the messages to
 the owner, and you rule on the tests of a lane.

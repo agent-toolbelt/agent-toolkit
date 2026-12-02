@@ -1,11 +1,13 @@
 import { expect, test } from 'claude-code/testing'
 import { recordCheck } from '../hooks/core/closes'
 import { moveStage, openLane } from '../hooks/core/lanes'
+import { setLane } from '../hooks/core/moves'
+import type { Ran } from '../hooks/core/ports'
 import { initProject, type Project } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import { projectOfCall } from '../hooks/core/selection'
-import type { Profile } from '../hooks/core/types'
+import type { Profile, State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { productAt } from './support/product'
@@ -148,6 +150,79 @@ test('lane_open resolves the code path ../shop-api of the profile against /produ
   world.script(['git', '-C', '/shop-api', 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: '/shop-api\n', stderr: '' })
   const project = { ...LANE_PROJECT, profile: { code, lanes: { first: 12 } } as unknown as Profile }
   expect(parse(await openLane(world.ports(), project, CALL, { ...LANE, worktree: '/shop-api' }))).toMatchObject({ lane: 12 })
+})
+
+const MOVED = '/work/api-2'
+
+/** Lane 012 on the branch batch-15-api in its worktree, with MOVED as a second worktree of api whose HEAD is `head`. */
+async function laneToMove(head: () => Ran): Promise<World> {
+  const world = await laneWorld(STAGES)
+  await openLane(world.ports(), LANE_PROJECT, CALL, { ...LANE, branch: 'batch-15-api' })
+  checkout(world, MOVED)
+  world.script(['git', '-C', MOVED, 'symbolic-ref'], head)
+  return world
+}
+
+const onBranch = (branch: string) => (): Ran => ({ exitCode: 0, stdout: `refs/heads/${branch}\n`, stderr: '' })
+
+// Catches a new worktree on another branch, or a detached one, whose commits would not land on the branch of the lane.
+test('lane_set refuses the worktree /work/api-2 of lane 012 while it is detached or on the branch other, and moves the lane there on batch-15-api', async () => {
+  let head = (): Ran => ({ exitCode: 1, stdout: '', stderr: '' })
+  const world = await laneToMove(() => head())
+  const ports = world.ports()
+  await expect(setLane(ports, LANE_PROJECT, CALL, { lane: 12, worktree: MOVED })).rejects.toThrow('detached')
+  head = onBranch('other')
+  await expect(setLane(ports, LANE_PROJECT, CALL, { lane: 12, worktree: MOVED })).rejects.toThrow('batch-15-api')
+  head = onBranch('batch-15-api')
+  await setLane(ports, LANE_PROJECT, CALL, { lane: 12, worktree: MOVED })
+  expect(await readYaml(ports, `${LANE_FOLDER}/lane.yaml`)).toMatchObject({ worktree: MOVED })
+})
+
+// Catches a new worktree that is a checkout of another repository than the code repository of the lane.
+test('lane_set refuses the worktree /work/shop-web of lane 012, a checkout of another repository than api', async () => {
+  const world = await laneToMove(onBranch('batch-15-api'))
+  world.script(['git', '-C', '/work/shop-web', 'rev-parse'], { exitCode: 0, stdout: '/work/shop-web/.git\n', stderr: '' })
+  await expect(setLane(world.ports(), LANE_PROJECT, CALL, { lane: 12, worktree: '/work/shop-web' })).rejects.toThrow('/work/shop-web')
+})
+
+// Catches a move of the worktree under a prepared run, whose spawn starts the agent in the old folder.
+test('lane_set refuses the worktree /work/api-2 of lane 012 while the lane holds the prepared run 012/-/read/1', async () => {
+  const world = await laneToMove(onBranch('batch-15-api'))
+  const state = parse(await world.files.read(`${LANE_FOLDER}/ledger/state.yaml`)) as State
+  const run = { state: 'prepared', role: 'reader', model: 'opus', brief: 'pipeline/b.md' }
+  world.put(`${LANE_FOLDER}/ledger/state.yaml`, print({ ...state, dispatches: { '012/-/read/1': run } }))
+  await expect(setLane(world.ports(), LANE_PROJECT, CALL, { lane: 12, worktree: MOVED })).rejects.toThrow('012/-/read/1')
+})
+
+// Catches a lane that records no branch where the call names none, so that a later move of its worktree has no branch
+// to hold the new worktree to.
+test('lane_open with no branch records the branch batch-15-api that the worktree holds', async () => {
+  const world = await laneWorld(STAGES)
+  world.script(['git', '-C', WORKTREE, 'symbolic-ref'], onBranch('batch-15-api'))
+  await openLane(world.ports(), LANE_PROJECT, CALL, LANE)
+  expect(await readYaml(world.ports(), `${LANE_FOLDER}/lane.yaml`)).toMatchObject({ branch: 'batch-15-api' })
+})
+
+// lane_open recorded no branch for the detached worktree of lane 012. Catches a move that keeps the lane with no
+// branch, so that each later move takes a worktree on any branch.
+test('lane_set of lane 012, which records no branch, records the branch batch-15-api of /work/api-2', async () => {
+  const world = await laneWorld(STAGES)
+  world.script(['git', '-C', WORKTREE, 'symbolic-ref'], { exitCode: 1, stdout: '', stderr: '' })
+  await openLane(world.ports(), LANE_PROJECT, CALL, LANE)
+  checkout(world, MOVED)
+  world.script(['git', '-C', MOVED, 'symbolic-ref'], onBranch('batch-15-api'))
+  await setLane(world.ports(), LANE_PROJECT, CALL, { lane: 12, worktree: MOVED })
+  expect(await readYaml(world.ports(), `${LANE_FOLDER}/lane.yaml`)).toMatchObject({ worktree: MOVED, branch: 'batch-15-api' })
+})
+
+// Catches a repeated lane_set that moves the lane from its worktree to the same path, which the idle check then refuses
+// once a run of the lane is prepared, and which journals a move that did not happen.
+test('lane_set with the worktree on record answers no change while lane 012 holds the prepared run 012/-/read/1', async () => {
+  const world = await laneToMove(onBranch('batch-15-api'))
+  const state = parse(await world.files.read(`${LANE_FOLDER}/ledger/state.yaml`)) as State
+  const run = { state: 'prepared', role: 'reader', model: 'opus', brief: 'pipeline/b.md' }
+  world.put(`${LANE_FOLDER}/ledger/state.yaml`, print({ ...state, dispatches: { '012/-/read/1': run } }))
+  expect(parse(await setLane(world.ports(), LANE_PROJECT, CALL, { lane: 12, worktree: WORKTREE }))).toEqual({ changed: [] })
 })
 
 test('moveStage lets a plan lane skip b only with its reason on record and moves a hotfix lane past b', async () => {

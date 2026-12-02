@@ -77,6 +77,12 @@ export async function headRefOf(ports: Ports, path: string): Promise<string | un
   return ran.exitCode === 0 && ref !== '' ? ref : undefined
 }
 
+/** The branch that the checkout at `path` is on, or undefined for a detached HEAD, a ref outside `HEADS` or a fault. */
+export async function branchOf(ports: Ports, path: string): Promise<string | undefined> {
+  const ref = await headRefOf(ports, path)
+  return ref?.startsWith(HEADS) ? ref.slice(HEADS.length) : undefined
+}
+
 // The move replaces the file in one step, so a reader never meets a record that is half written. Each process has its
 // own temporary file, since two processes can write one record at once.
 export async function writeText(ports: Ports, path: string, text: string): Promise<void> {

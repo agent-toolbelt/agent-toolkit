@@ -3,6 +3,7 @@ import { dispatch, LANE_KIT_PURPOSES, PREP_KIT_PURPOSES, runOf } from './dispatc
 import { sendInbox } from './inbox'
 import { LANE_KINDS, moveStage, openLane, parseRef } from './lanes'
 import { EFFORTS, MODEL_FORM, rowFields, TEMPLATES } from './models'
+import { setLane } from './moves'
 import { checkPlan } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { PREP_STATES, setPrep } from './preps'
@@ -225,7 +226,12 @@ export const TOOLS: ToolDef[] = [
       'a walk-draft while that model ranks below the floor of the profile, and a model of no known family passes. ' +
       'The dispatch refuses a walk-draft with task, since the number of its drafts file counts the walk-drafts of ' +
       'its lane or prep. ' +
-      'Refuses a lane that closed. Refuses brief beside template or slots, a call slot that holds no text or a ' +
+      'Refuses a lane that closed. Refuses a run of a lane whose code repository the profile does not name, and ' +
+      'one whose worktree shares no git folder with the code repository of the lane at its path in the profile, as ' +
+      'after profile_set changed that path, until lane_set moves the lane to a worktree of the new path. A run of a ' +
+      'lane reads lane.yaml under the lock, so a lane_set of another session while the dispatch or the spawn waits ' +
+      'for the lock gives the run the new worktree. ' +
+      'Refuses brief beside template or slots, a call slot that holds no text or a ' +
       'blank one, a call slot whose name a record slot holds, since it would replace a value of the records, and a ' +
       'purpose with no kit template for its lane or prep when the call gives neither brief nor template. Refuses ' +
       'the cut of a simplify-angle with no chunk or no angle, with a chunk outside those folders or with a . or .. ' +
@@ -412,8 +418,10 @@ export const TOOLS: ToolDef[] = [
       'Opens a lane in the project. Takes the next lane number, writes pipeline/lanes/<nnn>-<name>/ with lane.yaml, ' +
       'ledger/state.yaml at the stage open and the first journal line, and commits the folder. With prep it writes ' +
       "the number into the prep's row of the lane and commits prep.yaml with the folder. The state holds the lease " +
-      'of the session and its process, as status describes. Binds the session to the lane and answers the number, ' +
-      'the folder and the stages of the kind.',
+      'of the session and its process, as status describes. A call with no branch records the branch that the ' +
+      'worktree holds, or none for a worktree with a detached HEAD, and lane_set holds a later move of the lane to ' +
+      'the branch on record. Binds the session to the lane and answers the number, the folder and the stages of the ' +
+      'kind.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -440,7 +448,12 @@ export const TOOLS: ToolDef[] = [
             "The commit that the lane starts from. Without it the merge base of the worktree's HEAD and the default " +
             'branch of the code repository.',
         },
-        branch: { type: 'string', description: 'The branch of the lane in the worktree.' },
+        branch: {
+          type: 'string',
+          description:
+            'The branch of the lane in the worktree. Without it the branch that the worktree holds, or none for a ' +
+            'worktree with a detached HEAD.',
+        },
         prep: {
           type: 'string',
           description:
@@ -452,6 +465,38 @@ export const TOOLS: ToolDef[] = [
     },
     isForRoleAgents: false,
     run: inProject(openLane),
+  },
+  {
+    name: 'lane_set',
+    description:
+      'Moves a lane to another worktree of its code repository, as after the owner moved its worktree or ' +
+      'profile_set changed the path of the code repository. A call with the worktree on record answers changed as ' +
+      'an empty list before any other check and writes nothing. Refuses an input other than lane and worktree, a ' +
+      'worktree of another form than lane_open takes, a lane that closed, a worktree that shares no git folder with ' +
+      'the code repository of the lane at its path in the profile, a folder below the top of its checkout, a ' +
+      'worktree with a detached HEAD, one on another branch than the branch of lane.yaml where lane.yaml holds one, ' +
+      'one that lacks the base or a commit of a task of the lane, and a lane that holds a run that is prepared, ' +
+      'starting or started, since its agent starts or works in the worktree. Writes the new worktree into ' +
+      'lane.yaml, and the branch of the new worktree where lane.yaml holds none, so each later move holds the lane ' +
+      'to that branch. Adds a journal line with the new and the former worktree and commits the folder of the lane. ' +
+      'Answers the changed keys of lane.yaml under changed and the origin URL of the new worktree under origin, ' +
+      'with the user and the password of a URL with a scheme taken out, or null where git names no origin.' +
+      HELD,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: LANE,
+        worktree: {
+          type: 'string',
+          description:
+            `The absolute path of the new worktree of the lane, a ${REPO_FORM}, at the top of its checkout, as ` +
+            'lane_open takes it.',
+        },
+      },
+      required: ['lane', 'worktree'],
+    },
+    isForRoleAgents: false,
+    run: inProject(setLane),
   },
   {
     name: 'lane_stage',
@@ -592,7 +637,13 @@ export const TOOLS: ToolDef[] = [
       'key other than owner_mark that the profile lacks, a remove of a name that the profile lacks, a name that the ' +
       'call both gives and removes, the removal of a code repository that an open lane names, and a change under ' +
       'staffing or of gates.full while the state of a lane does not read, since such a change reaches each open ' +
-      'lane. It reads a profile that fails the check as it stands, so a call can repair it, and a profile without ' +
+      'lane. A change of the path of a code repository is refused where the new path is not the top of its ' +
+      'checkout, where that checkout lacks the default branch of the row or the base or a commit of a task of an ' +
+      'open lane of the repository, where the state of a lane of the repository does not read, and while an open ' +
+      'lane of the repository holds a run that is prepared, starting or started. A repository that no open lane ' +
+      'names gets the same checks, since a lane can open on it next. Each open lane of the repository then moves to ' +
+      'a worktree of the new path with lane_set, and dispatch refuses its runs until then. ' +
+      'It reads a profile that fails the check as it stands, so a call can repair it, and a profile without ' +
       'project takes the folder name of the product repository. A change under staffing or of gates.full takes ' +
       'back the pass of plan_check of each open lane that holds one, since plan_check reads both. ' +
       'A change under staffing ' +
@@ -608,9 +659,10 @@ export const TOOLS: ToolDef[] = [
       'Each lane that it changes gets a journal line, which names the ended runs under ended and, for a lane that it ' +
       'set to waiting, has the event staffing with the option and the estimate. Commits project.yaml with the folder ' +
       'of each such lane, and a call that changes nothing writes and commits nothing. Answers the changed paths ' +
-      'under changed, such as staffing.roles.reviewer or code.web, the lanes whose pass it took back under ' +
-      'plan_check, the ended runs under ended and the lanes that it set to waiting under staffing. The skill ' +
-      'pipeline:init calls it.',
+      'under changed, such as staffing.roles.reviewer or code.web, under origin the origin URL of the checkout of ' +
+      'each code repository whose path changed by its name, with the user and the password of a URL with a scheme ' +
+      'taken out, or null where git names no origin, the lanes whose pass it took back under plan_check, the ended ' +
+      'runs under ended and the lanes that it set to waiting under staffing. The skill pipeline:init calls it.',
     inputSchema: {
       type: 'object',
       properties: {

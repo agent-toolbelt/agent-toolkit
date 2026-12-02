@@ -6,6 +6,7 @@ import { linkLane } from './preps'
 import { bind, codePathOf, PROFILE_PATH, type Project } from './project'
 import {
   appendLine,
+  branchOf,
   digestOf,
   entryLine,
   LANES,
@@ -54,6 +55,18 @@ export async function laneOf(ports: Ports, project: Project, number: number): Pr
     )
   }
   return { number, folder: `${lanes}/${name}`, file: file as LaneFile }
+}
+
+/**
+ * `lane` with its lane.yaml read again under the lock, for a call that read the lane before it waited for the lock,
+ * since a lane_set of another session can move the worktree of the lane in that wait.
+ */
+export async function laneFileIn(locked: Locked, lane: LaneRef): Promise<LaneRef> {
+  const file = await readYaml(locked, `${lane.folder}/lane.yaml`)
+  if (typeof file !== 'object' || file === null) {
+    throw new Error(`The lane ${numberText(lane.number)} has no lane.yaml.`)
+  }
+  return { ...lane, file: file as LaneFile }
 }
 
 export async function lanesOf(ports: Ports, project: Project): Promise<LaneRef[]> {
@@ -168,9 +181,8 @@ export async function commitLane(ports: Ports, project: Project, lane: LaneRef, 
   }))
 }
 
-export async function openLane(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
-  const name = input['name'] as string
-  const kind = input['kind'] as LaneFile['kind']
+/** The worktree of `input`, or a refusal of a path outside `REPO`, which comes before any other check of the path. */
+export function worktreeOfInput(input: Input): string {
   const worktree = pathOfInput(input, 'worktree')
   if (!REPO.test(worktree)) {
     throw new Refusal(
@@ -178,6 +190,30 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
       'Call again with a worktree whose path has that form.',
     )
   }
+  return worktree
+}
+
+/** Whether the checkout at `path` shares the git folder of the code repository at `codePath`. */
+export async function isWorktreeOf(ports: Ports, path: string, codePath: string): Promise<boolean> {
+  const codeGitDir = await gitDirOf(ports, codePath)
+  return codeGitDir !== undefined && (await gitDirOf(ports, path)) === codeGitDir
+}
+
+/**
+ * Refuses a path below the top of its checkout, since the module takes the path as the checkout itself: a lane whose
+ * worktree lies below it fails review point 1.
+ */
+export async function checkTop(ports: Ports, path: string): Promise<void> {
+  const top = (await ports.host.run(['git', '-C', path, 'rev-parse', '--show-toplevel'])).stdout.trim()
+  if (top !== path) {
+    throw new Refusal(`The path ${path} is not the top ${top} of its checkout.`, `Call again with ${top}.`)
+  }
+}
+
+export async function openLane(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  const name = input['name'] as string
+  const kind = input['kind'] as LaneFile['kind']
+  const worktree = worktreeOfInput(input)
   checkName(name)
   const code = project.profile.code.find(entry => entry.name === input['code'])
   if (code === undefined) {
@@ -187,18 +223,15 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
     )
   }
   const codePath = codePathOf(project, code)
-  const codeGitDir = await gitDirOf(ports, codePath)
-  if (codeGitDir === undefined || (await gitDirOf(ports, worktree)) !== codeGitDir) {
+  if (!(await isWorktreeOf(ports, worktree, codePath))) {
     throw new Refusal(
       `The path ${worktree} is no worktree of the code repository ${code.name} at ${codePath}.`,
       `Call again with a worktree of ${codePath}.`,
     )
   }
-  // A lane whose worktree lies below the top of its checkout fails review point 1.
-  const top = (await ports.host.run(['git', '-C', worktree, 'rev-parse', '--show-toplevel'])).stdout.trim()
-  if (top !== worktree) {
-    throw new Refusal(`The path ${worktree} is not the top ${top} of its checkout.`, `Call again with ${top}.`)
-  }
+  await checkTop(ports, worktree)
+  // A later lane_set holds the lane to the branch on record, so a lane records the branch of its worktree.
+  const branch = textOf(input, 'branch') ?? (await branchOf(ports, worktree)) ?? null
   const base = textOf(input, 'base') ?? (await mergeBase(ports, worktree, code.branch))
   const stages = stagesOf(await loadStages(ports), kind)
   const first = stages[0]
@@ -227,7 +260,7 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
       code: code.name,
       base,
       worktree,
-      branch: textOf(input, 'branch') ?? null,
+      branch,
     }
     const opened: LaneRef = { number: file.lane, folder: `${project.product}/${LANES}/${number}-${name}`, file }
     await writeYaml(ports, `${opened.folder}/lane.yaml`, file)
@@ -358,6 +391,21 @@ export function pathOf(lane: LaneRef): string {
 /** The row of the profile for the lane's code repository, found by the name that lane.yaml holds. */
 export function codeOf(project: Project, lane: LaneRef): Profile['code'][number] | undefined {
   return project.profile.code.find(code => code.name === lane.file.code)
+}
+
+/**
+ * The resolved path of the code repository of `lane`, or a refusal where the profile names no such repository, as
+ * after a hand edit, since profile_set refuses the removal of a code repository that an open lane names.
+ */
+export function codePathOfLane(project: Project, lane: LaneRef): string {
+  const code = codeOf(project, lane)
+  if (code === undefined) {
+    throw new Refusal(
+      `The profile names no code repository ${lane.file.code}, which lane ${numberText(lane.number)} works on.`,
+      `Add the code repository ${lane.file.code} to the profile with profile_set, then call again.`,
+    )
+  }
+  return codePathOf(project, code)
 }
 
 /**

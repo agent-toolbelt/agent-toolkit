@@ -11,13 +11,16 @@ import {
 import { withRecords } from './commit'
 import {
   attemptOf,
+  codePathOfLane,
   ended,
   givenBack,
   hasPlanPass,
   hasStarted,
   isTaskClosed,
+  isWorktreeOf,
   isWriterOf,
   journal,
+  laneFileIn,
   type LaneRef,
   laneOf,
   laneStateOrRefusal,
@@ -235,12 +238,23 @@ async function laneDispatch(
   locked: Locked,
   project: Project,
   call: Call,
-  lane: LaneRef,
+  given: LaneRef,
   request: Request,
 ): Promise<string> {
   const { purpose, role, task } = request
+  const lane = await laneFileIn(locked, given)
   const label = `lane ${numberText(lane.number)}`
   const state = await leased(locked, project.product, call, lane, await openState(locked, lane))
+  // profile_set changes the path of a code repository before lane_set moves each of its lanes, so a run dispatched
+  // between the two would work in the checkout of the former clone.
+  const codePath = codePathOfLane(project, lane)
+  if (!(await isWorktreeOf(locked, lane.file.worktree, codePath))) {
+    throw new Refusal(
+      `The worktree ${lane.file.worktree} of ${label} is no worktree of the code repository ${lane.file.code} at ` +
+        `${codePath}, as after a change of its path.`,
+      `Move the lane with lane_set to a worktree of ${codePath}, then call again.`,
+    )
+  }
   if (state.staffing?.state === 'waiting') throw staffingWaits(label)
   const isTaskPurpose = TASK_PURPOSES.includes(purpose)
   // One read serves the pass, the dependencies and the brief, so each of them works from the text whose digest passed.

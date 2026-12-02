@@ -2,10 +2,12 @@ import { writeAndCommit } from './commit'
 import { endedOf, journal, type LaneRef, laneStateOrRefusal, lanesOf, pathOf, readState, writeState } from './lanes'
 import type { Locked } from './lock'
 import { checkProfile, rowFields } from './models'
+import { checkCodeMove } from './moves'
 import { addRemove, changedPaths, mergeMapping, type Named, namesOf, patchRows } from './patch'
 import type { Call, Input, Ports } from './ports'
 import {
   checkCodePaths,
+  codePathOf,
   ledgerOf,
   PROFILE_PATH,
   type Project,
@@ -51,7 +53,7 @@ export async function setProfile(ports: Ports, call: Call, input: Input): Promis
   const codeRemove = namesOf(input['code_remove'], 'code_remove')
   const seatsRemove = namesOf(input['seats_remove'], 'seats_remove')
 
-  const { changed, rechecked, ended, held } = await writeAndCommit(ports, ledger, async ports => {
+  const { changed, origin, rechecked, ended, held } = await writeAndCommit(ports, ledger, async ports => {
     const before = await recordedProfile(ports, product)
     if (before === undefined) throw noProfile(product)
     // The profile on record goes in with no check, so a call can repair a hand edit that fails the check.
@@ -62,8 +64,9 @@ export async function setProfile(ports: Ports, call: Call, input: Input): Promis
     await checkCodePaths(ports, project, 'profile_set')
     const changed = changedPaths(before, profile)
     if (changed.length === 0) {
-      return { paths: [], subject: SUBJECT, answer: { changed, rechecked: [], ended: [], held: [] } }
+      return { paths: [], subject: SUBJECT, answer: { changed, origin: {}, rechecked: [], ended: [], held: [] } }
     }
+    const origin = await checkCodeMoves(ports, project, lanes, changed)
     await writeYaml(ports, `${product}/${PROFILE_PATH}`, profile)
 
     const isReread = changed.some(isReadByPlanCheck)
@@ -73,12 +76,39 @@ export async function setProfile(ports: Ports, call: Call, input: Input): Promis
     // With the folders of the lanes, so a checkout of the commit holds no pass that its profile took back and no run
     // that it ended as prepared.
     const paths = [PROFILE_PATH, ...written.map(pathOf)]
-    return { paths, subject: SUBJECT, answer: { changed, rechecked, ended, held } }
+    return { paths, subject: SUBJECT, answer: { changed, origin, rechecked, ended, held } }
   })
 
+  const origins = Object.keys(origin).length === 0 ? {} : { origin }
   const passes = rechecked.length === 0 ? {} : { plan_check: rechecked.map(lane => lane.number) }
   const waits = held.length === 0 ? {} : { staffing: held.map(lane => lane.number) }
-  return print({ changed, ...passes, ...endedOf(ended), ...waits })
+  return print({ changed, ...origins, ...passes, ...endedOf(ended), ...waits })
+}
+
+/**
+ * Checks each code repository whose path the change moves against its open lanes, and answers the origin URL of each
+ * new checkout by the name of the repository. A repository that no open lane names gets the checks too, since a lane
+ * can open on it next.
+ */
+async function checkCodeMoves(
+  locked: Locked,
+  project: Project,
+  lanes: readonly LaneRef[],
+  changed: readonly string[],
+): Promise<Record<string, string | null>> {
+  // Entries and not assignments, since a name such as __proto__ would set the prototype of a mapping.
+  const origins: Array<[string, string | null]> = []
+  for (const code of project.profile.code) {
+    if (!changed.includes(`code.${code.name}.path`)) continue
+    const reach = `the change of the path of ${code.name} reaches each open lane on it, so the call changed nothing`
+    const open: LaneRef[] = []
+    for (const lane of lanes) {
+      if (lane.file.code !== code.name) continue
+      if ((await laneStateOrRefusal(locked, lane, reach)).closed === undefined) open.push(lane)
+    }
+    origins.push([code.name, await checkCodeMove(locked, project, code.name, codePathOf(project, code), open)])
+  }
+  return Object.fromEntries(origins)
 }
 
 /** The ledger of the product that the input names for this one call, which selects nothing. */

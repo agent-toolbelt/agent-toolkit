@@ -18,7 +18,7 @@ Plannotator review in the browser before its pull request opens.
 **pipeline.** Runs a lane of planned work from its spec to its close. The root skill `pipeline:running-lanes` holds the
 order of the stages, and twelve more skills hold the work of a stage or of the owner's open items, among them
 `pipeline:init`, which sets a project up. The four agent types author, implementer, reader and reviewer start through
-`mcp__pipeline__dispatch` alone. A hooks module registers 21 tools under `mcp__pipeline__`. It keeps the records of a
+`mcp__pipeline__dispatch` alone. A hooks module registers 22 tools under `mcp__pipeline__`. It keeps the records of a
 project under `pipeline/` on the product branch of its product repository and commits them there, sets the model of each
 dispatch from the staffing of the lane, or from the model of the main loop for the agent that drafts the items of an
 owner walk, and counts the tokens of each run. The main loop of one process holds a lane at a time through the lease of

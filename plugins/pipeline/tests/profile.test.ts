@@ -304,6 +304,68 @@ test('profile_set refuses code_remove of api, which open lane 012 names, and rem
   expect((await profileOf(world)).code.map(code => code.name)).toEqual(['api'])
 })
 
+/** Scripts /moved/shop-api as the top of a checkout of api with the branch main, the commits `commits` and an origin. */
+function movedApi(world: World, commits: readonly string[]): void {
+  const path = '/moved/shop-api'
+  world.script(['git', '-C', path, 'rev-parse'], { exitCode: 0, stdout: `${path}/.git\n`, stderr: '' })
+  world.script(['git', '-C', path, 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: `${path}\n`, stderr: '' })
+  world.script(['git', '-C', path, 'cat-file'], argv => {
+    const isHeld = commits.some(commit => argv.includes(`${commit}^{commit}`))
+    return { exitCode: isHeld ? 0 : 1, stdout: '', stderr: '' }
+  })
+  world.script(['git', '-C', path, 'remote', 'get-url', 'origin'], {
+    exitCode: 0,
+    stdout: 'https://deploy:s3cret@example.com/shop/api.git\n',
+    stderr: '',
+  })
+}
+
+const MOVE_API = { code: [{ name: 'api', path: '/moved/shop-api' }] }
+
+// Catches a move of the code repository of open lane 012 to a checkout that lacks the base commit of the lane, after
+// which each range of the lane fails in git, and an answer that hands the token in the origin URL to the transcript.
+test('profile_set refuses the path /moved/shop-api of api without the base 7652c3e of open lane 012, and moves api there with it, answering its origin with no credentials', async () => {
+  const lacking = await setUp()
+  withLanes(lacking)
+  movedApi(lacking, [])
+  await expect(setProfile(lacking.ports(), CALL, MOVE_API)).rejects.toThrow('7652c3e')
+  const holding = await setUp()
+  withLanes(holding)
+  movedApi(holding, ['7652c3e'])
+  expect(parse(await setProfile(holding.ports(), CALL, MOVE_API))).toEqual({
+    changed: ['code.api.path'],
+    origin: { api: 'https://example.com/shop/api.git' },
+  })
+})
+
+// Catches a new path below the top of its checkout, which lane_open then refuses for each worktree, and a checkout
+// without the default branch main of the row, which a landing then names.
+test('profile_set refuses the path /moved/shop-api/src below the top of its checkout, and /moved/shop-api while it lacks the branch main', async () => {
+  const world = await setUp()
+  withLanes(world)
+  movedApi(world, ['7652c3e'])
+  world.script(['git', '-C', '/moved/shop-api/src', 'rev-parse', '--show-toplevel'], {
+    exitCode: 0,
+    stdout: '/moved/shop-api\n',
+    stderr: '',
+  })
+  const below = { code: [{ name: 'api', path: '/moved/shop-api/src' }] }
+  await expect(setProfile(world.ports(), CALL, below)).rejects.toThrow('/moved/shop-api/src')
+  world.script(['git', '-C', '/moved/shop-api', 'rev-parse', '--verify'], { exitCode: 1, stdout: '', stderr: '' })
+  await expect(setProfile(world.ports(), CALL, MOVE_API)).rejects.toThrow('main')
+})
+
+// Catches a move under a prepared run of lane 012, whose spawn would then start in a folder of the old path.
+test('profile_set refuses the path /moved/shop-api of api while lane 012 holds the prepared run 012/-/read/1', async () => {
+  const world = await setUp()
+  withLanes(world)
+  movedApi(world, ['7652c3e'])
+  const state = await world.files.read(`${LANES}/012-batch-15-api/ledger/state.yaml`)
+  const run = 'dispatches:\n  012/-/read/1: {state: prepared, role: reader, model: opus, brief: pipeline/b.md}\n'
+  world.put(`${LANES}/012-batch-15-api/ledger/state.yaml`, `${state}${run}`)
+  await expect(setProfile(world.ports(), CALL, MOVE_API)).rejects.toThrow('012/-/read/1')
+})
+
 // Catches a staffing change that leaves the pass under which plan_check held each entry to the detail of its
 // implementer, a take-back in a closed lane, one for a key that plan_check does not read, and a commit of project.yaml
 // alone, whose checkout holds the pass that the profile in it took back.

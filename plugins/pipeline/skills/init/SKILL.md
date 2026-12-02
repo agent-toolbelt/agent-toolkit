@@ -114,16 +114,24 @@ applied, and you dispatch the ended runs again once their lane passes it. A chan
 `mcp__pipeline__lane_close` refuse the runs of the gate `full` under the earlier command, so each open lane that ran the
 gate before the change runs it again.
 
+**A change of a code path.** A change of the `path` of a code repository is checked against the open lanes of that
+repository: the new path is the top of its checkout, that checkout holds the default branch of the row as well as the
+base and the task commits of each such lane, and no run of such a lane is prepared, starting or started. A repository
+that no open lane names gets the same checks, since a lane can open on it next. The answer names under `origin` the
+origin URL of each moved checkout, with no user and no password, so show it to the owner to compare with the remote of
+the former checkout. Then each open lane of that repository moves its worktree to a worktree of the new path with
+`mcp__pipeline__lane_set`, because `mcp__pipeline__dispatch` refuses its runs until then.
+
 **Its refusals.** It refuses what `mcp__pipeline__project_init` refuses in a profile, an input that it does not take, a
 key that the profile does not know, `null` for a key that cannot be empty, `null` for a key other than `owner_mark` that
 the profile lacks, a remove of a name that the profile lacks, the removal of a code repository that an open lane names,
-a change under `staffing` or of `gates.full` while the state of a lane does not read, and a change under `staffing`
-while the plan of a lane with applied staffing has no outline that reads. `null` clears `owner_mark` whether or not the
-profile holds it. For the state, repair `ledger/state.yaml` of the lane that the refusal names by hand. For the outline,
-dispatch `outline` for that lane with the faults of the refusal under the first line of the prompt, as
-`pipeline:authoring-specs-and-plans` does for an outline that does not parse. Then call again.
-`mcp__pipeline__profile_set` has no input for a key at the top of `project.yaml` that the profile does not know, so
-remove such a key by hand.
+a change of a code path that fails the checks above, a change under `staffing` or of `gates.full` or of a code path
+while the state of a lane that it reaches does not read, and a change under `staffing` while the plan of a lane with
+applied staffing has no outline that reads. `null` clears `owner_mark` whether or not the profile holds it. For the
+state, repair `ledger/state.yaml` of the lane that the refusal names by hand. For the outline, dispatch `outline` for
+that lane with the faults of the refusal under the first line of the prompt, as `pipeline:authoring-specs-and-plans`
+does for an outline that does not parse. Then call again. `mcp__pipeline__profile_set` has no input for a key at the top
+of `project.yaml` that the profile does not know, so remove such a key by hand.
 
 ## Stops
 

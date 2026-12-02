@@ -16,8 +16,8 @@ the path of the lane's code repository resolved against the product repository, 
 it from there in place of the `path` in `project.yaml`, because that path can be relative to the product repository, and
 a git command reads a relative path from the folder of your session, which can lie in another checkout. `lane.yaml` of
 the lane names its worktree. The `<lane branch>` below is the branch that the worktree has checked out, as
-`git -C <worktree> branch --show-current` prints it, because `lane.yaml` holds a branch only when
-`mcp__pipeline__lane_open` got one. `landing` of `project.yaml` names how the lane lands.
+`git -C <worktree> branch --show-current` prints it, because `lane.yaml` holds no branch for a lane whose worktree
+had a detached HEAD at `mcp__pipeline__lane_open`. `landing` of `project.yaml` names how the lane lands.
 
 **A fast-forward merge.** The lane lands by a fast-forward merge alone, because a fast-forward merge gives the default
 branch the commits that the gate and the reviews read, with no merge commit. Before the merge, check that the checkout

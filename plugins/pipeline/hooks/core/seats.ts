@@ -1,5 +1,5 @@
 import { gitDirOf, withRecords, writeAndCommit } from './commit'
-import { laneOf, type LaneRef, openState, pathOf, PLAN, writeState } from './lanes'
+import { laneFileIn, laneOf, type LaneRef, openState, pathOf, PLAN, writeState } from './lanes'
 import { leased } from './lease'
 import type { Locked } from './lock'
 import { MODEL, MODEL_FORM, TEMPLATES } from './models'
@@ -22,8 +22,8 @@ type Seat = { template: Template; row: string; launcher: string; model: string |
 
 type Setup = { seats: Seat[]; focus: string | undefined }
 
-/** The state of a lane under the lease of the call, and the seats of the call. */
-type Opened = { state: State; setup: Setup }
+/** The lane with its lane.yaml read under the lock, its state under the lease of the call, and the seats of the call. */
+type Opened = { lane: LaneRef; state: State; setup: Setup }
 
 const WORKING_TREE = 'working-tree'
 /** The stage of kit/stages.yaml at which review point 1 runs. */
@@ -58,8 +58,9 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
 
   if (lane !== undefined && point !== undefined && !ofRange) {
     const project = await projectOfCall(ports, call)
-    const ref = await laneOf(ports, project, lane)
+    const given = await laneOf(ports, project, lane)
     const openSetup = async (locked: Locked): Promise<Opened> => {
+      const ref = await laneFileIn(locked, given)
       const read = await openState(locked, ref)
       const state = await leased(locked, project.product, call, ref, read)
       // The worktree is the repository of each block of the lane, and the checkout of the records the product of each
@@ -82,13 +83,13 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
       }
       const setup = await setupOf(locked, input, project)
       if (state !== read) await writeState(locked, ref, state)
-      return { state, setup }
+      return { lane: ref, state, setup }
     }
     // The folder reviews/ of the lane is no ignored scratch, and a later commit of the lane folder takes the blocks
     // along, so they take the check of the checkout as each record does. The commit of point 1 takes the lock itself.
-    if (point === 1) return pointOne(ports, project, ref, openSetup)
+    if (point === 1) return pointOne(ports, project, given, openSetup)
     return withRecords(ports, project, async locked => {
-      const { state, setup } = await openSetup(locked)
+      const { lane: ref, state, setup } = await openSetup(locked)
       const folder = `${ref.folder}/reviews/point-2`
       const range = [ref.file.worktree, ref.file.base, await pointTwoHead(locked, state, folder)]
       return answer(setup, await branchCommands(locked, setup, range, folder, 'point2'))
@@ -234,7 +235,7 @@ async function pointOne(
     },
     // Another call can commit to the product repository once the lock is free, so the commit of the blocks comes from
     // inside the lock of the commit of the lane folder.
-    async (locked, { state, setup }) => {
+    async (locked, { lane: opened, state, setup }) => {
       const commit = await pointOneCommit(locked, project, state, folder)
       for (const document of documents) {
         const held = await locked.host.run(['git', '-C', project.product, 'cat-file', '-e', `${commit}:${document}`])
@@ -246,7 +247,7 @@ async function pointOne(
           `Lift what keeps ${name} out of the commit, as git check-ignore -v names an ignore rule, then call again.`,
         )
       }
-      const { worktree } = lane.file
+      const { worktree } = opened.file
       // A worktree that shares the git folder of the product repository reads the commit with git show itself. The main
       // checkout would go to the seat as a second folder, and with it the uncommitted and ignored files of each
       // worktree inside it.

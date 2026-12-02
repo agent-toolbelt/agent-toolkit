@@ -15,15 +15,17 @@ import type { Dispatch, PrepFile, Profile, State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
-import { behindLock } from './support/lock'
+import { behindLock, whileWaiting } from './support/lock'
 import { PLAN_7_AND_8 } from './support/plans'
 import { type PrepLane, putPrep } from './support/preps'
 import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
 import { laneState, writeLane } from './support/records'
 
-// The third fix round runs on a Fable-type model.
-const PROFILE: Profile = { ...BASE, staffing: { ...BASE.staffing, escalation: 'claude-fable-5-2' } }
+const API = { name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: ['src/orders'] }
+// The lanes of these tests work on api, whose row the check of the worktree of a lane run reads. The third fix round
+// runs on a Fable-type model.
+const PROFILE: Profile = { ...BASE, code: [API], staffing: { ...BASE.staffing, escalation: 'claude-fable-5-2' } }
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
@@ -640,6 +642,28 @@ test('an implement of task 7 before a take-back of the pass of lane 012 that fol
   expect(await lastJournalLine(world, LANE)).toMatchObject(takeBack)
 })
 
+// profile_set moved the code repository api to /moved/shop-api, and lane 012 still names its worktree in the former
+// clone. Catches a dispatch that sends a writer into the checkout of the former clone before lane_set moved the lane.
+test('an implement of task 7 is refused with lane_set named while the worktree /work/shop-api of lane 012 is no worktree of api at /moved/shop-api', async () => {
+  const world = await laneAt(CHECKED_7)
+  world.script(['git', '-C', '/moved/shop-api', 'rev-parse'], { exitCode: 0, stdout: '/moved/shop-api/.git\n', stderr: '' })
+  world.script(['git', '-C', '/work/shop-api', 'rev-parse'], { exitCode: 0, stdout: '/work/shop-api/.git\n', stderr: '' })
+  const moved = { ...PROJECT, profile: { ...PROFILE, code: [{ ...API, path: '/moved/shop-api' }] } }
+  await expect(dispatch(world.ports(), moved, CALL, { lane: 12, purpose: 'implement', task: 7 })).rejects.toThrow('lane_set')
+})
+
+// lane_set of another session moves lane 012 to /work/api-2 while this dispatch waits for the lock. Catches a dispatch
+// that cuts its brief from the lane.yaml that it read before the lock, which sends the implementer into the former
+// worktree.
+test('an implement of task 7 behind a move of lane 012 to /work/api-2 cuts its brief with /work/api-2', async () => {
+  const world = await laneAt(CHECKED_7)
+  world.put('/plugin/kit/brief-implementer.md', '{{worktree}}\n')
+  const moved = (await world.files.read(`${LANE}/lane.yaml`)).replace('/work/shop-api', '/work/api-2')
+  const ports = whileWaiting(world, () => world.put(`${LANE}/lane.yaml`, moved))
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
+  expect(await world.files.read(`${LANE}/tasks/07/brief.md`)).toBe('/work/api-2\n')
+})
+
 // Lane 013 works in /work/shop-web, and its implementer 013/02/implement/1 is prepared.
 // Catches a writer check that drops the worktree filter and so blocks each writer of the product.
 test('an implement passes while a writer of a lane in another worktree is prepared', async () => {
@@ -1182,7 +1206,6 @@ test('a collect of the prep batch-15 with the brief /product-briefs/collect.md a
 })
 
 const MARK = 'A question on prices stays with the owner.'
-const API = { name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: ['src/orders'] }
 const WITH_CODE: Project = { ...PROJECT, profile: { ...PROFILE, code: [API], owner_mark: MARK } }
 const READ_TEMPLATE = `${PREP}/read-template.md`
 
