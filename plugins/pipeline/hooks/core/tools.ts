@@ -1033,18 +1033,18 @@ export const TOOLS: ToolDef[] = [
       'Without lane and prep: open lanes with their stages, preps not handed over with their states and next steps, ' +
       'and register items neither closed nor dropped, by kind. A call of the main loop that names a lane binds the ' +
       'session to it and takes up the new inbox notes of an open lane, each with a journal line. One that names a ' +
-      'prep binds the session to the prep, except a session bound to an open lane of the project. A role agent gets ' +
-      'no inbox notes. It makes no commit. The main loop of one process at a time holds a lane through the lease, ' +
-      'which names the session, the process and the time of its last turn or writing call on the lane. The first ' +
-      'call of the main loop on a free lane takes the lease, and each later writing call of that process refreshes ' +
-      'it, so it stays over a /clear. Another process is refused each call that would write the lane, with the ' +
-      'holder and that time named, and its status only reads. A take from another process marks the move for the ' +
+      'prep binds the session to the prep, except a session bound to an open lane of the project. Makes no commit. A ' +
+      'role agent gets no inbox notes. The main loop of one process at a time holds a lane through the lease, which ' +
+      'names the session, the process and the time of its last turn or writing call on the lane. The first call of ' +
+      'the main loop on a free lane takes the lease, and each later writing call of that process refreshes it, so it ' +
+      'stays over a /clear. Another process is refused each writing call on the lane, with the holder and that time ' +
+      'named, and its status binds nothing and writes nothing. A take from another process marks the move for the ' +
       "owner's eye and sets each starting run back to prepared, under released with its prompt, or ends it, under " +
       'ended, where its task closed or the pass of plan_check does not cover it, and a task that such an end gives ' +
       'back to open needs plan_check again. A session end other than a /clear releases the leases of its process, ' +
       'except after a resume the lease of a lane with a starting run, and a lease that the release had no time for ' +
-      'stays for take. The answer of a lane holds lease with session, at and yours, whether the process of the call ' +
-      'holds it, or null.',
+      'stays for take. The answer of a lane holds lease with session, at and yours, whether this process holds it, ' +
+      'or null.',
     inputSchema: {
       type: 'object',
       properties: {
