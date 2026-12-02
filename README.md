@@ -48,11 +48,11 @@ WSL file system. Native Windows and Git Bash are not supported, because the hook
 and starts POSIX programs.
 
 Git for Windows sets `core.autocrlf=true` by default, so a checkout that it makes or touches can hold text with CRLF
-line endings. The `.gitattributes` of this repository keeps each checkout of it in LF, since bash stops at a script line
-that ends in CR. `mcp__pipeline__project_init` writes `pipeline/.gitattributes` with the line `* text=auto eol=lf` into
-the product repository, so the records keep LF as well. `project_init` refuses a product that holds records already, so
-a product whose records were set up without that file gets none from the plugin. Its owner adds the file with that line
-and commits it on the product branch.
+line endings. The `.gitattributes` of this repository keeps each checkout of it in LF, since bash stops at the line
+`set -euo pipefail` of a script when that line ends in CR. `mcp__pipeline__project_init` writes
+`pipeline/.gitattributes` with the line `* text=auto eol=lf` into the product repository, so the records keep LF as
+well. `project_init` refuses a product that holds records already, so a product whose records were set up without that
+file gets none from the plugin. Its owner adds the file with that line and commits it on the product branch.
 
 ## Seat launchers
 

@@ -1,2 +1,2 @@
-# Git for Windows checks text out with CRLF by default, and bash stops at a script line that ends in CR.
+# Git for Windows checks text out with CRLF by default, and bash stops at a `set -euo pipefail` line that ends in CR.
 * text=auto eol=lf
