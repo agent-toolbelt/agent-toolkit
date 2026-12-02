@@ -207,11 +207,12 @@ bash scripts/check-references.sh
 ## The smoke run
 
 ```
-bash scripts/smoke.sh <launcher>
+bash scripts/smoke.sh <launcher> [<seat launcher>]
 ```
 
-`<launcher>` is a script that starts the CLI with the owner's credentials and model routing. The script makes a scratch
-code repository with one worktree on a branch of its own and an empty product repository in a folder of `mktemp -d`. It
+`<launcher>` is a script that starts the CLI with the owner's credentials and model routing, and `<seat launcher>` is
+the seat launcher that the profile of the session names, `default` without it. The script makes a scratch code
+repository with one worktree on a branch of its own and an empty product repository in a folder of `mktemp -d`. It
 starts one headless session on opus in the primary checkout of the code repository, with the three plugin folders and
 the prompt `scripts/smoke-prompt.md`. The runs that report their start context show the folder in which each role agent
 started, which tells a start in the worktree of the lane from one in the folder of the session. The session sets up a
@@ -219,9 +220,9 @@ project that staffs each role on opus under a Fable limit of zero, adds a regist
 `plan` from its spec to its close. The lane has one task, which adds a line to `NOTES.md`. One author writes the spec,
 the outline and the plan, and the task gets an implementer, a review whose brief orders a fix, a fix round that resumes
 the implementer and a rereview. A reader answers one question, one run per role reports what its start context holds,
-and the lane lands by a fast-forward merge and closes. The session starts no seat. The script then runs the
-`make-seat-blocks.sh` command of review point 2 that the session got, and it starts two sessions at the same time that
-add five register items each.
+and the implementer among those runs adds one register item. The lane lands by a fast-forward merge and closes. The
+session starts no seat. The script then runs the `make-seat-blocks.sh` command of review point 2 that the session got,
+and it starts two sessions at the same time that add five register items each.
 
 The script checks these points, one printed line each:
 
@@ -232,26 +233,28 @@ The script checks these points, one printed line each:
 4. The journal holds a run line per role with four counts and an opus model, and a resumed agent keeps its id.
 5. The spec ends with `SPEC COMPLETE`, each of the four brief templates gave a brief, task 1 holds its brief, report
    and review, and the register item is closed with the lane and the landed commit.
-6. Each role agent named the skills that its definition preloads and holds no tool that its definition disallows. Each
-   role agent but the reader, and the session itself, quoted the section "Workflow: lanes" of the bundled instruction
-   file. Each role agent whose tools hold Bash printed the worktree of the lane as the top of the checkout that it
-   started in. The script prints the instruction files that the reader named and its quote of that section, and does
-   not fail on them.
-7. The blocks of review point 1 name the product commit, and `make-seat-blocks.sh` wrote the two blocks of point 2.
-8. The run of each role gave its start context, which the script prints as `cache_write` plus `in`. The engine sums
-   these counts over the requests of a run, so the figure holds the start context and the one or two tool calls that
-   the run makes.
+6. Each role agent named the skills that its definition preloads, holds no tool that its definition disallows, and named
+   `register_add`, `report_submit` and `status` as its pipeline tools and no other. Each role agent but the reader, and
+   the session itself, quoted the section "Workflow: lanes" of the bundled instruction file. Each role agent whose tools
+   hold Bash printed the worktree of the lane as the top of the checkout that it started in. The script prints the
+   instruction files that the reader named and its quote of that section, and does not fail on them.
+7. The register holds the item of the implementer with the origin `agent` and the lane of its run.
+8. The blocks of review point 1 name the product commit, and `make-seat-blocks.sh` wrote the two blocks of point 2.
+9. The journal holds a run line with counts for the run of each role. The script prints the cache writes and the
+   uncached input of each role's run, summed over its requests, as `cache_write` plus `in`. The figure leaves out the
+   input read from the cache and holds the tool calls of the run, so it is no measure of the start context.
 
 `claude plugin validate` passes an agent definition with a key that the engine does not know. So that a warning of the
 engine about such a key would show, each session writes a debug log (`--debug-file`), and the script prints each line
 of the logs that warns about an agent or a skill of the three plugins.
 
-The run needs `git` with a configuration that signs commits, `jq`, and the seat launcher `default`, because the session
-calls `mcp__pipeline__seat_commands`, which refuses a launcher that is not installed. The script looks for that
-launcher before it starts a session, and no session starts it. The run removes the scratch folder when each check
-passes and keeps it when the session of the lane or a check fails. It deletes the store file of `pipeline@inline` when
-the run made that file and each of its keys points into the scratch folder, and otherwise names each key that points
-there. One run is estimated at 10 to 15 USD and 30 to 45 minutes, and no run of the whole lane is measured yet.
+The run needs `git` with a configuration that signs commits, `jq`, and the seat launcher of the second argument,
+`default` without one, because the session calls `mcp__pipeline__seat_commands`, which refuses a launcher that is not
+installed. The script looks for that launcher before it starts a session, and no session starts it. The run removes the
+scratch folder when each check passes and keeps it when the session of the lane or a check fails. It deletes the store
+file of `pipeline@inline` when the run made that file and each of its keys points into the scratch folder, and otherwise
+names each key that points there. One run is estimated at 10 to 15 USD and 30 to 45 minutes, and no run of the whole
+lane is measured yet.
 
 ## Start context per role
 

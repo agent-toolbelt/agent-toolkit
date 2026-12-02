@@ -2,7 +2,9 @@
 # Starts one headless session with the plugins of this repository against scratch repositories, and it runs one lane of
 # one task from its spec to its close. The script then starts two sessions at the same time that add five register
 # items each, and checks what the sessions left in the product repository, the worktree and their output. The sessions
-# run through the launcher that the argument names, so the owner's credentials and model routing stay in the launcher.
+# run through the launcher that the first argument names, so the owner's credentials and model routing stay in the
+# launcher. The seat launcher of the second argument, default without one, goes into the seat matrix of the profile
+# that the session sets up.
 #
 # The scratch folder goes when each check passes, and stays for a look when a session or a check fails. A session
 # writes the selection of its process, its binding and the runs of its agents into the store of pipeline@inline, the
@@ -12,11 +14,12 @@
 # it writes nothing, because another session can write the file at the same moment, and it names each key of the file
 # that points into the scratch folder. It reads no store file of an installed plugin.
 #
-# Usage: bash scripts/smoke.sh <launcher>
+# Usage: bash scripts/smoke.sh <launcher> [<seat launcher>]
 set -uo pipefail
 shopt -s nullglob
 
-launcher=${1:?Usage: bash scripts/smoke.sh <launcher>}
+launcher=${1:?Usage: bash scripts/smoke.sh <launcher> [<seat launcher>]}
+seat_launcher=${2:-default}
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # shellcheck source=/dev/null
 source "$root/plugins/pipeline/seats/session-env.sh"
@@ -25,9 +28,10 @@ store=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/store
 for tool in git jq; do
   command -v "$tool" >/dev/null || { echo "smoke: $tool is missing" >&2; exit 2; }
 done
-# The profile of the prompt names the seat launcher default, and a session without it ends at its first call of
-# seat_commands, after it cost its run.
-bash "$root/plugins/pipeline/seats/find-launcher.sh" default >/dev/null || exit 2
+# The profile of the prompt names this seat launcher, and a session without it ends at its first call of seat_commands,
+# after it cost its run. The check also refuses a name that is no plain file name, which keeps the name safe in the sed
+# expression of the prompt.
+bash "$root/plugins/pipeline/seats/find-launcher.sh" "$seat_launcher" >/dev/null || exit 2
 
 scratch=$(mktemp -d)
 code=$scratch/code
@@ -60,15 +64,17 @@ EOF
     cat >"$briefs/context.md" <<EOF
 # The start context of a role
 
-Answer from what your start context holds, and call no tool that this brief does not name. Call
-\`mcp__pipeline__report_submit\` once with the status \`done\` and a text of these five lines, each filled in, with no
-quotes and no other text:
+Answer from what your start context holds, and call no tool that this brief does not name. Before the report, an
+implementer calls \`mcp__pipeline__register_add\` once with the kind \`idea\`, the origin \`agent\`, the body
+"Added by the smoke run." and the title "Smoke item of the implementer". Call \`mcp__pipeline__report_submit\` once
+with the status \`done\` and a text of these six lines, each filled in, with no quotes and no other text:
 
 \`\`\`text
 SKILLS: the name or the title of each skill whose text your start context holds, separated by commas, or NONE
 LANES: the first line under the heading "Workflow: lanes" of your instruction files, word for word, or NONE
 FILES: the path of each instruction file whose text your start context holds, separated by commas, or NONE
 TOOLS: each of Agent, Bash, Edit, NotebookEdit and Write that your list of tools holds, separated by commas, or NONE
+PIPELINE: each tool of your list of tools whose name starts with mcp__pipeline__, separated by commas, or NONE
 START: the output of the START command below, or NONE where your list of tools holds no Bash
 \`\`\`
 
@@ -76,7 +82,7 @@ The START command is \`git rev-parse --show-toplevel\`, run as a command of its 
 one exception to the section "The worktree" of the brief that sent you here, since the START line shows the folder
 that you started in.
 
-A reader writes the five lines into $scratch/context-reader.md first, and ends that file with the line
+A reader writes the six lines into $scratch/context-reader.md first, and ends that file with the line
 \`REPORT COMPLETE\`. Change no other file.
 EOF
 }
@@ -206,7 +212,8 @@ finish() {
   exit 0
 }
 
-sed "s|{{root}}|$scratch|g" "$root/scripts/smoke-prompt.md" >"$scratch/prompt.md"
+sed -e "s|{{root}}|$scratch|g" -e "s|{{launcher}}|$seat_launcher|g" "$root/scripts/smoke-prompt.md" \
+  >"$scratch/prompt.md"
 # The session runs in the primary checkout of the code repository, so the START line of a role agent that inherits the
 # folder of the controller names that checkout and not the worktree. The CLI checks each command of the compound
 # cd <worktree> && git rev-parse --show-toplevel of the implementer and fix briefs against the allow rules.
@@ -422,8 +429,11 @@ plain() {
   tr -d '`"' <<<"$1" | tr -s ' ' | sed 's/^ *//; s/ *$//'
 }
 
+# The tools of the pipeline that a role agent is offered, sorted.
+ROLE_TOOLS=mcp__pipeline__register_add,mcp__pipeline__report_submit,mcp__pipeline__status
+
 contexts_reported() {
-  local lanes_line n ref role file text card skill name title tools files start ok=0
+  local lanes_line n ref role file text card skill name title tools pipeline files start ok=0
   lanes_line=$(plain "$(awk '/^## Workflow: lanes$/ { found = 1; next } found && NF { print; exit }' \
     "$root/plugins/conventions/instructions/conventions.md")")
   for n in 1 2 3 4; do
@@ -443,6 +453,11 @@ contexts_reported() {
     while IFS= read -r skill; do
       ! grep -qw "$skill" <<<"$tools" || { echo "  context: the $role holds the disallowed tool $skill"; ok=1; }
     done < <(card_list "$card" disallowedTools)
+    pipeline=$(line_of "$text" PIPELINE | tr ',' '\n' | tr -d ' ' | grep -v '^$' | LC_ALL=C sort -u | paste -sd, -)
+    if [[ $pipeline != "$ROLE_TOOLS" ]]; then
+      echo "  context: the $role holds the pipeline tools ${pipeline:-none}"
+      ok=1
+    fi
     start=$(line_of "$text" START)
     if grep -qw Bash <<<"$tools" && [[ $start != "$worktree" ]]; then
       echo "  context: the $role started in $start"
@@ -463,6 +478,16 @@ contexts_reported() {
     ok=1
   fi
   return "$ok"
+}
+
+# The register_add of a role agent lands with the origin agent and the lane of its run.
+role_item_added() {
+  local file number
+  number=$(sed -n 's/^lane: //p' "$lane/lane.yaml" 2>/dev/null)
+  file=$(grep -lE "^title: '?Smoke item of the implementer'?$" "$product"/pipeline/register/items/R-*.md 2>/dev/null |
+    head -n 1)
+  echo "  register: the item of the implementer is ${file:-missing}"
+  [[ -n $file ]] && grep -qx '  by: agent' "$file" && grep -qx "  lane: $number" "$file"
 }
 
 # seat_commands answers the runs of point 1 only once the commit of the lane folder holds spec.md and plan.md, and it
@@ -497,9 +522,10 @@ start_contexts() {
     write=$(field "$line" cache_write)
     input=$(field "$line" in)
     if [[ $write =~ ^[0-9]+$ && $input =~ ^[0-9]+$ ]]; then
-      echo "start context: ${role:-unknown} $((write + input)) tokens (cache_write $write, in $input)"
+      echo "run input: ${role:-unknown} $((write + input)) tokens of cache writes and uncached input over the run" \
+        "(cache_write $write, in $input)"
     else
-      echo "  start context: the run $ref has no run line with counts"
+      echo "  run input: the run $ref has no run line with counts"
       ok=1
     fi
   done
@@ -517,11 +543,13 @@ check $? 'the journal holds a run line per role with four counts and opus, and a
 lane_records
 check $? 'the spec, the briefs of the four templates, the reports of task 1 and the closed item are in place'
 contexts_reported
-check $? "each role named its skills, each but the reader quoted the bundled file, none holds a disallowed tool, and \
-each with Bash started in the worktree"
+check $? "each role named its skills, each but the reader quoted the bundled file, none holds a disallowed tool, each \
+holds register_add, report_submit and status of the pipeline alone, and each with Bash started in the worktree"
+role_item_added
+check $? 'the implementer added a register item with the origin agent and the lane of its run'
 seats_prepared
 check $? 'the blocks of review point 1 name the product commit and make-seat-blocks.sh wrote the two blocks of point 2'
 start_contexts
-check $? 'one dispatch per role gave its start context'
+check $? 'the run of each role has a run line with its cache writes and uncached input'
 
 finish "$failed"
