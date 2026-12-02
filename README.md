@@ -273,5 +273,6 @@ No figure is measured yet. The start context of a role holds the skills that its
 - Reader: none.
 - Reviewer: `conventions:writing-comments`, `conventions:writing-prose` and `conventions:writing-tests`.
 
-The reader starts without the instruction files (`omitClaudeMd`), and the engine decides whether it still gets the file
-that `conventions` adds. What the reader held of the instruction file in the smoke run is not recorded yet.
+The reader starts without the instruction files (`omitClaudeMd`), and that includes the file that `conventions` adds. In
+the smoke run at `2694770` the reader named no instruction file and quoted nothing of the section "Workflow: lanes",
+which the other three roles and the session each quoted.
