@@ -179,10 +179,11 @@ export const TOOLS: ToolDef[] = [
       'of the purpose. The kit has templates for these purposes of a lane: ' +
       `${joinWith(LANE_KIT_PURPOSES, 'and')}, and of a prep: ${joinWith(PREP_KIT_PURPOSES, 'and')}. A cut fills each ` +
       '{{slot}} from the records and from slots, the values of the call that no record holds, as ' +
-      'pipeline:running-lanes describes. A run of a lane with brief or template, or a walk-draft, gets a wrapper ' +
-      'brief that names the worktree, the instruction files and that brief, and the record and the prompt name the ' +
-      'wrapper. A cut writes the brief into the folder of the task for an implement, into scratch/briefs/ for another ' +
-      'run of a lane, and into briefs/ of the prep, which the next prep_set commits. Records the dispatch as prepared ' +
+      'pipeline:running-lanes describes. A run of a lane with brief or template, or a walk-draft of a lane, gets a ' +
+      'wrapper brief that names the worktree, the instruction files and that brief, and the record and the prompt ' +
+      'name the wrapper. A run of a prep gets no wrapper. A cut writes the brief into the folder of the task for an ' +
+      'implement, into scratch/briefs/ for another run of a lane, and into briefs/ of the prep, which the next ' +
+      'prep_set commits. Records the dispatch as prepared ' +
       'with its attempt, role, model, brief and the checkout of the records, sets the task of an implement or a fix ' +
       'to running, adds a journal line for a lane and binds the session to the lane or the prep. It makes no commit, ' +
       'and the next commit of the folder takes the records. A run is prepared after the dispatch, starting while ' +
@@ -193,7 +194,8 @@ export const TOOLS: ToolDef[] = [
       'this lane or another open lane of the worktree is prepared, starting or started, unless reason passes it, and ' +
       'with or without reason while another process holds such a lane. An implement or a fix waits for the ' +
       'dependencies of its task, a fix for an implement on record that started or waits to start, and a review or a ' +
-      'rereview for the report of the newest implement or fix of its task. Answers the reference, the attempt, the ' +
+      'rereview for the report of the newest implement or fix of its task, where one is on record. Answers the ' +
+      'reference, the attempt, the ' +
       'action (resume or start), the agent type, the model, the one-line prompt, for a resume the agent, and for a ' +
       'collect that wrote collector-common.md its path as common. Pass the prompt to the Agent tool with the agent ' +
       'type and no model, or for a resume to that agent with SendMessage. Lines that a caller adds go under the ' +
@@ -240,9 +242,9 @@ export const TOOLS: ToolDef[] = [
           description:
             'Why a writer run goes ahead past another writer run of the worktree that will not start or that ended ' +
             'without its record. Each writer run that it passes ends, in each lane of the worktree, with a journal ' +
-            "line for the owner's eye. A fix with reason takes its prepared round again, with the action of that " +
-            'round (a resume in each round but the third), and a rereview takes its round again while its run is ' +
-            'starting or started with no report.',
+            "line for the owner's eye. A fix with reason takes its prepared round again and keeps its round number. " +
+            'Its action is resume only where an implementer of the task started, and never in the third round. A ' +
+            'rereview takes its round again while its run is starting or started with no report.',
         },
       },
       required: ['purpose'],
@@ -402,9 +404,9 @@ export const TOOLS: ToolDef[] = [
     description:
       'Moves a lane to a stage of its kind, adds a journal line and commits the lane. A move to another stage than ' +
       'the next one needs a reason, and so does a move out of a stage whose newest run of a gate, a scan or a seat ' +
-      'there failed. No reason lifts two refusals: a move that leaves or skips spec before the last line of spec.md ' +
-      'that is not blank is SPEC COMPLETE, and one that leaves or skips plan before plan_check passed for the ' +
-      'current text of plan.md and its last such line is PLAN COMPLETE. A move with a reason gets a journal line ' +
+      'there failed. No reason lifts two refusals: a forward move that leaves or skips spec before the last line of ' +
+      'spec.md that is not blank is SPEC COMPLETE, and one that leaves or skips plan before plan_check passed for ' +
+      'the current text of plan.md and its last such line is PLAN COMPLETE. A move with a reason gets a journal line ' +
       "for the owner's eye, and the line and the answer name each failed check that the reason passed under " +
       'failed_checks. Answers the stage, its skill, the stages of the kind and the unseen inbox entries, each with a ' +
       'journal line.' +

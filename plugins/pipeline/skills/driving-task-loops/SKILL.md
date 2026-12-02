@@ -65,8 +65,9 @@ needs no `reason` for it. Dispatch it again, which cuts its brief at the new pla
 A start that the engine denies goes back to prepared, so spawn its prompt again. Where the pass of
 `mcp__pipeline__plan_check` on record no longer covers the run, the start ends instead, and its task goes back to `open`
 where none of its implement and fix runs started. Dispatch such a run again after a new pass of
-`mcp__pipeline__plan_check`. Where its task closed in the meantime, the start ends and the run needs no new dispatch,
-since `mcp__pipeline__dispatch` refuses a run of a task that is complete or dropped.
+`mcp__pipeline__plan_check`. Where its task closed in the meantime, the start ends, and a `fix`, an `implement`, a
+`rereview` or a `review` needs no new dispatch, since `mcp__pipeline__dispatch` refuses these purposes for a task that
+is complete or dropped.
 
 **One writer.** One implementer works in the worktree at a time, and reviewers and readers can run beside it, because a
 commit of one agent can sweep the change of another. `mcp__pipeline__dispatch` refuses a run of the purpose `fix`,
@@ -117,7 +118,8 @@ ended before the record of the run, and the journal marks that dispatch for the 
 When an agent cannot be resumed, make the same call with `fresh: true`. It starts a new agent on the same model, or on
 the model of the staffing where that model ranks below the floor of the profile, and takes the round again while the
 dispatch of that round is prepared. A call with `reason` in place of `fresh` takes a prepared round again when its run
-will not start, with the action of that round (a resume in each round but the third).
+will not start, and the round keeps its number. The answer is `action: resume` only where an implementer of the task
+started, and never in the third round, so follow the `action` of the answer.
 
 ## Stopped tasks
 

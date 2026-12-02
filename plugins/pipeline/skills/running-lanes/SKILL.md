@@ -21,10 +21,11 @@ a session that the status shows as no holder (`yours: false`) only reads the lan
 session holds the lane, name that session and the time of its last turn or call to the owner. That session may still run
 the lane, so call `mcp__pipeline__status` with `lane` and `take: true` only on the owner's word, as after a session that
 ended without a release or a reload of the plugin. Then spawn each run under `released` again with the `prompt` that the
-status names for it, and dispatch each run under `ended` again. A run whose task closed in the meantime needs no new
-dispatch, since `mcp__pipeline__dispatch` refuses a run of a task that is complete or dropped. A run whose task the take
-set back to `open` waits for a new pass of `mcp__pipeline__plan_check` before its dispatch, since the pass made during
-its start read the task as running.
+status names for it, and dispatch each run under `ended` again. A `fix`, an `implement`, a `rereview` or a `review`
+whose task closed in the meantime needs no new dispatch, since `mcp__pipeline__dispatch` refuses these purposes for a
+task that is complete or dropped. Dispatch a `read` of such a task again where its report is still needed. A run whose
+task the take set back to `open` waits for a new pass of `mcp__pipeline__plan_check` before its dispatch, since the pass
+made during its start read the task as running.
 
 **No product.** When a tool answers that the session has no product, call `mcp__pipeline__project_use` with the path
 of the product repository, or follow `pipeline:init` where none is set up, then call the tool again.
@@ -50,8 +51,8 @@ of the order, because a copy would drift from the file, so the paragraphs below 
 `mcp__pipeline__lane_stage` moves the lane and answers the stage, its skill and the new inbox notes. A move to another
 stage than the next one needs `reason`, and so does a move out of a stage whose newest run of a gate, a scan or a seat
 failed with no pass after it. A move with `reason` gets a mark for the owner's eye. No `reason` lifts two refusals: a
-move that leaves or skips `spec` before `spec.md` ends with `SPEC COMPLETE`, and one that leaves or skips `plan` before
-a pass of `mcp__pipeline__plan_check` and a `plan.md` that ends with `PLAN COMPLETE`.
+forward move that leaves or skips `spec` before `spec.md` ends with `SPEC COMPLETE`, and one that leaves or skips `plan`
+before `plan.md` ends with `PLAN COMPLETE` and `mcp__pipeline__plan_check` passed for its current text.
 
 **`branch-review`.** `pipeline:running-review-seats` runs the seats of review point 2 over the branch diff of the
 worktree against the lane's base, through `mcp__pipeline__seat_commands` with `point: 2`. The whole-branch review runs
