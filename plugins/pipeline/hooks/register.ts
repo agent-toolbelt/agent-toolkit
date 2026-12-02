@@ -309,18 +309,26 @@ export const register: Register = on => {
       const ports = portsOf($)
       // The claim notes the lease in the key of the process, which a project_use, a lane_close and the end of a session
       // write in the queue as well. The start stays outside, since its record and its release take the queue.
-      const decision = await queued(async () =>
-        decideSpawn(ports, await callOf($), {
+      // The wait in the queue counts against the budget of the hook. Once the engine gave up on the hook, the model has
+      // its answer, and a start that the hook still passed on would run an agent that the model takes as never started.
+      // So an aborted hook claims nothing, and a claim made before the abort goes back.
+      const decision = await queued(async () => {
+        if (next.signal.aborted) return denial('The engine gave up on the start.', 'Spawn the dispatch again.')
+        return decideSpawn(ports, await callOf($), {
           subagentType: e.subagentType,
           prompt: e.prompt,
           resumeAgentId: e.resume?.agentId,
           parentModel: e.parentModel,
-        }),
-      )
+        })
+      })
       if ('deny' in decision) return { deny: decision.deny }
 
       // A resume keeps the model and the folder of its agent's first start, and the engine ignores a rewrite of either.
       const { ref, attempt, product, start } = decision
+      if (next.signal.aborted) {
+        await release($, ports, product, ref, attempt)
+        return denial('The engine gave up on the start.', 'Spawn the dispatch again.')
+      }
       const spawned = start === undefined ? e : { ...e, ...start }
       const started = await next(spawned).catch(async (error: unknown) => {
         await release($, ports, product, ref, attempt)

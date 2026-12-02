@@ -638,6 +638,49 @@ function holdState(on: On, world: World): { isReached: Promise<void>; release: (
   return { isReached, release }
 }
 
+// A plugin above the pipeline that answers each start itself once the start has passed to the pipeline's hook, as the
+// engine gives up on a hook that ran out of its budget: the signal of each hook beneath aborts.
+const GIVE_UP_START: Plugin = {
+  name: 'give-up-start',
+  tier: 'prepend',
+  register(on) {
+    on('agent.spawn', async ($, e, next) => {
+      next(e).catch(() => undefined)
+      await $.clock.now()
+      return { deny: 'The engine gave up on the start.' }
+    })
+  },
+}
+
+// The start of implement/1 waits in the queue behind a check_record that holds it, and the engine gives up on its hook
+// there. Catches a hook that claims the dispatch once the queue reaches it and passes the start on, so that an agent
+// starts after the model got its deny.
+test('a spawn whose hook is aborted while it waits in the queue leaves its dispatch prepared and starts no agent', {
+  plugins: [GIVE_UP_START],
+}, async ($, on) => {
+  const world = await laneWith('applied')
+  let starts = 0
+  on('agent.spawn', () => {
+    starts += 1
+    return { model: 'claude-opus-5-5', agentId: 'a1' }
+  })
+  const { isReached, release } = holdState(on, world)
+  beneath(on, world)
+  await $.session.start(START)
+
+  const first = $.tool.call({ ...CHECK, name: 'full' })
+  await isReached
+  await $.agent.spawn(IMPLEMENT)
+  release()
+  await first
+  // Queued behind the abandoned start, so its answer comes after the start had its turn.
+  await $.tool.call({ ...CHECK, name: 'unit' })
+
+  const state = parse(await world.files.read(STATE)) as State
+  expect(state.dispatches['012/07/implement/1']?.state).toBe('prepared')
+  expect(starts).toBe(0)
+})
+
 test('a call that the engine gave up on while it waited in the queue changes nothing', { plugins: [GIVE_UP] }, async (
   $,
   on,
