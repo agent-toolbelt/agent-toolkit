@@ -8,9 +8,9 @@ its manifest under `plugins/<name>/.claude-plugin/`.
 
 **conventions.** A hooks module adds the instruction file `instructions/conventions.md` to the instruction files of each
 conversation, as a file of the kind `user` behind the global one, and a line at the session start names the file. The
-plugin also holds the output style ASD-STE100 and seven skills for comments, commit messages, issues, Markdown, prose,
-pull requests and tests. Each writing skill requires `humanizer:humanizer`, so the manifest names humanizer as a
-dependency.
+plugin also holds the output style ASD-STE100 and eight skills for comments, commit messages, handling, issues,
+Markdown, prose, pull requests and tests. Each writing skill requires `humanizer:humanizer`, so the manifest names
+humanizer as a dependency.
 
 **integrations.** One skill, `integrations:showing-plannotator-reviews`, which opens a branch or a worktree in a
 Plannotator review in the browser before its pull request opens.
@@ -162,7 +162,7 @@ The owner cuts over all sessions at once, in these steps:
 4. Clear `~/.claude/CLAUDE.md` at the same time. The instruction file of `conventions` takes its place in each session.
    Text that holds for one machine alone stays in the global file, because the bundled file holds no such text. That
    covers the sections "Code Intelligence" and "CodeGraph" and a line such as an import of a local note.
-5. Remove the copies in `~/.claude` that the plugins now hold. The ten skill folders of the list below and the seat
+5. Remove the copies in `~/.claude` that the plugins now hold. The eleven skill folders of the list below and the seat
    runner differ from their versions in the plugins, so a session that loads a copy reads the older text. The output
    style copy, `~/.claude/output-styles/asd-ste100.md`, equals its version in the plugins and falls behind at the next
    change of a plugin.
@@ -171,6 +171,7 @@ The owner cuts over all sessions at once, in these steps:
 ~/.claude/output-styles/asd-ste100.md
 ~/.claude/review-seats/
 ~/.claude/skills/collecting-owner-items/
+~/.claude/skills/justifying-handling/
 ~/.claude/skills/presenting-owner-items/
 ~/.claude/skills/running-codex-reviews/
 ~/.claude/skills/running-review-seats/
@@ -279,11 +280,13 @@ lane is measured yet.
 
 No figure is measured yet. The start context of a role holds the skills that its agent definition preloads:
 
-- Author: `conventions:writing-markdown`, `conventions:writing-prose` and `conventions:writing-tests`.
-- Implementer: `conventions:writing-comments`, `conventions:writing-markdown`, `conventions:writing-prose` and
+- Author: `conventions:justifying-handling`, `conventions:writing-markdown`, `conventions:writing-prose` and
   `conventions:writing-tests`.
+- Implementer: `conventions:justifying-handling`, `conventions:writing-comments`, `conventions:writing-markdown`,
+  `conventions:writing-prose` and `conventions:writing-tests`.
 - Reader: none.
-- Reviewer: `conventions:writing-comments`, `conventions:writing-prose` and `conventions:writing-tests`.
+- Reviewer: `conventions:justifying-handling`, `conventions:writing-comments`, `conventions:writing-prose` and
+  `conventions:writing-tests`.
 
 The reader starts without the instruction files (`omitClaudeMd`), and that includes the file that `conventions` adds. In
 the smoke run at `2694770` the reader named no instruction file and quoted nothing of the section "Workflow: lanes",

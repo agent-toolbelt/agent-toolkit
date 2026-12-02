@@ -10,6 +10,9 @@ reviews of a lane end in a fold: review point 1 over the spec and the plan, the 
 the whole-branch review at the stage `fold`, and the test-gate scan. The cadence and your rules are in
 `pipeline:running-lanes`.
 
+**REQUIRED SUB-SKILL:** Use `conventions:justifying-handling`, because its gate decides the row of each finding that
+asks for handling.
+
 ## The fold file
 
 Write `fold.md` in the folder of the review: `reviews/point-1/` for point 1, `reviews/point-2/` for the seats of point 2
@@ -25,6 +28,16 @@ holds one row per finding with its number, its source, which for a finding of a 
 **Check before you believe.** Read each finding against the tree or the document before you give it a disposition,
 because a seat does not know the intent and can read a designed behavior as a defect. A finding that the tree, the spec
 or a ruling contradicts gets `decline` with that evidence as the reason.
+
+**The gate before `fix` and `hold`.** A finding that asks for handling (a fallback, a guard, a lock, a retry, a
+validation or a larger mechanism), in the tree or in the spec, takes the gate of `conventions:justifying-handling`
+before its row: who or what produces its scenario in the product as it stands, what the scenario costs, and what
+already covers it. The trigger that a seat names is a claim to check against the tree, a seat that names none leaves
+the trigger to you, and the severity of a finding is the seat's guess at the cost. A scenario that fails the gate gets
+`decline` with the answer that failed. It is not held, because a held finding goes to a walk that would then rule on a
+case that no part of the product produces. Where that skill allows a tiny change, the row is `fix` and names that
+change as the whole fix. A scenario that passes gets `fix`, and the row names the smallest change that closes it, which
+can differ from the change that the seat recommends.
 
 **Relay as delivered.** When you relay a seat's report to the owner, relay it as the seat delivered it, so the owner
 reads the findings in the seat's own words. A fix is a separate step, which the rows `fix` of the fold carry.

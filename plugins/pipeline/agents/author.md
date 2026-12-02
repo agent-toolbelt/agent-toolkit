@@ -2,6 +2,7 @@
 name: author
 description: Writes the spec, the outline, the plan and the folds of a pipeline lane, continued by message from part to part. Where a prep hands over several lanes, one author writes the specs of all the lanes that share their context, and each lane has its own author for the outline, the plan and the folds. It starts through `mcp__pipeline__dispatch` alone.
 skills:
+  - conventions:justifying-handling
   - conventions:writing-markdown
   - conventions:writing-prose
   - conventions:writing-tests

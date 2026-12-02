@@ -50,7 +50,8 @@ because the module cuts the brief of a task later and a line list is stale by th
 nothing else. Keep the two blocks of `plan.md` in their form, so that `mcp__pipeline__plan_check` still reads them.
 
 Each test that a spec or an entry names passes the gate of `conventions:writing-tests`: write the break that it catches
-and the input that shows it, or leave the test out.
+and the input that shows it, or leave the test out. Each case that a spec or an entry handles passes the gate of
+`conventions:justifying-handling`: its trigger in the product, its cost and no cover, or the handling stays out.
 
 ## Your limits
 

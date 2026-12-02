@@ -85,23 +85,37 @@ changes."
 **Scenario, when the outcomes differ.** Below an option's Con, on its own line, `Scenario:` describes one concrete
 situation whose outcome depends on which option the owner picks, and what happens in that situation under this
 option. Use the same situation across all options of the item, so the owner compares the outcomes. A scenario
-describes behavior read from the code, never invented behavior. When no situation differs between the options, for
-example a comment's wording or a test's name, the item has no Scenario lines.
+describes behavior read from the code, never invented behavior, in a situation that a part of the product produces as
+it stands. When no situation differs between the options, for example a comment's wording or a test's name, the item has
+no Scenario lines.
 
-**Recommendation.** `Recommendation: option N, <at most one clause of reason>.` N is the most correct option, as the
-section "The recommendation" defines it, never the smallest change. When the most correct option is not also the
-smallest change, one more line follows: `Smallest change: option M, <at most one clause of reason>.` It tells the
-owner which option costs the least, so the owner trades correctness for cost knowingly, and it never replaces the
-Recommendation line. A deadline note follows when there is one.
+**Recommendation.** `Recommendation: option N, <at most one clause of reason>.` N is the option that the section "The
+recommendation" names: the one that adds no handling where the scenario of the item fails the gate, and else the most
+correct one. When the most correct option is not also the smallest change, one more line follows: `Smallest change:
+option M, <at most one clause of reason>.` It tells the owner which option costs the least, so the owner trades
+correctness for cost knowingly, and it never replaces the Recommendation line. A deadline note follows when there is
+one.
 
 An item runs 150 to 250 words, Scenario lines not counted. It has no code blocks, headers or tables. The one exception
 is a fenced block when the owner asks for an example.
 
 ## The recommendation
 
+**REQUIRED SUB-SKILL:** Use `conventions:justifying-handling`, because its gate decides whether a scenario earns
+handling before the options are weighed.
+
 **Read the code first.** Before presenting an item, read the code paths it touches, with the code intelligence tools
 the session has. Decide which option is the most correct, not which is the cheapest or the quickest to land. When
 none of the listed readings is the most correct, add it as the last option and recommend it.
+
+**The gate before the pick.** An option that adds handling exists to close a scenario. Run the gate of
+`conventions:justifying-handling` on that scenario from the read of the code: who or what produces it in the product as
+it stands, what it costs when it occurs, and what already covers it. A scenario that fails the gate earns no handling,
+so the recommendation is the option that adds none, which is the landed code for a held item, and its clause of reason
+names the answer that failed. Where that skill allows a tiny change, the option with that change is the recommendation.
+Context states the trigger and the cost, or that the read found none, so the owner sees the answers. A question that
+fails the gate and has no owner mark is ruled that way by the controller and not walked. One with the owner mark stays
+with the owner and goes into the glance group of its theme as a confirmation of landed behavior.
 
 **One agent drafts ahead.** The first item is the controller's own read. While the owner reads it, one background agent
 starts on the items behind it and writes one draft per item, in the walk's order: the notes on the code it read, with
@@ -120,17 +134,21 @@ profile at the dispatch and at the spawn. The dispatch also refuses `task`, beca
 lane or the prep. The agent hands in its report with `mcp__pipeline__report_submit`.
 
 **Most correct, defined.** The most correct option is the one under which the product behaves as its reference says
-(the spec, the documented contract, the system the product mirrors) in every scenario the read found, the contrived
-ones included, and that keeps the reference's own semantics where two options are correct. Effort, size, risk, the
-number of callers an option costs and the owner's known taste for speed never decide the pick. They belong on the
-Smallest change line and in the Con lines. The reference stands as it is: an option that amends the spec or the
+(the spec, the documented contract, the system the product mirrors) in each scenario that passed the gate, and that
+keeps the reference's own semantics where two options are correct. A scenario that failed the gate makes no option less
+correct, and an option that exists to close such a scenario is not recommended for it. Between two options of different
+correctness, effort, size, risk, the number of callers an option costs and the owner's known taste for speed do not
+decide the pick. They belong on the Smallest change line and in the Con lines. Between two options that are equally
+correct over the scenarios that passed, the one with less code and no new mechanism (a state, an option, a dependency
+or a path of its own) is the recommendation. The reference stands as it is: an option that amends the spec or the
 documented contract to match a cheaper behavior is listed for the owner, who can rule that way, and is never
 recommended as the most correct one.
 
-**The check before the item goes out.** Read the Con of the recommended option. A Con that names an input the
-reference decides one way and the option still decides the other way, or a semantic the reference does not have,
-disqualifies that option from the Recommendation line. Then another option is the most correct, or the most correct
-option is missing from the list and goes in as the last option.
+**The check before the item goes out.** Read the Con of the recommended option. A Con that names an input of a
+scenario that passed the gate, which the reference decides one way and the option still decides the other way, or a
+semantic the reference does not have, disqualifies that option from the Recommendation line. Then another option is the
+most correct, or the most correct option is missing from the list and goes in as the last option. An input that no part
+of the product produces disqualifies no option.
 
 **Why the list is often short of the right fix.** The readings usually come from records (register items, earlier
 rulings, reviews) rather than from a fresh read of the code, so the right fix is often missing from the list, and a
@@ -172,7 +190,12 @@ An item on an invented subject, with every part of the shape in use.
 > so a ruling today spares those uploads.
 > Smallest change: option 2, one condition on the sweep.
 
-Option 3 is the one the records lacked. It came from reading the sweep and the project row.
+Option 3 is the one the records lacked. It came from reading the sweep and the project row. The scenario passes the
+gate: the settings page pauses a project (the trigger), the sweep deletes what the page calls frozen (the cost), and the
+sweep reads no pause state (no cover). Options 2 and 3 both stop that loss, and option 2 gives a paused project a
+retention that the reference does not have, so option 3 is the more correct one and its size does not count against
+it. A reading that locks the sweep against a second run in the same night is no option of this item, because the
+scheduler starts one sweep per night and that scenario has no trigger.
 
 ## The glance group
 
@@ -186,12 +209,15 @@ by theme: "Items A to C, one glance: <the theme>.", one bullet each, and "Recomm
 names the question, says what the code does as built, and says what the other reading would revert or change. What the
 code does is read from the code, as a Scenario is. A question leaves its group and goes out as an item of its own, in
 the shape of "The item", in two cases: the read of the code recommends anything other than keeping the code as built, or
-the owner asks for it one per message.
+the owner asks for it one per message. A question with the owner mark whose scenario failed the gate of "The
+recommendation" joins the group of its theme, whatever group its mark names, and its bullet gives the answer that
+failed.
 
 ## The delegated rulings
 
 The controller rules a delegated question from a prepared read of the code, under the rule of "The recommendation": the
-most correct reading wins, and the right fix is added where the recorded readings miss it.
+gate decides whether the scenario earns handling, then the most correct reading wins, and the right fix is added where
+the recorded readings miss it.
 
 **The read.** One read-only agent reads the code paths and prepares one entry per question, for every delegated
 question of the walk, whatever their count. Each further agent would pay again for the brief, the records and the code
@@ -205,11 +231,12 @@ answer and no model. The profile staffs `delegated-rulings` on a Fable-type mode
 floor it sets for the other runs. A delegated ruling stands in for the owner's own decision, so the strongest model
 prepares it.
 
-**For the owner's eye.** A ruling that changes something an operator sees or an API route answers carries the flag "for
-the owner's eye" and one sentence that names the change. After the walk's last item, the flagged rulings go to the owner
-in one list, one line each, so the owner can reverse any of them. The flagged rulings come from
-`mcp__pipeline__status` with the `lane` or the `prep` of the walk, under `eye`. A reversal is recorded like an answer of
-the walk, with the id of the reversed ruling as `revises`. A ruling without the flag is recorded and not shown.
+**For the owner's eye.** A ruling that changes something an operator sees or an API route answers, or that adds
+handling beyond a tiny change, carries the flag "for the owner's eye" and one sentence that names the change. After the
+walk's last item, the flagged rulings go to the owner in one list, one line each, so the owner can reverse any of them.
+The flagged rulings come from `mcp__pipeline__status` with the `lane` or the `prep` of the walk, under `eye`. A reversal
+is recorded like an answer of the walk, with the id of the reversed ruling as `revises`. A ruling without the flag is
+recorded and not shown.
 
 **Escalation.** Where the read shows that the ruling of a delegated question changes a core decision of the product, or
 a contract that an outside party acts on, the controller does not rule it. Where `owner_mark` of `pipeline/project.yaml`
@@ -264,7 +291,10 @@ a session bound to a lane that walks the questions of a prep first calls `mcp__p
 | A flagged ruling recorded and never shown | Show the flagged rulings as one list after the walk's last item. |
 | A recommendation picked for its size, its cost or the callers it spares | The Recommendation line names the most correct option. The smallest change gets its own line. |
 | A recommendation picked from the readings alone | Read the code first and add the missing most correct option. |
-| A recommended option whose Con leaves a case open | Recommend the option that closes it, or add that option as the last one. |
+| A recommended option whose Con leaves open a case that passed the gate | Recommend the option that closes it, or add that option as the last one. |
+| An option recommended because it closes a case that no part of the product produces | Run the gate of `conventions:justifying-handling`. A scenario with no trigger, no cost or a cover makes no option wrong, and the option that adds no handling is the recommendation. |
+| The larger of two equally correct options recommended | Recommend the one with less code and no new mechanism. |
+| A question whose scenario failed the gate walked one per message | Without the owner mark, rule it as built and record the answer that failed. With the owner mark, put it into the glance group of its theme. |
 | An option that amends the reference recommended as the most correct | Judge correctness against the reference as it stands. List the amendment for the owner, recommend the option that meets the reference. |
 | A question with the owner mark ruled by the controller because the change is small | It stays with the owner. Walk it. |
 | A Scenario that describes behavior nobody read from the code | Read the path, or leave the Scenario lines out. |

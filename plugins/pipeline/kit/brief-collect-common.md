@@ -85,7 +85,10 @@ at most.
 
 Every item whose ruling is missing, or whose two readings compete, has a question `Q<letter><n>` in section 4: one
 sentence, then the readings, the record's default first. Where your read of the code shows a more correct reading that
-the record does not name, add it last and say so. Each question takes these marks:
+the record does not name, add it last and say so. Where a reading adds handling for a scenario (a fallback, a guard, a
+lock, a retry, a validation or a larger mechanism), add one line `Trigger:` with who or what produces that scenario in
+the product at the head, cited as `path:line`, or "none found" with what you searched. You measure the trigger and rule
+nothing on it. Each question takes these marks:
 
 - "code-only" where a reader of the code can settle it without a product decision, or "product" where the answer changes
   what a client, an operator or a user sees, or how the product behaves: what it prices, records, refuses or sends.

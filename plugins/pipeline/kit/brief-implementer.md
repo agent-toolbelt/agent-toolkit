@@ -43,10 +43,13 @@ each new test red first, with the code that it covers left out.
 An item that you read as wrong stays as it is, and the report names it with the reason.
 
 **`wave`.** Apply each row `fix` of the fold file that your prompt names, under `{{folder}}/reviews/`, and nothing
-else.
+else. A row that names its change gets that change, and each other row gets the smallest change that closes it.
 
 Before you write a test, run the gate of `conventions:writing-tests`, and before a comment, read
-`conventions:writing-comments`.
+`conventions:writing-comments`. Before you write handling that your contract does not name (a fallback, a guard, a
+retry, a validation, a catch), run the gate of `conventions:justifying-handling`. Handling that fails it is not written:
+no check of a value that the trust boundary validated, no fallback for a value that the type guarantees, no guard for a
+state that no caller produces.
 
 ## Before your first edit
 
@@ -84,5 +87,6 @@ commit that the run made in `commits`. The text holds:
 - Each mismatch between the brief and the tree.
 - For `minor-pass`, each item by its id as fixed or declined, with the reason for a declined one.
 - The five lists of `conventions:writing-tests`, with the red run of each new test.
+- The two lists of `conventions:justifying-handling`: the declined scenarios and the tiny changes.
 
 Each question for the controller goes into `questions`.

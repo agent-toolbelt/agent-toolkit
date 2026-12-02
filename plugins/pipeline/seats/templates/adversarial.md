@@ -61,7 +61,10 @@ Every finding must include:
 - the affected file
 - `line_start` and `line_end`
 - a confidence score from 0 to 1
-- a concrete recommendation
+- the trigger: the caller, the input or the sequence of events that produces the failure in the repository as it
+  stands, by file and symbol, or the words "no trigger found" when the path is unguarded and you found no way to reach
+  it
+- a concrete recommendation, the smallest change that removes the risk
 Write the summary like a terse ship/no-ship assessment, not a neutral recap.
 </structured_output_contract>
 
@@ -102,7 +105,8 @@ Findings:
 - [critical|high|medium|low] <title> (<absolute path>:<start>-<end>)
   <body: what goes wrong, why this path is vulnerable, likely impact>
   Confidence: <0.0-1.0>
-  Recommendation: <concrete change that reduces the risk>
+  Trigger: <the caller, input or sequence that produces it, by file and symbol, or "no trigger found">
+  Recommendation: <the smallest concrete change that removes the risk>
 
 If you cannot support any substantive adversarial finding, give the verdict and assessment, then "Findings:" followed
 by "None."

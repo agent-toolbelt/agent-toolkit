@@ -207,7 +207,8 @@ Where a lane's work changed the other lane's tree too, it says which part keeps 
 `kit/brief-collect-common.md` holds each shape in full. An item is one thing a task can change or one question the owner
 can answer, with four lines: source, lane, ruling, today. A question is one sentence and its readings, the record's
 default first, with its marks: code-only or product, a product question's group (entry, visible or as built), and the
-owner mark that keeps a question with the owner. The `pipeline:presenting-owner-items` skill defines the marks. A
+owner mark that keeps a question with the owner. A question with a reading that adds handling also names the trigger of
+its scenario, as measured at the head. The `pipeline:presenting-owner-items` skill defines the marks. A
 candidate task is one row in its lane's table, with the tests it needs named under the `conventions:writing-tests` gate.
 The inventory lists what each item touches. The common brief also lists the rulings that stand, so that no question
 asks a ruled one again.
@@ -243,11 +244,12 @@ Call `mcp__pipeline__dispatch` once, with `prep`, `purpose: delegated-rulings` a
 `notes/status.md` of the prep when it lands.
 
 The agent runs on the Fable-type model that the profile staffs for `delegated-rulings` and writes one file with one
-entry per question: today, the recorded readings, the most correct ruling, what lands, for the owner's eye, escalate. It
-appends each entry the moment the entry is complete, so the file holds every finished ruling when a long run
-summarizes the agent's context. For a question that hangs on one of the owner's, the entry gives a ruling for each
-answer the owner can give. The agent never runs on a smaller model, whatever floor the profile sets, since a delegated
-ruling stands in for the owner's own decision.
+entry per question: today, the recorded readings, the scenario under the gate of `conventions:justifying-handling`, the
+most correct ruling, what lands, for the owner's eye, escalate. A scenario that fails the gate gets the ruling that adds
+no handling. The agent appends each entry the moment the entry is complete, so the file holds every finished ruling
+when a long run summarizes the agent's context. For a question that hangs on one of the owner's, the entry gives a
+ruling for each answer the owner can give. The agent never runs on a smaller model, whatever floor the profile sets,
+since a delegated ruling stands in for the owner's own decision.
 
 When the file lands, the controller reads every entry and records each ruling with `mcp__pipeline__ruling_add`: `prep`,
 `by: controller`, the entry's most correct ruling as `text`, its reason as `reason`, and `eye` for an entry flagged for

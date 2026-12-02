@@ -2,6 +2,7 @@
 name: implementer
 description: Implements a task of a pipeline lane, a fix round, the minor pass or a fix wave as the one writer of the lane's worktree. It starts through `mcp__pipeline__dispatch` alone.
 skills:
+  - conventions:justifying-handling
   - conventions:writing-comments
   - conventions:writing-markdown
   - conventions:writing-prose

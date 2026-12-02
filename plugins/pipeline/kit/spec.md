@@ -19,6 +19,11 @@ interface that the spec fixes stands as code, and the rest of the design stands 
 **Tests.** Each test that the spec names passes the gate of `conventions:writing-tests`: it names the break that it
 catches and the input that shows it.
 
+**Cases.** Each case that the design handles (an error, a fallback, a refusal, a retry) passes the gate of
+`conventions:justifying-handling`: the hand-over, a ruling or the code at the base shows who or what produces the case,
+what it costs and that nothing covers it. A case that fails the gate gets no handling in the design. Where a reader
+would look for it, one line under "Out of scope" names the case with the answer that failed.
+
 **Decisions of the author.** One item per decision that the author took where the hand-over and the rulings left the
 choice open, each with its reason. A decision that the owner must see before the plan builds on it ends with the mark
 `FOR THE OWNER'S EYE`.
@@ -52,7 +57,7 @@ Out of scope:
 
 ### 3.1 <The first part>
 
-<Its behavior, its interfaces, its records, and its errors and refusals.>
+<Its behavior, its interfaces, its records, and the errors and refusals that pass the gate of the cases.>
 
 ## 4. Verification
 

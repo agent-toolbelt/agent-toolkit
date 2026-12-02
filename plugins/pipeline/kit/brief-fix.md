@@ -48,6 +48,11 @@ Check each finding against the tree. A finding whose fix would change the contra
 `needs-ruling` and the specifics. A finding that the tree contradicts gets no change, and the report gives the
 evidence under its title.
 
+Fix each finding with the smallest change that closes it. A finding that asks for handling of a scenario (a fallback, a
+guard, a lock, a retry, a validation) takes the gate of `conventions:justifying-handling` first, unless the entry or a
+ruling names that handling. A scenario that fails the gate gets no change, or the tiny change where that skill allows
+one, and the report gives the three answers of the gate under the title of the finding.
+
 ## Checks
 
 Run these checks of the task again after the fix, and no full gate:
@@ -72,5 +77,6 @@ with `blocked`, and the text of the report holds the exact command.
 
 Call `mcp__pipeline__report_submit` once at the end of the round, with one of these statuses: {{statuses}}. Give each
 commit of the round in `commits`. The text answers each finding under its title: what you changed, the evidence that
-the tree contradicts it, or why it needs a ruling. It also holds each check with its command and its result, and the
-five lists of `conventions:writing-tests`. Each question for the controller goes into `questions`.
+the tree contradicts it, the answers of the gate under which it got no handling, or why it needs a ruling. It also
+holds each check with its command and its result, and the five lists of `conventions:writing-tests`. Each question for
+the controller goes into `questions`.

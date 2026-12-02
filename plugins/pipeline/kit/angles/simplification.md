@@ -13,6 +13,10 @@ Count as simplification findings:
   variants. Confirm that nothing calls them, tests included, with a code graph, an LSP server or a similar code
   intelligence tool of the session, or grep.
 - Deep nesting that an early return, a `let ... else`, a `?`, a guard clause, or an iterator chain flattens.
+- Defensive code: a check of a value that the trust boundary already validated, a fallback for a value that the type or
+  the constructor guarantees, a guard for a state that no caller produces, a catch that only logs or wraps an error.
+  Confirm that no caller produces the state with a code graph, an LSP server or a similar code intelligence tool of the
+  session, or grep. A removal that changes what a caller in the tree can observe carries the `behavior-change` flag.
 - Over-general abstraction with one user: a trait with one impl, a generic with one instantiation, a config knob
   with one value in the tree, a builder for a struct built once.
 - Redundant or derivable state: a field, variable, or cache that can be computed from what is already held, or two

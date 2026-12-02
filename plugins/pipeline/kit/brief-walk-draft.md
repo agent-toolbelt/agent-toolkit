@@ -7,7 +7,8 @@ one drafts file.
 
 Read the sections "The item", "The recommendation" and "A worked example" of
 `{{skills}}/presenting-owner-items/SKILL.md`. Each draft is one item in that shape, with a recommendation by the rule of
-"The recommendation".
+"The recommendation". That rule starts with the gate of `conventions:justifying-handling`, so invoke that skill before
+the first draft.
 
 ## The items
 
@@ -31,7 +32,8 @@ server or a similar code intelligence tool of the session, or grep, finds a symb
 Invoke `conventions:writing-prose` before the first draft.
 
 Take the items in the walk's order. For each item, read the code paths that it touches, then append to
-`{{notes}}/walk-drafts-{{n}}.md` the notes on the code, with file and line, and then the item. Append each draft with
+`{{notes}}/walk-drafts-{{n}}.md` the notes on the code, with file and line, the three answers of the gate for the
+scenario of the item, and then the item. Append each draft with
 its own call the moment it is complete.
 
 The file holds what is done when a long run summarizes your context. Where you are not sure which item comes next, read

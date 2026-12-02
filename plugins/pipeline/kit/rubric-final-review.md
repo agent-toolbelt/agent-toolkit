@@ -24,8 +24,16 @@ verdict, and the controller folds them.
 - A label of the plan, such as a task number, in a file, a comment or a commit message of the range.
 - The comments and the documents of the range under `conventions:writing-comments` and `conventions:writing-prose`: a
   comment or a document that a later task left untrue.
+- The handling of the lane under the gate of `conventions:justifying-handling`, as a set: a value that two tasks each
+  validate, or handling for a scenario that no part of the lane and of the tree produces.
 - The tests of the lane under the gate of `conventions:writing-tests`, as a set: two tests of different tasks that
   fail for the same mutation, or a break of the spec that no test of the lane catches.
+
+## A finding that asks for handling
+
+A finding that asks for handling (a fallback, a guard, a lock, a retry, a validation or a larger mechanism) names the
+trigger of its scenario by symbol, its cost and that nothing covers it, as `conventions:justifying-handling` defines
+them. A scenario without the three is no finding. The `fix` of a finding is the smallest change that closes it.
 
 ## The severity of a finding
 

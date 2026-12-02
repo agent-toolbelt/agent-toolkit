@@ -54,9 +54,11 @@ report lands in `notes/` of the prep.
 ## Decisions
 
 **Product decisions go to the owner.** A decision that changes what the product does or shows goes to the owner as one
-item of `pipeline:presenting-owner-items`, with the most correct option named as the recommendation as that skill
-defines it. The shape of that skill lets the owner compare the items of one sitting, and its rule on the recommendation
-keeps the cheap option from passing as the correct one. In a brainstorm each product decision goes to the owner and
+item of `pipeline:presenting-owner-items`, with the recommendation as that skill defines it: the gate of
+`conventions:justifying-handling` on each scenario first, then the most correct option over the scenarios that passed.
+The shape of that skill lets the owner compare the items of one sitting. Its rule on the recommendation keeps the cheap
+option from passing as the correct one, and an option for a case that no part of the product produces from passing as
+the more correct one. In a brainstorm each product decision goes to the owner and
 `mcp__pipeline__ruling_add` is its record, so the sort of that skill delegates none of them and no second record stands
 beside `rulings.yaml`. With the first item that goes out, call `mcp__pipeline__prep_set` with `state: walk`. A question
 that a read of the code settles is yours to rule.
@@ -71,7 +73,9 @@ the ruling.
 
 Propose the smallest design that meets the request. A wider design goes beside it as an option and not as the default,
 because each part beyond the request adds work and review to the lane that later builds it, and that cost is the owner's
-to choose. Propose with the design the name of each lane that will build it.
+to choose. A part of the design that handles one scenario (a fallback, a retry, a validation, an option) passes the gate
+of `conventions:justifying-handling` or stays out of the design. Propose with the design the name of each lane that
+will build it.
 
 ## Stops
 
