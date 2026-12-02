@@ -274,7 +274,9 @@ export const TOOLS: ToolDef[] = [
       'reference, from attempt 2 on the attempt, and the brief, and the spawn refuses a prompt whose first line is ' +
       'not the one of the dispatch on record for that reference, such as the prompt of an earlier attempt that a ' +
       'later dispatch of the same reference replaced. The spawn starts the agent of a run of a lane in the ' +
-      'worktree of the lane, and a resume keeps the folder of its first start. A spec of a lane of a prep that ' +
+      'worktree of the lane, and a resume keeps the folder of its first start. The spawn of such a run is refused ' +
+      'while the worktree is on another branch than the one that lane.yaml records, or has a detached HEAD. A spec ' +
+      'of a lane of a prep that ' +
       'hands over more than one lane starts in the folder of the session, since the later resumes of its author ' +
       'write the specs of lanes on other code repositories. A writer dispatch is refused, with reason or without, ' +
       'while another lane of the worktree with a writer run is held by another process, since the reason would end ' +

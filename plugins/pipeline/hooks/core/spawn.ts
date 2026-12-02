@@ -16,11 +16,12 @@ import {
   writeState,
 } from './lanes'
 import { dropLeaseNote, isHolder } from './lease'
+import type { Locked } from './lock'
 import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep, changePrepWith } from './preps'
 import { type Project, projectAt, projectIn } from './project'
-import { fromRecord, readText, stampToSecond } from './records'
+import { branchOf, fromRecord, numberText, readText, stampToSecond } from './records'
 import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
 import { projectOfCall } from './selection'
@@ -153,6 +154,8 @@ async function outcomeInLane(
     const outcome = outcomeOf(project, spawn, record, { isWaiting, isPlanStale, cwd })
     const dispatches = { ...state.dispatches, [ref]: outcome.record }
     if ('decision' in outcome) {
+      // A resume keeps the folder of its first start, so it works in the worktree as well.
+      if (cwd !== undefined) await checkBranch(locked, lane, cwd, ref)
       await writeState(locked, lane, { ...state, dispatches })
       return outcome
     }
@@ -172,6 +175,24 @@ async function outcomeInLane(
 async function startFolderOf(ports: Ports, project: Project, lane: LaneRef, ref: string): Promise<string | undefined> {
   const isSharedSpec = parseRef(ref).purpose === 'spec' && (await sharedPrepOf(ports, project, lane)) !== undefined
   return isSharedSpec ? undefined : lane.file.worktree
+}
+
+/**
+ * Refuses a run in `worktree` of a lane that records a branch while the worktree is on another branch or has a
+ * detached HEAD, as after the owner checked out another branch there to look at something: the agent would work and
+ * commit on that branch, while its brief names the branch of the lane.
+ */
+async function checkBranch(locked: Locked, lane: LaneRef, worktree: string, ref: string): Promise<void> {
+  const recorded = lane.file.branch ?? undefined
+  if (recorded === undefined) return
+  const branch = await branchOf(locked, worktree)
+  if (branch === recorded) return
+  const holds = branch === undefined ? 'has a detached HEAD' : `is on the branch ${branch}`
+  throw new Refusal(
+    `The worktree ${worktree} of lane ${numberText(lane.number)} ${holds}, and the lane records the branch ` +
+      `${recorded}, so the agent of ${ref} would work on another branch than the one of its lane.`,
+    `Check out ${recorded} in ${worktree}, then spawn the prompt again.`,
+  )
 }
 
 /** The checks take the profile under the lock, as `outcomeInLane` does. */

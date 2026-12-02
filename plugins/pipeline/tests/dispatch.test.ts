@@ -1156,6 +1156,21 @@ test('a resume of a dispatch is denied for an agent other than the one it names 
   expect(await decideSpawn(ports, CALL, { ...spawn, resumeAgentId: 'a1' })).toEqual({ ref: '012/07/fix/2', attempt: 1, product: '/product' })
 })
 
+// The owner checked out main in the worktree of lane 012, whose lane.yaml records the branch batch-15. Catches a spawn
+// that starts the implementer there, which commits the work of task 7 on main while its brief names batch-15, a spawn
+// that claims the run before it refuses, and a check that refuses a lane on its own branch.
+test('a spawn of implement/1 of lane 012 whose worktree is on main while the lane records batch-15 is denied and the dispatch stays prepared', async () => {
+  const world = await laneAt(PREPARED)
+  world.put(`${LANE}/lane.yaml`, `${await world.files.read(`${LANE}/lane.yaml`)}branch: batch-15\n`)
+  let head = 'main'
+  world.script(['git', '-C', '/work/shop-api', 'symbolic-ref'], () => ({ exitCode: 0, stdout: `refs/heads/${head}\n`, stderr: '' }))
+  const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(world.ports(), CALL, spawn)).toEqual({ deny: expect.stringContaining('batch-15') })
+  expect((await laneState(world, LANE)).dispatches['012/07/implement/1']?.state).toBe('prepared')
+  head = 'batch-15'
+  expect(await decideSpawn(world.ports(), CALL, spawn)).toMatchObject({ ref: '012/07/implement/1' })
+})
+
 const PREP = '/product/pipeline/preps/batch-15'
 const LOCK = '/product/.git/pipeline.lock'
 
