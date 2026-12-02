@@ -11,12 +11,30 @@ type Lease = NonNullable<State['lease']>
 /**
  * The state of `lane` with the lease of the session and the process of `call` at the time now, for a call of the main
  * loop on a lane with no close. A lane with no holder is taken and a lease of the same process refreshed, so a /clear,
- * which keeps the process, keeps the lane. A lease of another process is refused. A call of a role agent and a closed
- * lane get `state` itself, which tells the caller that nothing changed.
+ * which keeps the process, keeps the lane. A lease of another process is refused. A call of a role agent, a closed lane
+ * and a call whose lease equals the one on record, as a second call of the session in the same minute does, get `state`
+ * itself, which tells the caller that nothing changed.
  */
 export async function leased(locked: Locked, product: string, call: Call, lane: LaneRef, state: State): Promise<State> {
   if (call.agentId !== undefined || state.closed !== undefined) return state
   checkHolder(locked, lane, state)
+  const granted = await grantLease(locked, product, call, lane, state)
+  const { lease } = granted
+  const isOnRecord =
+    lease !== undefined &&
+    state.lease?.session === lease.session &&
+    state.lease.token === lease.token &&
+    state.lease.at === lease.at
+  return isOnRecord ? state : granted
+}
+
+export async function grantLease(
+  locked: Locked,
+  product: string,
+  call: Call,
+  lane: LaneRef,
+  state: State,
+): Promise<State> {
   const lease = await leaseOf(locked, call)
   await noteLease(locked, product, lane.number)
   return { ...state, lease }
@@ -27,10 +45,14 @@ export function isHolder(locked: Locked, state: State): boolean {
   return state.lease?.token === locked.process
 }
 
+export function isHeldElsewhere(locked: Locked, state: State): state is State & { lease: Lease } {
+  return state.lease !== undefined && !isHolder(locked, state)
+}
+
 /** Refuses `state` of `lane` while its lease names another process than the one of `locked`. */
 export function checkHolder(locked: Locked, lane: LaneRef, state: State): void {
+  if (!isHeldElsewhere(locked, state)) return
   const { lease } = state
-  if (lease === undefined || isHolder(locked, state)) return
   throw new Refusal(
     `The lane ${numberText(lane.number)} is held by the session ${lease.session} of another process, whose last call ` +
       `on it was at ${lease.at}.`,
@@ -41,7 +63,7 @@ export function checkHolder(locked: Locked, lane: LaneRef, state: State): void {
 }
 
 /** The lease of the session and the process of `call`, at the time now. */
-export async function leaseOf(locked: Locked, call: Call): Promise<Lease> {
+async function leaseOf(locked: Locked, call: Call): Promise<Lease> {
   return { session: call.sessionId, token: locked.process, at: stamp(await locked.clock.now()) }
 }
 
@@ -50,7 +72,7 @@ export async function leaseOf(locked: Locked, call: Call): Promise<Lease> {
  * keeping the selection and each other lease, so the end of the session finds the lane to release and the prune of
  * `bind` keeps the key of a process that works.
  */
-export async function noteLease(locked: Locked, product: string, lane: number): Promise<void> {
+async function noteLease(locked: Locked, product: string, lane: number): Promise<void> {
   await mergeProcessEntry(locked, entry => {
     const leases = leasesIn(entry)
     const isNoted = leases.some(note => note.product === product && note.lane === lane)

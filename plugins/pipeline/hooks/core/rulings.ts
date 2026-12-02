@@ -122,13 +122,12 @@ export async function addRuling(ports: Ports, project: Project, call: Call, inpu
       ...(revises === undefined ? {} : { revises }),
     }
     await appendLine(locked, home.file, ruling)
-    if (lane !== undefined) {
-      if (state !== undefined && task !== undefined && row !== undefined) {
-        const tasks = { ...state.tasks, [task]: { ...row, ruled_round: row.round } }
-        await writeState(locked, lane, { ...state, tasks })
-      } else if (state !== undefined && state !== read) {
-        await writeState(locked, lane, state)
-      }
+    if (lane !== undefined && state !== undefined) {
+      const next =
+        task === undefined || row === undefined
+          ? state
+          : { ...state, tasks: { ...state.tasks, [task]: { ...row, ruled_round: row.round } } }
+      if (next !== read) await writeState(locked, lane, next)
       await journal(locked, lane, { event: 'ruling', id })
     }
     return print({ id })

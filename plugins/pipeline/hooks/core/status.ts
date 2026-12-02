@@ -19,7 +19,7 @@ import {
   unseenNotes,
   writeState,
 } from './lanes'
-import { isHolder, leased } from './lease'
+import { isHeldElsewhere, isHolder, leased } from './lease'
 import { type Locked, withLock } from './lock'
 import { limitTokens } from './models'
 import type { Call, Input, Ports } from './ports'
@@ -127,7 +127,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
         await journal(locked, lane, { event: 'start-release', ...refs, ...endedOf(ended), from, eye: true })
       }
     }
-    const inbox = isTaking ? await takeNew(locked, lane) : undefined
+    const inbox = isTaking ? await takeNew(locked, lane, state) : undefined
     const items = (await readLaneItems(locked, lane)).filter(item => item.state === 'open')
     const isBinding = isMainLoop && (read.closed !== undefined || isTaking)
     return { state, taken, isBinding, inbox, items, eye: await forTheEye(locked, lane) }
@@ -147,7 +147,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     lease: lease === undefined ? null : { session: lease.session, at: lease.at, yours: lease.token === ports.process },
     // The controller of a crashed session no longer holds the prompts of the runs that the take set back to prepared.
     released: releasedRuns(project, state, taken?.released ?? []),
-    ended: taken === undefined || taken.ended.length === 0 ? undefined : taken.ended,
+    ...endedOf(taken?.ended ?? []),
     tasks: tasksByState(state.tasks),
     fix_rounds: fixRounds(state.tasks),
     waiting: waitingOf(state, project.profile),
@@ -158,10 +158,6 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     next: await nextStep(ports, lane, state, stages.find(stage => stage.id === state.stage)),
     stages: stageList(stages),
   })
-}
-
-function isHeldElsewhere(locked: Locked, state: State): boolean {
-  return state.lease !== undefined && !isHolder(locked, state)
 }
 
 /** Each run of `refs` with the prompt of its dispatch, which its spawn holds to, or undefined for no run. */
@@ -231,9 +227,14 @@ async function prepLaneRow(locked: Locked, project: Project, row: PrepFile['lane
 
 async function projectStatus(ports: Ports, project: Project): Promise<string> {
   const lanes = await withLock(ports, project.gitDir, async locked => {
+    const listed = await lanesOf(locked, project)
+    const reads = await Promise.allSettled(listed.map(async lane => ({ lane, state: await readState(locked, lane) })))
+    // In the order of the listing, as in lanesOf, so that the first lane of the listing whose state fails to read
+    // surfaces.
     const open: Array<{ lane: number; name: string; stage: string }> = []
-    for (const lane of await lanesOf(locked, project)) {
-      const state = await readState(locked, lane)
+    for (const read of reads) {
+      if (read.status === 'rejected') throw read.reason
+      const { lane, state } = read.value
       if (state.closed === undefined) open.push({ lane: lane.number, name: lane.file.name, stage: state.stage })
     }
     return open

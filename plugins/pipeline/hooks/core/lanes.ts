@@ -1,5 +1,5 @@
 import { gitDirOf, writeAndCommit } from './commit'
-import { isHolder, leased, leaseOf, noteLease } from './lease'
+import { grantLease, isHeldElsewhere, leased } from './lease'
 import type { Locked } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { linkLane } from './preps'
@@ -44,6 +44,7 @@ export const INBOX = 'ledger/inbox'
 export const NOTE = '.yaml'
 export const ITEMS = 'ledger/open-items.yaml'
 export const PLAN = 'plan.md'
+export const SPEC = 'spec.md'
 
 export async function laneOf(ports: Ports, project: Project, number: number): Promise<LaneRef> {
   const lanes = `${project.product}/${LANES}`
@@ -63,11 +64,15 @@ export async function laneOf(ports: Ports, project: Project, number: number): Pr
  * since a lane_set of another session can move the worktree of the lane in that wait.
  */
 export async function laneFileIn(locked: Locked, lane: LaneRef): Promise<LaneRef> {
-  const file = await readYaml(locked, `${lane.folder}/lane.yaml`)
-  if (typeof file !== 'object' || file === null) {
-    throw new Error(`The lane ${numberText(lane.number)} has no lane.yaml.`)
+  return { ...lane, file: (await laneRecord(locked, lane, 'lane.yaml')) as LaneFile }
+}
+
+async function laneRecord(locked: Locked, lane: LaneRef, file: string): Promise<object> {
+  const record = await readYaml(locked, `${lane.folder}/${file}`)
+  if (typeof record !== 'object' || record === null) {
+    throw new Error(`The lane ${numberText(lane.number)} has no ${file}.`)
   }
-  return { ...lane, file: file as LaneFile }
+  return record
 }
 
 export async function lanesOf(ports: Ports, project: Project): Promise<LaneRef[]> {
@@ -75,15 +80,11 @@ export async function lanesOf(ports: Ports, project: Project): Promise<LaneRef[]
   const reads = await Promise.allSettled(
     (await ports.files.list(lanes)).map(async (name): Promise<LaneRef | undefined> => {
       const number = numberOfLane(name)
-      const file =
-        number === undefined
-          ? undefined
-          : await readYaml(ports, `${lanes}/${name}/lane.yaml`).catch((error: unknown) => {
-              throw unreadableLane(number, 'lane.yaml', error, 'the call reads each lane of the product')
-            })
-      return number !== undefined && file !== undefined
-        ? { number, folder: `${lanes}/${name}`, file: file as LaneFile }
-        : undefined
+      if (number === undefined) return undefined
+      const file = await readYaml(ports, `${lanes}/${name}/lane.yaml`).catch((error: unknown) => {
+        throw unreadableLane(number, 'lane.yaml', error, 'the call reads each lane of the product')
+      })
+      return file === undefined ? undefined : { number, folder: `${lanes}/${name}`, file: file as LaneFile }
     }),
   )
   // In the order of the listing, so that the fault of the first lane in the listing that fails to read surfaces,
@@ -101,11 +102,7 @@ export async function lanesOf(ports: Ports, project: Project): Promise<LaneRef[]
  * snapshot that another session changes before the call writes.
  */
 export async function readState(locked: Locked, lane: LaneRef): Promise<State> {
-  const state = await readYaml(locked, `${lane.folder}/${STATE}`)
-  if (typeof state !== 'object' || state === null) {
-    throw new Error(`The lane ${numberText(lane.number)} has no ${STATE}.`)
-  }
-  return state as State
+  return (await laneRecord(locked, lane, STATE)) as State
 }
 
 /** The state of the lane, or a refusal that names the lane and `reach`, what the call needs from that state. */
@@ -142,8 +139,7 @@ export async function writeLaneItems(locked: Locked, lane: LaneRef, items: reado
  * each, with no commit. A caller at a commit point commits the folder of the lane, and `status` makes no commit, so the
  * next commit of the lane takes the records along.
  */
-export async function takeNew(locked: Locked, lane: LaneRef): Promise<InboxEntry[]> {
-  const state = await readState(locked, lane)
+export async function takeNew(locked: Locked, lane: LaneRef, state: State): Promise<InboxEntry[]> {
   const seen = state.inbox_seen ?? []
   const names = await unseenNotes(locked, lane, seen)
   if (names.length === 0) return []
@@ -170,18 +166,6 @@ export async function unseenNotes(ports: Ports, lane: LaneRef, seen: readonly st
     .filter(name => !seen.includes(name))
 }
 
-/**
- * Commits the lane's folder under the lock. A function that already holds the lock in `writeAndCommit` answers the
- * folder among its paths and does not call this, since a second take of the lock waits for the first.
- */
-export async function commitLane(ports: Ports, project: Project, lane: LaneRef, subject: string): Promise<void> {
-  await writeAndCommit(ports, project, async () => ({
-    paths: [pathOf(lane)],
-    subject,
-    answer: undefined,
-  }))
-}
-
 /** The worktree of `input`, or a refusal of a path outside `REPO`, which comes before any other check of the path. */
 export function worktreeOfInput(input: Input): string {
   const worktree = pathOfInput(input, 'worktree')
@@ -196,8 +180,8 @@ export function worktreeOfInput(input: Input): string {
 
 /** Whether the checkout at `path` shares the git folder of the code repository at `codePath`. */
 export async function isWorktreeOf(ports: Ports, path: string, codePath: string): Promise<boolean> {
-  const codeGitDir = await gitDirOf(ports, codePath)
-  return codeGitDir !== undefined && (await gitDirOf(ports, path)) === codeGitDir
+  const [codeGitDir, gitDir] = await Promise.all([gitDirOf(ports, codePath), gitDirOf(ports, path)])
+  return codeGitDir !== undefined && gitDir === codeGitDir
 }
 
 /**
@@ -209,6 +193,16 @@ export async function checkTop(ports: Ports, path: string): Promise<void> {
   if (top !== path) {
     throw new Refusal(`The path ${path} is not the top ${top} of its checkout.`, `Call again with ${top}.`)
   }
+}
+
+export async function checkWorktree(ports: Ports, worktree: string, code: string, codePath: string): Promise<void> {
+  if (!(await isWorktreeOf(ports, worktree, codePath))) {
+    throw new Refusal(
+      `The path ${worktree} is no worktree of the code repository ${code} at ${codePath}.`,
+      `Call again with a worktree of ${codePath}.`,
+    )
+  }
+  await checkTop(ports, worktree)
 }
 
 export async function openLane(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
@@ -224,13 +218,7 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
     )
   }
   const codePath = codePathOf(project, code)
-  if (!(await isWorktreeOf(ports, worktree, codePath))) {
-    throw new Refusal(
-      `The path ${worktree} is no worktree of the code repository ${code.name} at ${codePath}.`,
-      `Call again with a worktree of ${codePath}.`,
-    )
-  }
-  await checkTop(ports, worktree)
+  await checkWorktree(ports, worktree, code.name, codePath)
   // A later lane_set holds the lane to the branch on record, so a lane records the branch of its worktree.
   const branch = textOf(input, 'branch') ?? (await branchOf(ports, worktree)) ?? null
   const base = textOf(input, 'base') ?? (await mergeBase(ports, worktree, code.branch))
@@ -290,7 +278,7 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
   const reason = textOf(input, 'reason')
 
   return writeAndCommit(ports, project, async ports => {
-    const state = await leased(ports, project.product, call, lane, await openState(ports, lane))
+    const state = await openLeased(ports, project, call, lane)
     await checkCompletion(ports, lane, state, stages, to)
     if (reason === undefined && needsReason(all, lane.file.kind, state.stage, to)) {
       throw new Refusal(
@@ -309,14 +297,15 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
           "the owner's eye.",
       )
     }
-    await writeState(ports, lane, { ...state, stage: to })
+    const moved = { ...state, stage: to }
+    await writeState(ports, lane, moved)
     // One reason lifts both refusals, so the line and the answer name each failed check that it passed, which a reason
     // for a skip would otherwise hide.
     const passed = failed.length === 0 ? {} : { failed_checks: failed.map(({ kind, name }) => ({ kind, name })) }
     const line: Record<string, unknown> = { event: 'stage', from: state.stage, to }
     if (reason !== undefined) Object.assign(line, { reason, eye: true }, passed)
     await journal(ports, lane, line)
-    const inbox = await takeNew(ports, lane)
+    const inbox = await takeNew(ports, lane, moved)
     return {
       paths: [pathOf(lane)],
       subject: `Move lane ${numberText(lane.number)} to ${to}`,
@@ -346,7 +335,7 @@ async function checkCompletion(
   const passed = ids.slice(from, ids.indexOf(to))
   if (
     passed.includes('spec') &&
-    lastLine((await readText(ports, `${lane.folder}/spec.md`)) ?? '') !== 'SPEC COMPLETE'
+    lastLine((await readText(ports, `${lane.folder}/${SPEC}`)) ?? '') !== 'SPEC COMPLETE'
   ) {
     throw new Refusal(
       `The last line of spec.md of lane ${numberText(lane.number)} is not SPEC COMPLETE, so the lane cannot leave ` +
@@ -443,6 +432,16 @@ export async function openState(locked: Locked, lane: LaneRef, nextStep?: string
   const state = await readState(locked, lane)
   checkOpen(lane, state, nextStep)
   return state
+}
+
+export async function openLeased(
+  locked: Locked,
+  project: Project,
+  call: Call,
+  lane: LaneRef,
+  nextStep?: string,
+): Promise<State> {
+  return leased(locked, project.product, call, lane, await openState(locked, lane, nextStep))
 }
 
 /**
@@ -648,18 +647,22 @@ export async function takeLease(
       'Leave the lane as it is.',
     )
   }
-  const from = state.lease !== undefined && !isHolder(locked, state) ? state.lease.session : undefined
+  const from = isHeldElsewhere(locked, state) ? state.lease.session : undefined
+  const claims =
+    from === undefined ? [] : Object.entries(state.dispatches ?? {}).filter(([, claim]) => claim.state === 'starting')
   let next = state
   const released: string[] = []
   const ended: string[] = []
-  for (const [ref, claim] of Object.entries(state.dispatches ?? {})) {
-    if (from === undefined || claim.state !== 'starting') continue
+  for (const [ref, claim] of claims) {
     const release = releasedClaim(next, ref, claim)
     next = release.state
     if (release.isPrepared) released.push(ref)
     else ended.push(ref)
   }
-  const lease = await leaseOf(locked, call)
-  await noteLease(locked, product, lane.number)
-  return { state: { ...next, lease }, ...(from === undefined ? {} : { from }), released, ended }
+  return {
+    state: await grantLease(locked, product, call, lane, next),
+    ...(from === undefined ? {} : { from }),
+    released,
+    ended,
+  }
 }

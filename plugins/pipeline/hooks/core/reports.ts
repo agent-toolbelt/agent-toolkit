@@ -7,6 +7,7 @@ import {
   journal,
   type LaneRef,
   laneOf,
+  openLeased,
   openState,
   parseRef,
   readLaneItems,
@@ -152,9 +153,8 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
 
   return withRecords(ports, project, async locked => {
     // A role agent takes no lease, so its report lands whatever process holds the lane.
-    const state = await leased(locked, project.product, call, lane, await openState(locked, lane, nextStep))
-    const dispatch = openDispatch(project, call, state.dispatches?.[ref], report)
-    await writeText(locked, path, await reportOf(locked, call, dispatch, report))
+    const state = await openLeased(locked, project, call, lane, nextStep)
+    const recorded = await writeReport(locked, project, call, state.dispatches?.[ref], report, path)
 
     const minor = findings.filter(finding => finding.severity === 'minor')
     const points = minor.map(
@@ -182,11 +182,10 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
             ...state.tasks,
             [task]: {
               ...row,
-              state: movesState ? (taskStateAfter(dispatch.role, status) ?? row.state) : row.state,
+              state: movesState ? (taskStateAfter(recorded.role, status) ?? row.state) : row.state,
               commits: [...new Set([...row.commits, ...commits])],
             },
           }
-    const recorded = { ...dispatch, state: 'ended' as const, report: toRecord(project.product, path) }
     const dispatches = { ...state.dispatches, [ref]: recorded }
     await writeState(locked, lane, { ...state, tasks, dispatches })
     const file = path.slice(lane.folder.length + 1)
@@ -203,12 +202,23 @@ async function prepReport(ports: Ports, project: Project, call: Call, name: stri
   const { purpose, n } = parseRef(ref)
   const path = `${prepPath(project, name)}/${NOTES}/${reportName(purpose, n)}`
   await changePrep(ports, project, name, async file => {
-    const dispatch = openDispatch(project, call, file.dispatches?.[ref], report)
-    await writeText(ports, path, await reportOf(ports, call, dispatch, report))
-    const recorded = { ...dispatch, state: 'ended' as const, report: toRecord(project.product, path) }
+    const recorded = await writeReport(ports, project, call, file.dispatches?.[ref], report, path)
     return { ...file, dispatches: { ...file.dispatches, [ref]: recorded } }
   })
   return print({ path })
+}
+
+async function writeReport(
+  ports: Ports,
+  project: Project,
+  call: Call,
+  dispatch: Dispatch | undefined,
+  report: Report,
+  path: string,
+): Promise<Dispatch> {
+  const opened = openDispatch(project, call, dispatch, report)
+  await writeText(ports, path, await reportOf(ports, call, opened, report))
+  return { ...opened, state: 'ended' as const, report: toRecord(project.product, path) }
 }
 
 /**

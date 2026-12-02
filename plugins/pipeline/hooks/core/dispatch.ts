@@ -25,7 +25,7 @@ import {
   laneOf,
   laneStateOrRefusal,
   lanesOf,
-  openState,
+  openLeased,
   PLAN,
   parseRef,
   readState,
@@ -35,7 +35,7 @@ import {
   WRITER_PURPOSES,
   writeState,
 } from './lanes'
-import { checkHolder, leased } from './lease'
+import { checkHolder } from './lease'
 import type { Locked } from './lock'
 import { ESCALATION, INHERIT, modelFor, type Need, startFloorFault } from './models'
 import { type Option, optionOfStaffing, type Plan, RECOMMENDED, readPlan, unmetDependencies } from './plan'
@@ -244,7 +244,7 @@ async function laneDispatch(
   const { purpose, role, task } = request
   const lane = await laneFileIn(locked, given)
   const label = `lane ${numberText(lane.number)}`
-  const state = await leased(locked, project.product, call, lane, await openState(locked, lane))
+  const state = await openLeased(locked, project, call, lane)
   // profile_set changes the path of a code repository before lane_set moves each of its lanes, so a run dispatched
   // between the two would work in the checkout of the former clone. The path comes from the profile under the lock,
   // since a profile_set can change it while the dispatch waits for the lock.

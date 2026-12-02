@@ -6,7 +6,7 @@ import {
   journal,
   type LaneRef,
   laneOf,
-  openState,
+  openLeased,
   parseRef,
   pathOf,
   readState,
@@ -54,7 +54,7 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   const head = textOf(input, 'head')
   const given = textOf(input, 'stage')
   const { check, laneStage } = await withRecords(ports, project, async locked => {
-    const state = await leased(locked, project.product, call, lane, await openState(locked, lane))
+    const state = await openLeased(locked, project, call, lane)
     if (given !== undefined) {
       // A check counts at its own stage alone, so a stage that the kind lacks would hide a failed run at each stage.
       const ids = stagesOf(await loadStages(locked), lane.file.kind).map(entry => entry.id)
@@ -103,10 +103,11 @@ export async function closeTask(ports: Ports, project: Project, call: Call, inpu
     const isPreparedRun = (ref: string, dispatch: Dispatch): boolean =>
       dispatch.state === 'prepared' && parseRef(ref).task === task
     const dispatches = state.dispatches === undefined ? {} : { dispatches: ended(state.dispatches, isPreparedRun) }
-    await writeState(locked, lane, { ...state, tasks, ...dispatches })
+    const written = { ...state, tasks, ...dispatches }
+    await writeState(locked, lane, written)
     const line = { event: 'task-close', task, outcome, ...(isByRuling ? { ruling: ruling?.id, eye: true } : {}) }
     await journal(locked, lane, line)
-    const inbox = await takeNew(locked, lane)
+    const inbox = await takeNew(locked, lane, written)
     const next = await nextTask(locked, lane, tasks)
     return {
       paths: [pathOf(lane)],

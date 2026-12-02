@@ -5,13 +5,12 @@ import {
   journal,
   type LaneRef,
   laneOf,
-  openState,
+  openLeased,
   PLAN,
   taskIds,
   taskText,
   writeState,
 } from './lanes'
-import { leased } from './lease'
 import type { Locked } from './lock'
 import { isFable, modelFor } from './models'
 import type { Call, Input, Ports } from './ports'
@@ -129,7 +128,7 @@ export async function checkPlan(ports: Ports, project: Project, call: Call, inpu
 
 async function checkPlanLocked(locked: Locked, project: Project, call: Call, lane: LaneRef): Promise<string> {
   const label = `lane ${numberText(lane.number)}`
-  const state = await leased(locked, project.product, call, lane, await openState(locked, lane))
+  const state = await openLeased(locked, project, call, lane)
   // profile_set of another session can change the staffing or gates.full while the call waits for the lock, so the
   // check reads the profile on record in its span.
   const profile = await profileIn(locked, project)

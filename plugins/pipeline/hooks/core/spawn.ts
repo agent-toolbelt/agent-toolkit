@@ -8,14 +8,13 @@ import {
   laneFileIn,
   type LaneRef,
   laneOf,
-  openState,
+  openLeased,
   PLAN,
   parseRef,
   readState,
   releasedClaim,
   writeState,
 } from './lanes'
-import { leased } from './lease'
 import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep } from './preps'
@@ -134,7 +133,7 @@ async function outcomeInLane(
   const { ref } = spawn
   return withRecords(ports, project, async locked => {
     const lane = await laneFileIn(locked, given)
-    const state = await leased(locked, project.product, call, lane, await openState(locked, lane))
+    const state = await openLeased(locked, project, call, lane)
     const record = state.dispatches?.[ref]
     const isTaskRun = TASK_PURPOSES.includes(parseRef(ref).purpose)
     const isPlanStale =

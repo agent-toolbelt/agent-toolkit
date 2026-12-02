@@ -1,5 +1,5 @@
 import { commitIn, gitDirOf, withRecords } from './commit'
-import { laneFileIn, laneOf, type LaneRef, openState, pathOf, PLAN, writeState } from './lanes'
+import { laneFileIn, laneOf, type LaneRef, openState, pathOf, PLAN, SPEC, writeState } from './lanes'
 import { leased } from './lease'
 import type { Locked } from './lock'
 import { MODEL, MODEL_FORM, TEMPLATES } from './models'
@@ -31,7 +31,7 @@ const POINT_ONE = 'review-point-1'
 /** The stage of kit/stages.yaml at which review point 2 runs. */
 const POINT_TWO = 'branch-review'
 /** The files of a lane's folder that review point 1 reviews. */
-const DOCUMENTS = ['spec.md', PLAN]
+const DOCUMENTS = [SPEC, PLAN]
 /** The seat matrix of a call outside a project, which has no profile. */
 const DEFAULT_MATRIX: readonly SeatRow[] = [{ name: 'default', launcher: 'default', effort: 'max' }]
 /** The order of the seats of a row in an answer. */
@@ -107,7 +107,16 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
     const project = await projectFor(ports, call)
     const setup = await setupOf(ports, input, project)
     const folder = await reviewFolder(ports, project)
-    await writeWorkingTreeBlocks(ports, repo, folder, 'review', setup.focus)
+    // The lines of the two blocks of a working tree diff, in the form of the skill running-codex-reviews.
+    const lines = [
+      `Repository: ${repo}`,
+      'Target: working tree diff',
+      'Base ref: HEAD',
+      `Merge-base: ${await headOf(ports, repo)}`,
+      'Head: uncommitted; the staged, unstaged and untracked changes against HEAD',
+      'Commit log: none',
+    ]
+    await writeBlocks(ports, folder, 'review', lines, setup.focus)
     return answer(setup, runCommands(ports, setup, folder, 'review'))
   }
 
@@ -235,10 +244,10 @@ async function pointOne(
     // inside the lock of the commit of the lane folder. The steps below run outside the put-back of commitIn, so a
     // refusal of one leaves the commit of the lane folder standing and puts no file back.
     const commit = await pointOneCommit(locked, project, state, folder)
-    for (const document of documents) {
+    for (const name of DOCUMENTS) {
+      const document = `${pathOf(lane)}/${name}`
       const held = await locked.host.run(['git', '-C', project.product, 'cat-file', '-e', `${commit}:${document}`])
       if (held.exitCode === 0) continue
-      const name = document.slice(document.lastIndexOf('/') + 1)
       throw new Refusal(
         `The commit ${commit} of the product repository holds no ${document}, since an ignore rule or a hand edit ` +
           'kept it out of the commit of the lane folder.',
@@ -283,13 +292,13 @@ async function earlierLine(
 
 /** The commit of the blocks of point 1, by `earlierLine`: HEAD of the product repository for its first run. */
 async function pointOneCommit(locked: Locked, project: Project, state: State, folder: string): Promise<string> {
-  const block = `${folder}/point1-regular-seat.md`
+  const block = blockOf(folder, 'point1', 'regular')
   return earlierLine(locked, state, POINT_ONE, block, 'Commit', () => headOf(locked, project.product))
 }
 
 /** The head of the blocks of point 2, by `earlierLine`: HEAD for its first run. */
 async function pointTwoHead(ports: Ports, state: State, folder: string): Promise<string> {
-  const block = `${folder}/point2-regular-seat.md`
+  const block = blockOf(folder, 'point2', 'regular')
   return earlierLine(ports, state, POINT_TWO, block, 'Head', async () => 'HEAD')
 }
 
@@ -319,30 +328,11 @@ function runCommands(ports: Ports, setup: Setup, folder: string, prefix: string)
       seat.launcher,
       seat.template,
       seat.effort,
-      `${folder}/${prefix}-${seat.template}-seat.md`,
+      blockOf(folder, prefix, seat.template),
       `${folder}/${nameOf(seat)}.md`,
       ...(seat.model === undefined ? [] : [seat.model]),
     ]),
   )
-}
-
-/** The two blocks of a working tree diff, in the form of the skill running-codex-reviews. */
-async function writeWorkingTreeBlocks(
-  ports: Ports,
-  repo: string,
-  folder: string,
-  prefix: string,
-  focus: string | undefined,
-): Promise<void> {
-  const lines = [
-    `Repository: ${repo}`,
-    'Target: working tree diff',
-    'Base ref: HEAD',
-    `Merge-base: ${await headOf(ports, repo)}`,
-    'Head: uncommitted; the staged, unstaged and untracked changes against HEAD',
-    'Commit log: none',
-  ]
-  await writeBlocks(ports, folder, prefix, lines, focus)
 }
 
 /** The regular block of `lines`, and the adversarial block, which adds the line of the focus. */
@@ -354,8 +344,12 @@ async function writeBlocks(
   focus: string | undefined,
 ): Promise<void> {
   const block = [...lines, ''].join('\n')
-  await writeText(ports, `${folder}/${prefix}-regular-seat.md`, block)
-  await writeText(ports, `${folder}/${prefix}-adversarial-seat.md`, `${block}Focus: ${focus ?? 'none'}\n`)
+  await writeText(ports, blockOf(folder, prefix, 'regular'), block)
+  await writeText(ports, blockOf(folder, prefix, 'adversarial'), `${block}Focus: ${focus ?? 'none'}\n`)
+}
+
+function blockOf(folder: string, prefix: string, template: Template): string {
+  return `${folder}/${prefix}-${template}-seat.md`
 }
 
 /** The commit at HEAD of the checkout `repo`. */

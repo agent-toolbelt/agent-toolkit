@@ -1,8 +1,8 @@
 import { writeAndCommit } from './commit'
 import {
   checkTop,
+  checkWorktree,
   codePathOfLane,
-  isWorktreeOf,
   journal,
   laneFileIn,
   laneOf,
@@ -120,13 +120,7 @@ export async function setLane(ports: Ports, project: Project, call: Call, input:
     const state = await leased(locked, project.product, call, lane, read)
     // From the profile under the lock, since a profile_set can move the code repository while the call waits for it.
     const codePath = codePathOfLane(await projectIn(locked, project), lane)
-    if (!(await isWorktreeOf(locked, worktree, codePath))) {
-      throw new Refusal(
-        `The path ${worktree} is no worktree of the code repository ${lane.file.code} at ${codePath}.`,
-        `Call again with a worktree of ${codePath}.`,
-      )
-    }
-    await checkTop(locked, worktree)
+    await checkWorktree(locked, worktree, lane.file.code, codePath)
     const recorded = lane.file.branch ?? undefined
     const branch = await branchOf(locked, worktree)
     if (branch === undefined) {

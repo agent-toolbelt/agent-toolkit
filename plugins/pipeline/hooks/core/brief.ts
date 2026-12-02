@@ -1,4 +1,4 @@
-import { chunkFoldersOf, type LaneRef, readLaneItems } from './lanes'
+import { chunkFoldersOf, type LaneRef, readLaneItems, SPEC } from './lanes'
 import type { Locked } from './lock'
 import type { Need } from './models'
 import { type Plan, planOf } from './plan'
@@ -122,7 +122,7 @@ export async function slotsFor(
     round: need.round === undefined ? NONE : String(need.round),
     rubric: rubric === undefined ? NONE : `${kitOf(locked)}/${rubric}`,
     rulings: listOf(rulings.map(rulingLine)),
-    spec: `${lane.folder}/spec.md`,
+    spec: `${lane.folder}/${SPEC}`,
     task: NONE,
     title: NONE,
     worktree,
