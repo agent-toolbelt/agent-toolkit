@@ -91,9 +91,10 @@ span_holds() {
   done
 }
 
-# Prints the line number of the closing --- of the file's frontmatter, or nothing when the file has none.
+# Prints the line number of the closing --- of the file's frontmatter, or nothing when the file has none. A fence line
+# may end in CR, as each line does in a checkout with CRLF line endings.
 frontmatter_end() {
-  sed -n '1{/^---$/!q};2,${/^---$/{=;q}}' "$1"
+  sed -n '1{/^---\r\?$/!q};2,${/^---\r\?$/{=;q}}' "$1"
 }
 
 for dir in plugins/*/skills/*/; do
