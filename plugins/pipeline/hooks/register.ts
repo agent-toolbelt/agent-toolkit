@@ -27,8 +27,8 @@ const RESERVED = new Set(['agentId', 'consent', 'requestMeta', 'tool', 'tool_use
 
 type Started = Exclude<AgentSpawnResult, { deny: string }>
 
-// Two writes of a session to the same record must not interleave, so each tool run and each record of a start or a turn
-// waits for the one before.
+// Two writes of a session to the same record must not interleave, so each tool run, each decision and record of a start
+// and each record of a turn waits for the one before.
 let queue: Promise<unknown> = Promise.resolve()
 
 function queued<T>(work: () => Promise<T>): Promise<T> {
@@ -306,13 +306,16 @@ export const register: Register = on => {
     if (claimed !== undefined) starting.add(claimed)
     try {
       const ports = portsOf($)
-      const call = await callOf($)
-      const decision = await decideSpawn(ports, call, {
-        subagentType: e.subagentType,
-        prompt: e.prompt,
-        resumeAgentId: e.resume?.agentId,
-        parentModel: e.parentModel,
-      })
+      // The claim notes the lease in the key of the process, which a project_use, a lane_close and the end of a session
+      // write in the queue as well. The start stays outside, since its record and its release take the queue.
+      const decision = await queued(async () =>
+        decideSpawn(ports, await callOf($), {
+          subagentType: e.subagentType,
+          prompt: e.prompt,
+          resumeAgentId: e.resume?.agentId,
+          parentModel: e.parentModel,
+        }),
+      )
       if ('deny' in decision) return { deny: decision.deny }
 
       // A resume keeps the model and the folder of its agent's first start, and the engine ignores a rewrite of either.

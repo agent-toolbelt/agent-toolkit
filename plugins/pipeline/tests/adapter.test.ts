@@ -539,6 +539,38 @@ test('the end of session-1 by a resume releases the lease of lane 012, and sessi
   expect((await $.tool.call({ tool: 'mcp__pipeline__status' })).result).toContain('name: batch-15-api')
 })
 
+// The engine runs the hooks of two calls of one message at once. A write of the key of the process with no lease note
+// waits for the write of the note, as the write of a project_use that read the key before the claim of the spawn.
+// Catches a spawn whose claim writes the key outside the queue, beside a project_use that writes it inside, so that
+// the later write drops the selection or the note of the lease that the spawn took.
+test('a spawn and a project_use of one message at once keep the selection and the lease note of lane 012', async ($, on) => {
+  const world = await laneWith('applied')
+  const stages = /\/kit\/stages\.yaml$/
+  on('fs.exists', { path: stages }, () => ({ value: true }))
+  on('fs.read', { path: stages }, () => ({ value: 'stages:\n  - {id: tasks, skill: s}\n' }))
+  on('agent.spawn', () => ({ model: 'claude-opus-5-5', agentId: 'a1' }))
+  let note = () => {}
+  const isNoted = new Promise<void>(resolve => {
+    note = resolve
+  })
+  on('store.set', { key: /^process\// }, async (_, e) => {
+    const leases = (e.value as { leases?: unknown[] } | undefined)?.leases ?? []
+    if (leases.length > 0) note()
+    else await isNoted
+    await world.store.set(e.key, e.value)
+    return { value: undefined }
+  })
+  beneath(on, world)
+  await $.session.start(START)
+
+  await Promise.all([$.agent.spawn(IMPLEMENT), $.tool.call({ tool: 'mcp__pipeline__project_use', product: '/product' })])
+
+  world.cwd = '/work/shop-api'
+  expect((await $.tool.call({ tool: 'mcp__pipeline__status' })).result).toContain('name: batch-15-api')
+  await $.session.end({ reason: 'prompt_input_exit', sessionId: 'session-1', resume: { id: 'session-1' } })
+  expect((parse(await world.files.read(STATE)) as State).lease).toBeUndefined()
+})
+
 const CHECK = { tool: 'mcp__pipeline__check_record', lane: 12, kind: 'gate', result: 'fail' } as const
 
 test('two calls of a session at once run in turn, so the second keeps the check of the first', async ($, on) => {

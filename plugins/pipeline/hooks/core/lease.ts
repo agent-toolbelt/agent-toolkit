@@ -72,10 +72,9 @@ async function leaseOf(locked: Locked, call: Call): Promise<Lease> {
  * lease, so the end of the session spends no time on it.
  */
 export async function dropLeaseNote(ports: Ports, product: string, lane: number): Promise<void> {
-  const leases = leasesIn(await ports.store.get(processKeyOf(ports)))
-  if (!leases.some(note => note.product === product && note.lane === lane)) return
-  const kept = leases.filter(note => note.product !== product || note.lane !== lane)
-  await mergeProcessEntry(ports, () => ({ leases: kept }))
+  const isOfLane = (note: { product: string; lane: number }): boolean => note.product === product && note.lane === lane
+  if (!leasesIn(await ports.store.get(processKeyOf(ports))).some(isOfLane)) return
+  await mergeProcessEntry(ports, entry => ({ leases: leasesIn(entry).filter(note => !isOfLane(note)) }))
 }
 
 /**
