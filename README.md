@@ -238,7 +238,8 @@ The script checks these points, one printed line each:
    the session itself, quoted the section "Workflow: lanes" of the bundled instruction file. Each role agent whose tools
    hold Bash printed the worktree of the lane as the top of the checkout that it started in. The script prints the
    instruction files that the reader named and its quote of that section, and does not fail on them.
-7. The register holds the item of the implementer, whose origin names `agent` and the lane of its run.
+7. The register holds the item of the implementer in a commit of the product repository, and the origin of the item
+   names `agent` and the lane of its run.
 8. The blocks of review point 1 name the product commit, and `make-seat-blocks.sh` wrote the two blocks of point 2.
 9. The journal holds a run line with counts for the run of each role. The script prints the cache writes and the
    uncached input of each role's run, summed over its requests, as `cache_write` plus `in`. The figure leaves out the
