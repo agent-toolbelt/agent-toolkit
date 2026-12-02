@@ -232,7 +232,7 @@ export const TOOLS: ToolDef[] = [
           type: 'boolean',
           description:
             'Starts a new agent where the dispatch would resume one. With fresh a fix takes its round again while ' +
-            'the dispatch of that round has not started, and a fold, an outline, a plan or a spec takes the ' +
+            'the dispatch of that round is prepared, and a fold, an outline, a plan or a spec takes the ' +
             'reference of its newest dispatch again while that dispatch is prepared.',
         },
         reason: {
@@ -373,10 +373,11 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'lane_set',
     description:
-      'Moves a lane to another worktree of its code repository. A call with the worktree on record answers changed ' +
-      'as an empty list before any check and writes nothing. Refuses a lane with a run that is prepared, starting ' +
-      'or started. Writes the worktree into lane.yaml, and its branch where lane.yaml holds none, so each later move ' +
-      'keeps that branch. Adds a journal line with both worktrees and commits the lane folder. ' +
+      'Moves a lane to another worktree of its code repository. On an open lane, a call with the worktree on ' +
+      'record answers changed as an empty list before the lease and the checks of the move, and writes nothing. ' +
+      'Refuses a lane with a run that is prepared, starting or started. Writes the worktree into lane.yaml, and its ' +
+      'branch where lane.yaml holds none, so each later move keeps that branch. Adds a journal line with both ' +
+      'worktrees and commits the lane folder. ' +
       'Answers the changed keys under changed and the origin URL of the worktree under origin, with the user, the ' +
       'password, the query and the fragment of a URL with a scheme taken out, or null where git names no origin.' +
       HELD,

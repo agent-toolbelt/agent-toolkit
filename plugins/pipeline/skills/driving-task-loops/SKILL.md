@@ -116,8 +116,8 @@ ended before the record of the run, and the journal marks that dispatch for the 
 
 When an agent cannot be resumed, make the same call with `fresh: true`. It starts a new agent on the same model, or on
 the model of the staffing where that model ranks below the floor of the profile, and takes the round again while the
-dispatch of that round has not started. A call with `reason` in place of `fresh` takes a prepared round again when its
-run will not start, with the action of that round (a resume in each round but the third).
+dispatch of that round is prepared. A call with `reason` in place of `fresh` takes a prepared round again when its run
+will not start, with the action of that round (a resume in each round but the third).
 
 ## Stopped tasks
 
