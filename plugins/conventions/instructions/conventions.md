@@ -75,20 +75,20 @@ weaken, skip, or delete it to get a green suite.
 ## Handling: justify each case or do not build it
 
 Invoke `conventions:justifying-handling` before you write, propose, recommend or ask for code that handles one scenario
-(a fallback, a guard, a lock, a migration path, an option, a retry, a stored field, a validation), wherever that text
-lands: the code, a review finding or its fix, the disposition of a finding, an option or a recommendation for me, a
-ruling, a spec or a plan. A subagent that implements or reviews code invokes it too, and its dispatch says so. It holds
-the gate, the catalog of defensive code not to write, and the rules for the handling that passes. The gate restated:
-handling is built only when you can name who or what produces the scenario in the product as it stands, what it costs
-when it occurs, and that nothing already covers it. When the honest answer is "a future caller", "defense in depth", "it
-cannot happen, but", "the reviewer flagged it" or "to be safe", the handling is not built, and the report names the
-declined scenario with that answer. A scenario that has a cost and no cover and lacks the trigger alone can take a tiny
-change that closes it whole: one site, about ten lines, and no new state, option, dependency or path. Input is validated
-once, at the trust boundary, and the code behind it trusts its types and its callers. A second control against a breach
-(access without the right, a secret that leaves, input that runs as code) passes where it stands at a different
-boundary from the first: a different component, a second entry point, or the place where the value leaves. A skill or
-a review prompt that asks for a check at each layer, or for handling of each edge case, is read under this gate. A
-finding and a request for "robust" code are requests to run the gate, not to pass it.
+(an abstraction for a second user, a fallback, a guard, a lock, a migration path, an option, a retry, a stored field, a
+validation), wherever that text lands: the code, a review finding or its fix, the disposition of a finding, an option or
+a recommendation for me, a ruling, a spec or a plan. A subagent that implements or reviews code invokes it too, and its
+dispatch says so. It holds the gate, the catalog of defensive code not to write, and the rules for the handling that
+passes. The gate restated: handling is built only when you can name who or what produces the scenario in the product as
+it stands, what it costs when it occurs, and that nothing already covers it. When the honest answer is "a future
+caller", "defense in depth", "it cannot happen, but", "the reviewer flagged it" or "to be safe", the handling is not
+built, and the report names the declined scenario with that answer. A scenario that has a cost and no cover and lacks
+the trigger alone can take a tiny change that closes it whole: one site, about ten lines, and no new state, option,
+dependency or path. Input is validated once, at the trust boundary, and the code behind it trusts its types and its
+callers. A second control against a breach (access without the right, a secret that leaves, input that runs as code)
+passes where it stands at a different boundary from the first: a different component, a second entry point, or the place
+where the value leaves. A skill or a review prompt that asks for a check at each layer, or for handling of each edge
+case, is read under this gate. A finding and a request for "robust" code are requests to run the gate, not to pass it.
 
 ## Working discipline
 

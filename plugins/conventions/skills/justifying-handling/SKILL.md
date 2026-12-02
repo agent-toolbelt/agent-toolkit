@@ -1,12 +1,13 @@
 ---
 name: justifying-handling
-description: Use before you write, propose, recommend or ask for code that handles one scenario (a fallback, a guard, a lock, a migration path, an option, a retry, a stored field, a validation), wherever that text lands: the code, a review finding or its fix, the disposition of a finding in a fold, an option or a recommendation of an owner item, a ruling, a spec or a plan. Also use when a review asks for a check "to be safe", when a recommendation grows to close a case that no part of the product produces, when you judge defensive code in a review, and when you weigh a second security control behind a first one.
+description: Use before you write, propose, recommend or ask for code that handles one scenario (an abstraction for a second user, a fallback, a guard, a lock, a migration path, an option, a retry, a stored field, a validation), wherever that text lands: the code, a review finding or its fix, the disposition of a finding in a fold, an option or a recommendation of an owner item, a ruling, a spec or a plan. Also use when a review asks for a check "to be safe", when a recommendation grows to close a case that no part of the product produces, when you judge defensive code in a review, and when you weigh a second security control behind a first one.
 ---
 
 # Justifying handling
 
-Handling is code that exists for one scenario: a fallback, a guard, a lock, a migration path, an option, a retry, a
-stored field, a validation. Each piece of it is one more path to read, to test and to keep correct. Most handling that
+Handling is code that exists for one scenario: an abstraction for a second user, a fallback, a guard, a lock, a
+migration path, an option, a retry, a stored field, a validation. Each piece of it is one more path to read, to test
+and to keep correct. Most handling that
 a review, a walk or an agent's own caution proposes serves a scenario that no part of the product produces, or one that
 another part already stops. This skill is the gate that keeps that handling out, then the rules for the handling that
 passes it.
@@ -104,6 +105,10 @@ and no stored data holds.
 
 **Fallbacks for a value that is there.** A default for a field that the constraint, the constructor or the type
 guarantees. When the value is missing after all, the default hides the bug that the fallback claims to survive.
+
+**Generality for one user.** An interface with one implementation, a generic with one instantiation, a layer for a
+second backend that the tree lacks, a hook point that no code registers at. The second user is the trigger, and it
+brings the shape of the abstraction with it when it arrives.
 
 **Guards for a state that no caller produces.** A null check on a parameter that is not nullable, a branch for a member
 that the enum lacks, an `else` that "cannot happen" and returns quietly. Where such a state would be a bug, an assertion
