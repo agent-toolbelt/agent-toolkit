@@ -304,8 +304,8 @@ test('profile_set refuses code_remove of api, which open lane 012 names, and rem
   expect((await profileOf(world)).code.map(code => code.name)).toEqual(['api'])
 })
 
-/** Scripts /moved/shop-api as the top of a checkout of api with the branch main, the commits `commits` and an origin. */
-function movedApi(world: World, commits: readonly string[]): void {
+/** Scripts /moved/shop-api as the top of a checkout of api with the branch main, the commits `commits` and `origin`. */
+function movedApi(world: World, commits: readonly string[], origin = 'https://deploy:s3cret@example.com/shop/api.git'): void {
   const path = '/moved/shop-api'
   world.script(['git', '-C', path, 'rev-parse'], { exitCode: 0, stdout: `${path}/.git\n`, stderr: '' })
   world.script(['git', '-C', path, 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: `${path}\n`, stderr: '' })
@@ -313,17 +313,14 @@ function movedApi(world: World, commits: readonly string[]): void {
     const isHeld = commits.some(commit => argv.includes(`${commit}^{commit}`))
     return { exitCode: isHeld ? 0 : 1, stdout: '', stderr: '' }
   })
-  world.script(['git', '-C', path, 'remote', 'get-url', 'origin'], {
-    exitCode: 0,
-    stdout: 'https://deploy:s3cret@example.com/shop/api.git\n',
-    stderr: '',
-  })
+  world.script(['git', '-C', path, 'remote', 'get-url', 'origin'], { exitCode: 0, stdout: `${origin}\n`, stderr: '' })
 }
 
 const MOVE_API = { code: [{ name: 'api', path: '/moved/shop-api' }] }
 
 // Catches a move of the code repository of open lane 012 to a checkout that lacks the base commit of the lane, after
-// which each range of the lane fails in git, and an answer that hands the token in the origin URL to the transcript.
+// which each range of the lane fails in git, and an answer that hands the token in the origin URL to the transcript,
+// also where the URL takes the form <transport>::<address> of a remote helper, as https::https://..., which git accepts.
 test('profile_set refuses the path /moved/shop-api of api without the base 7652c3e of open lane 012, and moves api there with it, answering its origin with no credentials', async () => {
   const lacking = await setUp()
   withLanes(lacking)
@@ -335,6 +332,12 @@ test('profile_set refuses the path /moved/shop-api of api without the base 7652c
   expect(parse(await setProfile(holding.ports(), CALL, MOVE_API))).toEqual({
     changed: ['code.api.path'],
     origin: { api: 'https://example.com/shop/api.git' },
+  })
+  const helper = await setUp()
+  withLanes(helper)
+  movedApi(helper, ['7652c3e'], 'https::https://deploy:s3cret@example.com/shop/api.git')
+  expect(parse(await setProfile(helper.ports(), CALL, MOVE_API))).toMatchObject({
+    origin: { api: 'https::https://example.com/shop/api.git' },
   })
 })
 
