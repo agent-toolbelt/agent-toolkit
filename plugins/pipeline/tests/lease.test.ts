@@ -259,6 +259,18 @@ test('status of lane 12 from session-1 of process-1, which holds the lane, answe
   expect(answer).toMatchObject({ lease: { session: 'session-1', yours: true } })
 })
 
+// The owner merges in /product while session-1 of process-1 controls lane 012, and lane 011 sends a note. Catches a
+// status that writes the state and a journal line into the checkout that the owner merges, with no check of the
+// checkout or with a check that skips the write of the notes.
+test('a status of the holder of lane 012 with a new inbox note is refused while /product holds MERGE_HEAD, and the note stays unseen', async () => {
+  const { world, one } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  world.put('/product/.git/MERGE_HEAD', '9f1c2d3e4b5a\n')
+  world.put(`${LANE}/ledger/inbox/2026-11-17T0900Z-011.yaml`, '{at: 2026-11-17T09:00Z, from: {lane: 11}, text: Rebase}\n')
+  await expect(statusText(one, PROJECT, SESSION_1, { lane: 12 })).rejects.toThrow('in a merge')
+  expect((await laneState(world, LANE)).inbox_seen).toEqual([])
+})
+
 // The owner merges in /product while process-2 looks at lane 012, which process-1 holds. Catches a status that checks
 // the checkout before it knows that the call writes nothing, and so refuses a look during the merge.
 test('status of lane 12 from process-2 answers while /product holds MERGE_HEAD and process-1 holds the lane', async () => {
