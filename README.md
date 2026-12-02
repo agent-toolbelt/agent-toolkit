@@ -43,6 +43,17 @@ claude plugin install integrations@agent-toolkit
 pins at release 4.0.0 of `blader/humanizer`. No install from the marketplace has been run yet, so no run shows that the
 dependencies come along. `claude plugin list` shows what an install brought.
 
+On Windows the pipeline runs under WSL, with the clone of this repository and the product and code repositories in the
+WSL file system. Native Windows and Git Bash are not supported, because the hooks module of `pipeline` takes POSIX paths
+and starts POSIX programs.
+
+Git for Windows sets `core.autocrlf=true` by default, so a checkout that it makes or touches can hold text with CRLF
+line endings. The `.gitattributes` of this repository keeps each checkout of it in LF, since bash stops at a script line
+that ends in CR. `mcp__pipeline__project_init` writes `pipeline/.gitattributes` with the line `* text=auto eol=lf` into
+the product repository, so the records keep LF as well. `project_init` refuses a product that holds records already, so
+a product whose records were set up without that file gets none from the plugin. Its owner adds the file with that line
+and commits it on the product branch.
+
 ## Seat launchers
 
 A review seat starts through a seat launcher, because `seats/run-seat.sh` runs each seat as a headless CLI, and the
