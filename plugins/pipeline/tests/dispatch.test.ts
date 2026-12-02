@@ -234,10 +234,14 @@ test("an outline resumes the agent of the lane's spec run and starts an author w
   expect(await dispatchIn(unwritten, { purpose: 'outline' })).toMatchObject({ action: 'start' })
 })
 
-/** A project with the preps of `preps`, each of which hands over its lanes in the order given. */
+/**
+ * A project with the preps of `preps`, each of which hands over its lanes in the order given, and the profile that a
+ * dispatch of a lane run reads under the lock.
+ */
 function prepsAt(preps: Readonly<Record<string, readonly PrepLane[]>>): World {
   const world = new World(Date.parse('2026-11-17T11:00Z'))
   productAt(world)
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
   world.put('/plugin/kit/brief-author.md', 'Dispatch {{ref}}.\n')
   for (const [name, lanes] of Object.entries(preps)) putPrep(world, PROJECT.product, name, lanes)
   return world
@@ -642,14 +646,17 @@ test('an implement of task 7 before a take-back of the pass of lane 012 that fol
   expect(await lastJournalLine(world, LANE)).toMatchObject(takeBack)
 })
 
-// profile_set moved the code repository api to /moved/shop-api, and lane 012 still names its worktree in the former
-// clone. Catches a dispatch that sends a writer into the checkout of the former clone before lane_set moved the lane.
+// profile_set of another session moves the code repository api to /moved/shop-api while this dispatch waits for the
+// lock, and lane 012 still names its worktree in the former clone. Catches a dispatch that checks the worktree against
+// the profile that it read before the lock, or not at all, and so sends a writer into the checkout of the former clone
+// before lane_set moved the lane.
 test('an implement of task 7 is refused with lane_set named while the worktree /work/shop-api of lane 012 is no worktree of api at /moved/shop-api', async () => {
   const world = await laneAt(CHECKED_7)
   world.script(['git', '-C', '/moved/shop-api', 'rev-parse'], { exitCode: 0, stdout: '/moved/shop-api/.git\n', stderr: '' })
   world.script(['git', '-C', '/work/shop-api', 'rev-parse'], { exitCode: 0, stdout: '/work/shop-api/.git\n', stderr: '' })
-  const moved = { ...PROJECT, profile: { ...PROFILE, code: [{ ...API, path: '/moved/shop-api' }] } }
-  await expect(dispatch(world.ports(), moved, CALL, { lane: 12, purpose: 'implement', task: 7 })).rejects.toThrow('lane_set')
+  const moved = print({ ...PROFILE, code: [{ ...API, path: '/moved/shop-api' }] })
+  const ports = whileWaiting(world, () => world.put('/product/pipeline/project.yaml', moved))
+  await expect(dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })).rejects.toThrow('lane_set')
 })
 
 // lane_set of another session moves lane 012 to /work/api-2 while this dispatch waits for the lock. Catches a dispatch

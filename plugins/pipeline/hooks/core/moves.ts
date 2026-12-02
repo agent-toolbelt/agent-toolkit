@@ -17,7 +17,7 @@ import {
 import { leased } from './lease'
 import type { Locked } from './lock'
 import type { Call, Input, Ports } from './ports'
-import type { Project } from './project'
+import { type Project, profileIn } from './project'
 import { branchOf, HEADS, numberText, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { checkInputNames } from './schema'
@@ -121,7 +121,8 @@ export async function setLane(ports: Ports, project: Project, call: Call, input:
     // Before the lease and each check, so a repeated call journals no move and meets no run of the lane.
     if (worktree === from) return { paths: [], subject, answer: print({ changed: [] }) }
     const state = await leased(locked, project.product, call, lane, read)
-    const codePath = codePathOfLane(project, lane)
+    // From the profile under the lock, since a profile_set can move the code repository while the call waits for it.
+    const codePath = codePathOfLane({ ...project, profile: await profileIn(locked, project) }, lane)
     if (!(await isWorktreeOf(locked, worktree, codePath))) {
       throw new Refusal(
         `The path ${worktree} is no worktree of the code repository ${lane.file.code} at ${codePath}.`,
