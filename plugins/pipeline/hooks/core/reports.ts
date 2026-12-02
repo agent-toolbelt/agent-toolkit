@@ -2,6 +2,7 @@ import { withRecords } from './commit'
 import { runOf } from './dispatch'
 import {
   attemptOf,
+  hasStarted,
   isTaskClosed,
   ITEMS,
   journal,
@@ -260,8 +261,8 @@ async function runOfCall(
 
 /**
  * The dispatch that `report` is for, or a refusal when no dispatch has its reference, when the dispatch on record is
- * another attempt or when a report of the dispatch is on record. A dispatch that ended with its turn and has no report
- * on record takes its first one.
+ * another attempt, when a report of the dispatch is on record or when the dispatch never started. A dispatch that ended
+ * with its turn and has no report on record takes its first one.
  */
 function openDispatch(project: Project, call: Call, dispatch: Dispatch | undefined, report: Report): Dispatch {
   const { ref, attempt } = report
@@ -285,6 +286,14 @@ function openDispatch(project: Project, call: Call, dispatch: Dispatch | undefin
         'dispatch takes one report.',
       'Leave the report on record as it is. A role agent hands what it adds to the controller in its answer, and ' +
         'the controller dispatches a new run for work that the report leaves open.',
+    )
+  }
+  // A report of a run whose agent never started skips each check of the spawn, and task_close would then close a task
+  // that no agent worked on. A record of a start that the engine answered counts as a start.
+  if (dispatch.state !== 'started' && !hasStarted(dispatch)) {
+    throw new Refusal(
+      `The dispatch ${ref} is ${dispatch.state} with no start on record, so no agent of it wrote a report.`,
+      'Spawn the prompt of the newest answer of dispatch for the run, and hand in the report of its agent.',
     )
   }
   return dispatch

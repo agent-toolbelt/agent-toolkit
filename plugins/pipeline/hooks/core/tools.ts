@@ -891,7 +891,8 @@ export const TOOLS: ToolDef[] = [
       'complete or dropped leaves the task as it is, its commits included, and its journal line names the commits ' +
       'of the report. Refuses a lane that closed. The main loop gives ref and attempt, as the answer of dispatch ' +
       'names them. Refuses a report for another attempt than the dispatch on record, since a later dispatch of the ' +
-      'same reference took its place, and a report for a dispatch whose report is on record, and takes the first ' +
+      'same reference took its place, a report for a dispatch whose report is on record, and a report for a ' +
+      'dispatch with no start on record, as a prepared one or one that ended before its start, and takes the first ' +
       'report of a run that ended with its turn. It makes no commit, and answers the path of the report and the ' +
       'ids of the lane items that its minor findings made. A report that the main loop hands in for a run of a lane ' +
       'is refused while another process holds the lane, as status describes, and the report of a role agent lands ' +

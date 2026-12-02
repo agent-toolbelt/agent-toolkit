@@ -87,7 +87,8 @@ test('the main loop hands in the report of a dispatch that ended with no report'
       'stage: tasks',
       'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
       'dispatches:',
-      `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/b.md, agent: a7}`,
+      `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/b.md, agent: a7, ` +
+        'started_at: 2026-11-17T08:00:00Z}',
       '',
     ].join('\n'),
   )
@@ -96,6 +97,30 @@ test('the main loop hands in the report of a dispatch that ended with no report'
   await submitReport(world.ports(), PROJECT, CALL, report)
 
   expect(await world.files.read(`${LANE}/tasks/07/report.md`)).toContain('Task 7 is done.')
+})
+
+// No agent of implement/1 of task 7 started, and a pass of plan_check ended implement/1 of task 8 before its start.
+// Catches a report that skips each check of the spawn and moves its task to review, so that task_close closes a task
+// that no agent worked on, and a check that refuses a prepared run alone.
+test('report_submit of the main loop for the prepared 012/07/implement/1 and for 012/08/implement/1, which ended before its start, is refused and tasks 7 and 8 stay as they were', async () => {
+  const world = laneAt(
+    [
+      'stage: tasks',
+      'tasks:',
+      '  7: {state: running, class: design, round: 0, commits: []}',
+      '  8: {state: open, class: design, round: 0, commits: []}',
+      'dispatches:',
+      `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/b7.md}`,
+      `  012/08/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/b8.md}`,
+      '',
+    ].join('\n'),
+  )
+  const report = { attempt: 1, status: 'done', text: 'The task is done.' }
+
+  await expect(submitReport(world.ports(), PROJECT, CALL, { ...report, ref: '012/07/implement/1' })).rejects.toThrow(Refusal)
+  await expect(submitReport(world.ports(), PROJECT, CALL, { ...report, ref: '012/08/implement/1' })).rejects.toThrow(Refusal)
+  const { tasks } = await laneState(world, LANE)
+  expect([tasks[7]?.state, tasks[8]?.state]).toEqual(['running', 'open'])
 })
 
 // Task 7 has a done report of its implementer and a review that asks for fixes. K-002 is a ruling of task 8.

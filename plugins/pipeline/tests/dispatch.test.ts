@@ -60,6 +60,19 @@ async function dispatchIn(world: World, input: Record<string, unknown>): Promise
   return parse(await dispatch(world.ports(), PROJECT, CALL, { lane: 12, ...input })) as Record<string, unknown>
 }
 
+/**
+ * Passes the prompt of `answer`, an answer of a dispatch, through the spawn and the record of the start, as the spawn
+ * hook does, so that report_submit finds a run that started. A start records the agent `agent`, and a resume the agent
+ * that it resumes.
+ */
+async function started(world: World, answer: Record<string, unknown>, agent: string): Promise<void> {
+  const resumed = answer['agent'] as string | undefined
+  const prompt = String(answer['prompt'])
+  const spawn = { subagentType: String(answer['agent_type']), prompt, resumeAgentId: resumed, parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(world.ports(), CALL, spawn)).toMatchObject({ ref: answer['ref'] })
+  await recordSpawn(world.ports(), '/product', String(answer['ref']), Number(answer['attempt']), resumed ?? agent, 'opus')
+}
+
 // K-003 revises K-001, and K-002 is a ruling of task 8.
 test('the brief of task 7 carries its ruling in force and neither a revised ruling nor one of task 8', async () => {
   const world = await laneAt(
@@ -213,10 +226,14 @@ test('a fix resumes the implementer at round 2, starts on the escalation model a
   const world = await laneAt(AFTER_ROUND_1)
   const fix = { purpose: 'fix', task: 7 }
 
-  expect(await dispatchIn(world, fix)).toMatchObject({ ref: '012/07/fix/2', action: 'resume', agent: 'a1' })
+  const round2 = await dispatchIn(world, fix)
+  expect(round2).toMatchObject({ ref: '012/07/fix/2', action: 'resume', agent: 'a1' })
+  await started(world, round2, 'a1')
   await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/fix/2', attempt: 1, status: 'done', text: 'Round done.' })
   const escalation = { ref: '012/07/fix/3', action: 'start', model: 'claude-fable-5-2' }
-  expect(await dispatchIn(world, fix)).toMatchObject(escalation)
+  const round3 = await dispatchIn(world, fix)
+  expect(round3).toMatchObject(escalation)
+  await started(world, round3, 'a3')
   await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/fix/3', attempt: 1, status: 'done', text: 'Round done.' })
   await expect(dispatchIn(world, fix)).rejects.toThrow('needs a ruling')
 
@@ -837,8 +854,10 @@ test('a second implement of task 7 writes brief-2.md and report-2.md and leaves 
   const world = await laneAt(WAITING)
   world.put(`${LANE}/tasks/07/brief.md`, FIRST_BRIEF)
   world.put(`${LANE}/tasks/07/report.md`, FIRST_REPORT)
-  expect(await dispatchIn(world, { purpose: 'implement', task: 7 })).toMatchObject({ ref: '012/07/implement/2' })
+  const second = await dispatchIn(world, { purpose: 'implement', task: 7 })
+  expect(second).toMatchObject({ ref: '012/07/implement/2' })
   expect(await world.files.exists(`${LANE}/tasks/07/brief-2.md`)).toBe(true)
+  await started(world, second, 'a2')
   await submitReport(world.ports(), PROJECT, CALL, { ref: '012/07/implement/2', attempt: 1, status: 'done', text: 'Task 7 is done.' })
   expect(await world.files.read(`${LANE}/tasks/07/report-2.md`)).toContain('Task 7 is done.')
   expect(await world.files.read(`${LANE}/tasks/07/brief.md`)).toBe(FIRST_BRIEF)
@@ -900,7 +919,9 @@ test('a rereview of round 1 of task 7 retakes the round after the run of v1 ende
 test('a report of the main loop for rereview/1 is refused without attempt and with attempt 1 once the round was dispatched again, and lands with attempt 2', async () => {
   const world = await laneAt(round1Rereview('ended'))
   world.put('/plugin/kit/brief-reviewer.md', 'Dispatch {{ref}}.\n')
-  expect(await dispatchIn(world, { purpose: 'rereview', task: 7 })).toMatchObject({ ref: '012/07/rereview/1', attempt: 2 })
+  const again = await dispatchIn(world, { purpose: 'rereview', task: 7 })
+  expect(again).toMatchObject({ ref: '012/07/rereview/1', attempt: 2 })
+  await started(world, again, 'v2')
   const report = { ref: '012/07/rereview/1', status: 'approved', text: 'Approved.' }
   await expect(submitReport(world.ports(), PROJECT, CALL, report)).rejects.toThrow('attempt')
   await expect(submitReport(world.ports(), PROJECT, CALL, { ...report, attempt: 1 })).rejects.toThrow('attempt 2')
