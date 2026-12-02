@@ -17,6 +17,8 @@ Count as simplification findings:
   the constructor guarantees, a guard for a state that no caller produces, a catch that only logs or wraps an error.
   Confirm that no caller produces the state with a code graph, an LSP server or a similar code intelligence tool of the
   session, or grep. A removal that changes what a caller in the tree can observe carries the `behavior-change` flag.
+  A control against a breach that stands at a different boundary from the first one (a different component, a second
+  entry point, the place where a value leaves) is no finding.
 - Over-general abstraction with one user: a trait with one impl, a generic with one instantiation, a config knob
   with one value in the tree, a builder for a struct built once.
 - Redundant or derivable state: a field, variable, or cache that can be computed from what is already held, or two

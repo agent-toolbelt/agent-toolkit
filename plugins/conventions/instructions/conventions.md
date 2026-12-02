@@ -84,9 +84,11 @@ when it occurs, and that nothing already covers it. When the honest answer is "a
 cannot happen, but", "the reviewer flagged it" or "to be safe", the handling is not built, and the report names the
 declined scenario with that answer. A scenario that has a cost and no cover and lacks the trigger alone can take a tiny
 change that closes it whole: one site, about ten lines, and no new state, option, dependency or path. Input is validated
-once, at the trust boundary, and the code behind it trusts its types and its callers. A skill or a review prompt that
-asks for a check at each layer, or for handling of each edge case, is read under this gate. A finding and a request for
-"robust" code are requests to run the gate, not to pass it.
+once, at the trust boundary, and the code behind it trusts its types and its callers. A second control against a breach
+(access without the right, a secret that leaves, input that runs as code) passes where it stands at a different
+boundary from the first: a different component, a second entry point, or the place where the value leaves. A skill or
+a review prompt that asks for a check at each layer, or for handling of each edge case, is read under this gate. A
+finding and a request for "robust" code are requests to run the gate, not to pass it.
 
 ## Working discipline
 

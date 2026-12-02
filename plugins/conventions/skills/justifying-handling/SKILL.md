@@ -1,6 +1,6 @@
 ---
 name: justifying-handling
-description: Use before you write, propose, recommend or ask for code that handles one scenario (a fallback, a guard, a lock, a migration path, an option, a retry, a stored field, a validation), wherever that text lands: the code, a review finding or its fix, the disposition of a finding in a fold, an option or a recommendation of an owner item, a ruling, a spec or a plan. Also use when a review asks for a check "to be safe", when a recommendation grows to close a case that no part of the product produces, and when you judge defensive code in a review.
+description: Use before you write, propose, recommend or ask for code that handles one scenario (a fallback, a guard, a lock, a migration path, an option, a retry, a stored field, a validation), wherever that text lands: the code, a review finding or its fix, the disposition of a finding in a fold, an option or a recommendation of an owner item, a ruling, a spec or a plan. Also use when a review asks for a check "to be safe", when a recommendation grows to close a case that no part of the product produces, when you judge defensive code in a review, and when you weigh a second security control behind a first one.
 ---
 
 # Justifying handling
@@ -36,7 +36,22 @@ no cost that handling would remove.
 
 **Name what already covers it.** A type that rules the value out, a constraint of the store, the validation at the
 trust boundary, a lock, an error that already stops the operation. Where something covers the scenario, a second cover
-is defensive code, and it is not written.
+is defensive code, and it is not written. A scenario whose cost is a breach has its own measure of a cover, which the
+next paragraph gives.
+
+**Where the cost is a breach.** A breach is access without the right, a secret that leaves the product, input that runs
+as code, or a write under a credential from the wrong caller. For such a scenario two answers read differently. The
+trigger is each party that can reach the input, an attacker among them, and the callers in the tree do not limit it. A
+control counts as the cover at its own boundary alone, so a second control passes where it stands at a different one:
+
+- A different component or party from the one that holds the first control: a service behind a gateway, a server
+  behind its client, a job behind a workflow file that a pull request can change.
+- A second entry point that reaches the code without the first control.
+- The place where the value leaves the product: the encoding of an output, a parameter of a query, the redaction of a
+  log line.
+
+A second check of the same value in the same component, behind the same entry point, stops nothing that the first one
+lets through. It stays defensive code.
 
 **The verdict.** A scenario with a trigger, a cost and no cover passes, and the section "The handling that passes"
 holds the rules for it. Each other scenario fails and gets no handling: its finding is declined, the option that adds
@@ -55,8 +70,9 @@ the handling is not built:
 |---|---|
 | "A crash there would look bad." | For a state that is a bug, an error that names the cause is the handling. |
 | "A future caller might pass it." | A trigger is a path in the tree today. The caller that arrives later brings its own check. |
-| "Defense in depth." | The check at the trust boundary covers the code behind it. A second check is a second place to keep in step. |
+| "Defense in depth." | Layers count against a breach, where each one stands at a boundary of its own. A second check of the same value in the same component is a second place to keep in step. |
 | "It cannot happen, but to be safe." | The first half is the answer. |
+| "It is for security." | Name the breach and the boundary of the control. A second check in the same component, behind the same entry point, stops nothing that the first one lets through. |
 | "It is only a few lines." | The size of a change is no trigger. The tiny change serves a scenario with a cost and no cover, and no other. |
 | "It is the most correct option." | Correctness counts over the scenarios that pass the gate. A case that no part of the product produces makes no option wrong. |
 | "It makes the code robust." | The answer names no scenario. |
@@ -80,8 +96,8 @@ it: at a boundary that translates it, around a step that is safe to try again, o
 is already reached. Each other error passes through.
 
 **Checks behind the boundary.** A value that the trust boundary validated, validated again in the function that
-receives it or at each layer that it passes. One check serves, at the place where the value enters, and it turns the
-value into a type that the code behind it can trust.
+receives it or at each layer of the same component that it passes. One check serves, at the place where the value
+enters, and it turns the value into a type that the code behind it can trust.
 
 **Compatibility for nothing deployed.** A migration path, a shim or a version check for a format that no release wrote
 and no stored data holds.
@@ -131,8 +147,10 @@ Where your work ends in a report, the report names these two lists, and an empty
 Each of these thoughts means stop and run the gate again:
 
 - "A future caller may need it."
+- "Another component checks it already", for a breach.
 - "Better safe than sorry."
 - "It cannot hurt."
+- "It is for security, so it stays."
 - "It is only a few lines."
 - "Just in case."
 - "The most correct option closes each case."
