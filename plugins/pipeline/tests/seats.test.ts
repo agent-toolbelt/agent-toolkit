@@ -2,6 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import type { Ran } from '../hooks/core/ports'
 import { Refusal } from '../hooks/core/refusal'
 import { seatCommands } from '../hooks/core/seats'
+import { useProduct } from '../hooks/core/selection'
 import type { SeatRow } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { type Script, World } from './support/fakes'
@@ -279,6 +280,18 @@ test('seat_commands at point 2 answers the blocks at HEAD before a seat of branc
 })
 
 // Two sessions start a range review in the same minute, and the seats of each write reports of the same names.
+// process-1 selected /product, whose checkout then lost its profile, as after a move of the product repository.
+// Catches a review of a range or of a working tree that turns the refusal of the stale selection into a fault, which
+// drops the step of project_use from the answer.
+test('seat_commands of a range and of a working tree is refused with the step of project_use once the selected /product holds no profile', async () => {
+  const world = await laneAtPointOne()
+  await useProduct(world.ports(), CALL, { product: '/product' })
+  await world.host.run(['rm', '-f', '/product/pipeline/project.yaml'])
+  const range = { repo: '/work/shop-api', base: '7652c3e', head: 'HEAD' }
+  await expect(seatCommands(world.ports(), CALL, range)).rejects.toThrow(Refusal)
+  await expect(seatCommands(world.ports(), CALL, { repo: '/work/shop-api', head: 'working-tree' })).rejects.toThrow(Refusal)
+})
+
 test('two range reviews that start in one minute get a folder each', async () => {
   const ports = (await laneAtPointOne()).ports()
   const range = { repo: '/work/shop-api', base: '7652c3e', head: 'HEAD' }

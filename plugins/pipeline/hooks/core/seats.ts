@@ -8,7 +8,7 @@ import type { Project } from './project'
 import { mustRun, nameStamp, numberText, readText, REPO, REPO_FORM, stamp, writeText } from './records'
 import { Refusal } from './refusal'
 import { textOf } from './schema'
-import { projectFor, projectOfCall } from './selection'
+import { projectOfCall, projectOrNone } from './selection'
 import type { SeatRow, State } from './types'
 import { print } from './yaml'
 
@@ -104,7 +104,7 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
         'Call again without base.',
       )
     }
-    const project = await projectFor(ports, call)
+    const project = await projectOrNone(ports, call)
     const setup = await setupOf(ports, input, project)
     const folder = await reviewFolder(ports, project)
     // The lines of the two blocks of a working tree diff, in the form of the skill running-codex-reviews.
@@ -121,7 +121,7 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
   }
 
   if (repo !== undefined && base !== undefined && head !== undefined && !ofLane) {
-    const project = await projectFor(ports, call)
+    const project = await projectOrNone(ports, call)
     const setup = await setupOf(ports, input, project)
     const folder = await reviewFolder(ports, project)
     return answer(setup, await branchCommands(ports, setup, [repo, base, head], folder, 'review'))

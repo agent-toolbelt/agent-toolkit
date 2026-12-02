@@ -89,14 +89,21 @@ export async function projectOfCall(ports: Ports, call: Call): Promise<Project> 
 }
 
 /**
- * The project of a call, or undefined where the session has no product, for a hook with no one to refuse and a call
- * that also works outside a product. A product whose records do not read is a fault, so that the failure of a hook
- * reaches the debug log.
+ * The project of a call, or undefined where the session has no product, for a call that also works outside a product.
+ * A selection that no longer reads is refused with the step of project_use.
+ */
+export async function projectOrNone(ports: Ports, call: Call): Promise<Project | undefined> {
+  const found = await ledgerOrNone(ports, call)
+  return found === undefined ? undefined : projectOf(found)
+}
+
+/**
+ * `projectOrNone` for a hook with no one to refuse. A product whose records do not read is a fault, so that the
+ * failure of a hook reaches the debug log.
  */
 export async function projectFor(ports: Ports, call: Call): Promise<Project | undefined> {
   try {
-    const found = await ledgerOrNone(ports, call)
-    return found === undefined ? undefined : projectOf(found)
+    return await projectOrNone(ports, call)
   } catch (error) {
     if (error instanceof Refusal) throw new Error(`The product of the session does not read: ${error.reason}`)
     throw error
