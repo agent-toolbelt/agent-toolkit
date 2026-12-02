@@ -6,6 +6,7 @@ import { useProduct } from '../hooks/core/selection'
 import type { SeatRow } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { type Script, World } from './support/fakes'
+import { whileWaiting } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
 
@@ -96,6 +97,39 @@ test('seat_commands at point 1 names the worktree of lane 012 as the product whi
   expect((await world.files.read(REGULAR_BLOCK)).split('\n')).toContain(`Product: ${shared}`)
 })
 
+// The checkout of the records is /shop records, whose space run-seat.sh refuses on a Product: line, and the worktree of
+// lane 012 shares its git folder, so the blocks name the worktree as the product. Catches a check of the path of the
+// records that refuses a call whose blocks never name that path.
+test('seat_commands point 1 passes a records checkout with a space when the lane worktree shares its git folder', async () => {
+  const records = '/shop records'
+  const lane = `${records}/pipeline/lanes/012-batch-15-api`
+  const worktree = '/work/batch-15-api'
+  const world = new World(Date.parse('2026-11-17T09:00Z'))
+  productAt(world, records)
+  world.script(['git', '-C', records, 'rev-parse', 'HEAD'], headIs(PRODUCT_HEAD))
+  world.script(['git', '-C', records, '--literal-pathspecs', 'status'], {
+    exitCode: 0,
+    stdout: 'M  pipeline/lanes/012-batch-15-api/ledger/state.yaml\n',
+    stderr: '',
+  })
+  world.script(['git', '-C', worktree, 'rev-parse'], { exitCode: 0, stdout: 'd8da15bc7e\n', stderr: '' })
+  world.script(['git', '-C', worktree, 'rev-parse', '--path-format=absolute', '--git-common-dir'], {
+    exitCode: 0,
+    stdout: `${records}/.git\n`,
+    stderr: '',
+  })
+  const code = [{ name: 'api', path: '.', branch: 'main', sources: ['src'], chunks: [] }]
+  world.put(`${records}/pipeline/project.yaml`, print({ ...BASE, code, seats: ONE_ROW }))
+  world.put(`${lane}/lane.yaml`, `lane: 12\nname: batch-15-api\nkind: plan\nbase: 7652c3e\nworktree: ${worktree}\n`)
+  world.put(`${lane}/ledger/state.yaml`, 'stage: b\ntasks: {}\n')
+  world.put(`${lane}/spec.md`, '# Spec\n')
+  world.put(`${lane}/plan.md`, '# Plan\n')
+  await seatCommands(world.ports(), { sessionId: 'session-1', cwd: records }, { lane: 12, point: 1 })
+  expect((await world.files.read(`${lane}/reviews/point-1/point1-regular-seat.md`)).split('\n')).toContain(
+    `Product: ${worktree}`,
+  )
+})
+
 // A seat of point 1 failed, and the lane folder moved on to a later commit. Catches a new run of the seat that reads
 // the documents at a later commit than the seats that it joins.
 test('seat_commands at point 1 keeps the commit abc1234 of the earlier blocks once a seat of review-point-1 is on record, while HEAD of /product moved on', async () => {
@@ -129,6 +163,21 @@ test('seat_commands at point 1 refuses with plan.md named and writes no block wh
     stdout: '',
     stderr: '',
   }))
+  await expect(seatCommands(world.ports(), CALL, { lane: 12, point: 1 })).rejects.toThrow(
+    'pipeline/lanes/012-batch-15-api/plan.md',
+  )
+  expect(await world.files.exists(REGULAR_BLOCK)).toBe(false)
+})
+
+// plan.md of lane 012 is a symbolic link to a file elsewhere, which plan_check follows and git show prints as the text
+// of the link. Catches blocks that send each seat to read a path in place of the plan that plan_check passed.
+test('seat_commands point 1 refuses a plan.md that the commit holds as a symlink and writes no block', async () => {
+  const world = await laneAtPointOne()
+  world.script(['git', '-C', '/product', 'ls-tree'], argv => {
+    const path = argv[argv.length - 1] ?? ''
+    const mode = path.endsWith('/plan.md') ? '120000' : '100644'
+    return { exitCode: 0, stdout: `${mode} blob 4b825dc642cb6eb9a060e54bf8d69288fbee4904\t${path}\n`, stderr: '' }
+  })
   await expect(seatCommands(world.ports(), CALL, { lane: 12, point: 1 })).rejects.toThrow(
     'pipeline/lanes/012-batch-15-api/plan.md',
   )
@@ -277,6 +326,19 @@ test('seat_commands at point 2 answers the blocks at HEAD before a seat of branc
     'stage: branch-review\ntasks: {}\nchecks:\n  - {at: 2026-11-17T08:00Z, kind: seat, name: adversarial-main, result: failed-run, stage: branch-review}\n',
   )
   expect(await blocksOf()).toBe(`bash /plugin/seats/make-seat-blocks.sh ${WORKTREE} 7652c3e abc1234 ${POINT_2} point2`)
+})
+
+// A profile_set of another session renames the row main to spare while the call waits for the lock. Catches seats from
+// the profile that the call read before the lock, whose names check_record then finds in no row of the matrix.
+test('seat_commands behind a profile_set that renames the seat row answers the new row', async () => {
+  const world = await laneAtPointOne()
+  const renamed = [{ ...ONE_ROW[0], name: 'spare' }]
+  const ports = whileWaiting(world, () => {
+    world.put('/product/pipeline/project.yaml', print({ ...BASE, code: CODE, seats: renamed }))
+  })
+  expect(parse(await seatCommands(ports, CALL, { lane: 12, point: 2 }))).toMatchObject({
+    seats: ['regular-spare', 'adversarial-spare'],
+  })
 })
 
 // Two sessions start a range review in the same minute, and the seats of each write reports of the same names.

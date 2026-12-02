@@ -989,7 +989,8 @@ export const TOOLS: ToolDef[] = [
       'the stage branch-review is on record they keep the Head of the earlier blocks, so that a new run of a failed ' +
       'seat reviews the revision of the other seats. With lane and point 1, at any stage: commits the lane folder ' +
       'in the product repository, refuses when that commit lacks spec.md or plan.md of the lane, as where an ignore ' +
-      'rule kept one out, writes the blocks of a document target into reviews/point-1/ and answers the runs alone. ' +
+      'rule kept one out, or holds one as a symbolic link, of which a seat would read the link text alone, writes ' +
+      'the blocks of a document target into reviews/point-1/ and answers the runs alone. ' +
       "The blocks name the lane's worktree as the repository, the commit and the paths of spec.md and plan.md in " +
       'it, so that each seat reads the documents as that commit holds them. They name the checkout of the records ' +
       'as the product, or the worktree where it shares the git folder of the product repository, so that the seat ' +
@@ -1001,10 +1002,11 @@ export const TOOLS: ToolDef[] = [
       'that folder and answers the runs alone, and it refuses another base, since the blocks take HEAD as the base. ' +
       'The launcher, the model and the effort of a seat come from its row, and a call with no product has the one ' +
       'row default with the launcher default and the effort max. Before it writes anything, it refuses a repo, or ' +
-      'the worktree of the lane of a call with lane and point, or at point 1 the checkout of the records, that is ' +
-      `no ${REPO_FORM}, a row that the matrix lacks, a model of the call that is no ${MODEL_FORM}, a call whose ` +
-      'rows run none of its templates, and a launcher that is no executable file in ~/.claude/seat-launchers/, with ' +
-      'a line that names it and the launchers that are installed. At point 2 and for a range or a working tree it ' +
+      'the worktree of the lane of a call with lane and point, or at point 1 the product that its blocks name, ' +
+      `that is no ${REPO_FORM}, a row that the matrix lacks, a model of the call that is no ${MODEL_FORM}, a call ` +
+      'whose rows run none of its templates, and a launcher that is no executable file in ' +
+      '~/.claude/seat-launchers/, with a line that names it and the launchers that are installed. At point 2 and ' +
+      'for a range or a working tree it ' +
       'makes no commit. The blocks of point 1 follow its commit, and the next commit of the lane takes them along, ' +
       'as it takes the files of point 2.' +
       HELD,

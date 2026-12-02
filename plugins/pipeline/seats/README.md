@@ -37,8 +37,9 @@ those, and a lane whose worktree does either, before it writes a block.
 A block of a document target, which review point 1 writes, names a product repository on a `Product: ` line, the commit
 that holds the documents on a `Commit: ` line and their paths in that repository on a `Documents: ` line. The runner
 applies the checks of the repository path to the path of the first `Product: ` line, and each refusal names that path.
-`mcp__pipeline__seat_commands` refuses a checkout of the records whose path breaks the form above before it writes a
-block of point 1.
+`mcp__pipeline__seat_commands` refuses a call of point 1 whose `Product: ` path breaks the form above before it writes a
+block. That path is the checkout of the records, or the worktree of the lane where it shares the git folder of the
+product repository.
 
 None of the listed subcommands runs a program that an option names. `git grep` stays off the list, because its
 `--open-files-in-pager` option (`-O`) runs a program, and git accepts that option abbreviated or inside a cluster of
