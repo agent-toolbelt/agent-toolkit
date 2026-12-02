@@ -178,11 +178,15 @@ test('lane_set refuses the worktree /work/api-2 of lane 012 while it is detached
   expect(await readYaml(ports, `${LANE_FOLDER}/lane.yaml`)).toMatchObject({ worktree: MOVED })
 })
 
-// Catches a new worktree that is a checkout of another repository than the code repository of the lane.
+// /work/shop-web is the top of its own checkout, so only the check of the git folder can refuse it. Catches a new
+// worktree that is a checkout of another repository than the code repository of the lane.
 test('lane_set refuses the worktree /work/shop-web of lane 012, a checkout of another repository than api', async () => {
   const world = await laneToMove(onBranch('batch-15-api'))
   world.script(['git', '-C', '/work/shop-web', 'rev-parse'], { exitCode: 0, stdout: '/work/shop-web/.git\n', stderr: '' })
-  await expect(setLane(world.ports(), LANE_PROJECT, CALL, { lane: 12, worktree: '/work/shop-web' })).rejects.toThrow('/work/shop-web')
+  world.script(['git', '-C', '/work/shop-web', 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: '/work/shop-web\n', stderr: '' })
+  await expect(setLane(world.ports(), LANE_PROJECT, CALL, { lane: 12, worktree: '/work/shop-web' })).rejects.toThrow(
+    'no worktree of the code repository api',
+  )
 })
 
 // Catches a move of the worktree under a prepared run, whose spawn starts the agent in the old folder.
