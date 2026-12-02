@@ -67,8 +67,8 @@ The finding description should be one paragraph.
 
 The dispatch names a repository path. For a branch or a working tree target it also names a base ref, a merge-base
 SHA and a head SHA, or says "uncommitted". Agent Bash calls do not keep a working directory, so run every git command
-as `git -C <repository path> ...`, with the path unquoted as the dispatch gives it, because the allow rules match the
-path as written.
+as `git -C <repository path> ...`, or as `git -C <product path> ...` for a document read, with the path unquoted as the
+dispatch gives it, because the allow rules match the path as written.
 
 For a branch or a working tree target, inspect `git diff <merge-base> <head>` (or the staged, unstaged and untracked
 changes) plus enough surrounding code to judge each changed path. In this environment the project instruction files

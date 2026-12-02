@@ -323,10 +323,10 @@ export const TOOLS: ToolDef[] = [
         reason: {
           type: 'string',
           description:
-            'Why a writer dispatch goes ahead while a writer run of the worktree reads as prepared or started, for a ' +
-            'run that will not start or that ended without its record. Each writer run that the reason passes ends, ' +
-            'in this lane and in each other lane of the worktree, and the journal of each such lane marks the ' +
-            "dispatch for the owner's eye.",
+            'Why a writer dispatch goes ahead while a writer run of the worktree reads as prepared, starting or ' +
+            'started, for a run that will not start or that ended without its record. Each writer run that the ' +
+            'reason passes ends, in this lane and in each other lane of the worktree, and the journal of each such ' +
+            "lane marks the dispatch for the owner's eye.",
         },
       },
       required: ['purpose'],
