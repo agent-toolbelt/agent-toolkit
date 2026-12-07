@@ -85,7 +85,9 @@ code index runs for minutes. Record the run with `mcp__pipeline__check_record`, 
 result, and a `fail` names the failed command in `note`. An empty list takes no run and no record. A failed setup holds
 the lane at `open` until a pass or a `reason`. For a lane that `status` shows at the stage `open`, the worktree and the
 lane exist, so call no `mcp__pipeline__create_worktree`: run the setup of its code row in `project.yaml` where the list
-holds a command and the lane holds no pass of it, record the run and move the lane on.
+holds a command and the lane holds no pass of it, record the run and move the lane on. A pass of the setup is on record
+in `checks` of `ledger/state.yaml` in the folder of the lane, since the answer of `status` holds no check and its next
+step names a check only while the check failed.
 
 **`outline`.** `pipeline:authoring-specs-and-plans` has the author write the outline block of `plan.md` with the
 staffing options, and `mcp__pipeline__staffing_propose` estimates them. A waiting proposal holds the lane until
