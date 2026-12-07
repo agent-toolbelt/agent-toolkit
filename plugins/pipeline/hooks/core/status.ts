@@ -30,7 +30,7 @@ import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
 import { eyeLines, forTheEye, loadRulings, prepRulingsFile } from './rulings'
 import { textOf } from './schema'
-import { projectFor, readLeniently } from './selection'
+import { readLeniently } from './selection'
 import { loadStages, type Stage, stageList, stagesOf } from './stages'
 import type { PrepFile, Profile, State } from './types'
 import { print, printLine } from './yaml'
@@ -62,37 +62,6 @@ export async function statusText(ports: Ports, project: Project, call: Call, inp
   if (number !== undefined) return laneStatus(ports, project, call, await laneOf(ports, project, number), isTake)
   if (prep !== undefined) return prepStatus(ports, project, call, prep, input['bind'] === true)
   return projectStatus(ports, project)
-}
-
-/** The one line of the lane that the session is bound to, or undefined for a session bound to no lane. */
-export async function statusLine(ports: Ports, call: Call): Promise<string | undefined> {
-  return statusLineOf(ports, call, await projectFor(ports, call))
-}
-
-/** The line of `statusLine` in the project of the call, which the caller resolved. */
-export async function statusLineOf(
-  ports: Ports,
-  call: Call,
-  project: Project | undefined,
-): Promise<string | undefined> {
-  const bound = project === undefined ? undefined : await boundOf(ports, call, project)
-  const number = bound !== undefined && 'lane' in bound ? bound.lane : undefined
-  if (project === undefined || number === undefined) return undefined
-  const lane = await laneOf(ports, project, number)
-  const { state, notes } = await withLock(ports, project.gitDir, async locked => {
-    const state = await readState(locked, lane)
-    // Counted without taking the notes up, so that the next status or stage move of the main loop still answers them.
-    return { state, notes: (await unseenNotes(locked, lane, state.inbox_seen ?? [])).length }
-  })
-  const ids = taskIds(state.tasks)
-  const closed = ids.filter(id => isTaskClosed(state.tasks[id]?.state)).length
-  return [
-    `lane ${numberText(lane.number)}`,
-    `stage ${state.stage}`,
-    `tasks ${closed} closed, ${ids.length - closed} open`,
-    `Fable ${state.fable_use ?? 0} of ${project.profile.staffing.fable_limit}`,
-    `inbox ${notes} new`,
-  ].join(' · ')
 }
 
 /** One lane line of the row, with the number of its lane. */

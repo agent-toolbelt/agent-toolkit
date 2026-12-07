@@ -2,5 +2,6 @@
   "name": "pipeline",
   "version": "0.1.0",
   "description": "Runs a lane of work from its spec to its close, with a hooks module that keeps the records, review seats and role agents",
-  "dependencies": ["conventions"]
+  "dependencies": ["conventions"],
+  "types": "./types/index.d.ts"
 }

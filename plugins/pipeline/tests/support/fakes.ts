@@ -28,7 +28,8 @@ export class World {
   sessionId = 'session-1'
   sessionModel = 'opus'
   process = 'process-1'
-  status: string | undefined
+  /** The panes that the plugin opened, in the order of their first open, as the engine records them. */
+  readonly panes: Array<{ id: string; title?: string }> = []
 
   readonly clock: Clock
   readonly files: Files

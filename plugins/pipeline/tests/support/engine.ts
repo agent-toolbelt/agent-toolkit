@@ -20,7 +20,7 @@ function found(world: World, path: string): { kind: 'file' | 'dir'; size: number
 
 /**
  * Answers the calls of the pipeline module on `$` from `world`, standing where the engine stands beneath the plugin:
- * `clock.*`, `fs.*`, `process.run`, `session.*`, `store.*`, `tool.register` and `ui.status`.
+ * `clock.*`, `fs.*`, `process.run`, `session.*`, `store.*`, `tool.register` and `ui.open`.
  */
 export function beneath(on: On, world: World): void {
   on('clock.now', () => settle(() => world.clock.now()))
@@ -67,8 +67,12 @@ export function beneath(on: On, world: World): void {
   on('store.keys', () => settle(() => world.store.keys()))
 
   on('tool.register', (_, e) => ({ value: { tool: `mcp__pipeline__${e.name}` } }))
-  on('ui.status', (_, e) => {
-    world.status = e.text
-    return { value: undefined }
+  // The test engine answers no pane call beneath a plugin, so the world keeps the record that the engine keeps: one pane
+  // per id, which a later open retitles.
+  on('ui.open', (_, e) => {
+    const open = world.panes.find(pane => pane.id === e.id)
+    if (open === undefined) world.panes.push({ id: e.id, title: e.title })
+    else open.title = e.title
+    return { value: { isPlaced: true } }
   })
 }

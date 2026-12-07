@@ -6,17 +6,18 @@ import type {
   ToolCallInput,
   ToolCallResult,
 } from 'claude-code'
+import type { PipelinePane } from '../types'
+import { paneOf, rowOf } from './band'
 import { withRecords } from './core/commit'
 import { journal, readState } from './core/lanes'
 import { rank } from './core/models'
-import type { Project } from './core/project'
 import type { Call, Input, Ports } from './core/ports'
 import { agentTypeOf, ROLES } from './core/purposes'
 import { reasonOf, Refusal } from './core/refusal'
 import { faultOf } from './core/schema'
 import { projectFor, releaseLeases } from './core/selection'
 import { decideSpawn, isPipelineAgent, type Recorded, recordSpawn, refOf, releaseStart } from './core/spawn'
-import { statusLine, statusLineOf } from './core/status'
+import { bandOf } from './core/status'
 import { TOOLS, type ToolDef } from './core/tools'
 import { recordTurn, type Turn } from './core/usage'
 
@@ -115,15 +116,38 @@ function denial(reason: string, nextStep: string): { deny: string } {
   return { deny: new Refusal(reason, nextStep).message }
 }
 
-// The line comes after a change that already landed, so its fault shows in the line and fails no call and no turn.
-async function showStatus($: EngineInterface, lineOf: () => Promise<string | undefined>): Promise<void> {
-  let line: string | undefined
+const BAND = { plugin: 'pipeline', key: 'band' } as const
+const PANE = { plugin: 'pipeline', key: 'pane' } as const
+const LANE_PANE = 'pipeline-lane'
+
+/**
+ * Writes the row of the band and, with `pressed`, the detail of that lane, which it answers where the process holds
+ * the lane.
+ */
+async function showBand($: EngineInterface, ports: Ports, pressed?: number): Promise<PipelinePane | undefined> {
   try {
-    line = await lineOf()
+    const band = await bandOf(ports, pressed)
+    await $.state.set(BAND, band === undefined ? null : { head: band.head, lanes: band.lanes })
+    if (band?.detail === undefined) return undefined
+    await $.state.set(PANE, band.detail)
+    return band.detail
   } catch (error) {
-    line = `pipeline: no status (${reasonOf(error)})`
+    try {
+      await $.state.set(BAND, { fault: `pipeline: no status (${reasonOf(error)})` })
+    } catch {
+      // The row comes after a change that landed, and a tool call that answered as failed would send the controller
+      // into a second run of that change.
+    }
+    return undefined
   }
-  $.ui.status(line)
+}
+
+/** The press on the line of `lane`: writes the row and the detail in the queue, then opens the lane pane. */
+function pressLane($: EngineInterface, lane: number): Promise<void> {
+  return queued(async () => {
+    const pane = await showBand($, portsOf($), lane)
+    if (pane !== undefined) await $.ui.open({ id: LANE_PANE, title: pane.title })
+  })
 }
 
 async function answer(
@@ -148,7 +172,7 @@ async function answer(
   try {
     const result = await inQueue(e.tool_use_id, signal, async () => {
       const text = await tool.run(ports, call, input)
-      await showStatus($, () => statusLine(ports, call))
+      await showBand($, ports)
       return text
     })
     return { result }
@@ -292,7 +316,22 @@ export const register: Register = on => {
     }
     // The main conversation asks the reloaded offer hook again, as the engine asks of a plugin.
     $.ui.invalidate('tool.offer')
+    // The values in $.state stay over a reload of the plugin, whose token holds no lane, so the row of the token before
+    // goes at once rather than at the end of the first turn.
+    await queued(() => showBand($, portsOf($)))
     return next(e)
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    // The read subscribes the row, so it comes before each pass.
+    const { value } = await $.state.get(BAND)
+    if (e.props.hasSurvey || value === undefined || value === null) return next(e)
+    return rowOf($, e, value, lane => pressLane($, lane))
+  })
+
+  on('ui.render', { component: 'Pane', requestId: LANE_PANE }, async ($, e, next) => {
+    const { value } = await $.state.get(PANE)
+    return value === undefined ? next(e) : paneOf($, e, value)
   })
 
   for (const tool of TOOLS) {
@@ -414,17 +453,14 @@ export const register: Register = on => {
     await queued(async () => {
       // A product that does not read, as while the checkout of the records is off the product branch, leaves the turn
       // uncounted as a failed record does, so its fault gets the same note.
-      let resolved: { project: Project | undefined } | undefined
       try {
         // A turn of a role agent counts in the product of its run.
-        resolved = { project: await projectFor(ports, { ...call, agentId: e.agentId }) }
-        await recordTurn(ports, resolved.project, call, turn)
+        const project = await projectFor(ports, { ...call, agentId: e.agentId })
+        await recordTurn(ports, project, call, turn)
       } catch (error) {
         await tellUncounted($, error)
       }
-      await showStatus($, () =>
-        resolved === undefined ? statusLine(ports, call) : statusLineOf(ports, call, resolved.project),
-      )
+      await showBand($, ports)
     })
     return done
   }).catch(($, e, next) => (next.called ? next(e) : undefined))
