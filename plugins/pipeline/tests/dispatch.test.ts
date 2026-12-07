@@ -23,7 +23,7 @@ import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
 import { laneState, writeLane } from './support/records'
 
-const API = { name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: ['src/orders'] }
+const API = { name: 'api', path: '/work/shop-api', branch: 'main' }
 // The lanes of these tests work on api, whose row the check of the worktree of a lane run reads. The third fix round
 // runs on a Fable-type model.
 const PROFILE: Profile = { ...BASE, code: [API], staffing: { ...BASE.staffing, escalation: 'claude-fable-5-2' } }
@@ -175,8 +175,6 @@ const API_WITH_RULES = {
   name: 'api',
   path: '/work/shop-api',
   branch: 'main',
-  sources: ['src'],
-  chunks: [],
   constraints: 'docs/api.md',
 }
 

@@ -22,7 +22,7 @@ passes `lane: <lane>`.
    ```json
    {
      "product": "{{root}}/product",
-     "code": [{"name": "app", "path": "{{root}}/code", "branch": "main", "sources": ["src"], "chunks": ["src"]}],
+     "code": [{"name": "app", "path": "{{root}}/code", "branch": "main"}],
      "gates": {"full": "true"},
      "landing": {"merge": "ff-only", "push": "ask"},
      "seats": [{"name": "default", "launcher": "{{launcher}}", "effort": "max"}],

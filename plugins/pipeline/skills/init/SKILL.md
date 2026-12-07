@@ -13,8 +13,7 @@ repositories. This skill writes the first profile `pipeline/project.yaml` throug
 
 **The code repository.** Take the repository of the working directory, or the one that the owner names. Read its
 default branch (the branch that `origin/HEAD` names, or the checked-out branch when it has no remote) and the command
-of its full gate from its documents: the README, the contributing guide, the instruction files and the build files. Note
-its source folders and the folders that a simplify round can review as one chunk each.
+of its full gate from its documents: the README, the contributing guide, the instruction files and the build files.
 
 **The profile template.** `kit/project.yaml` in the folder of this plugin, two levels above the folder of this skill,
 holds the start values and says what the keys of a repository take.
@@ -48,9 +47,9 @@ lane.
 ## The confirmation
 
 Show the rest of the profile once, as the YAML that the call will hold, and ask for one confirmation: the code
-repositories with their names, paths, default branches, sources, chunks and optional `constraints`, `gates.full`,
-`landing`, the seat matrix `seats` with one row per launcher, model and effort of the review seats, the `staffing` block
-and the first lane number. Name the branch that the product checkout is on as `product_branch` in that YAML, since the
+repositories with their names, paths, default branches and optional `constraints`, `gates.full`, `landing`, the seat
+matrix `seats` with one row per launcher, model and effort of the review seats, the `staffing` block and the first lane
+number. Name the branch that the product checkout is on as `product_branch` in that YAML, since the
 call writes that branch and keeps the records on it. A code path is absolute, or relative to the product repository.
 `constraints` is the path of a file of rules of the code repository in the product repository, which each lane brief
 names, and a row without it names no such file. A change that the owner names goes into the YAML, and the owner

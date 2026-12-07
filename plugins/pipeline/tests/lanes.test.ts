@@ -62,7 +62,7 @@ const PROJECT: Project = {
   profile: PROFILE,
 }
 
-const CODE = [{ name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: [] }]
+const CODE = [{ name: 'api', path: '/work/shop-api', branch: 'main' }]
 const LANE_PROJECT = { ...PROJECT, profile: { code: CODE, lanes: { first: 12 } } as unknown as Profile }
 const WORKTREE = '/work/shop-api/.claude/worktrees/batch-15-api'
 const LANE = { name: 'batch-15-api', kind: 'plan', code: 'api', worktree: WORKTREE, base: '7652c3e0a1f0' }

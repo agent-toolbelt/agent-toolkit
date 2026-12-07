@@ -1,6 +1,5 @@
 import { withRecords } from './commit'
 import {
-  chunkFoldersOf,
   endedOf,
   endPrepared,
   journal,
@@ -38,7 +37,10 @@ const LANE_RUNS: readonly string[] = [
   'final-review',
   'test-gate-scan',
 ]
-/** The simplify round reviews each chunk of the code repository from four angles. */
+/**
+ * The simplify round reviews each chunk from four angles. The estimate counts the four angles of one chunk, since the
+ * chunks of a round come from a diff that does not exist at the outline.
+ */
 const ANGLES = 4
 
 /** The tokens that the runs of a lane are estimated to take on Fable-type models under an option of its outline. */
@@ -48,7 +50,6 @@ function fableEstimate(
   outline: Outline,
   option: Option,
   kind: string,
-  chunks: number,
 ): number {
   const use = (need: Need): number => (isFable(modelFor(profile, option, need), profile) ? means[need.role] : 0)
   const { fix_rate } = profile.staffing.estimates
@@ -63,7 +64,7 @@ function fableEstimate(
   }
   if (kind === 'plan') {
     for (const purpose of LANE_RUNS) total += use({ role: ROLE_OF[purpose] as Role, purpose })
-    total += ANGLES * Math.max(1, chunks) * use({ role: 'reviewer', purpose: 'simplify-angle' })
+    total += ANGLES * use({ role: 'reviewer', purpose: 'simplify-angle' })
   }
   return Math.round(total)
 }
@@ -271,8 +272,7 @@ async function estimator(
   means = meansOf(locked, project),
 ): Promise<(option: Option) => number> {
   const roleMeans = await means
-  const chunks = chunkFoldersOf(project, lane).length
-  return option => fableEstimate(project.profile, roleMeans, outline, option, lane.file.kind, chunks)
+  return option => fableEstimate(project.profile, roleMeans, outline, option, lane.file.kind)
 }
 
 /**

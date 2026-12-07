@@ -64,8 +64,6 @@ const CODE_ROW = {
   name: { type: 'string' },
   path: { type: 'string', description: 'The absolute path, or the path relative to the product repository.' },
   branch: { type: 'string', description: 'The default branch.' },
-  sources: { ...STRINGS, description: 'The source folders.' },
-  chunks: { ...STRINGS, description: 'The folders that a simplify round reviews as one chunk each.' },
   constraints: {
     type: 'string',
     description:
@@ -510,7 +508,7 @@ export const TOOLS: ToolDef[] = [
     description:
       'Changes pipeline/project.yaml in the checkout on product_branch by the keys that the call gives. A key left ' +
       'out keeps its value, and gates, landing and staffing change key by key. code and seats take rows by name: a ' +
-      'row on record changes the fields that it gives, a list field that it gives (chunks, sources, templates) ' +
+      'row on record changes the fields that it gives, a list field that it gives (templates) ' +
       'replaces that list, and a new row needs the fields of project_init. code_remove and seats_remove take names. ' +
       'null clears a key that can be empty, as an entry of staffing.classes or staffing.runs, and owner_mark ' +
       'whether or not the profile holds it. staffing.fable_models_add and staffing.fable_models_remove change the ' +

@@ -118,23 +118,16 @@ function laneOfKind(kind: string): World {
 }
 
 // The final review, the test-gate scan and the simplify angles are the Fable-type runs at the reviewer mean of 100, so a
-// plan lane counts its final review, its test-gate scan and four simplify angles per chunk of the code repository, or
-// per source folder where it names no chunks, and at least four: 200 + 4 x 3 x 100 = 1,400 for three chunks,
-// 200 + 4 x 2 x 100 = 1,000 for two source folders and no chunks, and 200 + 4 x 100 = 600 for neither.
-test('staffing_propose counts the reviewer runs of a plan lane and four angles per chunk or per source folder where it names no chunks, and none for a hotfix lane', async () => {
+// plan lane counts its final review, its test-gate scan and the four angles of one chunk: 200 + 4 x 100 = 600.
+test('staffing_propose counts the final review, the test-gate scan and the four angles of one chunk for a plan lane, and none for a hotfix lane', async () => {
   const base = projectWith(2_000_000, 100)
   const runs = { 'final-review': 'fable', 'simplify-angle': 'fable', 'test-gate-scan': 'fable' }
   const staffing = { ...base.profile.staffing, runs }
-  const api = { name: 'api', path: '/work/shop-api', branch: 'main', sources: [], chunks: ['orders', 'cart', 'tax'] }
-  const threeChunks: Project = { ...base, profile: { ...base.profile, staffing, code: [api] } }
-  const twoSources = { ...api, sources: ['src/orders', 'src/cart'], chunks: [] }
-  const sourcesOnly: Project = { ...base, profile: { ...base.profile, staffing, code: [twoSources] } }
-  const noChunks: Project = { ...base, profile: { ...base.profile, staffing, code: [{ ...api, chunks: [] }] } }
+  const api = { name: 'api', path: '/work/shop-api', branch: 'main' }
+  const project: Project = { ...base, profile: { ...base.profile, staffing, code: [api] } }
 
-  expect((await staffingOf(laneOfKind('plan'), threeChunks))?.estimate).toBe(1_400)
-  expect((await staffingOf(laneOfKind('plan'), sourcesOnly))?.estimate).toBe(1_000)
-  expect((await staffingOf(laneOfKind('plan'), noChunks))?.estimate).toBe(600)
-  expect((await staffingOf(laneOfKind('hotfix'), threeChunks))?.estimate).toBe(0)
+  expect((await staffingOf(laneOfKind('plan'), project))?.estimate).toBe(600)
+  expect((await staffingOf(laneOfKind('hotfix'), project))?.estimate).toBe(0)
 })
 
 // The lane has no task, so no class entry counts, and its outline, plan and fold run on the model of the key plan at

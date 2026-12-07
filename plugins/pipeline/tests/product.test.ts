@@ -231,7 +231,7 @@ test('project_init refuses /product/sub with the top /product of its checkout na
   expect(await world.files.exists('/product/sub/pipeline/project.yaml')).toBe(false)
 })
 
-const API = { name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: [] }
+const API = { name: 'api', path: '/work/shop-api', branch: 'main' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const OPEN_API = { name: 'batch-15-api', kind: 'plan', code: 'api', worktree: '/work/shop-api', base: '7652c3e' }
 

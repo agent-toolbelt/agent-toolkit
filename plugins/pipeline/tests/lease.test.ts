@@ -165,7 +165,7 @@ test('the spawn of the prepared read/1 of the free lane 012 takes its lease for 
 // without its leases, so that the end of the session leaves those lanes held for take.
 test('the release of process-1 frees lane 013 that its lane_open took and lane 012 that its take moved, after its project_use of /product', async () => {
   const { world, one, two } = lane012()
-  const web = { name: 'web', path: '/work/shop-web', branch: 'main', sources: ['src'], chunks: [] }
+  const web = { name: 'web', path: '/work/shop-web', branch: 'main' }
   const project: Project = { ...PROJECT, profile: { ...PROFILE, code: [web] } }
   world.put('/product/pipeline/project.yaml', print(project.profile))
   world.script(['git', '-C', '/work/shop-web', 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: '/work/shop-web\n', stderr: '' })
@@ -276,7 +276,7 @@ test('a resume leaves 012/-/read/1, which process-1 claimed, starting and lane 0
  * so /product holds no lane 013.
  */
 async function failedLaneOpen(world: World, ports: Ports): Promise<void> {
-  const web = { name: 'web', path: '/work/shop-web', branch: 'main', sources: ['src'], chunks: [] }
+  const web = { name: 'web', path: '/work/shop-web', branch: 'main' }
   const project: Project = { ...PROJECT, profile: { ...PROFILE, code: [web] } }
   world.put('/product/pipeline/project.yaml', print(project.profile))
   world.script(['git', '-C', '/work/shop-web', 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: '/work/shop-web\n', stderr: '' })

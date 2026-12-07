@@ -422,15 +422,6 @@ export function codePathOfLane(project: Project, lane: LaneRef): string {
   return codePathOf(project, code)
 }
 
-/**
- * The folders that a simplify round of the lane splits into chunks: the chunks of its code repository, or its sources
- * where the profile names no chunks.
- */
-export function chunkFoldersOf(project: Project, lane: LaneRef): readonly string[] {
-  const { chunks = [], sources = [] } = codeOf(project, lane) ?? {}
-  return chunks.length > 0 ? chunks : sources
-}
-
 export function taskText(task: number): string {
   return String(task).padStart(2, '0')
 }

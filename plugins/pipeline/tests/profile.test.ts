@@ -50,7 +50,7 @@ test('checkProfile refuses the first lane 0 and passes the first lane 1', () => 
   expect(checkProfile({ ...PROFILE, lanes: { first: 1 } }).lanes).toEqual({ first: 1 })
 })
 
-const API = { name: 'api', path: '/work/shop-api', branch: 'main', sources: ['src'], chunks: [] }
+const API = { name: 'api', path: '/work/shop-api', branch: 'main' }
 
 // Catches an estimate below zero, which lowers the staffing estimate, a fix_rate of .nan and a fable_limit of .inf
 // from a hand edit, which let staffing_apply pass an option without the owner's words, and two code entries that lanes
@@ -180,7 +180,7 @@ test('initProject refuses a relative product path and a code path in no git repo
   const world = productWorld()
   world.script(['git', '-C', '/product/shop-api', 'rev-parse'], { exitCode: 128, stdout: '', stderr: 'fatal\n' })
   const ports = world.ports()
-  const code = [{ name: 'api', path: 'shop-api', branch: 'main', sources: ['src'], chunks: [] }]
+  const code = [{ name: 'api', path: 'shop-api', branch: 'main' }]
 
   await expect(initProject(ports, CALL, { ...INIT, product: 'product' })).rejects.toBeInstanceOf(Refusal)
   await expect(initProject(ports, CALL, { ...INIT, code })).rejects.toThrow(

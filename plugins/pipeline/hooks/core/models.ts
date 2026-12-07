@@ -58,8 +58,6 @@ const PROFILE: ShapeOf<Profile> = {
       name: 'string',
       path: 'string',
       branch: 'string',
-      sources: ['string'],
-      chunks: ['string'],
       'constraints?': 'string',
     },
   ],
