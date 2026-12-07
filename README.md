@@ -26,9 +26,11 @@ compaction. The hooks module keeps the records of a project under `pipeline/` on
 repository and commits them there, sets the model of each dispatch from the staffing of the lane, or from the model of
 the main loop for the agent that drafts the items of an owner walk, and counts the tokens of each run. Each lane is held
 by the main loop of one process at a time through the lease of the lane, so a session of another process reads the lane
-and writes nothing into it. `seats/` holds the runner of the review seats, and `kit/` holds the angle texts of a
-simplify round, the brief templates, the rubrics and the templates of the project profile, the spec and the plan. The
-manifest names `conventions` as a dependency.
+and writes nothing into it. A process holds lanes of one product at a time. For the lanes that a process holds, the
+hooks module draws a row in the band above the prompt, with the name of the project and one line per lane, and a press
+on the line of a lane opens a pane with the detail of that lane. `seats/` holds the runner of the review seats, and
+`kit/` holds the angle texts of a simplify round, the brief templates, the rubrics and the templates of the project
+profile, the spec and the plan. The manifest names `conventions` as a dependency.
 
 ## Install on a new machine
 

@@ -25,7 +25,10 @@ status names for it, and dispatch each run under `ended` again. A `fix`, an `imp
 whose task closed in the meantime needs no new dispatch, since `mcp__pipeline__dispatch` refuses these purposes for a
 task that is complete or dropped. Dispatch a `read` of such a task again where its report is still needed. A run whose
 task the take set back to `open` waits for a new pass of `mcp__pipeline__plan_check` before its dispatch, since the pass
-made during its start read the task as running.
+made during its start read the task as running. A process holds lanes of one product at a time. A tool that refuses a
+lane of a second product names `mcp__pipeline__project_use`, and that call releases the lanes that the process holds in
+the first product. Name the lanes under `released` of its answer to the owner, because a released lane has no holder,
+and the first call of another main loop on it takes it without the owner's word.
 
 **No product.** When a tool answers that the session has no product, call `mcp__pipeline__project_use` with the path
 of the product repository, or follow `pipeline:init` where none is set up, then call the tool again.

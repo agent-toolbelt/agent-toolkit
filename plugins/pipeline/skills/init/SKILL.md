@@ -100,6 +100,9 @@ checkout of a code repository, calls `mcp__pipeline__project_use` with the absol
 after `mcp__pipeline__project_init` and before it calls the tool again that sent it here, and whenever a tool answers
 that the session has no product. The selection holds for the process of the session, so a `/clear` keeps it.
 
+A process holds lanes of one product at a time, so a `mcp__pipeline__project_use` of another product releases the lanes
+that the process holds in the first one. The call is refused while one of those lanes holds a run that has not ended.
+
 ## A change of the profile
 
 Show the owner the keys that change as YAML, with the path of the product repository, and ask for one confirmation.
