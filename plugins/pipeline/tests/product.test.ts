@@ -373,8 +373,9 @@ test('the band of process-1 lists lane 012, which it opened at /product, after p
 })
 
 // The owner moved the product repository while process-1 held lane 012 and left a folder that is no git repository at
-// /product. Catches a switch that reads the records of that folder, whose git fault refuses each project_use, after
-// which each lease take of another product stays refused, and a switch that drops the note of the held lane there.
+// /product. Catches a switch that reads the records of that folder, whose git fault fails each project_use with an
+// error, after which each lease take of another product stays refused, and a switch that drops the note of the held
+// lane there.
 test('the band of process-1 lists lane 012 after project_use of /moved/product, where /product moved and left a folder outside git', async () => {
   const world = productAndCode()
   const call = { sessionId: 'session-1', cwd: '/work' }
