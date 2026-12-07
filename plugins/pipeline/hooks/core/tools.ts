@@ -113,7 +113,7 @@ const LANE_OR_PREP = {
 }
 
 /** The end of the description of each tool of the main loop that a lease of a lane holds back. */
-const HELD = ' Refuses a lane that another process holds, as status describes.'
+const HELD = ' Refuses a lane that another process holds, as lane_open describes.'
 
 /** The end that `releasedClaim` gives a starting run, in dispatch and status. */
 const CLAIM_END =
@@ -329,8 +329,15 @@ export const TOOLS: ToolDef[] = [
       'Opens a lane in the project. Takes the next lane number, writes pipeline/lanes/<nnn>-<name>/ with lane.yaml, ' +
       'ledger/state.yaml at the stage open and the first journal line, and commits the folder. With prep it writes ' +
       "the number into the prep's row of the lane and commits prep.yaml with the folder. The state holds the lease " +
-      'of the session and its process, as status describes. Binds the session to the lane and answers the number, ' +
-      'the folder and the stages of the kind.',
+      'of the session and its process. Binds the session to the lane and answers the number, the folder and the ' +
+      'stages of the kind. The main loop of one process at a time holds a lane through the lease, which names the ' +
+      'session, the process and the time of its last turn or writing call on the lane. The first call of the main ' +
+      'loop on a free lane takes the lease, and each later writing call of that process refreshes it, so it stays ' +
+      'over a /clear. Another process is refused each writing call on the lane, with the holder and that time ' +
+      "named. A take through status moves the lease to a session of another process on the owner's word, marks the " +
+      "move for the owner's eye and sets each starting run of the lane back to prepared or ends it. A session end " +
+      'other than a /clear releases the leases of its process, except after a resume the lease of a lane with a ' +
+      'starting run, and a lease that the release had no time for stays for take.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -732,7 +739,7 @@ export const TOOLS: ToolDef[] = [
       'another purpose records its commits alone. A report on a complete or dropped task leaves the task as it is, ' +
       'and its journal line names the commits. It makes no commit, and answers the path of the report and the ids of ' +
       'the lane items of its minor findings. A report of the main loop for a lane run is refused while another ' +
-      'process holds the lane, as status describes.',
+      'process holds the lane, as lane_open describes.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -937,15 +944,10 @@ export const TOOLS: ToolDef[] = [
       'and register items neither closed nor dropped, by kind. A call of the main loop that names a lane binds the ' +
       'session to it and takes up the new inbox notes of an open lane, each with a journal line. One that names a ' +
       'prep binds the session to the prep, except a session bound to an open lane of the project. Makes no commit. A ' +
-      'role agent gets no inbox notes. The main loop of one process at a time holds a lane through the lease, which ' +
-      'names the session, the process and the time of its last turn or writing call on the lane. The first call of ' +
-      'the main loop on a free lane takes the lease, and each later writing call of that process refreshes it, so it ' +
-      'stays over a /clear. Another process is refused each writing call on the lane, with the holder and that time ' +
-      'named, and its status binds nothing and writes nothing. A take from another process marks the move for the ' +
-      "owner's eye and sets each starting run back to prepared, under released with its prompt, or ends it, under " +
-      `ended, ${CLAIM_END}. A session end other than a /clear releases the leases of its process, ` +
-      'except after a resume the lease of a lane with a starting run, and a lease that the release had no time for ' +
-      'stays for take. The answer of a lane holds lease with session, at and yours, whether this process holds it, ' +
+      'role agent gets no inbox notes. A status of a lane that another process holds binds nothing and writes ' +
+      'nothing, and lane_open describes the lease. A call with take answers each starting run that the take set ' +
+      'back to prepared under released with its prompt, and each run that it ended under ended, ' +
+      `${CLAIM_END}. The answer of a lane holds lease with session, at and yours, whether this process holds it, ` +
       'or null.',
     inputSchema: {
       type: 'object',
