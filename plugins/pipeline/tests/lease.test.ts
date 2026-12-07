@@ -499,7 +499,7 @@ test('project_use of /other from /other releases lane 012 of /product, which pro
 // process-1 selected no product, so /other is the product before the switch, and /product, which the session leaves,
 // takes the span of the release of lane 012. Catches a check of the binding in the product before the switch alone,
 // after which a spawn of the prepared run of the prep looks for it in /other, and a switch that keeps the binding to
-// the prep, which a switch back to /product would revive.
+// the prep of /product, whose lane it released, so that a session resumed in a new process reads the binding there.
 test('project_use of /other from /other is refused with batch-15/-/collect/1 named while session-1 is bound to the prep batch-15 of /product, which holds that prepared run, and lane 012 keeps its lease, and the switch drops the binding once the run ended', async () => {
   const { world, one } = lane012()
   otherAt(world)
