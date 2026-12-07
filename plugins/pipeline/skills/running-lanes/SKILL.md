@@ -14,7 +14,9 @@ stage list names for it.
 
 **`status` first.** In a new session, call `mcp__pipeline__status` before anything else. With no input it lists the
 open lanes, the preps and the open register items. With `lane` it binds the session to the lane, takes up the lane's
-new inbox notes and names the next step. A session knows of a lane only what its records hold.
+new inbox notes and names the next step. A session knows of a lane only what its records hold. Where the answer holds
+`resume`, run each of its commands in the worktree of the lane in your own shell, in the order of the list, before the
+next step of the lane, because a command such as the update of a code index needs the commits of the session before.
 
 **The lease.** Each lane is held by the main loop of one process at a time. A status of a lane answers its `lease`, and
 a session that the status shows as no holder (`yours: false`) only reads the lane. When a tool answers that another
@@ -52,10 +54,10 @@ stages: their order, the skill of each and the kinds that skip one. The module r
 of the order, because a copy would drift from the file, so the paragraphs below go by id in alphabetical order.
 
 `mcp__pipeline__lane_stage` moves the lane and answers the stage, its skill and the new inbox notes. A move to another
-stage than the next one needs `reason`, and so does a move out of a stage whose newest run of a gate, a scan or a seat
-failed with no pass after it. A move with `reason` gets a mark for the owner's eye. No `reason` lifts two refusals: a
-forward move that leaves or skips `spec` before `spec.md` ends with `SPEC COMPLETE`, and one that leaves or skips `plan`
-before `plan.md` ends with `PLAN COMPLETE` and `mcp__pipeline__plan_check` passed for its current text.
+stage than the next one needs `reason`, and so does a move out of a stage whose newest run of a gate, a scan, a seat or
+the setup failed with no pass after it. A move with `reason` gets a mark for the owner's eye. No `reason` lifts two
+refusals: a forward move that leaves or skips `spec` before `spec.md` ends with `SPEC COMPLETE`, and one that leaves or
+skips `plan` before `plan.md` ends with `PLAN COMPLETE` and `mcp__pipeline__plan_check` passed for its current text.
 
 **`branch-review`.** `pipeline:running-review-seats` runs the seats of review point 2 over the branch diff of the
 worktree against the lane's base, through `mcp__pipeline__seat_commands` with `point: 2`. The whole-branch review runs
@@ -75,8 +77,16 @@ a new full gate when the base moved.
 **`minor-pass`.** `pipeline:driving-task-loops` has one implementer apply the open lane items, through a dispatch of
 the purpose `minor-pass`.
 
-**`open`.** This skill calls `mcp__pipeline__lane_open` with `name`, `kind` (`hotfix` or `plan`), `code` and
-`worktree`, and with `prep` for a lane that a prep handed over. A hotfix skips the stages that the list marks for it.
+**`open`.** This skill calls `mcp__pipeline__create_worktree` with `code` and the name of the lane, then
+`mcp__pipeline__lane_open` with `name`, `kind` (`hotfix` or `plan`), `code` and `worktree` of that answer, and with
+`prep` for a lane that a prep handed over, then runs the setup. A hotfix skips the stages that the list marks for it.
+Run each command of `setup` of the answer of `mcp__pipeline__create_worktree` in the worktree in your own shell, in the
+order of the list, as a background command as you run the full gate, because a command such as the first build of a
+code index runs for minutes. Record the run with `mcp__pipeline__check_record`, `kind: setup`, `name: setup` and the
+result, and a `fail` names the failed command in `note`. An empty list takes no run and no record. A failed setup holds
+the lane at `open` until a pass or a `reason`. For a lane that `status` shows at the stage `open`, the worktree and the
+lane exist, so call no `mcp__pipeline__create_worktree`: run the setup of its code row in `project.yaml` where the list
+holds a command and the lane holds no pass of it, record the run and move the lane on.
 
 **`outline`.** `pipeline:authoring-specs-and-plans` has the author write the outline block of `plan.md` with the
 staffing options, and `mcp__pipeline__staffing_propose` estimates them. A waiting proposal holds the lane until

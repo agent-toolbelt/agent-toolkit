@@ -22,9 +22,9 @@ holds the start values and says what the keys of a repository take.
 change of its profile goes through the section "A change of the profile" below. A session in which a tool answered that
 the session has no product selects the product as the section "The product of a session" says.
 
-## The two questions
+## The four questions
 
-Ask the owner two questions, one per message, in this order, because each answer is the owner's alone and one question
+Ask the owner four questions, one per message, in this order, because each answer is the owner's alone and one question
 per message gets one clear answer.
 
 **The product repository.** Ask for the absolute path of the product repository, a git repository that holds plans,
@@ -44,16 +44,29 @@ times one plus `fix_rate`. The unit is the fresh input plus the output of a run,
 of 0 makes each option with Fable use wait for the owner's words, because the owner then rules on the staffing of each
 lane.
 
+**The commands of a worktree.** For each code repository, ask for the commands of `setup`, which run once in a new
+worktree, and of `resume`, which run when a session takes a lane up. Propose no command of your own, because the owner
+knows what a worktree of the repository needs. Either list can be empty.
+
+**The notes for the role agents.** Ask for the notes that the role agents of a lane read, each for one code repository
+or for each.
+
 ## The confirmation
 
 Show the rest of the profile once, as the YAML that the call will hold, and ask for one confirmation: the code
-repositories with their names, paths, default branches and optional `guidance`, `gates.full`, `landing`, the seat
-matrix `seats` with one row per launcher, model and effort of the review seats, the `staffing` block and the first lane
-number. Name the branch that the product checkout is on as `product_branch` in that YAML, since the
-call writes that branch and keeps the records on it. A code path is absolute, or relative to the product repository.
-`guidance` is the path of a file of notes for the code repository in the product repository, which each lane brief
-names, and a row without it names no such file. A change that the owner names goes into the YAML, and the owner
-confirms the result.
+repositories with their names, paths, default branches, `worktrees`, `setup` and `resume`, and `guidance` for a row
+with a note, `gates.full`, `landing`, the seat matrix `seats` with one row per launcher, model and effort of the review
+seats, the `staffing` block and the first lane number. Name the branch that the product checkout is on as
+`product_branch` in that YAML, since the call writes that branch and keeps the records on it. A code path is absolute,
+or relative to the product repository. `guidance` is the path of a file of notes for the code repository in the
+product repository, which each lane brief names, and a row without it names no such file. Propose
+`pipeline/guidance-<name>.md` for it, and the owner can change the path there. A change that the owner names goes into
+the YAML, and the owner confirms the result.
+
+**The folder of the worktrees.** For `worktrees`, show the resolved path of the checkout with the suffix `.worktrees`,
+a folder beside the checkout, which the owner can change in the confirmation, and ask no question for it. A row with
+the path `.` gets `../<the name of the product folder>.worktrees`, because the path with the suffix would give
+`..worktrees` inside the checkout.
 
 **The owner mark.** In the same message, ask for the optional key `owner_mark`: the product's own definition, in words,
 of the questions that stay with the owner. The collectors of open items and the controller of an owner walk read it in
@@ -71,21 +84,24 @@ takes 1.
 the register index, and a stub of `pipeline/guidance.md`, the rule for LF line endings in `pipeline/.gitattributes` and
 the ignore rules for `scratch/` and `*.tmp` in `pipeline/.gitignore` each only when its file is absent, because the
 owner edits those three files. It commits what it wrote on that branch of the product repository and answers the paths.
-Tell the owner that `guidance.md` holds the project's rules and notes for its role agents, because each brief names it.
+
+**The notes.** After the call, write each note for each code repository into `pipeline/guidance.md`, and each note for
+one code repository into the file that `guidance` of its row in the confirmed YAML names. Commit these files by path on
+the product branch of the product repository.
 
 **What it refuses.** It refuses a product repository whose `pipeline/project.yaml` holds a profile in the product
 checkout or in another checkout, or does not parse in another checkout, or whose other branch, a remote-tracking one
 included, holds `pipeline/project.yaml` in its commit, a product path in no checkout with a working tree, such as a bare
 repository or a path inside `.git`, a product path below the top of its checkout, a product checkout with a detached
-HEAD, a product path that is no absolute path or is in no git repository, a blank code path, a code path in no git
-repository, and a profile with a missing key, a key that the plugin does not know, a value of the wrong type, a role of
-a class or a key of `runs` that the plugin does not know, a seat matrix with no row, a seat row with a template that the
-plugin does not know, with a name that another row has or that is no word of lowercase letters, digits and hyphens, with
-a launcher that is no plain file name, with an effort other than `max` or `xhigh` or with a model that is no single
-word, a model below the floor or of no known family, two code repositories of one name, a `fable_limit` or an estimate
-below zero or no finite number, such as `.nan` or `.inf`, or a first lane below 1. The refusal names the branch, the
-key, the model, the name or the path. Correct a value that you read from the repository yourself, and take a value that
-the owner gave back to the owner. Then call again.
+HEAD, a product path that is no absolute path or is in no git repository, a blank code path, a blank `worktrees`
+folder, a code path in no git repository, and a profile with a missing key, a key that the plugin does not know, a
+value of the wrong type, a role of a class or a key of `runs` that the plugin does not know, a seat matrix with no row,
+a seat row with a template that the plugin does not know, with a name that another row has or that is no word of
+lowercase letters, digits and hyphens, with a launcher that is no plain file name, with an effort other than `max` or
+`xhigh` or with a model that is no single word, a model below the floor or of no known family, two code repositories
+of one name, a `fable_limit` or an estimate below zero or no finite number, such as `.nan` or `.inf`, or a first lane
+below 1. The refusal names the branch, the key, the model, the name or the path. Correct a value that you read from the
+repository yourself, and take a value that the owner gave back to the owner. Then call again.
 
 **No remote and no push.** The skill creates no remote and pushes nothing, because a push leaves the machine and waits
 for the owner's word for that act.
@@ -106,7 +122,8 @@ that the process holds in the first one. The call is refused while one of those 
 
 Show the owner the keys that change as YAML, with the path of the product repository, and ask for one confirmation.
 Then call `mcp__pipeline__profile_set` with `product`, the absolute path of that product repository, and those keys
-alone, in the forms of its description.
+alone, in the forms of its description. The lists `setup` and `resume` of a code repository change through it too, and
+it replaces a list that it is given.
 
 **Its answer.** It names the changed keys under `changed`, under `plan_check` the lanes whose pass it took back, under
 `ended` the prepared task runs that a change under `staffing` ended, and under `staffing` the lanes whose applied
@@ -143,6 +160,6 @@ of `project.yaml` that the profile does not know, so remove such a key by hand.
 
 - After the answer of `mcp__pipeline__project_init` or `mcp__pipeline__profile_set`, once the call that sent you here
   ran again.
-- At each of the two questions and at the confirmation, each the whole final message of a turn.
+- At each of the four questions and at the confirmation, each the whole final message of a turn.
 - At the proposal of each lane under `staffing` in the answer of `mcp__pipeline__profile_set`, until the owner's words.
 - When the product repository is the code repository and the owner did not confirm that.
