@@ -9,6 +9,7 @@ import { fromRecord } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import { submitReport } from '../hooks/core/reports'
 import { addRuling } from '../hooks/core/rulings'
+import { useProduct } from '../hooks/core/selection'
 import { decideSpawn, recordSpawn, releaseStart } from '../hooks/core/spawn'
 import { apply, propose } from '../hooks/core/staffing'
 import type { Dispatch, PrepFile, Profile, State } from '../hooks/core/types'
@@ -1169,6 +1170,7 @@ test('the spawn of implement/1 after a move of /product to /moved/product is ref
   world.folder('/moved')
   await world.host.run(['mv', '/product', '/moved/product'])
   productAt(world, '/moved/product')
+  await useProduct(world.ports(), { ...CALL, cwd: '/moved/product' }, { product: '/moved/product' })
   const prompt = 'Dispatch 012/07/implement/1. Read your brief at ' +
     '/moved/product/pipeline/lanes/012-batch-15-api/tasks/07/brief.md and follow it.'
   const spawn = { subagentType: 'pipeline:implementer', prompt, parentModel: 'claude-opus-5-5' }
@@ -1187,6 +1189,7 @@ test('after the refused spawn of implement/1 cut at /product, a dispatch of task
   await world.host.run(['mv', '/product', '/moved/product'])
   productAt(world, '/moved/product')
   const call = { ...CALL, cwd: '/moved/product' }
+  await useProduct(world.ports(), call, { product: '/moved/product' })
   const moved: Project = { ...PROJECT, product: '/moved/product', gitDir: '/moved/product/.git' }
   const old = 'Dispatch 012/07/implement/1. Read your brief at /moved/product/pipeline/lanes/012-batch-15-api/tasks/07/brief.md and follow it.'
   const spawn = { subagentType: 'pipeline:implementer', parentModel: 'claude-opus-5-5' }

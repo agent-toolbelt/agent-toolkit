@@ -4,6 +4,7 @@ import type { Locked } from '../hooks/core/lock'
 import { bind, boundOf, initProject, ledgerOf, type Project, projectAt, recordsAt } from '../hooks/core/project'
 import { readYaml, writeText } from '../hooks/core/records'
 import { addItem } from '../hooks/core/registry'
+import { bandOf } from '../hooks/core/status'
 import { TOOLS, type ToolDef } from '../hooks/core/tools'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
@@ -354,4 +355,19 @@ test('project_use of /moved/product passes after /product, which process-1 selec
   productAt(world, '/moved/product')
   const moved = parse(await tool('project_use').run(world.ports(), call, { product: '/moved/product' }))
   expect(moved).toMatchObject({ product: '/moved/product', unchecked: '/product' })
+})
+
+// The owner moved the product repository while process-1 held lane 012. Catches a switch that keeps the note under
+// /product, after which the band finds no product and each lease take of the process is refused, and a switch that
+// drops the note, which leaves the held lane out of the row and out of the release at the end of the session.
+test('the band of process-1 lists lane 012, which it opened at /product, after project_use of /moved/product, where /product moved', async () => {
+  const world = productAndCode()
+  const call = { sessionId: 'session-1', cwd: '/work' }
+  await tool('project_use').run(world.ports(), call, { product: '/product' })
+  await tool('lane_open').run(world.ports(), call, OPEN_API)
+  world.folder('/moved')
+  await world.host.run(['mv', '/product', '/moved/product'])
+  productAt(world, '/moved/product')
+  await tool('project_use').run(world.ports(), call, { product: '/moved/product' })
+  expect((await bandOf(world.ports()))?.lanes.map(line => line.lane)).toEqual([12])
 })

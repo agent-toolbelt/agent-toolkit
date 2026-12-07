@@ -4,6 +4,7 @@ import type { Project } from '../hooks/core/project'
 import { splitHead } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import { setLaneItem, submitReport } from '../hooks/core/reports'
+import { useProduct } from '../hooks/core/selection'
 import type { Check, State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
@@ -230,6 +231,7 @@ test('task_close of task 7 passes at /moved/product on the reports that report_s
   world.folder('/moved')
   await world.host.run(['mv', '/product', '/moved/product'])
   productAt(world, '/moved/product')
+  await useProduct(ports, CALL, { product: '/moved/product' })
   const moved: Project = { ...PROJECT, product: '/moved/product', gitDir: '/moved/product/.git' }
   expect(parse(await closeTask(ports, moved, CALL, { lane: 12, task: 7, outcome: 'complete' }))).toMatchObject({
     task: 7,

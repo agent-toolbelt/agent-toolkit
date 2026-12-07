@@ -638,12 +638,16 @@ export const TOOLS: ToolDef[] = [
       'selection, and a selection wins over that folder. A role agent takes the product of its run. product can ' +
       'name any checkout of the product repository, and the records live in the checkout on product_branch, which ' +
       'the selection keeps and the answer names as product. A switch to another product is refused while the prep ' +
-      'or the open lane that the session is bound to there, or an open lane there whose lease the process holds, ' +
-      'holds a run that has not ended, and the switch drops that binding. A product of the session that does not ' +
-      'read, as after a move of the product repository, gives way with no check of its runs, and the answer names ' +
-      'its path under unchecked. Answers the name of the project, the product branch under branch, the code ' +
-      'repositories with name, branch and the path resolved against the product repository, and under missing the ' +
-      'resolved code paths that are in no git repository.',
+      'or the open lane that the session is bound to there holds a run that has not ended, and the switch drops ' +
+      'that binding. A process holds the lanes of one product, so the call releases the leases that the process ' +
+      'holds in another product, and it is refused while one of those lanes holds a run that has not ended, or ' +
+      'while the process notes a lane in a product whose path exists and whose records do not read. Otherwise a ' +
+      'product of the session that does not read, as after a move of the product repository, gives way with no ' +
+      'check of its runs, and the answer names its path under unchecked. A lane noted at a path that no longer ' +
+      'exists stays noted where the selected product holds it for the process. Answers the name of the project, the ' +
+      'product branch under branch, the code repositories with name, branch and the path resolved against the ' +
+      'product repository, under missing the resolved code paths that are in no git repository, and under released ' +
+      'each product with the lanes whose lease the call released.',
     inputSchema: {
       type: 'object',
       properties: {

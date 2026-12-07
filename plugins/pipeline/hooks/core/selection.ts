@@ -1,6 +1,6 @@
-import { withRecords } from './commit'
+import { checkLedger, withRecords } from './commit'
 import { RUN } from './dispatch'
-import { claimsBack, journalClaimsBack, laneOf, readState, writeState } from './lanes'
+import { claimsBack, journalClaimsBack, type LaneRef, laneOf, readState, writeState } from './lanes'
 import { isHolder } from './lease'
 import { type Locked, LockTooLate, withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
@@ -21,6 +21,7 @@ import {
   projectOf,
   type Records,
   recordsAt,
+  type Scope,
   sessionKeyOf,
 } from './project'
 import { laneFolderOf, numberText } from './records'
@@ -113,8 +114,11 @@ export async function projectFor(ports: Ports, call: Call): Promise<Project | un
 /**
  * Selects the product repository of `input` for the process of the call, so that each session of the process takes it,
  * also after a /clear. A switch to another product drops the binding of the session, and the switch is refused while
- * the lane or the prep of that binding, or a lane whose lease the process holds there, holds a run that has not ended.
- * The key of the process keeps its leases.
+ * the lane or the prep of that binding holds a run that has not ended. The call releases the leases that the process
+ * holds in another product, and is refused while one of those lanes holds a run that has not ended, or while the
+ * process notes a lane in a product whose path exists and whose records do not read. The answer names the released
+ * lanes under `released`. The binding and the selection change behind the releases, so a refused call leaves both as
+ * it found them.
  */
 export async function useProduct(ports: Ports, call: Call, input: Input): Promise<string> {
   const { product: path } = await productRepository(ports, input, 'project_use')
@@ -125,12 +129,22 @@ export async function useProduct(ports: Ports, call: Call, input: Input): Promis
 
   const before = await productBefore(ports, call)
   const isSame = before.project?.gitDir === ledger.gitDir
-  if (!isSame) {
-    if (before.project !== undefined) await checkRuns(ports, call, before.project)
-    await ports.store.delete(sessionKeyOf(call))
+  const old = isSame ? undefined : before.project
+  const notes = await sortNotes(ports, project)
+  // The product before the switch takes its check in the span of its release, so it waits for its lock once, and a
+  // product before with no noted lane takes its check ahead of the releases, so a refusal there frees no lane.
+  const isOldNoted = notes.others.some(other => other.project.gitDir === old?.gitDir)
+  const spans = old === undefined || isOldNoted ? notes.others : [{ project: old, lanes: [] }, ...notes.others]
+  const released: Array<{ product: string; lanes: number[] }> = []
+  for (const span of spans) {
+    const bound = span.project.gitDir === old?.gitDir ? await boundOf(ports, call, span.project) : undefined
+    const lanes = await releaseHeld(ports, span.project, bound, span.lanes)
+    if (lanes.length > 0) released.push({ product: span.project.product, lanes })
   }
+  if (!isSame) await ports.store.delete(sessionKeyOf(call))
   // The checkout of the records, since the input can name a linked worktree that the owner removes later.
-  await mergeProcessEntry(ports, () => ({ product: ledger.product }))
+  const leases = notes.kept.map(lane => ({ product: ledger.product, lane }))
+  await mergeProcessEntry(ports, () => ({ product: ledger.product, leases }))
 
   return print({
     project: project.profile.project,
@@ -138,7 +152,68 @@ export async function useProduct(ports: Ports, call: Call, input: Input): Promis
     branch: ledger.branch,
     code: project.profile.code.map(code => ({ name: code.name, path: codePathOf(project, code), branch: code.branch })),
     missing: await missingCodePaths(ports, project),
-    unchecked: before.unchecked,
+    unchecked: before.unchecked ?? notes.dropped,
+    ...(released.length === 0 ? {} : { released }),
+  })
+}
+
+/**
+ * The lease notes of the process against the selected `project`: the lanes that stay noted under its checkout, the
+ * lanes of each other product, which the switch releases, and the first path whose notes dropped. grantLease refuses a
+ * lease in a second product, so the notes name one path besides the selected checkout at most.
+ */
+async function sortNotes(
+  ports: Ports,
+  project: Project,
+): Promise<{ kept: number[]; others: Array<{ project: Project; lanes: number[] }>; dropped?: string }> {
+  const kept = new Set<number>()
+  const others: Array<{ project: Project; lanes: number[] }> = []
+  let dropped: string | undefined
+  for (const [path, lanes] of lanesByProduct(await ports.store.get(processKeyOf(ports)))) {
+    if (path === project.product) {
+      for (const lane of lanes) kept.add(lane)
+      continue
+    }
+    // The owner moved the product repository. Notes kept under the old path would make grantLease refuse each lease,
+    // and dropped notes would leave a held lane out of the row and out of the release at the end of the session.
+    if (!(await ports.files.exists(path))) {
+      const held = await heldIn(ports, project, lanes)
+      for (const lane of held) kept.add(lane)
+      if (held.length < lanes.length) dropped ??= path
+      continue
+    }
+    // A refusal of these records passes, and the notes stay, since a switch that dropped the notes of a product that it
+    // cannot check would let the process take a lane of a second product while its lease and a run stay in the first.
+    const records = await recordsAt(ports, path)
+    if (records === undefined) throw await noProfile(ports, path)
+    // The product branch moved to another checkout of the selected repository, as a linked worktree, so the lanes are
+    // the ones of the selected product and stay held.
+    if (records.ledger.gitDir === project.gitDir) {
+      for (const lane of lanes) kept.add(lane)
+      continue
+    }
+    others.push({ project: projectOf(records), lanes })
+  }
+  return { kept: [...kept], others, ...(dropped === undefined ? {} : { dropped }) }
+}
+
+/** The noted lanes of the value of the key of a process, by the path of their product. */
+function lanesByProduct(entry: unknown): Map<string, number[]> {
+  const byProduct = new Map<string, number[]>()
+  for (const { product, lane } of leasesIn(entry)) byProduct.set(product, [...(byProduct.get(product) ?? []), lane])
+  return byProduct
+}
+
+/** The lanes of `numbers` that `project` holds with no close and with the lease of the process. */
+async function heldIn(ports: Ports, project: Project, numbers: readonly number[]): Promise<number[]> {
+  return withLock(ports, project.gitDir, async locked => {
+    const held: number[] = []
+    for (const number of numbers) {
+      if ((await laneFolderOf(locked, project.product, number)) === undefined) continue
+      const state = await readState(locked, await laneOf(locked, project, number))
+      if (state.closed === undefined && isHolder(locked, state)) held.push(number)
+    }
+    return held
   })
 }
 
@@ -184,42 +259,58 @@ export async function readLeniently(ports: Ports, path: string): Promise<Before 
 }
 
 /**
- * Refuses while the lane or the prep that the session is bound to in `old`, or a lane of `old` whose lease the process
- * holds, holds a run that has not ended, since the spawn and the report of that run would then look for it in the
- * product that the session selects. The leases count beside the binding, since a /clear or a status of another lane
- * moves the binding while the process still holds those lanes. A lane that closed passes: it refuses each spawn and
- * each report, so no run of it looks for its product after the switch, and no call can end a run that its close left.
- * A lane that the product no longer holds passes as well, since it holds no run: the lease of a lane_open whose commit
- * failed is noted before the commit, and the owner can remove the folder of a lane by hand.
+ * Refuses while the lane or the prep `bound`, to which the session is bound in `old`, or a lane of `numbers` whose
+ * lease the process holds there, holds a run that has not ended, since the spawn and the report of that run would then
+ * look for it in the product that the session selects. Then removes the lease of the process from each such lane of
+ * `numbers`, in the same span of the lock, and answers their numbers in ascending order. A lane that closed passes: it
+ * refuses each spawn and each report, so no run of it looks for its product after the switch, and no call can end a run
+ * that its close left. A lane that the product no longer holds passes as well, since it holds no run: the lease of a
+ * lane_open whose commit failed is noted before the commit, and the owner can remove the folder of a lane by hand.
  */
-async function checkRuns(ports: Ports, call: Call, old: Project): Promise<void> {
-  const bound = await boundOf(ports, call, old)
+async function releaseHeld(
+  ports: Ports,
+  old: Project,
+  bound: Scope | undefined,
+  numbers: readonly number[],
+): Promise<number[]> {
+  if (bound === undefined && numbers.length === 0) return []
   const boundLane = bound !== undefined && 'lane' in bound ? bound.lane : undefined
-  const held = leasesIn(await ports.store.get(processKeyOf(ports)))
-    .filter(note => note.product === old.product)
-    .map(note => note.lane)
-  if (bound === undefined && held.length === 0) return
-  const found = await withLock(ports, old.gitDir, async locked => {
+  return withLock(ports, old.gitDir, async locked => {
     if (bound !== undefined && 'prep' in bound) {
       const run = openRunOf((await prepOf(locked, old, bound.prep)).dispatches)
       const place = `prep ${bound.prep} of the product ${old.product} to which the session is bound`
-      if (run !== undefined) return { ...run, place }
+      if (run !== undefined) throw runRefusal(place, run)
     }
-    const lanes = boundLane === undefined ? held : [boundLane, ...held]
-    for (const number of new Set(lanes)) {
+    // Each lane passes its check before the first write, so a refused switch leaves each lease where it was.
+    const held: Array<{ lane: LaneRef; state: State }> = []
+    const ascending = [...numbers].sort((a, b) => a - b)
+    for (const number of new Set(boundLane === undefined ? ascending : [boundLane, ...ascending])) {
       if ((await laneFolderOf(locked, old.product, number)) === undefined) continue
-      const state = await readState(locked, await laneOf(locked, old, number))
+      const lane = await laneOf(locked, old, number)
+      const state = await readState(locked, lane)
       const isBound = number === boundLane
-      if (state.closed !== undefined || !(isBound || isHolder(locked, state))) continue
+      const isHeld = numbers.includes(number) && isHolder(locked, state)
+      if (state.closed !== undefined || !(isBound || isHeld)) continue
       const run = openRunOf(state.dispatches)
       const tie = isBound ? 'to which the session is bound' : 'whose lease the process holds'
-      if (run !== undefined) return { ...run, place: `lane ${numberText(number)} of the product ${old.product} ${tie}` }
+      if (run !== undefined) throw runRefusal(`lane ${numberText(number)} of the product ${old.product} ${tie}`, run)
+      if (isHeld) held.push({ lane, state })
     }
-    return undefined
+    // The ledger is checked ahead of a write alone, so a note with no held lane drops while its checkout is in a merge.
+    if (held.length === 0) return []
+    await checkLedger(locked, old)
+    for (const { lane, state } of held) {
+      const freed: State = { ...state }
+      delete freed.lease
+      await writeState(locked, lane, freed)
+    }
+    return held.map(({ lane }) => lane.number).sort((a, b) => a - b)
   })
-  if (found === undefined) return
-  throw new Refusal(
-    `The ${found.place} holds the run ${found.ref}, which is ${found.state}.`,
+}
+
+function runRefusal(place: string, run: { ref: string; state: string }): Refusal {
+  return new Refusal(
+    `The ${place} holds the run ${run.ref}, which is ${run.state}.`,
     "Let the run end, or end it with its lane's own calls, then call project_use again.",
   )
 }
@@ -253,10 +344,8 @@ export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean, dea
   const entry = await ports.store.get(key)
   const faults: string[] = []
   const kept: Array<{ product: string; lane: number }> = []
-  const byProduct = new Map<string, number[]>()
-  for (const { product, lane } of leasesIn(entry)) byProduct.set(product, [...(byProduct.get(product) ?? []), lane])
   let isLate = false
-  for (const [product, numbers] of byProduct) {
+  for (const [product, numbers] of lanesByProduct(entry)) {
     const listed = numbers.map(numberText).join(', ')
     const stay =
       numbers.length === 1

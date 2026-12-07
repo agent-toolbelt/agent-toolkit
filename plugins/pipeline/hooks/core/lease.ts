@@ -28,6 +28,11 @@ export async function leased(locked: Locked, product: string, call: Call, lane: 
   return isOnRecord ? state : granted
 }
 
+/**
+ * `state` with the lease of the process of `locked`, which the key of the process notes. The check of a second product
+ * reads the notes alone, so a stale note, as after a move of the product repository, refuses until the project_use that
+ * the refusal names sorts the notes.
+ */
 export async function grantLease(
   locked: Locked,
   product: string,
@@ -35,6 +40,17 @@ export async function grantLease(
   lane: LaneRef,
   state: State,
 ): Promise<State> {
+  const notes = leasesIn(await locked.store.get(processKeyOf(locked)))
+  const other = notes.find(note => note.product !== product)?.product
+  if (other !== undefined) {
+    const numbers = notes.filter(note => note.product === other).map(note => numberText(note.lane))
+    const lanes = numbers.length === 1 ? `lane ${numbers[0]}` : `lanes ${numbers.join(', ')}`
+    throw new Refusal(
+      `The process holds ${lanes} of the product ${other}, and a process holds the lanes of one product.`,
+      `Call project_use with the product ${product}, which releases the lanes noted for ${other} or drops their ` +
+        'notes where that path no longer exists, then call again.',
+    )
+  }
   const lease = await leaseOf(locked, call)
   await noteLease(locked, product, lane.number)
   return { ...state, lease }

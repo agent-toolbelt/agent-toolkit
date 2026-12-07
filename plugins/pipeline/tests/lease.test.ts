@@ -1,11 +1,12 @@
 import { expect, test } from 'claude-code/testing'
 import { closeLane } from '../hooks/core/closes'
 import { moveStage, openLane } from '../hooks/core/lanes'
-import type { Ports } from '../hooks/core/ports'
+import type { Ports, Ran } from '../hooks/core/ports'
 import { boundOf, type Project } from '../hooks/core/project'
 import { ledgerOfCall, releaseLeases, useProduct } from '../hooks/core/selection'
 import { decideSpawn, recordSpawn, releaseStart } from '../hooks/core/spawn'
 import { bandOf, statusText } from '../hooks/core/status'
+import { TOOLS, type ToolDef } from '../hooks/core/tools'
 import { recordTurn } from '../hooks/core/usage'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
@@ -13,7 +14,7 @@ import { lastJournalLine } from './support/journal'
 import { whileWaiting } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
-import { laneState } from './support/records'
+import { laneState, writeLane } from './support/records'
 
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
@@ -431,4 +432,143 @@ test('project_use with a linked worktree of the product repository keeps working
   await useProduct(one, call, { product: worktree })
   isRemoved = true
   expect((await ledgerOfCall(one, call)).product).toBe('/product')
+})
+
+const LANE_13 = '/product/pipeline/lanes/013-batch-15-web'
+const LANE_5 = '/other/pipeline/lanes/005-batch-16-docs'
+/** session-1 of process-1 after it changed its folder to the checkout of /other. */
+const IN_OTHER = { sessionId: 'session-1', cwd: '/other' }
+const STATUS = TOOLS.find(tool => tool.name === 'status') as ToolDef
+
+/** Puts lane 013 of /product with `state`. */
+function lane013(world: World, state = FREE): void {
+  world.put(
+    `${LANE_13}/lane.yaml`,
+    'lane: 13\nname: batch-15-web\nkind: plan\nprep: null\ncode: web\nbase: 7652c3e\nworktree: /work/shop-web\n',
+  )
+  world.put(`${LANE_13}/ledger/state.yaml`, state)
+}
+
+/** Puts the product /other beside /product, with its free lane 5. */
+function otherAt(world: World): void {
+  productAt(world, '/other')
+  world.put('/other/pipeline/project.yaml', print(PROFILE))
+  world.put(
+    `${LANE_5}/lane.yaml`,
+    'lane: 5\nname: batch-16-docs\nkind: plan\nprep: null\ncode: docs\nbase: 7652c3e\nworktree: /work/other-docs\n',
+  )
+  world.put(`${LANE_5}/ledger/state.yaml`, FREE)
+}
+
+// Catches a switch that keeps the leases of the product that the process leaves, so that its lanes wait for a take.
+test('project_use of /other answers lanes 12 and 13 of /product as released, and lane_stage of process-2 on lane 012 then passes', async () => {
+  const { world, one, two } = lane012()
+  lane013(world)
+  otherAt(world)
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await statusText(one, PROJECT, SESSION_1, { lane: 13 })
+  const answer = parse(await useProduct(one, SESSION_1, { product: '/other' }))
+  expect(answer).toMatchObject({ released: [{ product: '/product', lanes: [12, 13] }] })
+  await moveStage(two, PROJECT, SESSION_2, { lane: 12, to: 'b' })
+  expect((await laneState(world, LANE)).stage).toBe('b')
+})
+
+// Catches a switch that releases each lane before it checks the next one, so that a refused switch leaves lane 012 free
+// while its session works on.
+test('project_use of /other from /other is refused with 013/-/read/1 named while lane 013, which process-1 holds, holds that prepared run, and lane 012 keeps its lease', async () => {
+  const { world, one } = lane012()
+  const read13 = '{013/-/read/1: {state: prepared, role: reader, model: opus, brief: pipeline/b.md}}'
+  lane013(world, FREE.replace('dispatches: {}', `dispatches: ${read13}`))
+  otherAt(world)
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await statusText(one, PROJECT, SESSION_1, { lane: 13 })
+  await expect(useProduct(one, IN_OTHER, { product: '/other' })).rejects.toThrow('013/-/read/1')
+  expect((await laneState(world, LANE)).lease?.token).toBe('process-1')
+})
+
+// process-1 selected no product, so /other is its product before the switch and the one that it selects. Catches a
+// release that runs only where the product before the switch is another than the selected one.
+test('project_use of /other from /other releases lane 012 of /product, which process-1 holds with no selection', async () => {
+  const { world, one } = lane012()
+  otherAt(world)
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await useProduct(one, IN_OTHER, { product: '/other' })
+  expect((await laneState(world, LANE)).lease).toBeUndefined()
+})
+
+// The folder of the session moved into /other with no selection. Catches a lease in a second product, so that the
+// process holds the lanes of two products.
+test('status of the free lane 5 of /other from /other is refused with project_use and /other named while process-1 holds lane 012 of /product, and passes after project_use of /other', async () => {
+  const { world, one } = lane012()
+  otherAt(world)
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  const refused = STATUS.run(one, IN_OTHER, { lane: 5 })
+  await expect(refused).rejects.toThrow('project_use')
+  await expect(refused).rejects.toThrow('/other')
+  expect((await laneState(world, LANE_5)).lease).toBeUndefined()
+  await useProduct(one, IN_OTHER, { product: '/other' })
+  expect(parse(await STATUS.run(one, IN_OTHER, { lane: 5 }))).toMatchObject({ lane: 5, lease: { yours: true } })
+})
+
+// The owner checks the product branch main out in the linked worktree /work/product-wt, and /product goes to the branch
+// notes. Catches a switch that takes /product for another product, which refuses on the prepared run while grantLease
+// refuses each lease at the new path, or with no check of the run releases the lane of the product that it selects.
+test('project_use of the linked worktree that took the product branch keeps lane 012, which process-1 holds with a prepared run, in the band', async () => {
+  const { world, one } = lane012(READ_PREPARED)
+  const worktree = '/work/product-wt'
+  const onMain =
+    `worktree /product\nHEAD 7652c3e\nbranch refs/heads/main\n\n` +
+    `worktree ${worktree}\nHEAD 7652c3e\nbranch refs/heads/notes\n\n`
+  const onNotes =
+    `worktree /product\nHEAD 7652c3e\nbranch refs/heads/notes\n\n` +
+    `worktree ${worktree}\nHEAD 7652c3e\nbranch refs/heads/main\n\n`
+  let isMoved = false
+  const ran = (stdout: string): Ran => ({ exitCode: 0, stdout, stderr: '' })
+  // Longer than the leads of productAt, which lane012 scripted, so these answer first.
+  world.script(['git', '-C', '/product', 'worktree', 'list', '--porcelain'], () => ran(isMoved ? onNotes : onMain))
+  world.script(['git', '-C', '/product', 'symbolic-ref', '--quiet'], () =>
+    ran(isMoved ? 'refs/heads/notes\n' : 'refs/heads/main\n'),
+  )
+  world.script(['git', '-C', worktree], argv => {
+    if (argv.includes('worktree')) return ran(isMoved ? onNotes : onMain)
+    if (argv.includes('symbolic-ref')) return ran(isMoved ? 'refs/heads/main\n' : 'refs/heads/notes\n')
+    return ran('/product/.git\n')
+  })
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  isMoved = true
+  const lane = 'pipeline/lanes/012-batch-15-api'
+  for (const file of ['pipeline/project.yaml', `${lane}/lane.yaml`, `${lane}/ledger/state.yaml`]) {
+    world.put(`${worktree}/${file}`, await world.files.read(`/product/${file}`))
+  }
+  await useProduct(one, SESSION_1, { product: worktree })
+  expect((await bandOf(one))?.lanes.map(line => line.lane)).toEqual([12])
+})
+
+// The profile of /product lost a bracket in a hand edit while process-1 holds lane 012 there. Catches a switch that
+// drops the notes of a product that it cannot check, after which the process takes a lane of a second product while
+// its lease stays in the first.
+test('project_use of /other is refused with /product/pipeline/project.yaml named while that file does not parse and process-1 holds lane 012 of /product, and status of lane 5 of /other stays refused', async () => {
+  const { world, one } = lane012()
+  otherAt(world)
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  world.put('/product/pipeline/project.yaml', 'project: [shop\n')
+  await expect(useProduct(one, IN_OTHER, { product: '/other' })).rejects.toThrow('/product/pipeline/project.yaml')
+  await expect(STATUS.run(one, IN_OTHER, { lane: 5 })).rejects.toThrow('project_use')
+})
+
+// The owner merges in /product while process-1 holds lane 012 there. Catches a release that writes a state during the
+// merge, and a span that checks the checkout before it knows that it writes, which refuses the project_use that the
+// refusal of a lease take names to a process that holds no lane there.
+test('project_use of /other is refused with the merge named while /product holds MERGE_HEAD and process-1 holds lane 012, and passes with no released once process-2 holds the lane', async () => {
+  const { world, one } = lane012()
+  otherAt(world)
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  world.put('/product/.git/MERGE_HEAD', '9f1c2d3e4b5a\n')
+  await expect(useProduct(one, IN_OTHER, { product: '/other' })).rejects.toThrow('in a merge')
+  expect((await laneState(world, LANE)).lease?.token).toBe('process-1')
+  const lease = { session: 'session-2', token: 'process-2', at: '2026-11-17T09:00Z' }
+  await writeLane(world, LANE, state => ({ ...state, lease }), { event: 'lease', from: 'session-1', eye: true })
+  const answer = parse(await useProduct(one, IN_OTHER, { product: '/other' }))
+  expect(answer).toMatchObject({ product: '/other' })
+  expect(answer).not.toHaveProperty('released')
 })
