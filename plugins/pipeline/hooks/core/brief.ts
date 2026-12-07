@@ -4,7 +4,7 @@ import type { Need } from './models'
 import { type Plan, planOf } from './plan'
 import type { Ports } from './ports'
 import { loadPrep, prepPath } from './preps'
-import { CONSTRAINTS, codePathOf, type Project } from './project'
+import { codePathOf, GUIDANCE, type Project } from './project'
 import { bullets, kitOf, mustRun, NOTES, numberText, readText, revParse } from './records'
 import { Refusal } from './refusal'
 import { loadHeads } from './registry'
@@ -113,9 +113,9 @@ export async function slotsFor(
     branch,
     checks: NONE,
     commits: listOf(log.map(commit => commit.subject)),
-    constraints: `${project.product}/${CONSTRAINTS}`,
     entry: NONE,
     findings: NONE,
+    guidance: `${project.product}/${GUIDANCE}`,
     handover: (await handoverOf(locked, project, lane)) ?? NONE,
     head,
     instructions,
@@ -154,11 +154,11 @@ export async function slotsFor(
 
 /**
  * The instruction files of the code repository of the lane, one `- ` line each, or `none`: AGENTS.md and CLAUDE.md of
- * the worktree where they exist, then the constraints file that the code row of the profile names in the product
- * repository. A constraints file that the product repository lacks refuses the cut, since the agent would fail to read
+ * the worktree where they exist, then the guidance file that the code row of the profile names in the product
+ * repository. A guidance file that the product repository lacks refuses the cut, since the agent would fail to read
  * it in the middle of its run. So does one that a symbolic link leads out of the product repository, since the
  * profile check stops an absolute path and a `..` segment alone, and each brief of the lane would hand a file from
- * elsewhere to its agent as the rules of the code repository.
+ * elsewhere to its agent as the notes for the code repository.
  */
 export async function instructionsOf(ports: Ports, project: Project, lane: LaneRef): Promise<string> {
   const { code, worktree } = lane.file
@@ -167,23 +167,23 @@ export async function instructionsOf(ports: Ports, project: Project, lane: LaneR
     const path = `${worktree}/${name}`
     if (await ports.files.exists(path)) paths.push(path)
   }
-  const constraints = codeOf(project, lane)?.constraints
-  if (constraints === undefined) return listOf(paths)
-  const path = `${project.product}/${constraints}`
+  const guidance = codeOf(project, lane)?.guidance
+  if (guidance === undefined) return listOf(paths)
+  const path = `${project.product}/${guidance}`
   // A read, since exists answers true for a folder.
   await ports.files.read(path).catch(() => {
     throw new Refusal(
-      `The profile names the constraints file ${constraints} of the code repository ${code}, which the product ` +
+      `The profile names the guidance file ${guidance} of the code repository ${code}, which the product ` +
         'repository lacks as a file.',
-      'Add the file, or clear constraints of the row with profile_set, then call again.',
+      'Add the file, or clear guidance of the row with profile_set, then call again.',
     )
   })
   const [real, product] = await Promise.all([realPathOf(ports, path), realPathOf(ports, project.product)])
   if (!real.startsWith(`${product}/`)) {
     throw new Refusal(
-      `The constraints file ${constraints} of the code repository ${code} leads to ${real}, outside the product ` +
+      `The guidance file ${guidance} of the code repository ${code} leads to ${real}, outside the product ` +
         `repository ${project.product}.`,
-      'Put the file itself in the product repository, or clear constraints of the row with profile_set, then call ' +
+      'Put the file itself in the product repository, or clear guidance of the row with profile_set, then call ' +
         'again.',
     )
   }

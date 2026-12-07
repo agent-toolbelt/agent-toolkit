@@ -21,7 +21,7 @@ A run outside a task has no entry, and the spec of the lane is its contract: {{s
 
 {{rulings}}
 
-3. The constraints of the product: {{constraints}}
+3. The guidance of the project, its rules and notes for its role agents: {{guidance}}
 4. The reports of the task in `{{folder}}/tasks/`, in the folder of task {{task}}, whose name is the number of the task
    with at least two digits, as `07` for task 7, for a review or a rereview.
 

@@ -65,15 +65,15 @@ test('checkProfile refuses a reviewer estimate of -1, a fix_rate NaN, a fable_li
   expect(checkProfile({ ...PROFILE, code: [API, { ...API, name: 'web' }] }).code).toHaveLength(2)
 })
 
-// The constraints file names a path in the product repository. Catches a key that reaches out of it by an absolute path
-// or a .. segment, which a brief would then hand to an agent as the rules of the code repository, and a blank key, which
+// The guidance file names a path in the product repository. Catches a key that reaches out of it by an absolute path or
+// a .. segment, which a brief would then hand to an agent as the notes for the code repository, and a blank key, which
 // names the product repository itself.
-test('checkProfile refuses the constraints /etc/api.md, ../api.md and a blank one of the code repository api and passes docs/api.md', () => {
-  const withRules = (constraints: string) => ({ ...PROFILE, code: [{ ...API, constraints }] })
-  expect(() => checkProfile(withRules('/etc/api.md'))).toThrow('constraints')
-  expect(() => checkProfile(withRules('../api.md'))).toThrow('constraints')
-  expect(() => checkProfile(withRules(' '))).toThrow('constraints')
-  expect(checkProfile(withRules('docs/api.md')).code[0]?.constraints).toBe('docs/api.md')
+test('checkProfile refuses the guidance /etc/api.md, ../api.md and a blank one of the code repository api and passes docs/api.md', () => {
+  const withGuidance = (guidance: string) => ({ ...PROFILE, code: [{ ...API, guidance }] })
+  expect(() => checkProfile(withGuidance('/etc/api.md'))).toThrow('guidance')
+  expect(() => checkProfile(withGuidance('../api.md'))).toThrow('guidance')
+  expect(() => checkProfile(withGuidance(' '))).toThrow('guidance')
+  expect(checkProfile(withGuidance('docs/api.md')).code[0]?.guidance).toBe('docs/api.md')
 })
 
 // Once a code path can be relative, a blank one resolves to the product repository itself. Catches a profile that
@@ -167,7 +167,7 @@ test('initProject leaves none of its files behind when its commit fails', async 
 
   await expect(initProject(ports, CALL, INIT)).rejects.toThrow('gpg failed to sign the data')
 
-  const paths = ['project.yaml', 'constraints.md', '.gitignore', 'register/INDEX.md']
+  const paths = ['project.yaml', 'guidance.md', '.gitignore', 'register/INDEX.md']
   expect(await Promise.all(paths.map(path => ports.files.exists(`/product/pipeline/${path}`)))).toEqual([
     false,
     false,
@@ -206,7 +206,7 @@ test('initProject writes the owner_mark of the call into project.yaml', async ()
   expect(((await readYaml(ports, '/product/pipeline/project.yaml')) as Profile).owner_mark).toBe(mark)
 })
 
-test("initProject keeps the owner's ignore file and writes the absent constraints stub and attributes", async () => {
+test("initProject keeps the owner's ignore file and writes the absent guidance stub and attributes", async () => {
   const world = productWorld()
   world.put('/product/pipeline/.gitignore', 'scratch/\nnotes/\n')
   const committed: string[][] = []
@@ -220,7 +220,7 @@ test("initProject keeps the owner's ignore file and writes the absent constraint
 
   expect(await ports.files.read('/product/pipeline/.gitignore')).toBe('scratch/\nnotes/\n')
   expect(committed).toEqual([
-    ['pipeline/project.yaml', 'pipeline/constraints.md', 'pipeline/.gitattributes', 'pipeline/register/INDEX.md'],
+    ['pipeline/project.yaml', 'pipeline/guidance.md', 'pipeline/.gitattributes', 'pipeline/register/INDEX.md'],
   ])
 })
 

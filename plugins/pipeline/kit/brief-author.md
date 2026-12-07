@@ -4,8 +4,8 @@ You are an author of lane {{lane}}. This run has the purpose `{{purpose}}`, and 
 
 ## Read
 
-1. The constraints of the product: {{constraints}}. The profile of the project, `project.yaml`, is in the same
-   folder.
+1. The guidance of the project, its rules and notes for its role agents: {{guidance}}. The profile of the project,
+   `project.yaml`, is in the same folder.
 2. The hand-over of the prep that the lane came from: {{handover}}
 3. The rulings in force, which bind you over each other source:
 

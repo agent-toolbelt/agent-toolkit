@@ -5,7 +5,7 @@ The task: {{task}}. Its title: {{title}}.
 
 ## Read
 
-1. The constraints of the product: {{constraints}}
+1. The guidance of the project, its rules and notes for its role agents: {{guidance}}
 2. The entry of your task, which is your contract, or none outside a task:
 
 {{entry}}

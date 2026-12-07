@@ -47,11 +47,11 @@ lane.
 ## The confirmation
 
 Show the rest of the profile once, as the YAML that the call will hold, and ask for one confirmation: the code
-repositories with their names, paths, default branches and optional `constraints`, `gates.full`, `landing`, the seat
+repositories with their names, paths, default branches and optional `guidance`, `gates.full`, `landing`, the seat
 matrix `seats` with one row per launcher, model and effort of the review seats, the `staffing` block and the first lane
 number. Name the branch that the product checkout is on as `product_branch` in that YAML, since the
 call writes that branch and keeps the records on it. A code path is absolute, or relative to the product repository.
-`constraints` is the path of a file of rules of the code repository in the product repository, which each lane brief
+`guidance` is the path of a file of notes for the code repository in the product repository, which each lane brief
 names, and a row without it names no such file. A change that the owner names goes into the YAML, and the owner
 confirms the result.
 
@@ -68,11 +68,10 @@ when the owner named one, and with `owner_mark` when the confirmed YAML holds on
 takes 1.
 
 **What it writes.** It writes `pipeline/project.yaml`, with the branch of the product checkout as `product_branch`, and
-the register index, and a stub of `pipeline/constraints.md`, the rule for LF line endings in `pipeline/.gitattributes`
-and the ignore rules for `scratch/` and `*.tmp` in `pipeline/.gitignore` each only when its file is absent, because the
+the register index, and a stub of `pipeline/guidance.md`, the rule for LF line endings in `pipeline/.gitattributes` and
+the ignore rules for `scratch/` and `*.tmp` in `pipeline/.gitignore` each only when its file is absent, because the
 owner edits those three files. It commits what it wrote on that branch of the product repository and answers the paths.
-Tell the owner that `constraints.md` holds the project's permanent rules for its implementers and reviewers, because
-each brief names it.
+Tell the owner that `guidance.md` holds the project's rules and notes for its role agents, because each brief names it.
 
 **What it refuses.** It refuses a product repository whose `pipeline/project.yaml` holds a profile in the product
 checkout or in another checkout, or does not parse in another checkout, or whose other branch, a remote-tracking one

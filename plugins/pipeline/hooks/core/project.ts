@@ -83,13 +83,13 @@ export const INIT = 'Set the project up with the skill pipeline:init.'
 
 // Relative to the product repository, as writeAndCommit takes them.
 export const PROFILE_PATH = 'pipeline/project.yaml'
-export const CONSTRAINTS = 'pipeline/constraints.md'
+export const GUIDANCE = 'pipeline/guidance.md'
 const ATTRIBUTES = 'pipeline/.gitattributes'
 const IGNORE = 'pipeline/.gitignore'
 
-const CONSTRAINTS_STUB = `# Constraints
+const GUIDANCE_STUB = `# Guidance
 
-The permanent rules of this project for its implementers and reviewers. A brief that the pipeline cuts names this file.
+The rules and the notes of this project for its role agents. A brief that the pipeline cuts names this file.
 `
 
 /** The ledger of the repository of `path` with the checked profile of its checkout of the records. */
@@ -382,7 +382,7 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
     // in a checkout by Git for Windows, which writes CRLF by default. The rule for *.tmp keeps a temporary file of a
     // write that a crashed process left behind (records.ts) out of each commit.
     for (const [path, text] of [
-      [CONSTRAINTS, CONSTRAINTS_STUB],
+      [GUIDANCE, GUIDANCE_STUB],
       [ATTRIBUTES, '* text=auto eol=lf\n'],
       [IGNORE, 'scratch/\n*.tmp\n'],
     ] as const) {
@@ -395,7 +395,7 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
     return { paths: [...written, index], subject: 'Set up the pipeline records', answer: index }
   })
 
-  return print({ paths: [PROFILE_PATH, CONSTRAINTS, ATTRIBUTES, IGNORE, index].map(path => `${product}/${path}`) })
+  return print({ paths: [PROFILE_PATH, GUIDANCE, ATTRIBUTES, IGNORE, index].map(path => `${product}/${path}`) })
 }
 
 /**

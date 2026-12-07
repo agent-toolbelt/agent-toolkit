@@ -27,7 +27,7 @@ of this round.
    with at least two digits, as `07` for task 7: the review or the newest rereview, which holds the evidence of each
    finding, and the reports of the earlier fix rounds.
 4. The spec of the lane, for the sections that the entry or the findings rest on: {{spec}}
-5. The constraints of the product: {{constraints}}
+5. The guidance of the project, its rules and notes for its role agents: {{guidance}}
 6. The commits of the task so far: `{{range}}` in {{worktree}}.
 
 ## The worktree

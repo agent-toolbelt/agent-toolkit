@@ -155,8 +155,8 @@ export type Profile = {
     /** The checkout of the code repository: absolute, or relative to the product repository. */
     path: string
     branch: string
-    /** The file of rules of the code repository, relative to the product repository, which each lane brief names. */
-    constraints?: string
+    /** The file of notes for the code repository, relative to the product repository, which each lane brief names. */
+    guidance?: string
   }>
   gates: { full: string }
   landing: { merge: string; push: string }

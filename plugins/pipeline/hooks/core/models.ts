@@ -58,7 +58,7 @@ const PROFILE: ShapeOf<Profile> = {
       name: 'string',
       path: 'string',
       branch: 'string',
-      'constraints?': 'string',
+      'guidance?': 'string',
     },
   ],
   gates: { full: 'string' },
@@ -197,19 +197,19 @@ export function checkProfile(raw: unknown): Profile {
   checkSeats(profile.seats)
   // A lane holds the name of its code repository alone, so of two repositories of one name it would find the first.
   const codeNames = new Set<string>()
-  for (const { name, path, constraints } of profile.code) {
+  for (const { name, path, guidance } of profile.code) {
     if (codeNames.has(name)) {
       throw new Refusal(`Two code repositories have the name ${name}, so a lane could not tell them apart.`, FIX)
     }
     codeNames.add(name)
     // A relative path resolves against the product repository, so a blank one names the product repository itself.
     if (path.trim() === '') throw new Refusal(`The code repository ${name} has a blank path.`, FIX)
-    // A cut joins the path to the product repository and hands the file to each agent of a lane as the rules of the
+    // A cut joins the path to the product repository and hands the file to each agent of a lane as the notes for the
     // code repository. An absolute path or a .. segment would hand it a file from elsewhere, and a blank path names the
     // product repository itself.
-    if (constraints !== undefined && (constraints.trim() === '' || leavesRepository(constraints))) {
+    if (guidance !== undefined && (guidance.trim() === '' || leavesRepository(guidance))) {
       throw new Refusal(
-        `The constraints ${constraints} of the code repository ${name} leaves the product repository.`,
+        `The guidance file ${guidance} of the code repository ${name} leaves the product repository.`,
         FIX,
       )
     }

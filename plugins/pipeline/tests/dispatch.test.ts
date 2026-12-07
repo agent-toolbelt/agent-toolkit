@@ -175,16 +175,16 @@ const API_WITH_RULES = {
   name: 'api',
   path: '/work/shop-api',
   branch: 'main',
-  constraints: 'docs/api.md',
+  guidance: 'docs/api.md',
 }
 
-// The worktree holds CLAUDE.md and no AGENTS.md, and the profile names the constraints file docs/api.md of api.
-// Catches a brief that names an instruction file that the worktree lacks, or leaves out the constraints file of the
-// code repository, which the agent then never reads.
+// The worktree holds CLAUDE.md and no AGENTS.md, and the profile names the guidance file docs/api.md of api.
+// Catches a brief that names an instruction file that the worktree lacks, or leaves out the guidance file of the code
+// repository, which the agent then never reads.
 test('the brief of implement/1 of task 7 names /work/shop-api/CLAUDE.md and /product/docs/api.md as its instruction files', async () => {
   const world = await laneAt(CHECKED_7)
   world.put('/work/shop-api/CLAUDE.md', '# Rules of the api\n')
-  world.put('/product/docs/api.md', '# Constraints of the api\n')
+  world.put('/product/docs/api.md', '# Guidance of the api\n')
   world.put('/plugin/kit/brief-implementer.md', '{{instructions}}\n')
   const project = { ...PROJECT, profile: { ...PROFILE, code: [API_WITH_RULES] } }
   world.put('/product/pipeline/project.yaml', print(project.profile))
@@ -192,9 +192,9 @@ test('the brief of implement/1 of task 7 names /work/shop-api/CLAUDE.md and /pro
   expect(await world.files.read(`${LANE}/tasks/07/brief.md`)).toBe('- /work/shop-api/CLAUDE.md\n- /product/docs/api.md\n')
 })
 
-// Catches a brief that names a constraints file of the profile that the product repository lacks, which the agent then
+// Catches a brief that names a guidance file of the profile that the product repository lacks, which the agent then
 // fails to read in the middle of its run.
-test('an implement of task 7 is refused with docs/api.md named while the product repository lacks the constraints file of api', async () => {
+test('an implement of task 7 is refused with docs/api.md named while the product repository lacks the guidance file of api', async () => {
   const world = await laneAt(CHECKED_7)
   world.put('/plugin/kit/brief-implementer.md', '{{instructions}}\n')
   const project = { ...PROJECT, profile: { ...PROFILE, code: [API_WITH_RULES] } }
@@ -203,9 +203,9 @@ test('an implement of task 7 is refused with docs/api.md named while the product
 })
 
 // docs/api.md is a tracked symbolic link in /product that leads to /etc/api.md, which the lexical check of the profile
-// cannot see. Catches a cut that hands each agent of the lane a file from outside the product as the rules of the code
+// cannot see. Catches a cut that hands each agent of the lane a file from outside the product as the notes for the code
 // repository.
-test('an implement whose constraints file links outside the product is refused', async () => {
+test('an implement whose guidance file links outside the product is refused', async () => {
   const world = await laneAt(CHECKED_7)
   world.put('/product/docs/api.md', '# Rules from elsewhere\n')
   world.script(['realpath', '/product/docs/api.md'], { exitCode: 0, stdout: '/etc/api.md\n', stderr: '' })
@@ -1241,8 +1241,8 @@ test('a start of implement/1 that the engine denies after profile_set of gates.f
 })
 
 // The owner moved the product repository between the dispatch of implement/1 and its spawn, and the brief that the
-// dispatch cut names the spec, the constraints and the lane folder at /product. Catches a spawn that starts the agent
-// on that brief, which then reads and writes at the old place, also where the prompt names the brief at the new place.
+// dispatch cut names the spec, the guidance and the lane folder at /product. Catches a spawn that starts the agent on
+// that brief, which then reads and writes at the old place, also where the prompt names the brief at the new place.
 test('the spawn of implement/1 after a move of /product to /moved/product is refused with its cut at /product named', async () => {
   const world = await laneAt(CHECKED_7)
   await dispatchIn(world, { purpose: 'implement', task: 7 })

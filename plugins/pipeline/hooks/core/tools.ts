@@ -64,11 +64,11 @@ const CODE_ROW = {
   name: { type: 'string' },
   path: { type: 'string', description: 'The absolute path, or the path relative to the product repository.' },
   branch: { type: 'string', description: 'The default branch.' },
-  constraints: {
+  guidance: {
     type: 'string',
     description:
-      'The path, relative to the product repository, of a file of rules of the code repository that each lane brief ' +
-      'names.',
+      'The path, relative to the product repository, of a file of notes for the code repository, which each lane ' +
+      'brief names.',
   },
 }
 
@@ -540,7 +540,7 @@ export const TOOLS: ToolDef[] = [
           description: 'Code repositories as rows by name.',
           items: {
             type: 'object',
-            properties: { ...CODE_ROW, constraints: { ...CODE_ROW.constraints, type: ['string', 'null'] } },
+            properties: { ...CODE_ROW, guidance: { ...CODE_ROW.guidance, type: ['string', 'null'] } },
             required: ['name'],
           },
         },
@@ -583,9 +583,9 @@ export const TOOLS: ToolDef[] = [
     name: 'project_init',
     description:
       'Sets up the records of a project under pipeline/ of its product checkout: project.yaml from the input, with ' +
-      'the branch of the product checkout as product_branch, a stub of constraints.md, a .gitattributes that keeps ' +
-      'LF line endings, a .gitignore with the rules for scratch/ and *.tmp, and the register index. It leaves ' +
-      'constraints.md, the .gitattributes or the .gitignore that exists as it is, and writes a project.yaml of the ' +
+      'the branch of the product checkout as product_branch, a stub of guidance.md, a .gitattributes that keeps LF ' +
+      'line endings, a .gitignore with the rules for scratch/ and *.tmp, and the register index. It leaves ' +
+      'guidance.md, the .gitattributes or the .gitignore that exists as it is, and writes a project.yaml of the ' +
       'product checkout that does not parse anew. Commits what it wrote on the branch of the product checkout and ' +
       'answers the paths. It selects no product, so a session outside the product repository then selects it with ' +
       'project_use.',

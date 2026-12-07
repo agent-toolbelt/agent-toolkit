@@ -217,8 +217,8 @@ function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined,
       `Spawn the agent type ${AGENT_PREFIX}${record.role}.`,
     )
   }
-  // A brief that the module cut names absolute paths of the place of its cut, as the spec, the constraints and the
-  // folder of the lane, so its agent would read and write at the old place after a move of the product repository.
+  // A brief that the module cut names absolute paths of the place of its cut, as the spec, the guidance and the folder
+  // of the lane, so its agent would read and write at the old place after a move of the product repository.
   if (record.checkout !== undefined && record.checkout !== project.product) {
     const refusal = new Refusal(
       `The dispatch ${ref} was cut in the checkout ${record.checkout}, and the records lie in ${project.product} ` +

@@ -185,10 +185,10 @@ of the profile, or the general definition of the owner mark), `product`, `purpos
 of the plugin) and `statuses`.
 
 For a lane, `code` is one line with the code repository, its worktree, its branch and its head. The lane adds `base`,
-`branch` (the branch of `lane.yaml`, or else the branch that the worktree holds), `checks`, `commits`, `constraints`,
-`entry`, `findings`, `handover`, `head`, `instructions`, `items`, `lane`, `range`, `round`, `rubric`, `rulings`, `spec`,
-`task`, `title` and `worktree`. `instructions` holds one `- <path>` line per instruction file: `AGENTS.md` and
-`CLAUDE.md` of the worktree where they exist, then the file that `constraints` of the code row names in the product
+`branch` (the branch of `lane.yaml`, or else the branch that the worktree holds), `checks`, `commits`, `entry`,
+`findings`, `guidance`, `handover`, `head`, `instructions`, `items`, `lane`, `range`, `round`, `rubric`, `rulings`,
+`spec`, `task`, `title` and `worktree`. `instructions` holds one `- <path>` line per instruction file: `AGENTS.md` and
+`CLAUDE.md` of the worktree where they exist, then the file that `guidance` of the code row names in the product
 repository, or `none`. A cut of a simplify angle also fills `angle_text`, the text of the angle file, and `files`, one
 line per file of the chunk that the range from `base` to `head` added, changed or renamed and that the head holds.
 
