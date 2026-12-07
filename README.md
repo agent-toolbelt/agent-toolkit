@@ -196,8 +196,8 @@ project that staffs each run on opus under a Fable limit of zero, adds a registe
 and the outline, and a second one the plan. The task gets an implementer, a review whose brief orders a fix, a fix
 round that resumes the implementer and a rereview. A reader answers one question, one run per role reports what its
 start context holds, and the implementer among those runs adds one register item. The lane lands by a fast-forward
-merge and closes. The session starts no seat. The script then runs the `make-seat-blocks.sh` command of review point 2 that the session got,
-and it starts two sessions at the same time that add five register items each.
+merge and closes. The session starts no seat. The script then runs the `make-seat-blocks.sh` command of review point 2
+that the session got, and it starts two sessions at the same time that add five register items each.
 
 The script checks these points, one printed line each:
 
