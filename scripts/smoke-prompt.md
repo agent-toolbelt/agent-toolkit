@@ -28,9 +28,9 @@ passes `lane: <lane>`.
      "seats": [{"name": "default", "launcher": "{{launcher}}", "effort": "max"}],
      "staffing": {
        "floor": "opus",
-       "roles": {"author": "opus", "implementer": "opus", "reader": "opus", "reviewer": "opus"},
+       "default": "opus",
+       "runs": {},
        "classes": {},
-       "purposes": {},
        "escalation": "opus",
        "fable_models": ["claude-fable-*"],
        "fable_limit": 0,

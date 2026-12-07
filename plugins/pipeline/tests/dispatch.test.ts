@@ -289,6 +289,15 @@ test("an outline resumes the agent of the lane's spec run and starts an author w
   expect(await dispatchIn(unwritten, { purpose: 'outline' })).toMatchObject({ action: 'start' })
 })
 
+// The dispatch reads the profile on record under the lock, so the staffing goes into project.yaml. Catches a lookup that
+// reads the purpose fold and misses the key plan of its group, which answers the default opus.
+test('a fold of lane 012 with no author run starts an author on fable under runs.plan fable and default opus', async () => {
+  const world = await laneAt('stage: plan\ntasks: {}\n')
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, staffing: { ...PROFILE.staffing, runs: { plan: 'fable' } } }))
+
+  expect(await dispatchIn(world, { purpose: 'fold' })).toMatchObject({ action: 'start', model: 'fable' })
+})
+
 /**
  * A project with the preps of `preps`, each of which hands over its lanes in the order given, and the profile that a
  * dispatch of a lane run reads under the lock.
@@ -799,8 +808,7 @@ test('an implement of task 7 behind a move of lane 012 to /work/api-2 cuts its b
 test('a read of lane 012 behind a profile_set that staffs the reader on claude-fable-5-2 records the run on claude-fable-5-2', async () => {
   const world = await laneAt('stage: open\ntasks: {}\n')
   world.put('/product-briefs/read.md', 'Read the order list.\n')
-  const roles = { ...PROFILE.staffing.roles, reader: 'claude-fable-5-2' }
-  const restaffed = print({ ...PROFILE, staffing: { ...PROFILE.staffing, roles } })
+  const restaffed = print({ ...PROFILE, staffing: { ...PROFILE.staffing, runs: { read: 'claude-fable-5-2' } } })
   const ports = whileWaiting(world, () => world.put('/product/pipeline/project.yaml', restaffed))
   await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'read', brief: '/product-briefs/read.md' })
   expect((await laneState(world, LANE)).dispatches['012/-/read/1']?.model).toBe('claude-fable-5-2')
@@ -1198,7 +1206,7 @@ test('a start of implement/1 that the engine denies after profile_set of gates.f
   const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
   expect(await decideSpawn(ports, CALL, spawn)).toMatchObject({ ref: '012/07/implement/1', attempt: 1 })
   await setProfile(ports, CALL, { gates: { full: 'make gate-all' } })
-  await setProfile(ports, CALL, { staffing: { roles: { implementer: 'claude-opus-5-5' } } })
+  await setProfile(ports, CALL, { staffing: { runs: { implement: 'claude-opus-5-5' } } })
   await checkPlan(ports, PROJECT, CALL, { lane: 12 })
   await releaseStart(ports, '/product', '012/07/implement/1', 1)
   expect(await decideSpawn(ports, CALL, spawn)).toEqual({ deny: expect.stringContaining('No prepared dispatch') })
@@ -1419,8 +1427,7 @@ test('a read of prep batch-15 behind a profile_set that staffs the reader on cla
   const world = await laneAt('stage: open\ntasks: {}\n')
   world.put(`${PREP}/prep.yaml`, 'prep: batch-15\nstate: collect\nscope: []\nlanes: []\nnext: null\n')
   world.put(`${PREP}/r.md`, 'Read the order list.\n')
-  const roles = { ...PROFILE.staffing.roles, reader: 'claude-fable-5-2' }
-  const restaffed = print({ ...PROFILE, staffing: { ...PROFILE.staffing, roles } })
+  const restaffed = print({ ...PROFILE, staffing: { ...PROFILE.staffing, runs: { read: 'claude-fable-5-2' } } })
   const ports = whileWaiting(world, () => world.put('/product/pipeline/project.yaml', restaffed))
   await dispatch(ports, PROJECT, CALL, { prep: 'batch-15', purpose: 'read', brief: `${PREP}/r.md` })
   const prep = parse(await world.files.read(`${PREP}/prep.yaml`)) as PrepFile

@@ -38,11 +38,12 @@ once whether the owner means it, and call nothing until the owner confirms it.
 **The Fable limit of a lane.** Ask for `fable_limit`, the tokens that one lane can spend on Fable-type models. Beside
 the question, show what a typical lane uses in the same unit by `staffing.estimates` of the profile. Under the staffing
 of the template, a lane of the kind `plan` makes five runs on a Fable-type model beside its tasks: four author runs
-(`spec`, `outline`, `plan` and `fold`) at `author` each and the whole-branch review at `reviewer`, so 4 times `author`
-plus `reviewer`. Each task of a class that staffs its implementer on a Fable-type model adds `implementer` times one
-plus `fix_rate`, and each task of a class that staffs its reviewer on one adds `reviewer` times one plus `fix_rate`. The
-unit is the fresh input plus the output of a run, without cache reads. Say that a limit of 0 makes each option with
-Fable use wait for the owner's words, because the owner then rules on the staffing of each lane.
+(`spec`, and `outline`, `plan` and `fold` under the key `plan`) at `author` each and the whole-branch review at
+`reviewer`, so 4 times `author` plus `reviewer`. Each task of a class that staffs its implementer on a Fable-type model
+adds `implementer` times one plus `fix_rate`, and each task of a class that staffs its reviewer on one adds `reviewer`
+times one plus `fix_rate`. The unit is the fresh input plus the output of a run, without cache reads. Say that a limit
+of 0 makes each option with Fable use wait for the owner's words, because the owner then rules on the staffing of each
+lane.
 
 ## The confirmation
 
@@ -79,14 +80,14 @@ checkout or in another checkout, or does not parse in another checkout, or whose
 included, holds `pipeline/project.yaml` in its commit, a product path in no checkout with a working tree, such as a bare
 repository or a path inside `.git`, a product path below the top of its checkout, a product checkout with a detached
 HEAD, a product path that is no absolute path or is in no git repository, a blank code path, a code path in no git
-repository, and a profile with a missing key, a key that the plugin does not know, a value of the wrong type, a role or
-a purpose that the plugin does not know, a seat matrix with no row, a seat row with a template that the plugin does not
-know, with a name that another row has or that is no word of lowercase letters, digits and hyphens, with a launcher that
-is no plain file name, with an effort other than `max` or `xhigh` or with a model that is no single word, a model below
-the floor or of no known family, two code repositories of one name, a `fable_limit` or an estimate below zero or no
-finite number, such as `.nan` or `.inf`, or a first lane below 1. The refusal names the branch, the key, the model, the
-name or the path. Correct a value that you read from the repository yourself, and take a value that the owner gave back
-to the owner. Then call again.
+repository, and a profile with a missing key, a key that the plugin does not know, a value of the wrong type, a role of
+a class or a key of `runs` that the plugin does not know, a seat matrix with no row, a seat row with a template that the
+plugin does not know, with a name that another row has or that is no word of lowercase letters, digits and hyphens, with
+a launcher that is no plain file name, with an effort other than `max` or `xhigh` or with a model that is no single
+word, a model below the floor or of no known family, two code repositories of one name, a `fable_limit` or an estimate
+below zero or no finite number, such as `.nan` or `.inf`, or a first lane below 1. The refusal names the branch, the
+key, the model, the name or the path. Correct a value that you read from the repository yourself, and take a value that
+the owner gave back to the owner. Then call again.
 
 **No remote and no push.** The skill creates no remote and pushes nothing, because a push leaves the machine and waits
 for the owner's word for that act.

@@ -151,8 +151,7 @@ test('checkPlan refuses detail contract under an opus implementer and passes det
 // Fable-type implementer gets a brief at the detail full.
 test('checkPlan refuses detail full of task 7 behind a profile_set that staffs the implementer on claude-fable-5-2', async () => {
   const world = worldWith({ detail: 'full', delivers: '[R-0002]' })
-  const roles = { ...PROFILE.staffing.roles, implementer: 'claude-fable-5-2' }
-  const restaffed = print({ ...PROFILE, staffing: { ...PROFILE.staffing, roles } })
+  const restaffed = print({ ...PROFILE, staffing: { ...PROFILE.staffing, runs: { implement: 'claude-fable-5-2' } } })
   const ports = whileWaiting(world, () => world.put('/product/pipeline/project.yaml', restaffed))
   await expect(checkPlan(ports, PROJECT, CALL, { lane: 12 })).rejects.toThrow('needs contract')
 })

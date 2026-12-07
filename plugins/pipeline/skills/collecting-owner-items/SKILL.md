@@ -132,7 +132,7 @@ run lands as `notes/read-<n>.md` and replaces a file of that name. Write the fil
 and pass its absolute path as `brief`, or write one template with `{{slot}}` placeholders there and pass its absolute
 path as `template` with the values of each run as `slots`. The module fills the slots that the records hold, among them
 `code` with the branch and the head of each checkout, and cuts the brief into `briefs/` of the prep. The spec author
-runs on the profile's model of the author.
+runs on the model that the profile gives the run `spec`.
 
 ## The parts
 

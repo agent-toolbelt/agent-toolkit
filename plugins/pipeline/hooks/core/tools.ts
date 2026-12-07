@@ -512,7 +512,7 @@ export const TOOLS: ToolDef[] = [
       'out keeps its value, and gates, landing and staffing change key by key. code and seats take rows by name: a ' +
       'row on record changes the fields that it gives, a list field that it gives (chunks, sources, templates) ' +
       'replaces that list, and a new row needs the fields of project_init. code_remove and seats_remove take names. ' +
-      'null clears a key that can be empty, as an entry of staffing.classes or staffing.purposes, and owner_mark ' +
+      'null clears a key that can be empty, as an entry of staffing.classes or staffing.runs, and owner_mark ' +
       'whether or not the profile holds it. staffing.fable_models_add and staffing.fable_models_remove change the ' +
       'Fable-type model patterns by entry. The result passes the profile check of project_init, while the profile ' +
       'on record may fail it, so a call can repair it, and a profile without project takes the folder name of the ' +

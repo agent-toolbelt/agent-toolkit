@@ -11,9 +11,9 @@ export const PROFILE: Profile = {
   seats: [{ name: 'default', launcher: 'default', effort: 'max' }],
   staffing: {
     floor: 'opus',
-    roles: { author: 'opus', implementer: 'opus', reader: 'opus', reviewer: 'opus' },
+    default: 'opus',
+    runs: {},
     classes: {},
-    purposes: {},
     escalation: 'opus',
     fable_models: ['claude-fable-*'],
     fable_limit: 0,

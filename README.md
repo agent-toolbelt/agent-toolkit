@@ -191,7 +191,7 @@ repository with one worktree on a branch of its own and an empty product reposit
 starts one headless session on opus in the primary checkout of the code repository, with the three plugin folders and
 the prompt `scripts/smoke-prompt.md`. The runs that report their start context show the folder in which each role agent
 started, which tells a start in the worktree of the lane from one in the folder of the session. The session sets up a
-project that staffs each role on opus under a Fable limit of zero, adds a register item and runs one lane of the kind
+project that staffs each run on opus under a Fable limit of zero, adds a register item and runs one lane of the kind
 `plan` from its spec to its close. The lane has one task, which adds a line to `NOTES.md`. One author writes the spec,
 the outline and the plan, and the task gets an implementer, a review whose brief orders a fix, a fix round that resumes
 the implementer and a rereview. A reader answers one question, one run per role reports what its start context holds,

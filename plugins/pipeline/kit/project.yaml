@@ -21,11 +21,14 @@ landing: {merge: ff-only, push: ask}
 # side by side. A second row reads: {name: second, launcher: default, model: "<model>", effort: xhigh}
 seats:
   - {name: default, launcher: default, effort: max}
+# The staffing. default is the model of each run that no other key names. runs names the model of a run by its
+# purpose, where plan stands for outline, plan and fold, and implement for implement and fix. classes names the model
+# of a role in the tasks of a class, which wins over runs. The third fix round of a task runs on escalation.
 staffing:
   floor: opus
-  roles: {author: fable, implementer: opus, reader: opus, reviewer: opus}
+  default: opus
+  runs: {delegated-rulings: fable, final-review: fable, plan: fable, spec: fable}
   classes: {docs: {implementer: fable}}
-  purposes: {delegated-rulings: fable, final-review: fable}
   escalation: fable
   fable_models: ["claude-fable-*"]
   fable_limit: 0

@@ -79,7 +79,7 @@ then, with or without `reason`. Call it with `to: outline`, which commits the fo
 The outline comes before the entries, because the detail of an entry follows its implementer. Dispatch `outline`, and
 the author writes the outline block at the head of `plan.md` with the classes of the tasks and the options. Read the
 classes against `staffing` of the profile `project.yaml`, which gives the classes and the models of the outline,
-because a class that the profile lacks staffs its task at the default of each role and the proposal estimates it so.
+because a class that the profile lacks staffs its task by `runs` and `default` and the proposal estimates it so.
 
 When the report is in, call `mcp__pipeline__staffing_propose` with `lane`. Its table, one row per option with the
 estimate beside the limit and the state, is the final message of your turn, so the owner sees the staffing before
@@ -102,8 +102,8 @@ or an outline that does not parse. Once the staffing is applied, call `mcp__pipe
 Dispatch `plan`. Under the first line of the prompt, add one line per task with the model of its implementer under
 the applied staffing, because the author learns it from your message alone and no slot of a brief holds it. The answer
 of `mcp__pipeline__staffing_apply` lists the models of each task. When `mcp__pipeline__staffing_propose` applied
-`recommended`, take them from `staffing` of `project.yaml`: `purposes.implement`, else the class of the task under
-`classes`, else `roles`.
+`recommended`, take them from `staffing` of `project.yaml`: the class of the task under `classes`, else
+`runs.implement`, else `default`.
 
 Each entry follows the applied staffing: `full` for an opus implementer and `contract` for a Fable-type one, which is
 the alias `fable` or a model that a pattern of `fable_models` matches, because `mcp__pipeline__plan_check` refuses a

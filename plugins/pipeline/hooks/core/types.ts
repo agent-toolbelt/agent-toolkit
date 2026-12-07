@@ -165,11 +165,12 @@ export type Profile = {
   seats: SeatRow[]
   staffing: {
     floor: string
-    roles: Record<Role, string>
-    /** The deviations of a task class, by class. */
+    /** The model of each run that no other key of the staffing names. */
+    default: string
+    /** The model of a run by the key of its purpose, one of `RUN_KEYS` of models.ts. */
+    runs: Record<string, string>
+    /** The deviations of a task class, by class and role, which win over `runs`. */
     classes: Record<string, Partial<Record<Role, string>>>
-    /** The deviations of a dispatch purpose, by purpose. */
-    purposes: Record<string, string>
     /** The model of the third fix round. */
     escalation: string
     fable_models: string[]

@@ -11,13 +11,12 @@ import { World } from './support/fakes'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
 
-test('checkProfile refuses a reviewer on claude-sonnet-5 under the floor opus and passes one on opus', () => {
-  const sonnet = {
-    ...PROFILE,
-    staffing: { ...PROFILE.staffing, roles: { ...PROFILE.staffing.roles, reviewer: 'claude-sonnet-5' } },
-  }
+// Catches a floor check that skips default or an entry of runs.
+test('checkProfile refuses the default and the run review on claude-sonnet-5 under the floor opus and passes both on opus', () => {
+  const withStaffing = (keys: Partial<Profile['staffing']>) => ({ ...PROFILE, staffing: { ...PROFILE.staffing, ...keys } })
 
-  expect(() => checkProfile(sonnet)).toThrow(Refusal)
+  expect(() => checkProfile(withStaffing({ default: 'claude-sonnet-5' }))).toThrow('staffing.default')
+  expect(() => checkProfile(withStaffing({ runs: { review: 'claude-sonnet-5' } }))).toThrow('staffing.runs.review')
   expect(checkProfile(PROFILE)).toEqual(PROFILE)
 })
 
@@ -35,21 +34,15 @@ test('checkProfile refuses a class that names the role reviewr and passes one th
   expect(checkProfile(withClass({ reviewer: 'opus' })).staffing.classes).toEqual({ design: { reviewer: 'opus' } })
 })
 
-test('checkProfile refuses the purpose final-reveiw and passes final-review', () => {
-  const withPurposes = (purposes: Record<string, string>) => ({
-    ...PROFILE,
-    staffing: { ...PROFILE.staffing, purposes },
-  })
+// Catches a misspelt key that passes, a key list built from each purpose, under which walk-draft takes a model that no
+// dispatch applies, and a purpose of a group taken as a key in place of the key of its group.
+test('checkProfile refuses final-reveiw, walk-draft and outline under runs and passes plan', () => {
+  const withRuns = (runs: Record<string, string>) => ({ ...PROFILE, staffing: { ...PROFILE.staffing, runs } })
 
-  expect(() => checkProfile(withPurposes({ 'final-reveiw': 'opus' }))).toThrow(Refusal)
-  const purposes = { 'final-review': 'opus' }
-  expect(checkProfile(withPurposes(purposes)).staffing.purposes).toEqual(purposes)
-})
-
-// Catches a profile check that takes the key, so that the owner reads the walk drafts as staffed by the profile.
-test('checkProfile refuses the purpose walk-draft in staffing.purposes, whose runs take the model of the main loop', () => {
-  const profile = { ...PROFILE, staffing: { ...PROFILE.staffing, purposes: { 'walk-draft': 'opus' } } }
-  expect(() => checkProfile(profile)).toThrow('model of the main loop')
+  expect(() => checkProfile(withRuns({ 'final-reveiw': 'opus' }))).toThrow(Refusal)
+  expect(() => checkProfile(withRuns({ 'walk-draft': 'opus' }))).toThrow(Refusal)
+  expect(() => checkProfile(withRuns({ outline: 'opus' }))).toThrow(Refusal)
+  expect(checkProfile(withRuns({ plan: 'opus' })).staffing.runs).toEqual({ plan: 'opus' })
 })
 
 test('checkProfile refuses the first lane 0 and passes the first lane 1', () => {
@@ -386,8 +379,8 @@ test('profile_set takes back the pass of open lane 012 for a new implementer mod
     (parse(await world.files.read(`${LANES}/${folder}/ledger/state.yaml`)) as State).plan_checked
   expect(parse(await setProfile(world.ports(), CALL, { landing: { push: 'never' } }))).toEqual({ changed: ['landing.push'] })
   expect(await passOf('012-batch-15-api')).toBe(SHA)
-  const answer = parse(await setProfile(world.ports(), CALL, { staffing: { roles: { implementer: 'claude-fable-5-2' } } }))
-  expect(answer).toEqual({ changed: ['staffing.roles.implementer'], plan_check: [12] })
+  const answer = parse(await setProfile(world.ports(), CALL, { staffing: { runs: { implement: 'claude-fable-5-2' } } }))
+  expect(answer).toEqual({ changed: ['staffing.runs.implement'], plan_check: [12] })
   expect(await passOf('012-batch-15-api')).toBeUndefined()
   expect(await passOf('011-batch-15-web')).toBe(SHA)
   expect(committed).toEqual([['pipeline/project.yaml'], ['pipeline/project.yaml', 'pipeline/lanes/012-batch-15-api']])
@@ -398,7 +391,7 @@ const FENCE = '`'.repeat(3)
 // Catches a lane that keeps its applied staffing after a change of the profile puts its Fable estimate above the
 // fable_limit, so its runs spend on Fable-type models with no words of the owner, and a hold of a lane whose estimate
 // stays under the limit.
-test('profile_set holds the applied staffing of open lane 012 for the reviewer claude-fable-5-2, which puts its estimate above the fable_limit 0, and keeps it for the final-review on opus', async () => {
+test('profile_set holds the applied staffing of open lane 012 for the run review on claude-fable-5-2, which puts its estimate above the fable_limit 0, and keeps it for the final-review on opus', async () => {
   const world = await setUp({ ...SET_UP, code: [API, WEB] })
   withLanes(world)
   const lane = `${LANES}/012-batch-15-api`
@@ -418,11 +411,11 @@ test('profile_set holds the applied staffing of open lane 012 for the reviewer c
   )
   const staffingOf = async (): Promise<State['staffing']> =>
     (parse(await world.files.read(`${lane}/ledger/state.yaml`)) as State).staffing
-  await setProfile(world.ports(), CALL, { staffing: { purposes: { 'final-review': 'opus' } } })
+  await setProfile(world.ports(), CALL, { staffing: { runs: { 'final-review': 'opus' } } })
   expect(await staffingOf()).toMatchObject({ state: 'applied', estimate: 0 })
-  const answer = parse(await setProfile(world.ports(), CALL, { staffing: { roles: { reviewer: 'claude-fable-5-2' } } }))
+  const answer = parse(await setProfile(world.ports(), CALL, { staffing: { runs: { review: 'claude-fable-5-2' } } }))
   expect(answer).toMatchObject({ staffing: [12] })
-  expect(await staffingOf()).toMatchObject({ state: 'waiting', option: 'recommended', estimate: 6 })
+  expect(await staffingOf()).toMatchObject({ state: 'waiting', option: 'recommended', estimate: 1 })
 })
 
 // The flow mapping of task 7 in the outline of lane 012 never closes. Catches a hold of the lane, which dispatch then
@@ -437,7 +430,7 @@ test('profile_set refuses a staffing change while the outline of open lane 012 d
     `${lane}/plan.md`,
     [`${FENCE}yaml`, 'outline:', '  tasks:', '    - {id: 7, title: Stable sort key, class: design', FENCE, ''].join('\n'),
   )
-  await expect(setProfile(world.ports(), CALL, { staffing: { purposes: { 'final-review': 'opus' } } })).rejects.toThrow('lane 012')
+  await expect(setProfile(world.ports(), CALL, { staffing: { runs: { 'final-review': 'opus' } } })).rejects.toThrow('lane 012')
   expect((parse(await world.files.read(`${lane}/ledger/state.yaml`)) as State).staffing).toMatchObject({ state: 'applied' })
 })
 

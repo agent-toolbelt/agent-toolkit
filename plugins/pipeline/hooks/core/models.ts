@@ -68,9 +68,9 @@ const PROFILE: ShapeOf<Profile> = {
   seats: [{ name: 'string', launcher: 'string', effort: 'string', 'model?': 'string', 'templates?': ['string'] }],
   staffing: {
     floor: 'string',
-    roles: { author: 'string', implementer: 'string', reader: 'string', reviewer: 'string' },
+    default: 'string',
+    runs: { [EACH]: 'string' },
     classes: { [EACH]: { [EACH]: 'string' } },
-    purposes: { [EACH]: 'string' },
     escalation: 'string',
     fable_models: ['string'],
     fable_limit: 'number',
@@ -80,6 +80,14 @@ const PROFILE: ShapeOf<Profile> = {
 }
 
 const FIX = 'Correct the profile through the skill pipeline:init.'
+
+/** The key of `staffing.runs` that a purpose shares with the other purposes of its group. */
+const GROUP_OF: Readonly<Record<string, string>> = { fix: 'implement', fold: 'plan', outline: 'plan' }
+
+/** The keys of `staffing.runs`: each purpose outside a group and the key of each group, but the walk draft. */
+const RUN_KEYS: readonly string[] = PURPOSES.filter(
+  purpose => purpose !== WALK_DRAFT && !Object.hasOwn(GROUP_OF, purpose),
+)
 
 /** The fields that a new row of the list `list` of the profile needs, in the order of the shape. */
 export function rowFields(list: 'code' | 'seats'): string[] {
@@ -121,9 +129,9 @@ export function modelFor(profile: Profile, option: Option, need: Need): string {
   return (
     (task === undefined ? undefined : option.tasks?.[task]?.[role]) ??
     (taskClass === undefined ? undefined : option.classes?.[taskClass]?.[role]) ??
-    staffing.purposes[purpose] ??
     (taskClass === undefined ? undefined : staffing.classes[taskClass]?.[role]) ??
-    staffing.roles[role]
+    staffing.runs[GROUP_OF[purpose] ?? purpose] ??
+    staffing.default
   )
 }
 
@@ -164,16 +172,12 @@ export function checkProfile(raw: unknown): Profile {
       throw new Refusal(`The class ${name} names the role ${unknown}, and a role is one of ${ROLES.join(', ')}.`, FIX)
     }
   }
-  // A misspelt purpose would staff its runs at the default with no message.
-  const purpose = Object.keys(profile.staffing.purposes).find(key => !PURPOSES.includes(key))
-  if (purpose !== undefined) {
-    throw new Refusal(`The profile names the purpose ${purpose}, and a purpose is one of ${PURPOSES.join(', ')}.`, FIX)
-  }
-  // The owner would read the key as the model of the walk drafts.
-  if (Object.hasOwn(profile.staffing.purposes, WALK_DRAFT)) {
+  // A misspelt key, or the purpose of a group in place of its key, would staff its runs at the default with no message.
+  const run = Object.keys(profile.staffing.runs).find(key => !RUN_KEYS.includes(key))
+  if (run !== undefined) {
     throw new Refusal(
-      `The profile staffs the purpose ${WALK_DRAFT}, which runs on the model of the main loop, so the key changes ` +
-        'nothing.',
+      `The profile staffs the run ${run}, and a key of staffing.runs is one of ${RUN_KEYS.join(', ')}, where plan ` +
+        'staffs outline, plan and fold and implement staffs implement and fix.',
       FIX,
     )
   }
@@ -258,12 +262,14 @@ function checkSeats(rows: readonly SeatRow[]): void {
 }
 
 function modelsOf({ staffing }: Profile): Array<[string, string]> {
-  const models: Array<[string, string]> = [['staffing.escalation', staffing.escalation]]
-  for (const [role, model] of Object.entries(staffing.roles)) models.push([`staffing.roles.${role}`, model])
+  const models: Array<[string, string]> = [
+    ['staffing.escalation', staffing.escalation],
+    ['staffing.default', staffing.default],
+  ]
   for (const [name, roles] of Object.entries(staffing.classes)) {
     for (const [role, model] of Object.entries(roles)) models.push([`staffing.classes.${name}.${role}`, model])
   }
-  for (const [purpose, model] of Object.entries(staffing.purposes)) models.push([`staffing.purposes.${purpose}`, model])
+  for (const [key, model] of Object.entries(staffing.runs)) models.push([`staffing.runs.${key}`, model])
   return models
 }
 

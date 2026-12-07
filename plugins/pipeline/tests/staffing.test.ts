@@ -117,13 +117,14 @@ function laneOfKind(kind: string): World {
   return world
 }
 
-// The reviewer is the one Fable-type role at a mean of 100, so a plan lane counts its final review, its test-gate scan
-// and four simplify angles per chunk of the code repository, or per source folder where it names no chunks, and at
-// least four: 200 + 4 x 3 x 100 = 1,400 for three chunks, 200 + 4 x 2 x 100 = 1,000 for two source folders and no
-// chunks, and 200 + 4 x 100 = 600 for neither.
+// The final review, the test-gate scan and the simplify angles are the Fable-type runs at the reviewer mean of 100, so a
+// plan lane counts its final review, its test-gate scan and four simplify angles per chunk of the code repository, or
+// per source folder where it names no chunks, and at least four: 200 + 4 x 3 x 100 = 1,400 for three chunks,
+// 200 + 4 x 2 x 100 = 1,000 for two source folders and no chunks, and 200 + 4 x 100 = 600 for neither.
 test('staffing_propose counts the reviewer runs of a plan lane and four angles per chunk or per source folder where it names no chunks, and none for a hotfix lane', async () => {
   const base = projectWith(2_000_000, 100)
-  const staffing = { ...base.profile.staffing, roles: { ...base.profile.staffing.roles, reviewer: 'fable' } }
+  const runs = { 'final-review': 'fable', 'simplify-angle': 'fable', 'test-gate-scan': 'fable' }
+  const staffing = { ...base.profile.staffing, runs }
   const api = { name: 'api', path: '/work/shop-api', branch: 'main', sources: [], chunks: ['orders', 'cart', 'tax'] }
   const threeChunks: Project = { ...base, profile: { ...base.profile, staffing, code: [api] } }
   const twoSources = { ...api, sources: ['src/orders', 'src/cart'], chunks: [] }
@@ -134,6 +135,16 @@ test('staffing_propose counts the reviewer runs of a plan lane and four angles p
   expect((await staffingOf(laneOfKind('plan'), sourcesOnly))?.estimate).toBe(1_000)
   expect((await staffingOf(laneOfKind('plan'), noChunks))?.estimate).toBe(600)
   expect((await staffingOf(laneOfKind('hotfix'), threeChunks))?.estimate).toBe(0)
+})
+
+// The lane has no task, so no class entry counts, and its outline, plan and fold run on the model of the key plan at
+// the author mean of 900,000: 3 x 900,000 = 2,700,000. Catches an estimate that counts the key plan once.
+test('staffing_propose estimates a plan lane with no task under runs.plan fable at three author runs', async () => {
+  const base = projectWith(5_000_000, 100_000)
+  const staffing = { ...base.profile.staffing, runs: { plan: 'fable' } }
+  const project: Project = { ...base, profile: { ...base.profile, staffing } }
+
+  expect((await staffingOf(laneOfKind('plan'), project))?.estimate).toBe(2_700_000)
 })
 
 /** Whether lane 014, whose plan passed its check under `staffing`, stays checked after staffing_apply of `option`. */
@@ -285,4 +296,16 @@ test('staffing_propose names the option of the owner that it replaced, and none 
 
   expect(await proposal('fable-on-7')).toMatchObject({ replaced: { option: 'fable-on-7', words: 'take fable' } })
   expect(await proposal('recommended')).not.toHaveProperty('replaced')
+})
+
+// The estimate of 300,000 + 0.5 x 300,000 = 450,000 for the Fable-type implementer of task 7 stays under the limit, so
+// the option applies without words. Catches a lookup in which the entry of the run implement wins over the class.
+test('staffing_apply answers the implementer of task 7 of the class design on fable under classes.design.implementer fable and runs.implement opus', async () => {
+  const base = projectWith(2_000_000, 100_000)
+  const classes = { design: { implementer: 'fable' } }
+  const staffing = { ...base.profile.staffing, classes, runs: { implement: 'opus' } }
+  const project: Project = { ...base, profile: { ...base.profile, staffing } }
+
+  const answer = await apply(portsUnder(worldWithPlan(), project), project, CALL, { lane: 14, option: 'recommended' })
+  expect(parse(answer)).toMatchObject({ tasks: [{ task: 7, implementer: 'fable' }] })
 })

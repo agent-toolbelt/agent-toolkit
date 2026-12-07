@@ -37,8 +37,8 @@ into "Questions for the owner". End the file with the line `SPEC COMPLETE`.
 **`outline`.** Write the outline block at the head of `{{folder}}/plan.md` in the form of the kit's `plan.md`: one row
 per task with its id, title and class, the option `recommended`, and each other option with its deviations by class or
 by task. Take the classes and the models from `staffing` in the profile `project.yaml` of the project, since a class
-that the profile lacks staffs its task at the default of each role. Write no entry yet, because the detail of an entry
-follows the staffing that the controller applies after the outline.
+that the profile lacks staffs its task by `runs` and `default` of the profile. Write no entry yet, because the detail of
+an entry follows the staffing that the controller applies after the outline.
 
 **`plan`.** Write one entry per row of the outline, under the heading `### Task <id>: <title>` and with its task block.
 Write each entry at the detail that the controller's message gives for its implementer: `full` for an opus
