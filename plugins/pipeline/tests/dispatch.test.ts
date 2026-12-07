@@ -98,7 +98,27 @@ test('the brief of task 7 carries its ruling in force and neither a revised ruli
   expect(brief).not.toContain('Keep the CSV export')
 })
 
-const CHECKED_7 = `stage: tasks\nplan_checked: ${PLAN_SHA}\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n`
+// K-001 is a ruling of task 9, K-002 one with no task, and K-004 revises K-003, a ruling of task 8.
+test('the brief of a minor pass of lane 012 carries the ruling of task 9 with its task named, the ruling with no task and the revision of a ruling of task 8, and not the revised ruling', async () => {
+  const world = await laneAt('stage: minor-pass\ntasks: {}\n')
+  world.put(
+    `${LANE}/ledger/rulings.yaml`,
+    [
+      '- {id: K-001, at: 2026-11-17T08:00Z, by: controller, task: 9, text: Keep the CSV export, reason: a}',
+      '- {id: K-002, at: 2026-11-17T08:10Z, by: controller, text: Name each sort key, reason: b}',
+      '- {id: K-003, at: 2026-11-17T08:20Z, by: controller, task: 8, text: Sort by the order id, reason: c}',
+      '- {id: K-004, at: 2026-11-17T08:30Z, by: controller, task: 8, text: Sort by the order date, reason: d, ' +
+        'revises: K-003}',
+      '',
+    ].join('\n'),
+  )
+
+  expect(await briefOf(world, { purpose: 'minor-pass' })).toBe(
+    '- K-001 (task 9): Keep the CSV export\n- K-002: Name each sort key\n- K-004 (task 8): Sort by the order date\n',
+  )
+})
+
+const CHECKED_7 =`stage: tasks\nplan_checked: ${PLAN_SHA}\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n`
 const LEGACY_7 = 'stage: tasks\nplan_checked: true\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n'
 
 // Catches a dispatch that takes a pass for a plan that changed after it, and one that takes plan_checked: true of a

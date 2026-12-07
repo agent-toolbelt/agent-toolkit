@@ -43,9 +43,19 @@ export function rulingLine(ruling: Ruling): string {
   return `${ruling.id}: ${ruling.text}`
 }
 
-export function inForce(rulings: readonly Ruling[], task: number | undefined): Ruling[] {
+/** The rulings that no later ruling revises. */
+export function unrevised(rulings: readonly Ruling[]): Ruling[] {
   const revised = new Set(rulings.flatMap(ruling => (ruling.revises === undefined ? [] : [ruling.revises])))
-  return rulings.filter(ruling => !revised.has(ruling.id) && (ruling.task === undefined || ruling.task === task))
+  return rulings.filter(ruling => !revised.has(ruling.id))
+}
+
+export function inForce(rulings: readonly Ruling[], task: number | undefined): Ruling[] {
+  return unrevised(rulings).filter(ruling => ruling.task === undefined || ruling.task === task)
+}
+
+/** The line of a ruling in the brief of a run with no task, which names the task of a ruling for one. */
+export function rulingLineWithTask(ruling: Ruling): string {
+  return ruling.task === undefined ? rulingLine(ruling) : `${ruling.id} (task ${ruling.task}): ${ruling.text}`
 }
 
 /** Whether a ruling for `task` itself is in force, which lets a dropped dependency of the task count as complete. */

@@ -9,7 +9,7 @@ import { bullets, hasDotSegment, kitOf, mustRun, NOTES, numberText, readText, re
 import { Refusal } from './refusal'
 import { loadHeads } from './registry'
 import { isBlocking, newestReview, statusesOf } from './reportform'
-import { inForce, loadRulings, type Ruling, rulingLine, rulingsFile } from './rulings'
+import { inForce, loadRulings, type Ruling, rulingLine, rulingLineWithTask, rulingsFile, unrevised } from './rulings'
 import { NAME, trimSlashes } from './schema'
 import type { Dispatch } from './types'
 
@@ -82,9 +82,11 @@ export function withCallSlots(
  * critical and important findings of the task's newest review. `instructions` holds the files that `instructionsOf`
  * names. `items` holds the open lane items for a run outside a task, which the minor pass applies. `range` is the git
  * range of the task's commits on record, and `<base>..HEAD` for a run outside a task or before the task has commits.
- * `round` is the round of a fix or a rereview, and `rubric` the rubric of a reviewer's purpose in the kit. The paths are
- * absolute. A simplify angle adds `angle_text` and `files` from the slots `chunk` and `angle` of the call, which `given`
- * holds.
+ * `round` is the round of a fix or a rereview, and `rubric` the rubric of a reviewer's purpose in the kit. `rulings`
+ * holds the rulings in force for the task. A run outside a task, such as the minor pass or the final review, works over
+ * each task, so its `rulings` holds each ruling that no later ruling revises and names the task of a ruling for one.
+ * The paths are absolute. A simplify angle adds `angle_text` and `files` from the slots `chunk` and `angle` of the
+ * call, which `given` holds.
  */
 export async function slotsFor(
   locked: Locked,
@@ -100,7 +102,8 @@ export async function slotsFor(
     checkoutOf(locked, worktree, lane.file.branch),
     instructionsOf(locked, project, lane),
   ])
-  const rulings = inForce(recorded, task)
+  const rulings =
+    task === undefined ? unrevised(recorded).map(rulingLineWithTask) : inForce(recorded, task).map(rulingLine)
   const rubric = RUBRICS[purpose]
   const range = `${base}..HEAD`
   const code = bullets([`${lane.file.code}: the worktree ${worktree} on the branch ${branch} at ${head}`])
@@ -121,7 +124,7 @@ export async function slotsFor(
     range,
     round: need.round === undefined ? NONE : String(need.round),
     rubric: rubric === undefined ? NONE : `${kitOf(locked)}/${rubric}`,
-    rulings: listOf(rulings.map(rulingLine)),
+    rulings: listOf(rulings),
     spec: `${lane.folder}/${SPEC}`,
     task: NONE,
     title: NONE,
