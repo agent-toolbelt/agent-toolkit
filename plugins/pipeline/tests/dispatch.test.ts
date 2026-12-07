@@ -1654,9 +1654,7 @@ async function simplifyAt(): Promise<World> {
   return world
 }
 
-/** The dispatch reads the profile on record under the lock, so the file holds the profile of `PROJECT` first. */
 function angleOf(world: World, chunk: string, angle: string): Promise<string> {
-  world.put('/product/pipeline/project.yaml', print(PROFILE))
   return dispatch(world.ports(), PROJECT, CALL, { lane: 12, purpose: 'simplify-angle', slots: { chunk, angle } })
 }
 
