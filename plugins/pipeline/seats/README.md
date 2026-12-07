@@ -1,8 +1,9 @@
 # Review seats: the runner
 
-Every review seat runs as a headless `claude` CLI process started by `run-seat.sh`, never as an in-session subagent.
-The runner passes the dispatch block as the prompt and `templates/<seat>.md` as the system prompt, with the effort of
-its third argument and the read-only tool set below. The report lands in a file and ends with `REVIEW COMPLETE`.
+Each review seat runs as a headless CLI process that `run-seat.sh` starts through a seat launcher, never as an
+in-session subagent. The runner passes the dispatch block as the prompt and `templates/<seat>.md` as the system prompt,
+with the effort of its third argument and the read-only tool set below. The report lands in a file and ends with
+`REVIEW COMPLETE`.
 
 The first argument names the seat launcher: an executable file in `~/.claude/seat-launchers/` that starts the CLI with
 its own credentials and routing, and hands its arguments on. `find-launcher.sh` finds the file. It refuses a name that
@@ -14,8 +15,8 @@ behind the launcher's own arguments. Without it the launcher sets the model.
 
 ## The tool set of a seat
 
-A seat has the four tools `Bash`, `Glob`, `Grep` and `Read`, and the CLI runs with `--permission-mode dontAsk`, which
-denies each call that would otherwise ask for permission. The allow list of the runner holds:
+A seat has the four built-in tools `Bash`, `Glob`, `Grep` and `Read`, and the CLI runs with `--permission-mode dontAsk`,
+which denies each call that would otherwise ask for permission. The allow list of the runner holds:
 
 - `Bash(git -C <repository> <subcommand> *)` for `blame`, `cat-file`, `diff`, `log`, `ls-files`, `merge-base`,
   `rev-parse`, `show` and `status`, with `<repository>` the literal path of the first `Repository: ` line of the block.
@@ -55,13 +56,22 @@ the external diff program of the git configuration, and the options `--filters` 
 its filter and textconv drivers.
 
 The user settings still load, so a seat gets the owner's env vars and allow rules. A deny rule wins over an allow rule,
-so no allow rule of the owner lifts the deny list.
+so no allow rule of the owner lifts the deny list. The MCP tools of the user settings are in the tool list of a seat as
+well, because `--tools` limits the built-in tools alone. The allow list of the runner names no MCP tool, so a call of
+one needs an allow rule of the settings that load, since `dontAsk` denies each call that would ask.
 
 The working directory of the CLI is the folder of the report file, which keeps the project settings and the hooks of the
 reviewed checkout out of the seat. The reports of a lane lie in the folder of the lane, and the reports of a range or
 working tree review of a project lie under `<product>/pipeline/scratch/reviews/`. Both lie inside the product
 repository, so the project settings and the hooks of the product repository load into those seats. In a project whose
 product and code live in one repository, these are the settings and the hooks of the reviewed repository.
+
+Beside the reviewed repository, a seat reads the folder of its report, which is its working directory: the dispatch
+blocks, the focus line and the reports of the other seats of the same review, as far as they are written. At review
+point 1 the product repository is a directory that the runner adds with `--add-dir` where it is another repository than
+the reviewed one, so the file tools reach each file of the product checkout as it lies on disk, beyond the documents at
+the commit of the block. In a project whose product and code live in one repository, the block names the worktree as the
+product, and the seat gets no second directory.
 
 The runner passes the repository to the CLI with `--add-dir`, which grants the seat file access to the whole folder. So
 it takes the top of a git checkout alone, and a folder above it, such as one that holds several checkouts, ends the run
@@ -79,6 +89,10 @@ Where the worktree of a lane shares the git folder of the product repository, as
 live in one repository, `mcp__pipeline__seat_commands` names the worktree on the `Product: ` line. The worktree reads
 the commit from the shared objects, and the main checkout, which holds the uncommitted and ignored files of each
 worktree inside it, gets no `--add-dir`.
+
+The tool list, the permission mode, the allow list, the deny list and the added directories are arguments that the
+runner hands to the launcher. They bind a launcher that hands them on to the `claude` CLI, and a launcher that starts
+another CLI sets the reach of its seat itself.
 
 ## The exit codes
 
