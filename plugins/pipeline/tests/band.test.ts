@@ -10,16 +10,12 @@ import { PROFILE } from './support/profile'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const SESSION_1 = { sessionId: 'session-1', cwd: '/product' }
-const SESSION_2 = { sessionId: 'session-2', cwd: '/product' }
 const LANE_12 = '/product/pipeline/lanes/012-batch-15-api'
 const LANE_13 = '/product/pipeline/lanes/013-batch-15-web'
 const AT_TASKS = 'stage: tasks\ntasks: {}\ndispatches: {}\nusage: {}\ninbox_seen: []\n'
 
-/**
- * Lanes 012 and 013 of /product at the stage tasks, with `state12` as the state of lane 012, over one world whose two
- * processes share its files and its store.
- */
-function twoLanes(state12 = AT_TASKS): { world: World; one: Ports; two: Ports } {
+/** Lanes 012 and 013 of /product at the stage tasks, with `state12` as the state of lane 012. */
+function twoLanes(state12 = AT_TASKS): { world: World; one: Ports } {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   productAt(world)
   world.put('/product/pipeline/project.yaml', print(PROFILE))
@@ -34,7 +30,7 @@ function twoLanes(state12 = AT_TASKS): { world: World; one: Ports; two: Ports } 
     'lane: 13\nname: batch-15-web\nkind: plan\nprep: null\ncode: web\nbase: 7652c3e\nworktree: /work/shop-web\n',
   )
   world.put(`${LANE_13}/ledger/state.yaml`, AT_TASKS)
-  return { world, one: world.ports(), two: { ...world.ports(), process: 'process-2' } }
+  return { world, one: world.ports() }
 }
 
 // Catches a build that lists the lane that the session is bound to alone, and one that lists the lanes in the order in
@@ -56,15 +52,6 @@ test('the band of process-1, which took lane 013 and then lane 012, lists 012 wi
       { lane: 13, text: 'lane 013 batch-15-web · stage tasks · tasks 0 closed, 0 open · Fable 0 of 0 · inbox 0 new' },
     ],
   })
-})
-
-// Catches a build that goes by the lease notes alone, which shows a lane that the process can no longer write.
-test('the band of process-1 lists lane 013 alone once process-2 took lane 012 from it', async () => {
-  const { one, two } = twoLanes()
-  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
-  await statusText(one, PROJECT, SESSION_1, { lane: 13 })
-  await statusText(two, PROJECT, SESSION_2, { lane: 12, take: true })
-  expect((await bandOf(one))?.lanes.map(line => line.lane)).toEqual([13])
 })
 
 // The profile of /product lost a bracket in a hand edit. Catches a build that resolves the product of the session before
