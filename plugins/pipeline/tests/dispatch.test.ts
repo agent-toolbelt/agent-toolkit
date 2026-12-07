@@ -118,7 +118,7 @@ test('the brief of a minor pass of lane 012 carries the ruling of task 9 with it
   )
 })
 
-const CHECKED_7 =`stage: tasks\nplan_checked: ${PLAN_SHA}\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n`
+const CHECKED_7 = `stage: tasks\nplan_checked: ${PLAN_SHA}\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n`
 const LEGACY_7 = 'stage: tasks\nplan_checked: true\ntasks: {7: {state: open, class: design, round: 0, commits: []}}\n'
 
 // Catches a dispatch that takes a pass for a plan that changed after it, and one that takes plan_checked: true of a
