@@ -12,7 +12,7 @@ import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
 
 // Catches a floor check that skips default or an entry of runs.
-test('checkProfile refuses the default and the run review on claude-sonnet-5 under the floor opus and passes both on opus', () => {
+test('checkProfile refuses the default and the run review on claude-sonnet-5 under the floor opus and passes the default opus', () => {
   const withStaffing = (keys: Partial<Profile['staffing']>) => ({ ...PROFILE, staffing: { ...PROFILE.staffing, ...keys } })
 
   expect(() => checkProfile(withStaffing({ default: 'claude-sonnet-5' }))).toThrow('staffing.default')
