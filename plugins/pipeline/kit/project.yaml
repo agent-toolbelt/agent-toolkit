@@ -24,7 +24,7 @@ seats:
 staffing:
   floor: opus
   roles: {author: fable, implementer: opus, reader: opus, reviewer: opus}
-  classes: {design: {reviewer: fable}, docs: {implementer: fable}}
+  classes: {docs: {implementer: fable}}
   purposes: {delegated-rulings: fable, final-review: fable}
   escalation: fable
   fable_models: ["claude-fable-*"]
