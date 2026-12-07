@@ -1668,6 +1668,19 @@ test('a simplify-angle of lane 012 for the chunk of src/orders and docs cuts the
   )
 })
 
+// git refuses the whole diff for an empty path. Catches a split of the chunk that lets the empty line after the last
+// path through, so a chunk of right paths fails in the words of git.
+test('a simplify-angle of lane 012 for a chunk of src/orders and docs that ends with a line break hands git no empty path', async () => {
+  const world = await simplifyAt()
+  const fatal = 'fatal: empty string is not a valid pathspec. please use . instead if you meant to match all paths\n'
+  world.script([...DIFF, '7652c3e..9f1c2d3e4b5a', '--', 'src/orders', 'docs', ''], { exitCode: 128, stdout: '', stderr: fatal })
+  const { ref } = parse(await angleOf(world, 'src/orders\ndocs\n', 'reuse')) as { ref: string }
+  expect(await world.files.read(`${LANE}/scratch/briefs/${ref.replaceAll('/', '-')}.md`)).toBe(
+    'src/orders\ndocs\n / reuse\n- src/orders/list.ts\n- src/orders/sort.ts\n- docs/guide.md\n' +
+      'Count a helper that the range writes again.\n',
+  )
+})
+
 // Catches a review of an angle that the kit lacks and of a chunk in which the range changed nothing, and checks of the
 // slots that refuse a filled brief, which wins over the template.
 test('a simplify-angle refuses the angle speed and the chunk src/billing, where the range changed no file, and passes a filled brief with no slots', async () => {

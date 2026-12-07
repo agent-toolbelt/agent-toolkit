@@ -409,7 +409,7 @@ async function angleSlotsOf(
     throw new Refusal(`The kit has no angle ${angle}.`, `Call again with the name of a file of ${angles}, without .md.`)
   }
 
-  const paths = chunk.split('\n')
+  const paths = chunk.split('\n').filter(path => path !== '')
   const range = `${lane.file.base}..${head}`
   // A literal pathspec keeps a folder such as src/[id] from matching as a glob, and -z keeps the bytes of a path that
   // git would quote.
