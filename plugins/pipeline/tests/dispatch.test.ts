@@ -98,7 +98,6 @@ test('the brief of task 7 carries its ruling in force and neither a revised ruli
   expect(brief).not.toContain('Keep the CSV export')
 })
 
-// K-001 is a ruling of task 9, K-002 one with no task, and K-004 revises K-003, a ruling of task 8.
 test('the brief of a minor pass of lane 012 carries the ruling of task 9 with its task named, the ruling with no task and the revision of a ruling of task 8, and not the revised ruling', async () => {
   const world = await laneAt('stage: minor-pass\ntasks: {}\n')
   world.put(
