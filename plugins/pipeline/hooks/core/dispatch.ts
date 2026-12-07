@@ -608,8 +608,9 @@ async function prepDispatch(ports: Ports, called: Project, name: string, request
 }
 
 /**
- * `asked` holds the inputs fresh and reason of the call. `isShared` tells that the lane's prep lists more than one row
- * in `lanes`, and `prepLanes` holds the dispatches of the prep's lanes for a spec of such a lane.
+ * `asked` holds the inputs fresh and reason of the call. `isShared` tells, for a spec or an outline, that the lane's
+ * prep lists more than one row in `lanes`, and `prepLanes` holds the dispatches of the prep's lanes for a spec of such
+ * a lane.
  */
 function prepare(
   profile: Profile,
