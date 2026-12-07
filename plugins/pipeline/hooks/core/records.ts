@@ -213,7 +213,7 @@ export function kitOf(ports: Ports): string {
   return `${ports.pluginRoot}/kit`
 }
 
-export function hasDotSegment(path: string): boolean {
+function hasDotSegment(path: string): boolean {
   return path.split('/').some(segment => segment === '.' || segment === '..')
 }
 

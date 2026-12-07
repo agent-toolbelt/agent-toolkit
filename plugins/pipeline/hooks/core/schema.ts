@@ -123,6 +123,6 @@ export function pathOfInput(input: Input, name: string): string {
   return trimSlashes(input[name] as string)
 }
 
-export function trimSlashes(path: string): string {
+function trimSlashes(path: string): string {
   return path.replace(/\/+$/, '')
 }
