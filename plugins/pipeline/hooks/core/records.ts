@@ -222,13 +222,12 @@ export function leavesRepository(path: string): boolean {
 }
 
 /**
- * `path` as it stands where it starts with `/`, and else `base` joined with `path`, with each `.` segment dropped and
- * each `..` segment taking the segment before it away.
+ * `path` joined to `base` where it is relative, with each empty and `.` segment dropped and each `..` segment taking
+ * the segment before it away, for an absolute path as for a relative one.
  */
 export function resolvePath(base: string, path: string): string {
-  if (path.startsWith('/')) return path
   const segments: string[] = []
-  for (const segment of `${base}/${path}`.split('/')) {
+  for (const segment of (path.startsWith('/') ? path : `${base}/${path}`).split('/')) {
     if (segment === '..') segments.pop()
     else if (segment !== '' && segment !== '.') segments.push(segment)
   }
