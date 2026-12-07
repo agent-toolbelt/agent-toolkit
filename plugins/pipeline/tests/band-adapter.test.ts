@@ -63,8 +63,9 @@ function shopWorld(on: On): World {
   return world
 }
 
-function mountRow($: Engine, surface: Surface, hasSurvey = false) {
-  return $.ui.mount({ plugin: 'pipeline', surface, component: 'AbovePrompt', props: { ...ROW_PROPS, hasSurvey } })
+function mountRow($: Engine, surface: Surface, hasSurvey = false, bodyColumns = ROW_PROPS.bodyColumns) {
+  const props = { ...ROW_PROPS, hasSurvey, bodyColumns }
+  return $.ui.mount({ plugin: 'pipeline', surface, component: 'AbovePrompt', props })
 }
 
 function mountPane($: Engine, surface: Surface) {
@@ -89,8 +90,8 @@ function takenByProcess2(world: World, folder: string): Promise<void> {
 }
 
 /** The text of the Button of each lane in the row on `surface`, in the order of the row. */
-async function lineTexts($: Engine, surface: Surface): Promise<string[]> {
-  const row = await mountRow($, surface)
+async function lineTexts($: Engine, surface: Surface, bodyColumns?: number): Promise<string[]> {
+  const row = await mountRow($, surface, false, bodyColumns)
   const texts = (await row.findAll({ type: 'Button' })).map(button => button.text)
   await row.unmount()
   return texts
@@ -309,18 +310,60 @@ test('a session.start after process-2 took lane 012 clears the line of lane 012 
   }
 })
 
-// Catches a name that is not padded, so that the stage stands at another offset in the two lines, a cell 3 that a lane
-// with no task leaves out, a cell in another order, and a gap of another width.
-test('the lines of lanes 012 and 013 stand in columns, and lane 013, which has no task, holds spaces in the place of the bar and the count', async (
+// The room of a line is the width of the band less the 9 columns of `pipeline `. The full line of lane 012 is 72
+// characters, so it fits from 81 columns, and its lines at the next fits are 59, 46, 35, 29 and 28 characters. Each
+// pair of widths around a bound of a step puts the last width that keeps a cell next to the first that leaves it out.
+// Catches at 81 a name that is not padded, so that the stage stands at another offset in the two lines, a cell 3 that a
+// lane with no task leaves out, a cell in another order, and a gap of another width. Catches at 80 a fit that cuts the
+// long line of lane 012 alone, since the line of lane 013 fits there in full, at each pair a step out of its order or a
+// bound one column off, at 37 a name column that does not narrow and a cut that does not end in …, and at 20 a row that
+// draws no line below the narrowest fit. The chip of the failed setup and its gap add 17 characters, so the full line
+// of lane 012 is then 89 characters and fits from 98 columns. Catches at 97 a measure that leaves the condition out,
+// which keeps the Fable use, and at 20 a narrow fit that drops the chip.
+test('the lines of lanes 012 and 013 stand in columns and leave the same cells out as the band narrows, and a failed setup of lane 012 counts in its width and stays at the narrowest fit', async (
   $,
   on,
 ) => {
   await rowLanes($, on)
-  for (const surface of SURFACES) {
-    expect(await lineTexts($, surface)).toEqual([
-      '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   1 new note   Fable 1.2M',
-      '  013 batch-15-web-export   a                    Fable 310k',
-    ])
+  const full = [
+    '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   1 new note   Fable 1.2M',
+    '  013 batch-15-web-export   a                    Fable 310k',
+  ]
+  const withoutFable = [
+    '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   1 new note',
+    '  013 batch-15-web-export   a                 ',
+  ]
+  const withoutNotes = [
+    '  012 batch-15-api          a   ━━━━━━━━━━ 1/2',
+    '  013 batch-15-web-export   a                 ',
+  ]
+  const withoutBar = ['  012 batch-15-api          a   1/2', '  013 batch-15-web-export   a      ']
+  const withoutCount = ['  012 batch-15-api          a', '  013 batch-15-web-export   a']
+  const cases: Array<[number, string[]]> = [
+    [81, full],
+    [80, withoutFable],
+    [68, withoutFable],
+    [67, withoutNotes],
+    [55, withoutNotes],
+    [54, withoutBar],
+    [44, withoutBar],
+    [43, withoutCount],
+    [38, withoutCount],
+    [37, ['  012 batch-15-api         a', '  013 batch-15-web-expo…   a']],
+    [20, ['  012 batch-1…   a', '  013 batch-1…   a']],
+  ]
+  for (const [width, lines] of cases) {
+    for (const surface of SURFACES) expect(await lineTexts($, surface, width)).toEqual(lines)
+  }
+
+  await $.tool.call({ tool: 'mcp__pipeline__check_record', lane: 12, kind: 'setup', name: 'setup', result: 'fail' })
+  const failed: Array<[number, string]> = [
+    [98, '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   ✗ setup failed   1 new note   Fable 1.2M'],
+    [97, '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   ✗ setup failed   1 new note'],
+    [20, '  012 batch-1…   a   ✗ setup failed'],
+  ]
+  for (const [width, line] of failed) {
+    for (const surface of SURFACES) expect((await lineTexts($, surface, width))[0]).toBe(line)
   }
 })
 
