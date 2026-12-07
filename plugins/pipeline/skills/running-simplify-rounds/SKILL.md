@@ -16,11 +16,12 @@ fold and the fix wave.
 - The range runs from the base of the lane, in `lane.yaml`, to the head of its worktree. The module reads the head
   with `git rev-parse` at each dispatch, and the reviewers of the round start in one message before the fix wave, so
   they share one head.
-- A chunk is a folder of the `chunks` of the lane's code repository under `code` in `project.yaml`, or of its `sources`
-  where the profile names no chunks, or a path below one. A chunk holds no `.` or `..` segment, so under the source
-  folder `.`, the top of the repository, a chunk names a folder or a file below the top. One reviewer reads one chunk
-  under one angle. A chunk whose changed files pass about 3,000 lines together is split by naming a folder or a file
-  below it as `chunk`.
+- A chunk is one or more paths of the change, folders or files, from the top of the worktree. The controller lists the
+  files that the range changed with `git -C <worktree> diff --numstat --no-renames --diff-filter=d <base>..<head>`,
+  which names each changed file that the head holds by its path at the head, so a deleted file and the former path of
+  a renamed file stay out of the chunks, as they stay out of `files`. It groups them by folder up to about 3,000
+  changed lines for one chunk, joins small folders into one chunk and splits a larger folder by naming folders or files
+  below it. The module computes no groups. One reviewer reads one chunk under one angle.
 - The module lists the files of the chunk that the range changed and that the head holds, and the reviewer leaves the
   tests, the documents and the generated files of that list out. The tests the branch added belong to the test-gate
   scan, which runs after the round.
@@ -35,14 +36,13 @@ fold and the fix wave.
   session, or grep, and hands in its report through `mcp__pipeline__report_submit`. The report lands in the lane as
   `reviews/simplify/simplify-angle-<n>.md`, where n is the last part of the reference of its dispatch.
 - Each reviewer starts through `mcp__pipeline__dispatch` with `lane`, `purpose: simplify-angle` and `slots` with
-  `chunk`, the path of the chunk from the top of the worktree, and `angle`, the name of the angle file without `.md`.
-  The module cuts the brief from `kit/brief-simplify-angle.md` with the angle text as the record slot `angle_text`, the
-  changed files of the chunk as `files`, the range from the lane's base to the head, the branch and the worktree. A
-  template of the controller can name both record slots, and its call gives neither in `slots`. The module refuses a
-  chunk with a `.` or `..` segment, a chunk outside the folders above, an angle that the kit lacks and a chunk in which
-  the range changed no file that the head holds. Pass the prompt of the answer to the Agent tool with the agent type of
-  the answer and no model. The brief holds nothing of the plan's intent, its tasks or its fix history, since the diff
-  defines the review.
+  `chunk`, the paths of the chunk, one per line, and `angle`, the name of the angle file without `.md`. The module cuts
+  the brief from `kit/brief-simplify-angle.md` with the angle text as the record slot `angle_text`, the changed files
+  of the chunk as `files`, the range from the lane's base to the head, the branch and the worktree. A template of the
+  controller can name both record slots, and its call gives neither in `slots`. The module refuses an angle that the
+  kit lacks, a path that git does not take, in the words of git, and a chunk in which the range changed no file that
+  the head holds. Pass the prompt of the answer to the Agent tool with the agent type of the answer and no model. The
+  brief holds nothing of the plan's intent, its tasks or its fix history, since the diff defines the review.
 - Start every reviewer of the round in one message, up to the harness's concurrency limit, and wait for all of their
   reports before the fold.
 

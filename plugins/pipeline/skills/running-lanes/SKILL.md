@@ -123,15 +123,16 @@ seat of the point. To move on from the stage without the new run of the seat, ca
 the minor pass and before `test-gate-scan`, `final-gate` and `branch-review`. So each later read sees the simplified
 code, and no fix of the round lands with no review left to read it. Four read-only angle reviews (altitude, efficiency,
 reuse, simplification) read the production files that the lane changed from its base to the head of its last task, one
-reviewer per chunk of `project.yaml` and angle, all started in one message. They judge quality alone and hunt no bugs,
-security issues or style nits. Their brief carries the diff alone, with nothing of the plan's intent, so the diff
-defines the review. A finding of small or medium effort with no `behavior-change` flag lands in the fix wave, chunk by
-chunk with the relevant tests after each, the gate of `conventions:writing-tests` on each test and one commit per chunk.
-A finding with that flag or of large effort goes to the owner's walk and stays out of the round. A finding that a
-standing reason in a comment rules out is declined with that reason. The fix wave of the fold, a finding of a seat and a
-merge of the default branch start no round. The round's reports, findings and dispositions stay in `reviews/simplify/`
-of the lane. The reason: the lane's own code gets its quality read while it is fresh, the correctness reads then judge
-its final shape, and a later simplify review of the whole default branch starts from a clean base.
+reviewer per chunk and angle, the chunks grouped from the changed files as `pipeline:running-simplify-rounds` says, all
+started in one message. They judge quality alone and hunt no bugs, security issues or style nits. Their brief carries
+the diff alone, with nothing of the plan's intent, so the diff defines the review. A finding of small or medium effort
+with no `behavior-change` flag lands in the fix wave, chunk by chunk with the relevant tests after each, the gate of
+`conventions:writing-tests` on each test and one commit per chunk. A finding with that flag or of large effort goes to
+the owner's walk and stays out of the round. A finding that a standing reason in a comment rules out is declined with
+that reason. The fix wave of the fold, a finding of a seat and a merge of the default branch start no round. The round's
+reports, findings and dispositions stay in `reviews/simplify/` of the lane. The reason: the lane's own code gets its
+quality read while it is fresh, the correctness reads then judge its final shape, and a later simplify review of the
+whole default branch starts from a clean base.
 
 **The gate rule.** A task runs the checks of its block in `plan.md`, which cover the code that it changed, and its
 review judges that evidence. Your own run for a task, where one is needed, is the same subset.

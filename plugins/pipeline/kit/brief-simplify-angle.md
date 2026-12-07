@@ -44,7 +44,8 @@ Hand in the report with mcp__pipeline__report_submit, the status done and the re
 shape. A failed check of the worktree ends the run with `blocked` instead, as the section "The worktree" says. Give no
 findings list, because the controller folds the findings of the round and a minor one there would become a lane item:
 
-    # {{chunk}} / {{angle}} ({{base}}..{{head}})
+    # {{angle}} ({{base}}..{{head}})
+    Chunk: <the paths of your chunk, separated by commas>
 
     Files read: <list>
     Findings: <count> (small <n>, medium <n>, large <n>)
@@ -65,7 +66,13 @@ End the report with the line REPORT COMPLETE.
 
 {{angle_text}}
 
-## Your chunk: {{chunk}}
+## Your chunk
+
+The paths of your chunk, from the top of the worktree:
+
+```text
+{{chunk}}
+```
 
 The range added, changed or renamed these files of the chunk, each present at {{head}}:
 
