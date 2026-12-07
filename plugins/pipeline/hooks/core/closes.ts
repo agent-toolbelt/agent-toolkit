@@ -35,7 +35,7 @@ import { print } from './yaml'
 
 type Outcome = 'complete' | 'dropped'
 
-export const CHECK_KINDS: ReadonlyArray<Check['kind']> = ['gate', 'scan', 'seat']
+export const CHECK_KINDS: ReadonlyArray<Check['kind']> = ['gate', 'scan', 'seat', 'setup']
 export const CHECK_RESULTS: ReadonlyArray<Check['result']> = ['fail', 'failed-run', 'pass']
 export const OUTCOMES: readonly Outcome[] = ['complete', 'dropped']
 

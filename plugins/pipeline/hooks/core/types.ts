@@ -1,9 +1,9 @@
 export type Role = 'author' | 'implementer' | 'reader' | 'reviewer'
 
-/** An entry of `checks` in the state of a lane: one run of a gate, a scan or a seat. */
+/** An entry of `checks` in the state of a lane: one run of a gate, a scan, a seat or the setup of a worktree. */
 export type Check = {
   at: string
-  kind: 'gate' | 'scan' | 'seat'
+  kind: 'gate' | 'scan' | 'seat' | 'setup'
   name: string
   result: 'fail' | 'failed-run' | 'pass'
   /** The commit that the run checked. */
@@ -155,6 +155,12 @@ export type Profile = {
     /** The checkout of the code repository: absolute, or relative to the product repository. */
     path: string
     branch: string
+    /** The folder of the worktrees of the lanes on the repository: absolute, or relative to the product repository. */
+    worktrees: string
+    /** The commands that the controller runs once in a new worktree of a lane, in this order. */
+    setup: string[]
+    /** The commands that the controller runs in the worktree of a lane when a session takes the lane up. */
+    resume: string[]
     /** The file of notes for the code repository, relative to the product repository, which each lane brief names. */
     guidance?: string
   }>

@@ -113,6 +113,25 @@ test('the detail of lane 012 lists each task state, the fix round of task 3, bot
   })
 })
 
+const SETUP_FAILED = '{at: 2026-11-17T08:00Z, kind: setup, name: setup, result: fail, stage: open, note: npm ci}'
+const SETUP_PASSED = '{at: 2026-11-17T08:30Z, kind: setup, name: setup, result: pass, stage: open}'
+const GATE_FAILED = '{at: 2026-11-17T08:00Z, kind: gate, name: full, result: fail, stage: open}'
+
+/** The band line of lane 012 at the stage open with `checks`, after a status of session-1 that holds the lane. */
+async function lineAtOpen(world: World, one: Ports, checks: string): Promise<string | undefined> {
+  world.put(`${LANE_12}/ledger/state.yaml`, `${AT_TASKS.replace('stage: tasks', 'stage: open')}checks: ${checks}\n`)
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  return (await bandOf(one))?.lanes.find(line => line.lane === 12)?.text
+}
+
+// Catches a field that reads an older run than the newest, and one that reads each kind of check.
+test('the line of lane 012 at open holds setup failed after a failed setup, loses it after a pass, and a failed gate alone gives no such field', async () => {
+  const { world, one } = twoLanes()
+  expect(await lineAtOpen(world, one, `[${SETUP_FAILED}]`)).toContain('stage open · setup failed · tasks')
+  expect(await lineAtOpen(world, one, `[${SETUP_FAILED}, ${SETUP_PASSED}]`)).toContain('stage open · tasks')
+  expect(await lineAtOpen(world, one, `[${GATE_FAILED}]`)).toContain('stage open · tasks')
+})
+
 // The owner moved the product repository while process-1 held lane 012. Catches a build that resolves the noted path
 // with projectAt, which fails there, so that the row shows the fault line until the session calls project_use.
 test('the band of process-1, which holds lane 012 of /product, is undefined once /product moved to /moved/product', async () => {

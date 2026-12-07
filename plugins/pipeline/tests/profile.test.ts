@@ -50,7 +50,7 @@ test('checkProfile refuses the first lane 0 and passes the first lane 1', () => 
   expect(checkProfile({ ...PROFILE, lanes: { first: 1 } }).lanes).toEqual({ first: 1 })
 })
 
-const API = { name: 'api', path: '/work/shop-api', branch: 'main' }
+const API = { name: 'api', path: '/work/shop-api', branch: 'main', worktrees: '/work/shop-api.worktrees', setup: [], resume: [] }
 
 // Catches an estimate below zero, which lowers the staffing estimate, a fix_rate of .nan and a fable_limit of .inf
 // from a hand edit, which let staffing_apply pass an option without the owner's words, and two code entries that lanes
@@ -80,6 +80,12 @@ test('checkProfile refuses the guidance /etc/api.md, ../api.md and a blank one o
 // takes such a path, so that the product repository passes as the checkout of the code.
 test('checkProfile refuses the blank path of the code repository api', () => {
   expect(() => checkProfile({ ...PROFILE, code: [{ ...API, path: ' ' }] })).toThrow('blank path')
+})
+
+// The kit template holds a blank folder, which resolves to the product repository. Catches a blank folder that passes
+// the type check and puts each worktree into the product repository.
+test('checkProfile refuses the blank worktrees folder of the code repository api', () => {
+  expect(() => checkProfile({ ...PROFILE, code: [{ ...API, worktrees: '' }] })).toThrow('blank worktrees')
 })
 
 // A launcher is a name in the folder of the owner's launchers, so the path of a script is no launcher.
@@ -180,7 +186,7 @@ test('initProject refuses a relative product path and a code path in no git repo
   const world = productWorld()
   world.script(['git', '-C', '/product/shop-api', 'rev-parse'], { exitCode: 128, stdout: '', stderr: 'fatal\n' })
   const ports = world.ports()
-  const code = [{ name: 'api', path: 'shop-api', branch: 'main' }]
+  const code = [{ name: 'api', path: 'shop-api', branch: 'main', worktrees: 'shop-api.worktrees', setup: [], resume: [] }]
 
   await expect(initProject(ports, CALL, { ...INIT, product: 'product' })).rejects.toBeInstanceOf(Refusal)
   await expect(initProject(ports, CALL, { ...INIT, code })).rejects.toThrow(

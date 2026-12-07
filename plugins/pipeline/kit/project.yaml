@@ -4,12 +4,15 @@ project: ""
 # product checkout at the call.
 # The number of the first lane, which project_init sets to 1 when the owner names none.
 lanes: {first: 1}
-# One entry per code repository: its name, its path (absolute, or relative to the product repository) and its default
-# branch. An entry can also hold `guidance`, the path of a file of notes for the code repository in the product
-# repository, which each lane brief names. Such an entry reads:
-#   {name: api, path: ../api, branch: main, guidance: docs/api.md}
+# One entry per code repository: its name, its path (absolute, or relative to the product repository), its default
+# branch, the folder of the worktrees of its lanes (absolute, or relative to the product repository), the setup
+# commands, which the controller runs once in a new worktree, and the resume commands, which the controller runs in the
+# worktree of a lane when a session takes the lane up. Either list can be empty. An entry can also hold `guidance`, the
+# path of a file of notes for the code repository in the product repository, which each lane brief names. Such an
+# entry reads:
+#   {name: api, path: ../api, branch: main, worktrees: ../api.worktrees, setup: [], resume: [], guidance: pipeline/guidance-api.md}
 code:
-  - {name: "", path: "", branch: ""}
+  - {name: "", path: "", branch: "", worktrees: "", setup: [], resume: []}
 # The command of the full gate, from the documents of the code repository.
 gates: {full: ""}
 landing: {merge: ff-only, push: ask}

@@ -103,9 +103,11 @@ export async function bandOf(ports: Ports, detailOf?: number, known?: Project): 
       const closed = ids.filter(id => isTaskClosed(state.tasks[id]?.state)).length
       const title = `lane ${numberText(number)} ${lane.file.name}`
       const { fable, limit } = useOf(state, project.profile)
+      const isSetupFailed = failedChecks(state.checks ?? [], state.stage).some(check => check.kind === 'setup')
       const text = [
         title,
         `stage ${state.stage}`,
+        ...(isSetupFailed ? ['setup failed'] : []),
         `tasks ${closed} closed, ${ids.length - closed} open`,
         `Fable ${fable} of ${limit}`,
         `inbox ${unseen} new`,
@@ -162,7 +164,7 @@ async function openLaneItems(locked: Locked, lane: LaneRef): Promise<LaneItem[]>
  */
 async function laneStatus(ports: Ports, project: Project, call: Call, lane: LaneRef, isTake: boolean): Promise<string> {
   const isMainLoop = call.agentId === undefined
-  const { state, taken, isBinding, inbox, items, eye } = await withLock(ports, project.gitDir, async locked => {
+  const { state, taken, isBinding, isMoved, inbox, items, eye } = await withLock(ports, project.gitDir, async locked => {
     const read = await readState(locked, lane)
     const taken = isTake ? await takeLease(locked, project.product, call, lane, read) : undefined
     // A note that a role agent took up would never reach the controller, and a closed lane gets no further commit to
@@ -174,6 +176,9 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     // its lane while the checkout of the records is in a merge or on another branch. The time of the lease then moves
     // on with the next call that writes.
     const isLeaseChange = taken !== undefined || !isHolder(locked, read) || read.lease.session !== call.sessionId
+    // The holder before the call decides, since a take by the session that holds the lane gets a take result again,
+    // and a list keyed on the take would hand the resume commands out twice.
+    const isMoved = isTaking && (!isHolder(locked, read) || read.lease.session !== call.sessionId)
     const hasNotes = isTaking && (await unseenNotes(locked, lane, read.inbox_seen ?? [])).length > 0
     if (isTaking && (isLeaseChange || hasNotes)) {
       await checkLedger(locked, project)
@@ -188,12 +193,13 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     const inbox = isTaking ? await takeNew(locked, lane, state) : undefined
     const items = await openLaneItems(locked, lane)
     const isBinding = isMainLoop && (read.closed !== undefined || isTaking)
-    return { state, taken, isBinding, inbox, items, eye: await forTheEye(locked, lane) }
+    return { state, taken, isBinding, isMoved, inbox, items, eye: await forTheEye(locked, lane) }
   })
   if (isBinding) await bind(ports, call, project, { lane: lane.number })
   const stages = stagesOf(await loadStages(ports), lane.file.kind)
   // A closed lane can name a code repository that left the profile after its close.
   const code = codeOf(project, lane)
+  const resume = isMoved && code !== undefined ? code.resume : []
   const { lease } = state
   return print({
     lane: lane.number,
@@ -203,6 +209,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     code_path: code === undefined ? null : codePathOf(project, code),
     closed: state.closed,
     lease: lease === undefined ? null : { session: lease.session, at: lease.at, yours: lease.token === ports.process },
+    ...(resume.length > 0 ? { resume } : {}),
     // The controller of a crashed session no longer holds the prompts of the runs that the take set back to prepared.
     released: releasedRuns(project, state, taken?.released ?? []),
     ...endedOf(taken?.ended ?? []),

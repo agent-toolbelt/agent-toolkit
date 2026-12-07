@@ -20,6 +20,7 @@ import {
   readYaml,
   REPO,
   REPO_FORM,
+  resolvePath,
   revParse,
   stamp,
   STATE,
@@ -226,18 +227,58 @@ export async function checkWorktree(ports: Ports, worktree: string, code: string
   await checkTop(ports, worktree)
 }
 
+type Code = Profile['code'][number]
+
+/** The code row `name` of the profile, or a refusal, for lane_open and create_worktree. */
+function codeRowOf(project: Project, name: unknown): Code {
+  const code = project.profile.code.find(entry => entry.name === name)
+  if (code === undefined) {
+    throw new Refusal(
+      `The profile names no code repository ${String(name)}.`,
+      'Call again with the name of a code repository of pipeline/project.yaml.',
+    )
+  }
+  return code
+}
+
+/**
+ * Makes the branch `name` from the default branch of the code row `code` and its worktree in the folder of the
+ * worktrees of the row, and answers the worktree, the branch and the setup commands of the row, which the controller
+ * runs in its own shell, since a command such as the first build of a code index outlasts a process of the module.
+ * Writes no record, since the lane does not exist yet.
+ */
+export async function createWorktree(ports: Ports, project: Project, _call: Call, input: Input): Promise<string> {
+  const name = input['name'] as string
+  checkName(name)
+  const code = codeRowOf(project, input['code'])
+  const worktree = `${resolvePath(project.product, code.worktrees)}/${name}`
+  // A relative folder below a product repository whose path holds a space gives such a path, and the git call would
+  // leave a branch and a worktree behind that lane_open refuses.
+  if (!REPO.test(worktree)) {
+    throw new Refusal(
+      `The worktree ${worktree} is no ${REPO_FORM}, so lane_open would refuse it.`,
+      `Set worktrees of the code repository ${code.name} to a folder whose path has that form with profile_set, ` +
+        'then call again.',
+    )
+  }
+  const codePath = codePathOf(project, code)
+  const ran = await ports.host.run(['git', '-C', codePath, 'worktree', 'add', '-b', name, worktree, code.branch])
+  if (ran.exitCode !== 0) {
+    throw new Refusal(
+      `git worktree add in ${codePath} failed for the branch ${name} at ${worktree} (${ran.stderr.trim()}).`,
+      'Read what git names. Remove a branch or a worktree that the failed call left, then call again, or call again ' +
+        'with another name.',
+    )
+  }
+  return print({ worktree, branch: name, setup: code.setup })
+}
+
 export async function openLane(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const name = input['name'] as string
   const kind = input['kind'] as LaneFile['kind']
   const worktree = worktreeOfInput(input)
   checkName(name)
-  const code = project.profile.code.find(entry => entry.name === input['code'])
-  if (code === undefined) {
-    throw new Refusal(
-      `The profile names no code repository ${String(input['code'])}.`,
-      'Call again with the name of a code repository of pipeline/project.yaml.',
-    )
-  }
+  const code = codeRowOf(project, input['code'])
   const codePath = codePathOf(project, code)
   await checkWorktree(ports, worktree, code.name, codePath)
   // A later lane_set holds the lane to the branch on record, so a lane records the branch of its worktree.
@@ -460,10 +501,10 @@ export async function openLeased(
 }
 
 /**
- * The newest runs of each gate, scan and seat at `stage` whose result is not a pass. A later run stands in for an
- * earlier one, so a fail that a pass followed is done with. A check without a stage counts at each stage, so a failure
- * among the older records of a lane stays in view and a move past it still needs a reason, until a later run of the
- * same gate, scan or seat at any stage replaces it.
+ * The newest runs of each gate, scan, seat and setup at `stage` whose result is not a pass. A later run stands in for
+ * an earlier one, so a fail that a pass followed is done with. A check without a stage counts at each stage, so a
+ * failure among the older records of a lane stays in view and a move past it still needs a reason, until a later run of
+ * the same gate, scan, seat or setup at any stage replaces it.
  */
 export function failedChecks(checks: readonly Check[], stage: string): Check[] {
   const newest = new Map<string, Check>()

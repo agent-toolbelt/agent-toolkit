@@ -15,7 +15,7 @@ const START = { cwd: '/product', surface: 'terminal', isInteractive: false } as 
 /** The SHA-256 of the plan.md that `laneWith` puts. */
 const PLAN_SHA = '3ba58dd0422693e9a97e44daff555b477c5ce6802e84c7f8e79154baec6c5e8e'
 /** The code repository of lane 012, whose row the check of the worktree of a dispatch reads. */
-const API = { name: 'api', path: '/work/shop-api', branch: 'main' }
+const API = { name: 'api', path: '/work/shop-api', branch: 'main', worktrees: '/work/shop-api.worktrees', setup: [], resume: [] }
 
 /**
  * Project shop with lane 012, whose staffing is at `staffing`, whose plan.md passed plan_check, and whose dispatches

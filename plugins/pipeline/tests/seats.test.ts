@@ -14,7 +14,9 @@ const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const POINT_1 = `${LANE}/reviews/point-1`
 const WORKTREE = '/work/shop-api/.claude/worktrees/batch-15-api'
-const CODE = [{ name: 'api', path: '/work/shop-api', branch: 'main' }]
+const CODE = [
+  { name: 'api', path: '/work/shop-api', branch: 'main', worktrees: '/work/shop-api.worktrees', setup: [], resume: [] },
+]
 // The launcher proxy and the effort xhigh of the one row reach each command of a seat.
 const ONE_ROW: SeatRow[] = [{ name: 'main', launcher: 'proxy', effort: 'xhigh' }]
 // The row first runs both templates on a model of its own, and the row second runs the adversarial template alone.
@@ -84,7 +86,7 @@ test('seat_commands at point 1 commits lane 012 and writes blocks of its spec an
 test('seat_commands at point 1 names the worktree of lane 012 as the product while it shares the git folder of /product', async () => {
   const shared = '/product/.claude/worktrees/batch-15-api'
   const world = await laneAtPointOne()
-  const code = [{ name: 'api', path: '.', branch: 'main' }]
+  const code = [{ name: 'api', path: '.', branch: 'main', worktrees: '.claude/worktrees', setup: [], resume: [] }]
   world.put('/product/pipeline/project.yaml', print({ ...BASE, code, seats: ONE_ROW }))
   world.put(`${LANE}/lane.yaml`, `lane: 12\nname: batch-15-api\nkind: plan\nbase: 7652c3e\nworktree: ${shared}\n`)
   world.script(['git', '-C', shared, 'rev-parse'], { exitCode: 0, stdout: 'd8da15bc7e\n', stderr: '' })
@@ -118,7 +120,7 @@ test('seat_commands point 1 passes a records checkout with a space when the lane
     stdout: `${records}/.git\n`,
     stderr: '',
   })
-  const code = [{ name: 'api', path: '.', branch: 'main' }]
+  const code = [{ name: 'api', path: '.', branch: 'main', worktrees: '.claude/worktrees', setup: [], resume: [] }]
   world.put(`${records}/pipeline/project.yaml`, print({ ...BASE, code, seats: ONE_ROW }))
   world.put(`${lane}/lane.yaml`, `lane: 12\nname: batch-15-api\nkind: plan\nbase: 7652c3e\nworktree: ${worktree}\n`)
   world.put(`${lane}/ledger/state.yaml`, 'stage: b\ntasks: {}\n')

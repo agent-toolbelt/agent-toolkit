@@ -1,7 +1,7 @@
 import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, COMMIT_DIGITS, OUTCOMES, recordCheck } from './closes'
 import { dispatch, LANE_KIT_PURPOSES, PREP_KIT_PURPOSES, runOf } from './dispatch'
 import { sendInbox } from './inbox'
-import { LANE_KINDS, moveStage, openLane, parseRef } from './lanes'
+import { createWorktree, LANE_KINDS, moveStage, openLane, parseRef } from './lanes'
 import { EFFORTS, MODEL_FORM, rowFields, TEMPLATES } from './models'
 import { setLane } from './moves'
 import { checkPlan } from './plan'
@@ -64,6 +64,16 @@ const CODE_ROW = {
   name: { type: 'string' },
   path: { type: 'string', description: 'The absolute path, or the path relative to the product repository.' },
   branch: { type: 'string', description: 'The default branch.' },
+  worktrees: {
+    type: 'string',
+    description:
+      'The folder of the worktrees of the lanes on the repository, absolute or relative to the product repository.',
+  },
+  setup: { ...STRINGS, description: 'The commands that the controller runs once in a new worktree, in this order.' },
+  resume: {
+    ...STRINGS,
+    description: 'The commands that the controller runs in the worktree of a lane when a session takes the lane up.',
+  },
   guidance: {
     type: 'string',
     description:
@@ -133,11 +143,11 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'check_record',
     description:
-      "Records a run of a gate, a scan or a seat of a lane in the checks of the lane's state, with its time and the " +
-      'stage at which it ran, and in the journal, and answers the check and the next step. status and lane_stage ' +
-      'weigh the checks of the current stage. A check with no stage counts at each stage until a later run of the ' +
-      'same kind and name replaces it. A run of the gate full also records the command of gates.full. Makes no ' +
-      'commit, and the next commit of the lane takes the records.' +
+      "Records a run of a gate, a scan, a seat or the setup of a lane in the checks of the lane's state, with its " +
+      'time and the stage at which it ran, and in the journal, and answers the check and the next step. status and ' +
+      'lane_stage weigh the checks of the current stage. A check with no stage counts at each stage until a later ' +
+      'run of the same kind and name replaces it. A run of the gate full also records the command of gates.full. ' +
+      'Makes no commit, and the next commit of the lane takes the records.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -147,8 +157,8 @@ export const TOOLS: ToolDef[] = [
         name: {
           type: 'string',
           description:
-            'A gate of the profile such as full, a scan, or a seat by its name in the answer of seat_commands such ' +
-            'as regular-default.',
+            'A gate of the profile such as full, a scan, a seat by its name in the answer of seat_commands such as ' +
+            'regular-default, or setup for the setup of a lane.',
         },
         result: {
           type: 'string',
@@ -168,6 +178,35 @@ export const TOOLS: ToolDef[] = [
     },
     isForRoleAgents: false,
     run: inProject(recordCheck),
+  },
+  {
+    name: 'create_worktree',
+    description:
+      'Makes the worktree of a lane before lane_open: the branch name, from the default branch of the code ' +
+      'repository code, in the worktree <worktrees>/<name>, where worktrees of the code row resolves against the ' +
+      'product repository, through one git worktree add in the checkout of the repository. Answers the absolute ' +
+      'path of the worktree under worktree, the branch under branch and the setup commands of the row under setup. ' +
+      'lane_open then takes worktree of the answer. After lane_open, run each setup command in the worktree in your ' +
+      'own shell, in the order of the list, and record the run with check_record, kind setup and name setup, where ' +
+      'the list holds a command. Refuses a code that the profile lacks, a name that lane_open refuses, and a ' +
+      `worktree path that is no ${REPO_FORM}, each before any git call. A refusal of git, as for a branch or a ` +
+      'folder that exists, names the words of git. Writes no record and makes no commit, since the lane does not ' +
+      'exist yet.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        code: { type: 'string', description: 'The name of a code repository in project.yaml.' },
+        name: {
+          type: 'string',
+          description:
+            'The name of the lane that lane_open opens next, of lowercase letters, digits and hyphens. The branch and ' +
+            'the folder of the worktree take it.',
+        },
+      },
+      required: ['code', 'name'],
+    },
+    isForRoleAgents: false,
+    run: inProject(createWorktree),
   },
   {
     name: 'dispatch',
@@ -353,7 +392,7 @@ export const TOOLS: ToolDef[] = [
           type: 'string',
           description:
             `The absolute path of the worktree of that code repository, a ${REPO_FORM}, at the top of its ` +
-            'checkout.',
+            'checkout, as create_worktree answers it.',
         },
         base: {
           type: 'string',
@@ -408,13 +447,13 @@ export const TOOLS: ToolDef[] = [
     name: 'lane_stage',
     description:
       'Moves a lane to a stage of its kind, adds a journal line and commits the lane. A move to another stage than ' +
-      'the next one needs a reason, and so does a move out of a stage whose newest run of a gate, a scan or a seat ' +
-      'there failed. No reason lifts two refusals: a forward move that leaves or skips spec before the last line of ' +
-      'spec.md that is not blank is SPEC COMPLETE, and one that leaves or skips plan before plan_check passed for ' +
-      'the current text of plan.md and its last such line is PLAN COMPLETE. A move with a reason gets a journal line ' +
-      "for the owner's eye, and the line and the answer name each failed check that the reason passed under " +
-      'failed_checks. Answers the stage, its skill, the stages of the kind and the unseen inbox entries, each with a ' +
-      'journal line.' +
+      'the next one needs a reason, and so does a move out of a stage whose newest run of a gate, a scan, a seat or ' +
+      'the setup there failed. No reason lifts two refusals: a forward move that leaves or skips spec before the ' +
+      'last line of spec.md that is not blank is SPEC COMPLETE, and one that leaves or skips plan before plan_check ' +
+      'passed for the current text of plan.md and its last such line is PLAN COMPLETE. A move with a reason gets a ' +
+      "journal line for the owner's eye, and the line and the answer name each failed check that the reason passed " +
+      'under failed_checks. Answers the stage, its skill, the stages of the kind and the unseen inbox entries, each ' +
+      'with a journal line.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -508,7 +547,7 @@ export const TOOLS: ToolDef[] = [
     description:
       'Changes pipeline/project.yaml in the checkout on product_branch by the keys that the call gives. A key left ' +
       'out keeps its value, and gates, landing and staffing change key by key. code and seats take rows by name: a ' +
-      'row on record changes the fields that it gives, a list field that it gives (templates) ' +
+      'row on record changes the fields that it gives, a list field that it gives (resume, setup, templates) ' +
       'replaces that list, and a new row needs the fields of project_init. code_remove and seats_remove take names. ' +
       'null clears a key that can be empty, as an entry of staffing.classes or staffing.runs, and owner_mark ' +
       'whether or not the profile holds it. staffing.fable_models_add and staffing.fable_models_remove change the ' +
@@ -947,7 +986,9 @@ export const TOOLS: ToolDef[] = [
       'nothing, and lane_open describes the lease. A call with take answers each starting run that the take set ' +
       'back to prepared under released with its prompt, and each run that it ended under ended, ' +
       `${CLAIM_END}. The answer of a lane holds lease with session, at and yours, whether this process holds it, ` +
-      'or null.',
+      'or null. A call of the main loop that moves the lease of a lane into its session, as a new holder, as a new ' +
+      'session of the holder or by a take from another holder, answers resume with the resume commands of the code ' +
+      'row of the lane, where the row names one.',
     inputSchema: {
       type: 'object',
       properties: {

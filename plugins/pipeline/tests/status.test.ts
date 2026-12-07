@@ -72,7 +72,7 @@ async function prepBatch15(): Promise<World> {
 // profile holds it, which the landing commands of the controller then resolve against the folder of the session.
 test('status of lane 12 answers the code path ../shop-api of api resolved against /product as /shop-api', async () => {
   const world = await laneAtTasks()
-  const api = { name: 'api', path: '../shop-api', branch: 'main' }
+  const api = { name: 'api', path: '../shop-api', branch: 'main', worktrees: '../shop-api.worktrees', setup: [], resume: [] }
   const project = { ...PROJECT, profile: { ...PROFILE, code: [api] } }
   expect(parse(await statusText(world.ports(), project, CALL, { lane: 12 }))).toMatchObject({ code_path: '/shop-api' })
 })

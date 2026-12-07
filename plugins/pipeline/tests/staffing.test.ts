@@ -123,7 +123,7 @@ test('staffing_propose counts the final review, the test-gate scan and the four 
   const base = projectWith(2_000_000, 100)
   const runs = { 'final-review': 'fable', 'simplify-angle': 'fable', 'test-gate-scan': 'fable' }
   const staffing = { ...base.profile.staffing, runs }
-  const api = { name: 'api', path: '/work/shop-api', branch: 'main' }
+  const api = { name: 'api', path: '/work/shop-api', branch: 'main', worktrees: '/work/shop-api.worktrees', setup: [], resume: [] }
   const project: Project = { ...base, profile: { ...base.profile, staffing, code: [api] } }
 
   expect((await staffingOf(laneOfKind('plan'), project))?.estimate).toBe(600)

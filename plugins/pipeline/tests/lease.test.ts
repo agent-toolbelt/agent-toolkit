@@ -58,6 +58,19 @@ test('lane_stage of session-2 of process-1 after a /clear moves lane 012, which 
   expect(state.lease?.session).toBe('session-2')
 })
 
+// session-2 is the session of process-1 after a /clear, and a take of the holding session gets a take result again.
+// Catches a list keyed on a new process, a list at each status and a list at each take.
+test('the first status of session-2 of process-1 after session-1 holds the resume commands of api, and its second status and its take hold none', async () => {
+  const { world, one } = lane012()
+  const api = { name: 'api', path: '/work/shop-api', branch: 'main', worktrees: '/work/shop-api.worktrees', setup: [], resume: ['make index'] }
+  const project: Project = { ...PROJECT, profile: { ...PROFILE, code: [api] } }
+  world.put('/product/pipeline/project.yaml', print(project.profile))
+  await statusText(one, project, SESSION_1, { lane: 12 })
+  expect(parse(await statusText(one, project, SESSION_2, { lane: 12 }))).toMatchObject({ resume: ['make index'] })
+  expect(parse(await statusText(one, project, SESSION_2, { lane: 12 }))).not.toHaveProperty('resume')
+  expect(parse(await statusText(one, project, SESSION_2, { lane: 12, take: true }))).not.toHaveProperty('resume')
+})
+
 // process-1 crashed holding lane 012, so no end of its session released the lease. Catches a lease that no call can
 // move, and a move that leaves no mark for the owner.
 test('status of lane 12 with take moves the lease from session-1 of process-1 to session-2 of process-2 with a journal line for the eye, and lane_stage of process-2 then passes', async () => {
@@ -165,7 +178,7 @@ test('the spawn of the prepared read/1 of the free lane 012 takes its lease for 
 // without its leases, so that the end of the session leaves those lanes held for take.
 test('the release of process-1 frees lane 013 that its lane_open took and lane 012 that its take moved, after its project_use of /product', async () => {
   const { world, one, two } = lane012()
-  const web = { name: 'web', path: '/work/shop-web', branch: 'main' }
+  const web = { name: 'web', path: '/work/shop-web', branch: 'main', worktrees: '/work/shop-web.worktrees', setup: [], resume: [] }
   const project: Project = { ...PROJECT, profile: { ...PROFILE, code: [web] } }
   world.put('/product/pipeline/project.yaml', print(project.profile))
   world.script(['git', '-C', '/work/shop-web', 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: '/work/shop-web\n', stderr: '' })
@@ -276,7 +289,7 @@ test('a resume leaves 012/-/read/1, which process-1 claimed, starting and lane 0
  * so /product holds no lane 013.
  */
 async function failedLaneOpen(world: World, ports: Ports): Promise<void> {
-  const web = { name: 'web', path: '/work/shop-web', branch: 'main' }
+  const web = { name: 'web', path: '/work/shop-web', branch: 'main', worktrees: '/work/shop-web.worktrees', setup: [], resume: [] }
   const project: Project = { ...PROJECT, profile: { ...PROFILE, code: [web] } }
   world.put('/product/pipeline/project.yaml', print(project.profile))
   world.script(['git', '-C', '/work/shop-web', 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: '/work/shop-web\n', stderr: '' })

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { recordCheck } from '../hooks/core/closes'
-import { moveStage, openLane } from '../hooks/core/lanes'
+import { createWorktree, moveStage, openLane } from '../hooks/core/lanes'
 import { setLane } from '../hooks/core/moves'
 import type { Ran } from '../hooks/core/ports'
 import { initProject, type Project } from '../hooks/core/project'
@@ -62,7 +62,9 @@ const PROJECT: Project = {
   profile: PROFILE,
 }
 
-const CODE = [{ name: 'api', path: '/work/shop-api', branch: 'main' }]
+const CODE = [
+  { name: 'api', path: '/work/shop-api', branch: 'main', worktrees: '/work/shop-api.worktrees', setup: [], resume: [] },
+]
 const LANE_PROJECT = { ...PROJECT, profile: { code: CODE, lanes: { first: 12 } } as unknown as Profile }
 const WORKTREE = '/work/shop-api/.claude/worktrees/batch-15-api'
 const LANE = { name: 'batch-15-api', kind: 'plan', code: 'api', worktree: WORKTREE, base: '7652c3e0a1f0' }
@@ -170,6 +172,75 @@ test('lane_open resolves the code path ../shop-api of the profile against /produ
   world.script(['git', '-C', '/shop-api', 'rev-parse', '--show-toplevel'], { exitCode: 0, stdout: '/shop-api\n', stderr: '' })
   const project = { ...LANE_PROJECT, profile: { code, lanes: { first: 12 } } as unknown as Profile }
   expect(parse(await openLane(world.ports(), project, CALL, { ...LANE, worktree: '/shop-api' }))).toMatchObject({ lane: 12 })
+})
+
+/** Each `git worktree add` in the checkout `codePath`, in the order of the calls. */
+function worktreeAdds(world: World, codePath: string): string[][] {
+  const adds: string[][] = []
+  world.script(['git', '-C', codePath, 'worktree', 'add'], argv => {
+    adds.push([...argv])
+    return { exitCode: 0, stdout: '', stderr: '' }
+  })
+  return adds
+}
+
+const API_ROW = {
+  name: 'api',
+  path: '/work/shop-api',
+  branch: 'main',
+  worktrees: '/work/shop-api.worktrees',
+  setup: ['npm ci'],
+  resume: [],
+}
+const WEB_ROW = {
+  name: 'web',
+  path: '/work/shop-web',
+  branch: 'main',
+  worktrees: '/work/shop-web.worktrees/',
+  setup: ['pnpm install', 'pnpm build'],
+  resume: [],
+}
+const withCode = (...code: Profile['code']): Project => ({ ...PROJECT, profile: { ...PROFILE, code } })
+
+// The folder of web ends with a slash. Catches a lookup that takes the first row, and a folder joined to the name as it
+// stands, which gives a worktree that git names with one slash and lane_open then refuses.
+test('create_worktree for web, the second of the code rows api and web, makes its worktree under the folder of web and answers the setup commands of web in their order', async () => {
+  const world = new World()
+  const adds = worktreeAdds(world, '/work/shop-web')
+  const input = { code: 'web', name: 'batch-15-web' }
+  expect(parse(await createWorktree(world.ports(), withCode(API_ROW, WEB_ROW), CALL, input))).toEqual({
+    worktree: '/work/shop-web.worktrees/batch-15-web',
+    branch: 'batch-15-web',
+    setup: ['pnpm install', 'pnpm build'],
+  })
+  expect(adds).toEqual([
+    ['git', '-C', '/work/shop-web', 'worktree', 'add', '-b', 'batch-15-web', '/work/shop-web.worktrees/batch-15-web', 'main'],
+  ])
+})
+
+// A folder read against the session gives /elsewhere/shop-api.worktrees, which a session in /elsewhere would not show,
+// since both readings give /shop-api.worktrees there. Catches a folder read against the folder of the session, or handed
+// to git as it stands, which git reads against the checkout of the code.
+test('create_worktree resolves the worktrees folder ../shop-api.worktrees against /product for a session in /elsewhere/session', async () => {
+  const world = new World()
+  const adds = worktreeAdds(world, '/work/shop-api')
+  const project = withCode({ ...API_ROW, worktrees: '../shop-api.worktrees' })
+  const session = { sessionId: 'session-1', cwd: '/elsewhere/session' }
+  const answer = await createWorktree(world.ports(), project, session, { code: 'api', name: 'batch-15-api' })
+  expect(parse(answer)).toMatchObject({ worktree: '/shop-api.worktrees/batch-15-api' })
+  expect(adds).toEqual([
+    ['git', '-C', '/work/shop-api', 'worktree', 'add', '-b', 'batch-15-api', '/shop-api.worktrees/batch-15-api', 'main'],
+  ])
+})
+
+// Catches a check behind the git call, which leaves a branch and a worktree behind that lane_open refuses.
+test('create_worktree refuses the worktrees folder my lanes below /product, whose path holds a space, and runs no git worktree add', async () => {
+  const world = new World()
+  const adds = worktreeAdds(world, '/work/shop-api')
+  const project = withCode({ ...API_ROW, worktrees: 'my lanes' })
+  const create = createWorktree(world.ports(), project, CALL, { code: 'api', name: 'batch-15-api' })
+  await expect(create).rejects.toThrow('/product/my lanes/batch-15-api')
+  expect(adds).toEqual([])
 })
 
 const MOVED = '/work/api-2'
