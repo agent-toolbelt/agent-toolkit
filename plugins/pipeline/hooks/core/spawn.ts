@@ -3,7 +3,6 @@ import { promptOf, rememberRun, RUN, runOf, sharedPrepOf, staffingWaits } from '
 import {
   attemptOf,
   givenBack,
-  hasPlanPass,
   journal,
   laneFileIn,
   type LaneRef,
@@ -52,10 +51,11 @@ type Spawn = { ref: string; role: string; prompt: string; resumeAgentId: string 
 type Outcome = { record: Dispatch; decision: Started } | { record: Dispatch; refusal: Refusal }
 /**
  * What the checks of a spawn read from its lane, with `cwd`, the folder of a start of its run. A run of a prep has no
- * staffing to wait for, no plan and no worktree. `isPlanUnchanged` tells that plan.md holds the text that the brief of
- * the run was cut from.
+ * staffing to wait for, no plan and no worktree. `plan` is `pass-taken-back` where plan.md still holds the text that
+ * the brief of the run was cut from and no pass of plan_check covers that text, `stale` where plan.md holds another
+ * text or none, and `covered` for a run that a pass covers or that needs none.
  */
-type LaneFacts = { isWaiting: boolean; isPlanStale: boolean; isPlanUnchanged: boolean; cwd?: string }
+type LaneFacts = { isWaiting: boolean; plan: 'covered' | 'pass-taken-back' | 'stale'; cwd?: string }
 
 const PROMPT = /^Dispatch ([^\s/]+\/[^\s/]+\/[^\s/]+\/\d+)/
 
@@ -124,8 +124,9 @@ async function decide(ports: Ports, call: Call, spawn: Spawn): Promise<Started> 
 }
 
 /**
- * `isPlanStale` tells that a run of a task would start from a brief cut from a plan text that no pass covers now, also
- * where plan_check passed an edit of plan.md after the dispatch, since the brief came from the text before the edit.
+ * `plan` is other than `covered` where a run of a task would start from a brief cut from a plan text that no pass
+ * covers now, also where plan_check passed an edit of plan.md after the dispatch, since the brief came from the text
+ * before the edit.
  *
  * The lease comes first, so a process that lost the lane writes nothing into it. A spawn on a free lane takes the lease
  * in the span of its claim, so no other process takes the lane while the run starts: a session of a new process can
@@ -147,12 +148,17 @@ async function outcomeInLane(
     const record = state.dispatches?.[ref]
     const isTaskRun = TASK_PURPOSES.includes(parseRef(ref).purpose)
     const text = isTaskRun ? await readText(locked, `${lane.folder}/${PLAN}`) : undefined
-    const isPlanStale =
-      isTaskRun && (!(await hasPlanPass(state, text)) || record?.plan_digest !== state.plan_checked)
-    const isPlanUnchanged = text !== undefined && record?.plan_digest === (await digestOf(text))
+    const digest = text === undefined ? undefined : await digestOf(text)
+    const isBriefText = digest !== undefined && record?.plan_digest === digest
+    const plan =
+      !isTaskRun || (isBriefText && state.plan_checked === digest)
+        ? 'covered'
+        : isBriefText
+          ? 'pass-taken-back'
+          : 'stale'
     const isWaiting = state.staffing?.state === 'waiting'
     const cwd = await startFolderOf(locked, project, lane, ref)
-    const outcome = outcomeOf(project, spawn, record, { isWaiting, isPlanStale, isPlanUnchanged, cwd })
+    const outcome = outcomeOf(project, spawn, record, { isWaiting, plan, cwd })
     const dispatches = { ...state.dispatches, [ref]: outcome.record }
     if ('decision' in outcome) {
       // A resume keeps the folder of its first start, so it works in the worktree as well.
@@ -198,7 +204,7 @@ async function checkBranch(locked: Locked, lane: LaneRef, worktree: string, ref:
 
 /** The checks take the profile under the lock, as `outcomeInLane` does. */
 async function outcomeInPrep(ports: Ports, called: Project, name: string, spawn: Spawn): Promise<Outcome> {
-  const facts = { isWaiting: false, isPlanStale: false, isPlanUnchanged: false }
+  const facts: LaneFacts = { isWaiting: false, plan: 'covered' }
   return changePrepWith(ports, called, name, async (prep, locked) => {
     const found = outcomeOf(await projectIn(locked, called), spawn, prep.dispatches?.[spawn.ref], facts)
     return { file: { ...prep, dispatches: { ...prep.dispatches, [spawn.ref]: found.record } }, value: found }
@@ -240,7 +246,7 @@ function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined,
   }
   if (facts.isWaiting) throw staffingWaits(`the lane of ${ref}`)
   // A pass of the same text keeps the run prepared, so a new dispatch would meet it as a second writer of the worktree.
-  if (facts.isPlanStale && facts.isPlanUnchanged) {
+  if (facts.plan === 'pass-taken-back') {
     throw new Refusal(
       `The pass of plan_check under which the brief of the run ${ref} was cut was taken back, and plan.md still ` +
         'holds the text that the brief was cut from.',
@@ -248,7 +254,7 @@ function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined,
         'passes.',
     )
   }
-  if (facts.isPlanStale) {
+  if (facts.plan === 'stale') {
     throw new Refusal(
       `The brief of the run ${ref} was cut from another text of plan.md than the one that has a pass of plan_check ` +
         'now, or plan.md or the staffing changed after the pass.',

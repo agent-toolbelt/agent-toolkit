@@ -521,6 +521,10 @@ function isRunOf(ref: string, task: number | undefined, purpose: string): boolea
   return run.task === task && run.purpose === purpose
 }
 
+function isPurpose(part: string): (ref: string) => boolean {
+  return ref => parseRef(ref).purpose === part
+}
+
 /**
  * Refuses an implement or a fix of `task` while a task it depends on is not complete. A reason does not lift this
  * refusal.
@@ -638,21 +642,15 @@ function prepare(
   const ref = refOf(scope, task, purpose, n)
   const model = purpose === WALK_DRAFT ? INHERIT : modelFor(profile, option, { ...need, round })
   if (purpose === 'spec' && isShared) {
-    const isSpec = (key: string, dispatch: Dispatch): boolean =>
-      dispatch.role === 'author' && parseRef(key).purpose === 'spec'
     // The lane's own spec author comes first, so that a second spec of a lane, for an unfinished or long spec, reaches
     // the author who wrote that spec, also behind a fresh spec author of a later lane.
-    const author = newestStarted(dispatches, isSpec) ?? newestOverLanes(prepLanes, isSpec)
+    const author = newestStarted(dispatches, isPurpose('spec')) ?? newestOverLanes(prepLanes, isPurpose('spec'))
     return continuing(profile, ref, author, isFresh, model)
   }
   if (!AUTHOR_PARTS.includes(purpose)) return { ref, model, round }
-  const isPart =
-    (part: string) =>
-    (key: string): boolean =>
-      parseRef(key).purpose === part
-  const own = newestStarted(dispatches, isPart(purpose))
+  const own = newestStarted(dispatches, isPurpose(purpose))
   if (own !== undefined || purpose !== 'outline' || isShared) return continuing(profile, ref, own, isFresh, model)
-  const spec = newestStarted(dispatches, isPart('spec'))
+  const spec = newestStarted(dispatches, isPurpose('spec'))
   const isSame = spec !== undefined && isSameModel(spec.model, model, profile)
   return continuing(profile, ref, isSame ? spec : undefined, isFresh, model)
 }

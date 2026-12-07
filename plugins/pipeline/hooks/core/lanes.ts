@@ -3,7 +3,7 @@ import { grantLease, isHeldElsewhere, isHolder, type Lease, leased } from './lea
 import type { Locked } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { linkLane } from './preps'
-import { bind, codePathOf, type Project, projectIn } from './project'
+import { bind, type Code, codePathOf, type Project, projectIn } from './project'
 import {
   appendLine,
   branchOf,
@@ -32,7 +32,7 @@ import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
 import { checkName, pathOfInput, textOf } from './schema'
 import { loadStages, needsReason, type Stage, stageList, stagesOf } from './stages'
-import type { Check, Dispatch, InboxEntry, LaneFile, LaneItem, Profile, State } from './types'
+import type { Check, Dispatch, InboxEntry, LaneFile, LaneItem, State } from './types'
 import { print } from './yaml'
 
 /** A lane with its absolute folder and the keys of its `lane.yaml`. */
@@ -226,8 +226,6 @@ export async function checkWorktree(ports: Ports, worktree: string, code: string
   }
   await checkTop(ports, worktree)
 }
-
-type Code = Profile['code'][number]
 
 /** The code row `name` of the profile, or a refusal, for lane_open and create_worktree. */
 function codeRowOf(project: Project, name: unknown): Code {
@@ -444,7 +442,7 @@ export function pathOf(lane: LaneRef): string {
 }
 
 /** The row of the profile for the lane's code repository, found by the name that lane.yaml holds. */
-export function codeOf(project: Project, lane: LaneRef): Profile['code'][number] | undefined {
+export function codeOf(project: Project, lane: LaneRef): Code | undefined {
   return project.profile.code.find(code => code.name === lane.file.code)
 }
 

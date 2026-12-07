@@ -296,7 +296,7 @@ export function projectNameOf(product: string): string {
   return product.slice(product.lastIndexOf('/') + 1)
 }
 
-type Code = Profile['code'][number]
+export type Code = Profile['code'][number]
 
 /**
  * The path of the code repository `code`, resolved against the product repository, since git would read a relative

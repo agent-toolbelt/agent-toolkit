@@ -57,6 +57,7 @@ function joinWith(items: readonly string[], conjunction: 'and' | 'or'): string {
 }
 
 const LANE = { type: 'integer' }
+const CODE_NAME = { type: 'string', description: 'The name of a code repository in project.yaml.' }
 const STRINGS = { type: 'array', items: { type: 'string' } }
 
 /** The fields of a row of code in project_init and profile_set. */
@@ -128,16 +129,10 @@ const CLAIM_END =
   'where its task closed or the pass of plan_check no longer covers it, and a task that such an end gives back to ' +
   'open needs plan_check again'
 
-/** What `givenBack` gives back for a run that `endPrepared` ends, in plan_check and STAFFING_CHANGE. */
+/** What `givenBack` gives back for a run that `endPrepared` ends, in plan_check and staffing_apply. */
 const GIVEN_BACK =
   'a task whose implement and fix runs never started goes back to open, and a fix round that never started gives ' +
   'its round back'
-
-/** What a changed staffing does to a plan_check pass and to prepared runs, in staffing_apply. */
-const STAFFING_CHANGE =
-  'A staffing other than the one that a passed plan_check saw takes the pass back, and the journal line and the ' +
-  'answer say so. A staffing other than the one on record ends each prepared run of a task purpose of the lane: ' +
-  `${GIVEN_BACK}. The journal line and the answer name the ended runs under ended. `
 
 export const TOOLS: ToolDef[] = [
   {
@@ -195,7 +190,7 @@ export const TOOLS: ToolDef[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        code: { type: 'string', description: 'The name of a code repository in project.yaml.' },
+        code: CODE_NAME,
         name: {
           type: 'string',
           description:
@@ -387,7 +382,7 @@ export const TOOLS: ToolDef[] = [
           enum: [...LANE_KINDS],
           description: 'A hotfix lane leaves out the stages that kit/stages.yaml of the plugin skips for hotfix.',
         },
-        code: { type: 'string', description: 'The name of a code repository in project.yaml.' },
+        code: CODE_NAME,
         worktree: {
           type: 'string',
           description:
@@ -929,7 +924,9 @@ export const TOOLS: ToolDef[] = [
       "Applies an option of the outline in plan.md as the lane's staffing: records the option with its deviations, " +
       "its estimated Fable use and the owner's words, with a journal line. An option above the Fable limit needs the " +
       "owner's words, and one at or below it passes without, with a journal line for the owner's eye. " +
-      STAFFING_CHANGE +
+      'A staffing other than the one that a passed plan_check saw takes the pass back, and the journal line and the ' +
+      'answer say so. A staffing other than the one on record ends each prepared run of a task purpose of the lane: ' +
+      `${GIVEN_BACK}. The journal line and the answer name the ended runs under ended. ` +
       'Answers the models of each task by role. Makes no commit.' +
       HELD,
     inputSchema: {

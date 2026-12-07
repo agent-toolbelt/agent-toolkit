@@ -112,7 +112,7 @@ function matches(pattern: string, model: string): boolean {
   return new RegExp(`^${parts.join('.*')}$`).test(model)
 }
 
-export function rank(model: string, profile: Profile): number | undefined {
+function rank(model: string, profile: Profile): number | undefined {
   // The profile's patterns decide what is a Fable-type model, so a model that they match ranks as one whatever its name
   // holds.
   if (isFable(model, profile)) return 3

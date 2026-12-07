@@ -26,7 +26,7 @@ import { Refusal } from './refusal'
 import { changeItem, isTakeable, type ItemChange, itemStates, writeIndex } from './registry'
 import { isDone, newestReportHead, newestReview } from './reportform'
 import { fileOpenItems } from './reports'
-import { forTheEye, hasTaskRuling, inForce, loadRulings, type Ruling, rulingsFile } from './rulings'
+import { forTheEye, hasTaskRuling, loadRulings, type Ruling, rulingsFile, unrevised } from './rulings'
 import { textOf } from './schema'
 import { forgetLane } from './spawn'
 import { loadStages, stagesOf } from './stages'
@@ -304,7 +304,7 @@ async function rulingOf(
   if (id === undefined) return undefined
   const rulings = await loadRulings(ports, rulingsFile(lane))
   const ruling = rulings.find(entry => entry.id === id && fits(entry))
-  return ruling !== undefined && inForce(rulings, ruling.task).includes(ruling) ? ruling : undefined
+  return ruling !== undefined && unrevised(rulings).includes(ruling) ? ruling : undefined
 }
 
 /**

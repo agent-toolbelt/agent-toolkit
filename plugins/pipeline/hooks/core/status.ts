@@ -172,13 +172,14 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     // notes stay for the holder and its turns count nowhere.
     const isTaking = isMainLoop && read.closed === undefined && (taken !== undefined || !isHeldElsewhere(locked, read))
     let state = read
+    const isNewHolder = !isHolder(locked, read) || read.lease.session !== call.sessionId
     // A status writes only where the lease changes hands or session, or new notes wait, so the holder still looks at
     // its lane while the checkout of the records is in a merge or on another branch. The time of the lease then moves
     // on with the next call that writes.
-    const isLeaseChange = taken !== undefined || !isHolder(locked, read) || read.lease.session !== call.sessionId
+    const isLeaseChange = taken !== undefined || isNewHolder
     // The holder before the call decides, since a take by the session that holds the lane gets a take result again,
     // and a list keyed on the take would hand the resume commands out twice.
-    const isMoved = isTaking && (!isHolder(locked, read) || read.lease.session !== call.sessionId)
+    const isMoved = isTaking && isNewHolder
     const hasNotes = isTaking && (await unseenNotes(locked, lane, read.inbox_seen ?? [])).length > 0
     if (isTaking && (isLeaseChange || hasNotes)) {
       await checkLedger(locked, project)
