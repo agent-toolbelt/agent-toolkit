@@ -42,8 +42,7 @@ claude plugin install integrations@agent-toolkit
 
 `<source>` is the path of a clone of this repository or the GitHub repository as `owner/repo`. The manifest of
 `pipeline` names `conventions` as a dependency, and the manifest of `conventions` names humanizer, which the marketplace
-pins at release 4.0.0 of `blader/humanizer`. No install from the marketplace has been run yet, so no run shows that the
-dependencies come along. `claude plugin list` shows what an install brought.
+pins at release 4.0.0 of `blader/humanizer`. `claude plugin list` shows what an install brought.
 
 On Windows the pipeline runs under WSL, with the clone of this repository and the product and code repositories in the
 WSL file system. Native Windows and Git Bash are not supported, because the hooks module of `pipeline` takes POSIX paths
@@ -120,7 +119,7 @@ separator of the platform, which is `:` on Linux and macOS. The variable is read
 from the `env` block of `~/.claude/settings.json`.
 
 This form needs humanizer installed, for example with `claude plugin install humanizer@agent-toolkit` after the
-marketplace is added. No session has shown that a plugin folder loaded this way brings its dependencies.
+marketplace is added.
 
 ## Allow rules
 
@@ -148,44 +147,6 @@ from, and it depends on how the plugin got there:
   `installPath` in `~/.claude/plugins/installed_plugins.json` records that folder. Its path holds the version, so an
   update of the plugin changes the two rules. Take the exact path from the first answer of
   `mcp__pipeline__seat_commands`.
-
-## The cut-over
-
-The owner cuts over all sessions at once, in these steps:
-
-1. Add the three `--plugin-dir` flags of the section "Launcher lines" to each launcher script in the home folder that
-   starts a working session, or set `CLAUDE_CODE_PLUGIN_DIRS` in the `env` block of `~/.claude/settings.json`. Keep
-   humanizer installed.
-2. In `~/.claude/settings.json`, replace the two allow rules of the seat scripts in `~/.claude/review-seats/` with the
-   two rules for `<repository>/plugins/pipeline`, and add `mcp__pipeline__*`.
-3. Make the folder `~/.claude/seat-launchers/` and put the seat launcher `default` there, as the section "Seat
-   launchers" shows it, with one more launcher for each other client that a seat is to start through. Give the seat
-   matrix of each project one row for each model that a seat is to run on, as the section "The seat matrix" shows it.
-4. Clear `~/.claude/CLAUDE.md` at the same time. The instruction file of `conventions` takes its place in each session.
-   Text that holds for one machine alone stays in the global file, because the bundled file holds no such text. That
-   covers the sections "Code Intelligence" and "CodeGraph" and a line such as an import of a local note.
-5. Remove the copies in `~/.claude` that the plugins now hold. The eleven skill folders of the list below and the seat
-   runner differ from their versions in the plugins, so a session that loads a copy reads the older text. The output
-   style copy, `~/.claude/output-styles/asd-ste100.md`, equals its version in the plugins and falls behind at the next
-   change of a plugin.
-
-```
-~/.claude/output-styles/asd-ste100.md
-~/.claude/review-seats/
-~/.claude/skills/collecting-owner-items/
-~/.claude/skills/justifying-handling/
-~/.claude/skills/presenting-owner-items/
-~/.claude/skills/running-codex-reviews/
-~/.claude/skills/running-review-seats/
-~/.claude/skills/running-simplify-rounds/
-~/.claude/skills/showing-plannotator-reviews/
-~/.claude/skills/writing-commit-messages/
-~/.claude/skills/writing-issues/
-~/.claude/skills/writing-pull-requests/
-~/.claude/skills/writing-tests/
-```
-
-Each other file under `~/.claude` stays.
 
 ## The gate
 
@@ -268,19 +229,11 @@ The run needs `git` with a configuration that signs commits, `jq`, and the seat 
 installed. The script looks for that launcher before it starts a session, and no session starts it. The run removes the
 scratch folder when each check passes and keeps it when the session of the lane or a check fails. It deletes the store
 file of `pipeline@inline` when the run made that file and each of its keys points into the scratch folder, and otherwise
-names each key that points there. One run is estimated at 10 to 15 USD and 30 to 45 minutes, and no run of the whole
-lane is measured yet.
+names each key that points there.
 
 ## Start context per role
 
-| Role | Start context |
-|---|---|
-| Author | Not measured yet |
-| Implementer | Not measured yet |
-| Reader | Not measured yet |
-| Reviewer | Not measured yet |
-
-No figure is measured yet. The start context of a role holds the skills that its agent definition preloads:
+The start context of a role holds the skills that its agent definition preloads:
 
 - Author: `conventions:justifying-handling`, `conventions:writing-markdown`, `conventions:writing-prose` and
   `conventions:writing-tests`.
