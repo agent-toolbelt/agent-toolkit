@@ -86,17 +86,18 @@ the author writes the outline block at the head of `plan.md` with the classes of
 classes against `staffing` of the profile `project.yaml`, which gives the classes and the models of the outline,
 because a class that the profile lacks staffs its task by `runs` and `default` and the proposal estimates it so.
 
-When the report is in, call `mcp__pipeline__staffing_propose` with `lane`. Its table, one row per option with the
-estimate beside the limit and the state, is the final message of your turn, so the owner sees the staffing before
-the author writes an entry.
+When the report is in, call `mcp__pipeline__staffing_propose` with `lane`. It answers a table, one row per option with
+the estimate beside the limit and the state, and the state decides whether the lane waits for the owner.
 
-**`applied`.** The option `recommended` is at or below the Fable limit of the profile, and the journal marks it for
-the owner's eye. When the owner chooses another option, record it with `mcp__pipeline__staffing_apply`, the `option`
-and the owner's `words` as typed.
+**`applied`.** The option `recommended` is at or below the Fable limit of the profile. Go on to `plan` in the same
+turn, because the journal marks the applied staffing for the owner's eye, which `status` lists under `eye_journal` and
+`mcp__pipeline__lane_close` names. When the owner chooses another option, record it with
+`mcp__pipeline__staffing_apply`, the `option` and the owner's `words` as typed.
 
-**`waiting`.** The option `recommended` is above the limit. `mcp__pipeline__dispatch` refuses each run of the lane
-until the owner's `words` as typed reach `mcp__pipeline__staffing_apply` with the `option`, because the Fable limit is
-the owner's to spend.
+**`waiting`.** The option `recommended` is above the limit. The table is the final message of your turn, so the owner
+chooses the staffing before the author writes an entry. `mcp__pipeline__dispatch` refuses each run of the lane until
+the owner's `words` as typed reach `mcp__pipeline__staffing_apply` with the `option`, because the Fable limit is the
+owner's to spend.
 
 Send each refusal of the proposal back to the author as a line under the first line of the prompt of a new dispatch
 of `outline`: an option with a model below the floor or of no known family, an outline with no option `recommended`,
@@ -143,8 +144,8 @@ Like the kit's `plan.md`, the plan ends with the line `PLAN COMPLETE` under a he
 
 After the report of a part you go on in the same turn. The lane stops:
 
-- At the outline, where the table of `mcp__pipeline__staffing_propose` is the final message of your turn.
-- At a waiting proposal, until the owner's words reach `mcp__pipeline__staffing_apply`.
+- At a waiting proposal, whose table is the final message of your turn, until the owner's words reach
+  `mcp__pipeline__staffing_apply`.
 - At a question that the owner alone can answer, which is the whole final message of a turn, as
   `pipeline:running-lanes` orders.
 

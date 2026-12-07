@@ -29,8 +29,7 @@ task that is complete or dropped. Dispatch a `read` of such a task again where i
 task the take set back to `open` waits for a new pass of `mcp__pipeline__plan_check` before its dispatch, since the pass
 made during its start read the task as running. A process holds lanes of one product at a time. A tool that refuses a
 lane of a second product names `mcp__pipeline__project_use`, and that call releases the lanes that the process holds in
-the first product. Name the lanes under `released` of its answer to the owner, because a released lane has no holder,
-and the first call of another main loop on it takes it without the owner's word.
+the first product.
 
 **No product.** When a tool answers that the session has no product, call `mcp__pipeline__project_use` with the path
 of the product repository, or follow `pipeline:init` where none is set up, then call the tool again.
@@ -226,6 +225,10 @@ from the default of the other lane, because the owner wants a note only where th
 
 **Short output.** Write one to three lines per message unless the owner asks for more, because short messages save
 tokens.
+
+**No unasked message.** Send the owner a message only at a stop of the lane, for a question that the owner alone can
+answer, for a refused command, or with a report that the owner asked for, because the owner asked for no update that
+leaves nothing to act on.
 
 **A blocking question ends the turn.** A question whose default costs hours is the whole final message of a turn, so the
 owner sees it. A question that did not block cost about seven hours.

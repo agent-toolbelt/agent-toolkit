@@ -21,6 +21,8 @@ Without them each seat takes both from its row. The answer names each seat as `<
 `regular-default`, and the report of a seat lands under that name with `.md` in `reviews/point-1/` or `reviews/point-2/`
 of the lane.
 
+In a lane you name no scope line and relay no seat report to the owner, and the reports go to the fold.
+
 **A launcher that is not installed stops the point.** `mcp__pipeline__seat_commands` refuses it before it commits or
 writes a block. Give the owner the line of the refusal in the first line of your next message, and call again when the
 owner installed the launcher or named another one. No check goes on record for it, because no seat ran.
