@@ -243,6 +243,16 @@ test('create_worktree refuses the worktrees folder my lanes below /product, whos
   expect(adds).toEqual([])
 })
 
+// A second call for one lane meets the branch that the first call made. Catches a dropped check of the exit code, after
+// which the tool answers a worktree that git did not make, and a refusal that drops the words of git.
+test('create_worktree refuses the branch batch-15-api that exists, for which git worktree add exits 128, with the words of git', async () => {
+  const world = new World()
+  const fatal = "fatal: a branch named 'batch-15-api' already exists"
+  world.script(['git', '-C', '/work/shop-api', 'worktree', 'add'], { exitCode: 128, stdout: '', stderr: `${fatal}\n` })
+  const create = createWorktree(world.ports(), withCode(API_ROW), CALL, { code: 'api', name: 'batch-15-api' })
+  await expect(create).rejects.toThrow(fatal)
+})
+
 const MOVED = '/work/api-2'
 
 /** Lane 012 on the branch batch-15-api in its worktree, with MOVED as a second worktree of api whose HEAD is `head`. */
