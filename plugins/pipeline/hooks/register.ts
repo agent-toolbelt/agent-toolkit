@@ -431,6 +431,9 @@ export const register: Register = on => {
           await tellUnmarked($, ref, start.model, started, error)
         }
       }
+      // No pipeline tool call and no turn end writes the row between the dispatch of a run and its report, so the run
+      // would read as prepared up to then. A start in a prep changes nothing that the row shows.
+      if (recorded.lane !== undefined) await queued(() => showBand($, ports, undefined, recorded.project))
       return started
     } finally {
       if (claimed !== undefined) starting.delete(claimed)

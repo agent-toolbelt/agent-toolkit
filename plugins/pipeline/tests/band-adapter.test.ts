@@ -1,7 +1,7 @@
 import type { On, TurnCompleteInput } from 'claude-code'
 import { type Engine, expect, mock, test } from 'claude-code/testing'
 import { parse, print } from '../hooks/core/yaml'
-import { beneath } from './support/engine'
+import { beneath, ROW_PROPS } from './support/engine'
 import { World } from './support/fakes'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
@@ -18,15 +18,6 @@ const TURN: TurnCompleteInput = { answer: 'Done.', durationMs: 1000, isAborted: 
 const SURFACES = ['terminal', 'desktop'] as const
 type Surface = (typeof SURFACES)[number]
 
-const ROW_PROPS = {
-  hasSurvey: false,
-  isCollapsed: false,
-  isWorking: false,
-  maxRows: 12,
-  bodyColumns: 115,
-  scroll: { offset: 0, bodyRows: 12 },
-  view: {},
-}
 const PANE_PROPS = {
   title: 'pipeline-lane',
   isFocused: false,

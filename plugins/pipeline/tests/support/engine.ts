@@ -90,3 +90,14 @@ export function beneath(on: On, world: World): void {
     return { value: undefined }
   })
 }
+
+/** The props of a mount of the row above the prompt. A test that needs another value spreads it over these. */
+export const ROW_PROPS = {
+  hasSurvey: false,
+  isCollapsed: false,
+  isWorking: false,
+  maxRows: 12,
+  bodyColumns: 115,
+  scroll: { offset: 0, bodyRows: 12 },
+  view: {},
+}

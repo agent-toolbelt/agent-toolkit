@@ -1,9 +1,9 @@
 import type { AgentSpawnInput, On, TurnCompleteInput } from 'claude-code'
-import { expect, mock, type Plugin, test } from 'claude-code/testing'
+import { type Engine, expect, mock, type Plugin, test } from 'claude-code/testing'
 import { TOOLS } from '../hooks/core/tools'
 import type { State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
-import { beneath } from './support/engine'
+import { beneath, ROW_PROPS } from './support/engine'
 import { World } from './support/fakes'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
@@ -87,6 +87,41 @@ test('a spawn records the agent and the model that the engine answered', async (
     agent: 'a1',
     model: 'claude-opus-5-5',
   })
+})
+
+// $.ui.mount holds a tree to the element table of its surface.
+const SURFACES = ['terminal', 'desktop'] as const
+
+/** The text of the Button of lane 012 in a row mounted on `surface`. */
+async function lineOf12($: Engine, surface: (typeof SURFACES)[number]): Promise<string | undefined> {
+  const row = await $.ui.mount({ plugin: 'pipeline', surface, component: 'AbovePrompt', props: ROW_PROPS })
+  const text = (await row.find({ type: 'Button', key: 'lane-12' }))?.text
+  await row.unmount()
+  return text
+}
+
+// No tool call and no turn end comes between the spawn and the second read of the row. Catches a row that learns of
+// the start of a run at the report of the run.
+test('the line of lane 012 draws ▸ implement 7 once the spawn of 012/07/implement/1 is on record', async ($, on) => {
+  const world = await laneWith('applied')
+  // The status reads the kit in the folder of the plugin, which the world does not hold.
+  const stages = /\/kit\/stages\.yaml$/
+  on('fs.exists', { path: stages }, () => ({ value: true }))
+  on('fs.read', { path: stages }, () => ({ value: 'stages:\n  - {id: tasks, skill: s}\n' }))
+  on('agent.spawn', () => ({ model: 'claude-opus-5-5', agentId: 'a1' }))
+  beneath(on, world)
+  await $.session.start(START)
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
+  // The line stands before the spawn with no run on it, so the run that it draws behind the spawn comes from the start.
+  for (const surface of SURFACES) {
+    const line = await lineOf12($, surface)
+    expect(line).toMatch(/^ {2}012 /)
+    expect(line).not.toContain('▸')
+  }
+
+  await $.agent.spawn(IMPLEMENT)
+
+  for (const surface of SURFACES) expect(await lineOf12($, surface)).toContain('▸ implement 7')
 })
 
 // Catches a start of a role agent of a lane in the folder of the session, from which its bare commands reach another
