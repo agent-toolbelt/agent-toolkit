@@ -1,4 +1,4 @@
-import { checkLedger, withRecords } from './commit'
+import { checkLedger, gitDirOf, withRecords } from './commit'
 import { RUN } from './dispatch'
 import { claimsBack, heldLane, journalClaimsBack, type LaneRef, laneOf, readState, writeState } from './lanes'
 import { type Locked, LockTooLate, withLock } from './lock'
@@ -116,8 +116,8 @@ export async function projectFor(ports: Ports, call: Call): Promise<Project | un
  * selected records, and releases the leases that the process holds in another product. It is refused while one of
  * those lanes, or the lane or the prep to which the session is bound in the product before the switch or in a product
  * whose leases the call releases, holds a run that has not ended, or while the process notes a lane in a product whose
- * path exists and whose records do not read. The answer names the released lanes under `released`. The binding and the
- * selection change behind the releases, so a refused call leaves both as it found them.
+ * path is in a git repository and whose records do not read. The answer names the released lanes under `released`. The
+ * binding and the selection change behind the releases, so a refused call leaves both as it found them.
  */
 export async function useProduct(ports: Ports, call: Call, input: Input): Promise<string> {
   const { product: path } = await productRepository(ports, input, 'project_use')
@@ -172,9 +172,10 @@ async function sortNotes(
       for (const lane of lanes) kept.add(lane)
       continue
     }
-    // The owner moved the product repository. Notes kept under the old path would make grantLease refuse each lease,
-    // and dropped notes would leave a held lane out of the row and out of the release at the end of the session.
-    if (!(await ports.files.exists(path))) {
+    // The owner moved the product repository, which can leave a folder or a file outside git at the old path. Notes
+    // kept under the old path would make grantLease refuse each lease, and dropped notes would leave a held lane out of
+    // the row and out of the release at the end of the session.
+    if (!(await ports.files.exists(path)) || (await gitDirOf(ports, path)) === undefined) {
       const held = await heldIn(ports, project, lanes)
       for (const lane of held) kept.add(lane)
       if (held.length < lanes.length) dropped ??= path

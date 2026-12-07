@@ -371,3 +371,24 @@ test('the band of process-1 lists lane 012, which it opened at /product, after p
   await tool('project_use').run(world.ports(), call, { product: '/moved/product' })
   expect((await bandOf(world.ports()))?.lanes.map(line => line.lane)).toEqual([12])
 })
+
+// The owner moved the product repository while process-1 held lane 012 and left a folder that is no git repository at
+// /product. Catches a switch that reads the records of that folder, whose git fault refuses each project_use, after
+// which each lease take of another product stays refused, and a switch that drops the note of the held lane there.
+test('the band of process-1 lists lane 012 after project_use of /moved/product, where /product moved and left a folder outside git', async () => {
+  const world = productAndCode()
+  const call = { sessionId: 'session-1', cwd: '/work' }
+  await tool('project_use').run(world.ports(), call, { product: '/product' })
+  await tool('lane_open').run(world.ports(), call, OPEN_API)
+  world.folder('/moved')
+  await world.host.run(['mv', '/product', '/moved/product'])
+  productAt(world, '/moved/product')
+  world.folder('/product')
+  // Longer than the leads of productAt, which productAndCode scripted for /product, so these answer first.
+  const outside = { exitCode: 128, stdout: '', stderr: 'fatal: not a git repository: /product\n' }
+  world.script(['git', '-C', '/product', 'rev-parse', '--path-format=absolute'], outside)
+  world.script(['git', '-C', '/product', 'worktree', 'list', '--porcelain'], outside)
+  world.script(['git', '-C', '/product', 'for-each-ref'], outside)
+  await tool('project_use').run(world.ports(), call, { product: '/moved/product' })
+  expect((await bandOf(world.ports()))?.lanes.map(line => line.lane)).toEqual([12])
+})
