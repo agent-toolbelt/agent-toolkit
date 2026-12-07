@@ -350,7 +350,7 @@ function authorRun(agent: string, keys: Partial<Dispatch> = {}): Dispatch {
   return { state: 'ended', role: 'author', model: 'opus', brief: '/product/spec-brief.md', agent, ...keys }
 }
 
-test("a spec resumes the spec author of another lane of its two-lane prep and the lane's author in a one-lane prep", async () => {
+test('a spec resumes the spec author of another lane of its two-lane prep and the spec author of its own lane in a one-lane prep', async () => {
   const world = prepsAt({
     'batch-15': [
       { lane: 12, state: stateOf({ '012/-/spec/1': authorRun('w1', { started_at: '2026-11-17T09:00Z' }) }) },
