@@ -16,6 +16,10 @@ Read the instruction files of the code repository before your work, since their 
 
 {{instructions}}
 
+Read the worktree, this brief and the instruction files above, and no other file of the lane folder {{folder}} or of
+the product repository {{product}}, since the diff defines the review. A point that looks ruled in another document
+goes into your report as a finding, and the fold weighs it.
+
 Quality only. Flag altitude, efficiency, reuse and simplification issues as your angle defines them. Do not hunt for
 correctness bugs, security issues or style nits (formatting, naming, comment wording): other reviews hold those.
 Every finding names a concrete, mechanical fix that keeps the observable behavior identical, or carries the
