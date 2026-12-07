@@ -121,19 +121,31 @@ const PANE = { plugin: 'pipeline', key: 'pane' } as const
 const LANE_PANE = 'pipeline-lane'
 
 /**
- * Writes the row of the band and, with `pressed`, the detail of that lane, which it answers where the process holds
- * the lane.
+ * Writes the row of the band and the detail of the pressed lane, or with no press the detail of the lane of the open
+ * pane, and answers the detail where the process holds that lane. Closes the open pane where its lane has no line in
+ * the row.
  */
 async function showBand($: EngineInterface, ports: Ports, pressed?: number): Promise<PipelinePane | undefined> {
+  let open: PipelinePane | undefined
   try {
-    const band = await bandOf(ports, pressed)
+    // The engine's record rather than a flag of the module, since it holds over a reload of the module and over a close
+    // by the person.
+    const isOpen = (await $.ui.panes()).some(pane => pane.id === LANE_PANE)
+    if (isOpen) open = (await $.state.get(PANE)).value
+    const band = await bandOf(ports, pressed ?? open?.lane)
     await $.state.set(BAND, band === undefined ? null : { head: band.head, lanes: band.lanes })
-    if (band?.detail === undefined) return undefined
-    await $.state.set(PANE, band.detail)
-    return band.detail
+    if (band?.detail !== undefined) {
+      await $.state.set(PANE, band.detail)
+      return band.detail
+    }
+    if (isOpen && !band?.lanes.some(line => line.lane === open?.lane)) await $.ui.close({ id: LANE_PANE })
+    return undefined
   } catch (error) {
+    const fault = `pipeline: no status (${reasonOf(error)})`
     try {
-      await $.state.set(BAND, { fault: `pipeline: no status (${reasonOf(error)})` })
+      await $.state.set(BAND, { fault })
+      // The lines of the lane would read as its state while the row says that the build cannot read it.
+      if (open !== undefined) await $.state.set(PANE, { ...open, lines: [fault] })
     } catch {
       // The row comes after a change that landed, and a tool call that answered as failed would send the controller
       // into a second run of that change.

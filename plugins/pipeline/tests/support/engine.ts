@@ -20,7 +20,7 @@ function found(world: World, path: string): { kind: 'file' | 'dir'; size: number
 
 /**
  * Answers the calls of the pipeline module on `$` from `world`, standing where the engine stands beneath the plugin:
- * `clock.*`, `fs.*`, `process.run`, `session.*`, `store.*`, `tool.register` and `ui.open`.
+ * `clock.*`, `fs.*`, `process.run`, `session.*`, `store.*`, `tool.register`, `ui.close`, `ui.open` and `ui.panes`.
  */
 export function beneath(on: On, world: World): void {
   on('clock.now', () => settle(() => world.clock.now()))
@@ -74,5 +74,19 @@ export function beneath(on: On, world: World): void {
     if (open === undefined) world.panes.push({ id: e.id, title: e.title })
     else open.title = e.title
     return { value: { isPlaced: true } }
+  })
+  on('ui.panes', () => ({
+    value: world.panes.map(pane => ({
+      id: pane.id,
+      title: pane.title ?? pane.id,
+      isShown: true,
+      isFocused: false,
+      isPlaced: true,
+    })),
+  }))
+  on('ui.close', (_, e) => {
+    const index = world.panes.findIndex(pane => pane.id === e.id)
+    if (index !== -1) world.panes.splice(index, 1)
+    return { value: undefined }
   })
 }

@@ -71,6 +71,23 @@ function mountPane($: Engine, surface: Surface) {
   return $.ui.mount({ plugin: 'pipeline', surface, component: 'Pane', requestId: 'pipeline-lane', props: PANE_PROPS })
 }
 
+async function paneTexts($: Engine, surface: Surface): Promise<string[]> {
+  const pane = await mountPane($, surface)
+  const texts = (await pane.findAll({ type: 'Text' })).map(text => text.text)
+  await pane.unmount()
+  return texts
+}
+
+/** Writes the lease of process-2 into the state of the lane in `folder`, as its take with status does. */
+function takenByProcess2(world: World, folder: string): Promise<void> {
+  return writeLane(
+    world,
+    folder,
+    state => ({ ...state, lease: { session: 'session-2', token: 'process-2', at: '2026-11-17T09:00Z' } }),
+    { event: 'lease', from: 'session-1', eye: true },
+  )
+}
+
 // Catches a routine that leaves the row unwritten, a tree that one of the two surfaces refuses, and a hook that draws
 // over a survey.
 test('after a status of lane 12 the row shows pipeline · shop over the line of lane 012, and no line under a survey', async (
@@ -140,6 +157,70 @@ test('a press on the line of lane 012 opens its pane and leaves session-1 bound 
   expect(await world.store.get('session/session-1')).toMatchObject({ lane: 13 })
   const status = await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
   expect(parse(String(status.result))).toMatchObject({ inbox: [{ from: { lane: 11 }, text: 'Rebase' }] })
+})
+
+// Catches a detail that is read at the press alone, and a routine that takes the lane of the open pane over the pressed
+// one.
+test('the open pane of lane 012 shows stage b once lane_stage moved the lane, and a press on the line of lane 013 puts lane 013 into the one pane', async (
+  $,
+  on,
+) => {
+  const world = shopWorld(on)
+  await $.session.start(START)
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 13 })
+  const row = await mountRow($, 'terminal')
+  await row.press({ key: 'lane-12' })
+  await $.tool.call({ tool: 'mcp__pipeline__lane_stage', lane: 12, to: 'b' })
+  for (const surface of SURFACES) expect(await paneTexts($, surface)).toContain('stage b')
+  await row.press({ key: 'lane-13' })
+  await row.unmount()
+  expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'lane 013 batch-15-web' }])
+  for (const surface of SURFACES) expect((await paneTexts($, surface))[0]).toBe('lane 013 batch-15-web')
+})
+
+// The row of the test is drawn before each take and holds the line of the taken lane at its press. Catches a pane that
+// keeps the lines of a lane that the process no longer holds, a close that a press skips, and a press that closes the
+// pane of another held lane.
+test('a press on the line of lane 012, which process-2 took, leaves the pane of lane 013 open, and a press on the line of lane 013 once process-2 took it closes the pane', async (
+  $,
+  on,
+) => {
+  const world = shopWorld(on)
+  await $.session.start(START)
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 13 })
+  const row = await mountRow($, 'terminal')
+  await row.press({ key: 'lane-13' })
+  await takenByProcess2(world, LANE_12)
+  await row.press({ key: 'lane-12' })
+  expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'lane 013 batch-15-web' }])
+  await takenByProcess2(world, LANE_13)
+  await row.press({ key: 'lane-13' })
+  await row.unmount()
+  expect(world.panes).toEqual([])
+})
+
+// The record of the turn fails on the same file and tells the controller, which mock.session answers. Catches a routine
+// that writes the fault to the row alone, so that the pane keeps lines that read as the state of the lane.
+test('once the state of lane 012 is gone, a turn of the main loop leaves the title of lane 012 over the fault line in its open pane', async (
+  $,
+  on,
+) => {
+  const world = shopWorld(on)
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  mock.session(on)
+  await $.session.start(START)
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
+  const row = await mountRow($, 'terminal')
+  await row.press({ key: 'lane-12' })
+  await row.unmount()
+  await world.host.run(['rm', `${LANE_12}/ledger/state.yaml`])
+  await $.turn.complete(TURN)
+  for (const surface of SURFACES) {
+    const texts = await paneTexts($, surface)
+    expect(texts).toEqual(['lane 012 batch-15-api', expect.stringMatching(/^pipeline: no status \(/)])
+  }
 })
 
 // $.session.cwd answers the folder of the agent inside its event, and /work is in no product. Catches a routine that
