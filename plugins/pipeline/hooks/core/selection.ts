@@ -259,7 +259,7 @@ export async function readLeniently(ports: Ports, path: string): Promise<Before 
 }
 
 /**
- * Refuses while the lane or the prep `bound`, to which the session is bound in `old`, or a lane of `numbers` whose
+ * Refuses while the lane or the prep `bound`, to which the session is bound in `project`, or a lane of `numbers` whose
  * lease the process holds there, holds a run that has not ended, since the spawn and the report of that run would then
  * look for it in the product that the session selects. Then removes the lease of the process from each such lane of
  * `numbers`, in the same span of the lock, and answers their numbers in ascending order. A lane that closed passes: it
@@ -269,36 +269,38 @@ export async function readLeniently(ports: Ports, path: string): Promise<Before 
  */
 async function releaseHeld(
   ports: Ports,
-  old: Project,
+  project: Project,
   bound: Scope | undefined,
   numbers: readonly number[],
 ): Promise<number[]> {
   if (bound === undefined && numbers.length === 0) return []
   const boundLane = bound !== undefined && 'lane' in bound ? bound.lane : undefined
-  return withLock(ports, old.gitDir, async locked => {
+  return withLock(ports, project.gitDir, async locked => {
     if (bound !== undefined && 'prep' in bound) {
-      const run = openRunOf((await prepOf(locked, old, bound.prep)).dispatches)
-      const place = `prep ${bound.prep} of the product ${old.product} to which the session is bound`
+      const run = openRunOf((await prepOf(locked, project, bound.prep)).dispatches)
+      const place = `prep ${bound.prep} of the product ${project.product} to which the session is bound`
       if (run !== undefined) throw runRefusal(place, run)
     }
     // Each lane passes its check before the first write, so a refused switch leaves each lease where it was.
     const held: Array<{ lane: LaneRef; state: State }> = []
     const ascending = [...numbers].sort((a, b) => a - b)
     for (const number of new Set(boundLane === undefined ? ascending : [boundLane, ...ascending])) {
-      if ((await laneFolderOf(locked, old.product, number)) === undefined) continue
-      const lane = await laneOf(locked, old, number)
+      if ((await laneFolderOf(locked, project.product, number)) === undefined) continue
+      const lane = await laneOf(locked, project, number)
       const state = await readState(locked, lane)
       const isBound = number === boundLane
       const isHeld = numbers.includes(number) && isHolder(locked, state)
       if (state.closed !== undefined || !(isBound || isHeld)) continue
       const run = openRunOf(state.dispatches)
       const tie = isBound ? 'to which the session is bound' : 'whose lease the process holds'
-      if (run !== undefined) throw runRefusal(`lane ${numberText(number)} of the product ${old.product} ${tie}`, run)
+      if (run !== undefined) {
+        throw runRefusal(`lane ${numberText(number)} of the product ${project.product} ${tie}`, run)
+      }
       if (isHeld) held.push({ lane, state })
     }
     // The ledger is checked ahead of a write alone, so a note with no held lane drops while its checkout is in a merge.
     if (held.length === 0) return []
-    await checkLedger(locked, old)
+    await checkLedger(locked, project)
     for (const { lane, state } of held) {
       const freed: State = { ...state }
       delete freed.lease
