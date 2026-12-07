@@ -262,12 +262,7 @@ test('a session.start after process-2 took lane 012 clears the line of lane 012 
     expect((await row.find({ type: 'Button', key: 'lane-12' }))?.text).toMatch(/^lane 012 batch-15-api /)
     await row.unmount()
   }
-  await writeLane(
-    world,
-    LANE_12,
-    state => ({ ...state, lease: { session: 'session-2', token: 'process-2', at: '2026-11-17T09:00Z' } }),
-    { event: 'lease', from: 'session-1', eye: true },
-  )
+  await takenByProcess2(world, LANE_12)
   await $.session.start(START)
   for (const surface of SURFACES) {
     const row = await mountRow($, surface)
