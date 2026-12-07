@@ -139,7 +139,7 @@ async function showBand(
     const isOpen = (await $.ui.panes()).some(pane => pane.id === LANE_PANE)
     if (isOpen) open = (await $.state.get(PANE)).value
     const band = await bandOf(ports, pressed ?? open?.lane, known)
-    await $.state.set(BAND, band === undefined ? null : { head: band.head, lanes: band.lanes })
+    await $.state.set(BAND, band === undefined ? null : { lanes: band.lanes })
     if (band?.detail !== undefined) {
       await $.state.set(PANE, band.detail)
       return band.detail
@@ -341,7 +341,10 @@ export const register: Register = on => {
     // The read subscribes the row, so it comes before each pass.
     const { value } = await $.state.get(BAND)
     if (e.props.hasSurvey || value === undefined || value === null) return next(e)
-    return rowOf($, e, value, lane => pressLane($, lane))
+    // This read subscribes the row as well, so the mark moves with the lane of the pane.
+    const { value: pane } = await $.state.get(PANE)
+    const isShown = (await $.ui.panes()).some(open => open.id === LANE_PANE && open.isShown)
+    return rowOf($, e, value, isShown ? pane?.lane : undefined, lane => pressLane($, lane))
   })
 
   on('ui.render', { component: 'Pane', requestId: LANE_PANE }, async ($, e, next) => {

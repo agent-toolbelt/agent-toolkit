@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import type { PipelineCheck } from '../types'
 import type { Ports } from '../hooks/core/ports'
 import type { Project } from '../hooks/core/project'
 import { useProduct } from '../hooks/core/selection'
@@ -46,12 +47,54 @@ test('the band of process-1, which took lane 013 and then lane 012, lists 012 wi
   await statusText(one, PROJECT, SESSION_1, { lane: 12 })
   world.put(`${LANE_12}/ledger/inbox/2026-11-17T0900Z-011.yaml`, '{at: 2026-11-17T09:00Z, from: {lane: 11}, text: Rebase}\n')
   expect(await bandOf(one)).toEqual({
-    head: 'pipeline · shop',
     lanes: [
-      { lane: 12, text: 'lane 012 batch-15-api · stage tasks · tasks 1 closed, 1 open · Fable 0 of 0 · inbox 1 new' },
-      { lane: 13, text: 'lane 013 batch-15-web · stage tasks · tasks 0 closed, 0 open · Fable 0 of 0 · inbox 0 new' },
+      {
+        lane: 12,
+        name: 'batch-15-api',
+        stage: 'tasks',
+        tasks: { closed: 1, total: 2 },
+        failed: [],
+        waiting: [],
+        runs: [],
+        notes: 1,
+        fable: 0,
+      },
+      {
+        lane: 13,
+        name: 'batch-15-web',
+        stage: 'tasks',
+        tasks: { closed: 0, total: 0 },
+        failed: [],
+        waiting: [],
+        runs: [],
+        notes: 0,
+        fable: 0,
+      },
     ],
   })
+})
+
+// Catches a build that lists an ended run.
+test('the runs of lane 012 hold its started fix of task 4 and its prepared implement of task 5, and not its ended review of task 3', async () => {
+  const dispatches = [
+    'dispatches:',
+    '  012/04/fix/1: {state: started, role: implementer, model: claude-opus-5-5, started_at: 2026-11-17T08:58:02Z}',
+    '  012/05/implement/1: {state: prepared, role: implementer, model: opus}',
+    '  012/03/review/1: {state: ended, role: reviewer, model: claude-opus-5-5, started_at: 2026-11-17T08:30:00Z}',
+  ].join('\n')
+  const { one } = twoLanes(AT_TASKS.replace('dispatches: {}', dispatches))
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  expect((await bandOf(one))?.lanes.find(lane => lane.lane === 12)?.runs).toEqual([
+    {
+      purpose: 'fix',
+      task: 4,
+      role: 'implementer',
+      model: 'claude-opus-5-5',
+      state: 'started',
+      since: '2026-11-17T08:58:02Z',
+    },
+    { purpose: 'implement', task: 5, role: 'implementer', model: 'opus', state: 'prepared' },
+  ])
 })
 
 // The profile of /product lost a bracket in a hand edit. Catches a build that resolves the product of the session before
@@ -117,19 +160,20 @@ const SETUP_FAILED = '{at: 2026-11-17T08:00Z, kind: setup, name: setup, result: 
 const SETUP_PASSED = '{at: 2026-11-17T08:30Z, kind: setup, name: setup, result: pass, stage: open}'
 const GATE_FAILED = '{at: 2026-11-17T08:00Z, kind: gate, name: full, result: fail, stage: open}'
 
-/** The band line of lane 012 at the stage open with `checks`, after a status of session-1 that holds the lane. */
-async function lineAtOpen(world: World, one: Ports, checks: string): Promise<string | undefined> {
+/** The failed checks of lane 012 at the stage open with `checks`, after a status of session-1 that holds the lane. */
+async function failedAtOpen(world: World, one: Ports, checks: string): Promise<PipelineCheck[] | undefined> {
   world.put(`${LANE_12}/ledger/state.yaml`, `${AT_TASKS.replace('stage: tasks', 'stage: open')}checks: ${checks}\n`)
   await statusText(one, PROJECT, SESSION_1, { lane: 12 })
-  return (await bandOf(one))?.lanes.find(line => line.lane === 12)?.text
+  return (await bandOf(one))?.lanes.find(lane => lane.lane === 12)?.failed
 }
 
-// Catches a field that reads an older run than the newest, and one that reads each kind of check.
-test('the line of lane 012 at open holds setup failed after a failed setup, loses it after a pass, and a failed gate alone gives no such field', async () => {
+// A failed gate gives the lane its check as a failed setup does. Catches a field that reads an older run than the
+// newest, and one that leaves a failed gate out.
+test('the failed checks of lane 012 at open hold the setup after a failed setup and none after its pass, and a failed gate gives the lane the gate full', async () => {
   const { world, one } = twoLanes()
-  expect(await lineAtOpen(world, one, `[${SETUP_FAILED}]`)).toContain('stage open · setup failed · tasks')
-  expect(await lineAtOpen(world, one, `[${SETUP_FAILED}, ${SETUP_PASSED}]`)).toContain('stage open · tasks')
-  expect(await lineAtOpen(world, one, `[${GATE_FAILED}]`)).toContain('stage open · tasks')
+  expect(await failedAtOpen(world, one, `[${SETUP_FAILED}]`)).toEqual([{ kind: 'setup', name: 'setup' }])
+  expect(await failedAtOpen(world, one, `[${SETUP_FAILED}, ${SETUP_PASSED}]`)).toEqual([])
+  expect(await failedAtOpen(world, one, `[${GATE_FAILED}]`)).toEqual([{ kind: 'gate', name: 'full' }])
 })
 
 // The owner moved the product repository while process-1 held lane 012. Catches a build that resolves the noted path

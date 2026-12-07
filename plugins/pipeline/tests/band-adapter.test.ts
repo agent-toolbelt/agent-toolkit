@@ -88,19 +88,55 @@ function takenByProcess2(world: World, folder: string): Promise<void> {
   )
 }
 
+/** The text of the Button of each lane in the row on `surface`, in the order of the row. */
+async function lineTexts($: Engine, surface: Surface): Promise<string[]> {
+  const row = await mountRow($, surface)
+  const texts = (await row.findAll({ type: 'Button' })).map(button => button.text)
+  await row.unmount()
+  return texts
+}
+
+/** Writes `state12` and `state13` as the states of lanes 012 and 013, then takes both lanes with a status of each. */
+async function takeBoth($: Engine, world: World, state12: string, state13: string): Promise<void> {
+  world.put(`${LANE_12}/ledger/state.yaml`, state12)
+  world.put(`${LANE_13}/ledger/state.yaml`, state13)
+  await $.session.start(START)
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 13 })
+}
+
+/**
+ * Takes the lanes 012 and 013 of shopWorld at the stage a, with lane 013 named batch-15-web-export: lane 012 with task
+ * 1 complete, task 2 open, a Fable use of 1,200,000 and one new note, and lane 013 with no task and a Fable use of
+ * 310,000.
+ */
+async function rowLanes($: Engine, on: On): Promise<void> {
+  const world = shopWorld(on)
+  world.put(
+    `${LANE_13}/lane.yaml`,
+    'lane: 13\nname: batch-15-web-export\nkind: plan\nprep: null\ncode: web\nbase: 7652c3e\nworktree: /work/shop-web\n',
+  )
+  const tasks =
+    'tasks:\n  1: {state: complete, class: design, round: 0, commits: []}\n' +
+    '  2: {state: open, class: design, round: 0, commits: []}'
+  world.put(`${LANE_12}/ledger/state.yaml`, `${AT_A.replace('tasks: {}', tasks)}fable_use: 1200000\n`)
+  world.put(`${LANE_13}/ledger/state.yaml`, `${AT_A}fable_use: 310000\n`)
+  await $.session.start(START)
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
+  world.put(`${LANE_12}/ledger/inbox/2026-11-17T0900Z-011.yaml`, '{at: 2026-11-17T09:00Z, from: {lane: 11}, text: Rebase}\n')
+  // A status takes up the notes of its own lane alone, so the refresh behind it counts the note of lane 012.
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 13 })
+}
+
 // Catches a routine that leaves the row unwritten, a tree that one of the two surfaces refuses, and a hook that draws
 // over a survey.
-test('after a status of lane 12 the row shows pipeline · shop over the line of lane 012, and no line under a survey', async (
-  $,
-  on,
-) => {
+test('after a status of lane 12 the row shows the line of lane 012, and no line under a survey', async ($, on) => {
   shopWorld(on)
   await $.session.start(START)
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
   for (const surface of SURFACES) {
     const row = await mountRow($, surface)
-    expect((await row.find({ type: 'Text', text: 'pipeline' }))?.text).toBe('pipeline · shop')
-    expect((await row.find({ type: 'Button', key: 'lane-12' }))?.text).toMatch(/^lane 012 batch-15-api /)
+    expect((await row.find({ type: 'Button', key: 'lane-12' }))?.text).toMatch(/^ {2}012 batch-15-api /)
     await row.unmount()
     const survey = await mountRow($, surface, true)
     expect(await survey.find({ type: 'Button' })).toBeUndefined()
@@ -159,9 +195,9 @@ test('a press on the line of lane 012 opens its pane and leaves session-1 bound 
   expect(parse(String(status.result))).toMatchObject({ inbox: [{ from: { lane: 11 }, text: 'Rebase' }] })
 })
 
-// Catches a detail that is read at the press alone, and a routine that takes the lane of the open pane over the pressed
-// one.
-test('the open pane of lane 012 shows stage b once lane_stage moved the lane, and a press on the line of lane 013 puts lane 013 into the one pane', async (
+// Catches a detail that is read at the press alone, a routine that takes the lane of the open pane over the pressed one,
+// a mark on a lane that the pane does not show, and a mark on each lane while the pane is open.
+test('the open pane of lane 012 shows stage b once lane_stage moved the lane, and a press on the line of lane 013 puts lane 013 into the one pane and the mark on its line', async (
   $,
   on,
 ) => {
@@ -174,6 +210,8 @@ test('the open pane of lane 012 shows stage b once lane_stage moved the lane, an
   await $.tool.call({ tool: 'mcp__pipeline__lane_stage', lane: 12, to: 'b' })
   for (const surface of SURFACES) expect(await paneTexts($, surface)).toContain('stage b')
   await row.press({ key: 'lane-13' })
+  expect((await row.find({ type: 'Button', key: 'lane-13' }))?.text).toMatch(/^› 013/)
+  expect((await row.find({ type: 'Button', key: 'lane-12' }))?.text).toMatch(/^ {2}012/)
   await row.unmount()
   expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'lane 013 batch-15-web' }])
   for (const surface of SURFACES) expect((await paneTexts($, surface))[0]).toBe('lane 013 batch-15-web')
@@ -247,7 +285,7 @@ test('after a turn of a1, whose run is of /product, the line of lane 005 of /oth
   await $.turn.complete({ ...TURN, agentId: 'a1' })
   for (const surface of SURFACES) {
     const row = await mountRow($, surface)
-    expect((await row.find({ type: 'Button', key: 'lane-5' }))?.text).toContain('inbox 1 new')
+    expect((await row.find({ type: 'Button', key: 'lane-5' }))?.text).toContain('1 new note')
     await row.unmount()
   }
 })
@@ -259,7 +297,7 @@ test('a session.start after process-2 took lane 012 clears the line of lane 012 
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
   for (const surface of SURFACES) {
     const row = await mountRow($, surface)
-    expect((await row.find({ type: 'Button', key: 'lane-12' }))?.text).toMatch(/^lane 012 batch-15-api /)
+    expect((await row.find({ type: 'Button', key: 'lane-12' }))?.text).toMatch(/^ {2}012 batch-15-api /)
     await row.unmount()
   }
   await takenByProcess2(world, LANE_12)
@@ -268,5 +306,80 @@ test('a session.start after process-2 took lane 012 clears the line of lane 012 
     const row = await mountRow($, surface)
     expect(await row.find({ type: 'Button' })).toBeUndefined()
     await row.unmount()
+  }
+})
+
+// Catches a name that is not padded, so that the stage stands at another offset in the two lines, a cell 3 that a lane
+// with no task leaves out, a cell in another order, and a gap of another width.
+test('the lines of lanes 012 and 013 stand in columns, and lane 013, which has no task, holds spaces in the place of the bar and the count', async (
+  $,
+  on,
+) => {
+  await rowLanes($, on)
+  for (const surface of SURFACES) {
+    expect(await lineTexts($, surface)).toEqual([
+      '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   1 new note   Fable 1.2M',
+      '  013 batch-15-web-export   a                    Fable 310k',
+    ])
+  }
+})
+
+// Catches a chip that counts the prepared run and so reads ▸ 2 runs.
+test('the line of lane 012 with a started fix of task 4, a prepared implement of task 5 and an ended review holds ▸ fix 4', async (
+  $,
+  on,
+) => {
+  const world = shopWorld(on)
+  const dispatches = [
+    'dispatches:',
+    '  012/04/fix/1: {state: started, role: implementer, model: claude-opus-5-5, started_at: 2026-11-17T08:58:02Z}',
+    '  012/05/implement/1: {state: prepared, role: implementer, model: opus}',
+    '  012/03/review/1: {state: ended, role: reviewer, model: claude-opus-5-5, started_at: 2026-11-17T08:30:00Z}',
+  ].join('\n')
+  await takeBoth($, world, AT_A.replace('dispatches: {}', dispatches), AT_A)
+  for (const surface of SURFACES) expect((await lineTexts($, surface))[0]).toContain('▸ fix 4')
+})
+
+// Catches the name of the first check standing for both, and setup setup.
+test('the line of lane 012 with a failed gate and a failed seat holds ✗ 2 checks failed, and the line of lane 013 with a failed setup ✗ setup failed', async (
+  $,
+  on,
+) => {
+  const world = shopWorld(on)
+  const checks12 = [
+    'checks:',
+    '  - {at: 2026-11-17T08:00Z, kind: gate, name: full, result: fail, stage: a}',
+    '  - {at: 2026-11-17T08:30Z, kind: seat, name: regular-astra, result: fail, stage: a}',
+    '',
+  ].join('\n')
+  const checks13 = 'checks: [{at: 2026-11-17T08:00Z, kind: setup, name: setup, result: fail, stage: a}]\n'
+  await takeBoth($, world, `${AT_A}${checks12}`, `${AT_A}${checks13}`)
+  for (const surface of SURFACES) {
+    const [line12, line13] = await lineTexts($, surface)
+    expect(line12).toContain('✗ 2 checks failed')
+    expect(line13).toContain('✗ setup failed')
+  }
+})
+
+// Each test has one engine, and the token counts stand in the states before the take, so each pair of bounds has a test
+// of its own. Catches a count of five characters, 1000k, which a bound one step off prints.
+test('a Fable use of 999,499 draws Fable 999k, and one of 999,500 draws Fable 1.0M', async ($, on) => {
+  const world = shopWorld(on)
+  await takeBoth($, world, `${AT_A}fable_use: 999499\n`, `${AT_A}fable_use: 999500\n`)
+  for (const surface of SURFACES) {
+    const [line12, line13] = await lineTexts($, surface)
+    expect(line12).toContain('Fable 999k')
+    expect(line13).toContain('Fable 1.0M')
+  }
+})
+
+// Catches a count of five characters, 10.0M, which a bound one step off prints.
+test('a Fable use of 9,949,999 draws Fable 9.9M, and one of 9,950,000 draws Fable 10M', async ($, on) => {
+  const world = shopWorld(on)
+  await takeBoth($, world, `${AT_A}fable_use: 9949999\n`, `${AT_A}fable_use: 9950000\n`)
+  for (const surface of SURFACES) {
+    const [line12, line13] = await lineTexts($, surface)
+    expect(line12).toContain('Fable 9.9M')
+    expect(line13).toContain('Fable 10M')
   }
 })

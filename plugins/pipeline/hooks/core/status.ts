@@ -1,3 +1,4 @@
+import type { PipelineLane, PipelinePane, PipelineRun, PipelineWait } from '../../types'
 import { stepAfterCheck } from './closes'
 import { checkLedger } from './commit'
 import { promptOf } from './dispatch'
@@ -12,6 +13,7 @@ import {
   type LaneRef,
   laneOf,
   lanesOf,
+  parseRef,
   readLaneItems,
   readState,
   takeLease,
@@ -65,17 +67,11 @@ export async function statusText(ports: Ports, project: Project, call: Call, inp
   return projectStatus(ports, project)
 }
 
-/** One lane line of the row, with the number of its lane. */
-export type BandLine = { lane: number; text: string }
-
-/** The detail of a lane that the process holds: its number, the title of its pane and the lines of the body. */
-export type LaneDetail = { lane: number; title: string; lines: string[] }
-
 /**
- * What the band shows for a process: the head line, one line per held lane in the order of the lane numbers, and the
- * detail of the lane that the caller named, where the process holds that lane.
+ * What the band shows for a process: each held lane in the order of the lane numbers, and the detail of the lane that
+ * the caller named, where the process holds that lane.
  */
-export type Band = { head: string; lanes: BandLine[]; detail?: LaneDetail }
+export type Band = { lanes: PipelineLane[]; detail?: PipelinePane }
 
 /**
  * The band of the process of `ports`, or undefined where the process holds no lane. `detailOf` names the lane whose
@@ -92,32 +88,36 @@ export async function bandOf(ports: Ports, detailOf?: number, known?: Project): 
   if (project === undefined) return undefined
   const numbers = noted.sort((a, b) => a - b)
   return withLock(ports, project.gitDir, async locked => {
-    const lanes: BandLine[] = []
-    let detail: LaneDetail | undefined
+    const lanes: PipelineLane[] = []
+    let detail: PipelinePane | undefined
     for (const number of numbers) {
       const held = await heldLane(locked, project, number)
       if (held === undefined) continue
       const { lane, state } = held
       const unseen = (await unseenNotes(locked, lane, state.inbox_seen ?? [])).length
-      const ids = taskIds(state.tasks)
-      const closed = ids.filter(id => isTaskClosed(state.tasks[id]?.state)).length
-      const title = `lane ${numberText(number)} ${lane.file.name}`
-      const { fable, limit } = useOf(state, project.profile)
-      const isSetupFailed = failedChecks(state.checks ?? [], state.stage).some(check => check.kind === 'setup')
-      const text = [
-        title,
-        `stage ${state.stage}`,
-        ...(isSetupFailed ? ['setup failed'] : []),
-        `tasks ${closed} closed, ${ids.length - closed} open`,
-        `Fable ${fable} of ${limit}`,
-        `inbox ${unseen} new`,
-      ].join(' · ')
-      lanes.push({ lane: number, text })
-      if (number === detailOf) detail = await laneDetail(locked, project, lane, state, title, unseen)
+      lanes.push(bandLane(lane, state, project.profile, unseen))
+      if (number === detailOf) detail = await laneDetail(locked, project, lane, state, unseen)
     }
     if (lanes.length === 0) return undefined
-    return { head: `pipeline · ${project.profile.project}`, lanes, ...(detail === undefined ? {} : { detail }) }
+    return { lanes, ...(detail === undefined ? {} : { detail }) }
   })
+}
+
+/** The lane of the row for `lane`, where `notes` counts the inbox notes that the lane has not seen. */
+function bandLane(lane: LaneRef, state: State, profile: Profile, notes: number): PipelineLane {
+  const ids = taskIds(state.tasks)
+  return {
+    lane: lane.number,
+    name: lane.file.name,
+    stage: state.stage,
+    tasks: { closed: ids.filter(id => isTaskClosed(state.tasks[id]?.state)).length, total: ids.length },
+    // The row goes into $.state, so each check keeps the keys of PipelineCheck alone.
+    failed: failedChecks(state.checks ?? [], state.stage).map(({ kind, name }) => ({ kind, name })),
+    waiting: waitsOf(state, profile),
+    runs: runsOf(state),
+    notes,
+    fable: useOf(state, profile).fable,
+  }
 }
 
 async function laneDetail(
@@ -125,9 +125,8 @@ async function laneDetail(
   project: Project,
   lane: LaneRef,
   state: State,
-  title: string,
   unseen: number,
-): Promise<LaneDetail> {
+): Promise<PipelinePane> {
   const byState = Object.entries(tasksByState(state.tasks)).sort(([a], [b]) => (a < b ? -1 : 1))
   const items = await openLaneItems(locked, lane)
   const { eye, eye_journal } = await forTheEye(locked, lane)
@@ -135,7 +134,7 @@ async function laneDetail(
   const next = await nextStep(locked, lane, state, stagesOf(await loadStages(locked), lane.file.kind))
   return {
     lane: lane.number,
-    title,
+    title: `lane ${numberText(lane.number)} ${lane.file.name}`,
     lines: [
       `stage ${state.stage}`,
       ...detailField('tasks', byState.map(([name, ids]) => `${name} ${ids.join(', ')}`)),
@@ -334,21 +333,45 @@ function fixRounds(tasks: Tasks): Array<{ task: number; round: number }> {
   })
 }
 
-function waitingOf(state: State, profile: Profile): string[] {
-  const waiting: string[] = []
+/** The staffing that waits for the owner's words, then each task that waits for a ruling, in the order of the ids. */
+function waitsOf(state: State, profile: Profile): PipelineWait[] {
+  const waits: PipelineWait[] = []
   const { staffing } = state
   if (staffing?.state === 'waiting') {
-    waiting.push(
-      `The staffing option ${staffing.option} waits for the owner's words, at an estimate of ${staffing.estimate} ` +
-        `tokens on Fable-type models above the limit ${profile.staffing.fable_limit}.`,
-    )
+    const { option, estimate } = staffing
+    waits.push({ kind: 'staffing', option, estimate, limit: profile.staffing.fable_limit })
   }
   for (const id of taskIds(state.tasks)) {
-    if (state.tasks[id]?.state === 'waiting') {
-      waiting.push(`Task ${id} waits for a ruling after a report of blocked or needs-ruling.`)
-    }
+    if (state.tasks[id]?.state === 'waiting') waits.push({ kind: 'task', task: id })
   }
-  return waiting
+  return waits
+}
+
+function waitingOf(state: State, profile: Profile): string[] {
+  return waitsOf(state, profile).map(wait =>
+    wait.kind === 'staffing'
+      ? `The staffing option ${wait.option} waits for the owner's words, at an estimate of ${wait.estimate} ` +
+        `tokens on Fable-type models above the limit ${wait.limit}.`
+      : `Task ${wait.task} waits for a ruling after a report of blocked or needs-ruling.`,
+  )
+}
+
+/** Each run of the lane that has not ended, in the order of the map. */
+function runsOf(state: State): PipelineRun[] {
+  return Object.entries(state.dispatches).flatMap(([ref, run]) => {
+    if (run.state === 'ended') return []
+    const { purpose, task } = parseRef(ref)
+    return [
+      {
+        purpose,
+        ...(task === undefined ? {} : { task }),
+        role: run.role,
+        model: run.model,
+        state: run.state,
+        ...(run.started_at === undefined ? {} : { since: run.started_at }),
+      },
+    ]
+  })
 }
 
 function useOf(state: State, profile: Profile): { fable: number; limit: number; all: number; controller: number } {
