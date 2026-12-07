@@ -131,7 +131,8 @@ test('staffing_propose counts the final review, the test-gate scan and the four 
 })
 
 // The lane has no task, so no class entry counts, and its outline, plan and fold run on the model of the key plan at
-// the author mean of 900,000: 3 x 900,000 = 2,700,000. Catches an estimate that counts the key plan once.
+// the author mean of 900,000: 3 x 900,000 = 2,700,000. Catches an estimate that counts the key plan once, and a lookup
+// of the purpose fold or outline that misses the key plan of its group.
 test('staffing_propose estimates a plan lane with no task under runs.plan fable at three author runs', async () => {
   const base = projectWith(5_000_000, 100_000)
   const staffing = { ...base.profile.staffing, runs: { plan: 'fable' } }

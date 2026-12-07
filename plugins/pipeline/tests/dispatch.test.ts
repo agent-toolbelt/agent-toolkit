@@ -317,15 +317,6 @@ test('a first fold of lane 012 starts a new author after the plan author', async
   expect(await dispatchIn(world, { purpose: 'fold' })).toMatchObject({ action: 'start' })
 })
 
-// The dispatch reads the profile on record under the lock, so the staffing goes into project.yaml. Catches a lookup that
-// reads the purpose fold and misses the key plan of its group, which answers the default opus.
-test('a fold of lane 012 with no author run starts an author on fable under runs.plan fable and default opus', async () => {
-  const world = await laneAt('stage: plan\ntasks: {}\n')
-  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, staffing: { ...PROFILE.staffing, runs: { plan: 'fable' } } }))
-
-  expect(await dispatchIn(world, { purpose: 'fold' })).toMatchObject({ action: 'start', model: 'fable' })
-})
-
 /**
  * A project with the preps of `preps`, each of which hands over its lanes in the order given, and the profile that a
  * dispatch of a lane run reads under the lock.
