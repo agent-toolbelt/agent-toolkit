@@ -277,12 +277,14 @@ async function estimator(
 
 /**
  * A function that answers the applied staffing of a lane under the profile of `project`, for a change of the profile.
- * The owner's words on record approved the option under the profile before, so an applied option whose estimate is now
- * above the fable_limit goes to waiting without them, and the owner reads the new estimate before the words come again.
- * Where plan.md is missing or its outline does not read, no estimate shows the option under the limit, and the function
- * refuses the change. A hold would refuse each run of the lane, the outline author's included, while staffing_propose
- * and staffing_apply refuse a lane with no outline, so no call would release it. The function computes the mean use of
- * each role over the closed lanes once, at its first estimate, since a change of the profile writes no closed lane.
+ * A staffing goes to waiting without its words where its estimate is now above the fable_limit and, for a staffing with
+ * the owner's words, also above the estimate that the words approved, and a staffing that stays keeps the estimate and
+ * the words of its record, so a later change is measured against the figure that the words approved. The owner reads
+ * the new estimate of a held lane before the words come again. Where plan.md is missing or its outline does not read,
+ * no estimate shows the option under the limit, and the function refuses the change. A hold would refuse each run of
+ * the lane, the outline author's included, while staffing_propose and staffing_apply refuse a lane with no outline, so
+ * no call would release it. The function computes the mean use of each role over the closed lanes once, at its first
+ * estimate, since a change of the profile writes no closed lane.
  */
 export function staffingUnder(
   locked: Locked,
@@ -305,7 +307,8 @@ export function staffingUnder(
     }
     means ??= meansOf(locked, project, stateOf)
     const estimate = (await estimator(locked, project, lane, outline, means))(optionOfStaffing(staffing))
-    if (estimate <= project.profile.staffing.fable_limit) return staffing
+    const { fable_limit: limit } = project.profile.staffing
+    if (estimate <= limit || (staffing.words !== undefined && estimate <= staffing.estimate)) return staffing
     const held: Staffing = { ...staffing, state: 'waiting', estimate }
     delete held.words
     return held

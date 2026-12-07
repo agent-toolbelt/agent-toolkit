@@ -41,7 +41,9 @@ const FABLE_MODELS: Named = { what: 'the Fable-type model patterns of the profil
 /** The keys of the profile that plan_check reads, so a change of one takes back a pass that it gave before. */
 const PLAN_CHECK_READS = ['gates.full', 'staffing']
 const RECHECK = 'run it again, since the profile changed after it passed'
-const HELD = 'the profile changed, and the estimate is above the fable_limit'
+const HELD =
+  "the profile changed, and the estimate is above the fable_limit and, for a staffing with the owner's words, above " +
+  'the estimate that the words approved'
 const SUBJECT = 'Change the pipeline profile'
 
 export async function setProfile(ports: Ports, call: Call, input: Input): Promise<string> {
@@ -219,10 +221,11 @@ function touches(path: string, key: string): boolean {
  * full gate of the profile that it read. With `isRestaffed` it ends the prepared task runs of each lane and takes the
  * plan digest off each claim that reads as starting, as staffing_apply does for another option. It also estimates the
  * applied option of each lane again under the changed profile, and a lane whose estimate is now above the fable_limit
- * waits for the owner's words, since the words on record approved the option under the earlier profile. A change of
- * gates.full reaches no brief and no model, so it ends no run. A change with `isReread` or `isRestaffed` refuses a lane
- * whose state does not read, since a skipped lane would keep the pass and the runs that the change takes back. Under
- * the lock that profile_set holds, no session is opening that lane, so the fault lies in the file.
+ * and, for a staffing with the owner's words, also above the estimate that the words approved waits for the owner's
+ * words, since the words on record approved the option at that estimate. A change of gates.full reaches no brief and no
+ * model, so it ends no run. A change with `isReread` or `isRestaffed` refuses a lane whose state does not read, since a
+ * skipped lane would keep the pass and the runs that the change takes back. Under the lock that profile_set holds, no
+ * session is opening that lane, so the fault lies in the file.
  */
 async function changeOpenLanes(
   locked: Locked,

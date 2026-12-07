@@ -521,12 +521,13 @@ export const TOOLS: ToolDef[] = [
       'new path with lane_set, and dispatch refuses its runs until then. A change under staffing or ' +
       'of gates.full takes back the pass of plan_check of each open lane. A change under staffing also ends the ' +
       'prepared task runs of each open lane, as staffing_apply describes, and estimates its applied option again: a ' +
-      'lane now above staffing.fable_limit goes back to waiting, and dispatch and the spawn refuse its runs until ' +
-      "staffing_apply gets the owner's words. Each changed lane gets a journal line with the ended runs under ended, " +
-      'and the event staffing where it now waits. Commits project.yaml with the folder of each changed lane, and a ' +
-      'call that changes nothing writes nothing. Answers the changed paths under changed, the origin URL of each ' +
-      'moved code repository by name under origin, as lane_set answers it, the lanes whose pass it took back under ' +
-      'plan_check, the ended runs under ended and the lanes set to waiting under staffing.',
+      "lane now above staffing.fable_limit goes back to waiting, and a lane applied with the owner's words only " +
+      'where the estimate is also above the one that the words approved, and dispatch and the spawn refuse its runs ' +
+      "until staffing_apply gets the owner's words. Each changed lane gets a journal line with the ended runs under " +
+      'ended, and the event staffing where it now waits. Commits project.yaml with the folder of each changed lane, ' +
+      'and a call that changes nothing writes nothing. Answers the changed paths under changed, the origin URL of ' +
+      'each moved code repository by name under origin, as lane_set answers it, the lanes whose pass it took back ' +
+      'under plan_check, the ended runs under ended and the lanes set to waiting under staffing.',
     inputSchema: {
       type: 'object',
       properties: {
