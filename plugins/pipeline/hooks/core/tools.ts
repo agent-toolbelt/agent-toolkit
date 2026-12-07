@@ -125,7 +125,7 @@ const GIVEN_BACK =
   'a task whose implement and fix runs never started goes back to open, and a fix round that never started gives ' +
   'its round back'
 
-/** What a changed staffing does to a plan_check pass and to prepared runs, in staffing_apply and staffing_propose. */
+/** What a changed staffing does to a plan_check pass and to prepared runs, in staffing_apply. */
 const STAFFING_CHANGE =
   'A staffing other than the one that a passed plan_check saw takes the pass back, and the journal line and the ' +
   'answer say so. A staffing other than the one on record ends each prepared run of a task purpose of the lane: ' +
@@ -909,7 +909,8 @@ export const TOOLS: ToolDef[] = [
       "closed lanes or the profile's start values. Writes the recommended option as the staffing: applied, with a " +
       "journal line for the owner's eye, at or below the Fable limit, and waiting above it until staffing_apply gets " +
       "the owner's words. " +
-      STAFFING_CHANGE +
+      'A staffing other than the one on record takes back the pass of plan_check and ends prepared task runs, as ' +
+      'staffing_apply describes. ' +
       'Makes no commit. Answers one row per option with deviations and estimate, the limit and the state, and ' +
       "under replaced the applied staffing that it replaced, with the owner's words." +
       HELD,
