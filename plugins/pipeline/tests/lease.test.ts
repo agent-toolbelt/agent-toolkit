@@ -5,7 +5,7 @@ import type { Ports } from '../hooks/core/ports'
 import { boundOf, type Project } from '../hooks/core/project'
 import { ledgerOfCall, releaseLeases, useProduct } from '../hooks/core/selection'
 import { decideSpawn, recordSpawn, releaseStart } from '../hooks/core/spawn'
-import { statusText } from '../hooks/core/status'
+import { bandOf, statusText } from '../hooks/core/status'
 import { recordTurn } from '../hooks/core/usage'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
@@ -315,6 +315,15 @@ test('the end of process-1 after a lane_open whose commit failed ends with no fa
   const { world, one } = lane012()
   await failedLaneOpen(world, one)
   await expect(releaseLeases(one, false, Infinity)).resolves.toBeUndefined()
+})
+
+// Catches a build of the band that looks each noted lane up with laneOf, which fails on lane 013, so that the row shows
+// the fault line until the process ends.
+test('the band of process-1, which holds lane 012, lists lane 012 alone after its lane_open of lane 013 failed at the commit', async () => {
+  const { world, one } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await failedLaneOpen(world, one)
+  expect((await bandOf(one))?.lanes.map(line => line.lane)).toEqual([12])
 })
 
 // process-1 holds lane 012, whose read/1 is prepared, and a /clear gave it session-2, which no binding names. Catches a

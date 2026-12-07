@@ -24,16 +24,16 @@ import { type Locked, withLock } from './lock'
 import { limitTokens } from './models'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
-import { bind, boundOf, codePathOf, type Project } from './project'
-import { numberText, revParse } from './records'
+import { bind, boundOf, codePathOf, leasesIn, processKeyOf, type Project } from './project'
+import { laneFolderOf, numberText, revParse } from './records'
 import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
 import { eyeLines, forTheEye, loadRulings, prepRulingsFile } from './rulings'
 import { textOf } from './schema'
-import { projectFor } from './selection'
+import { projectFor, readLeniently } from './selection'
 import { loadStages, type Stage, stageList, stagesOf } from './stages'
 import type { PrepFile, Profile, State } from './types'
-import { print } from './yaml'
+import { print, printLine } from './yaml'
 
 type Tasks = State['tasks']
 
@@ -93,6 +93,95 @@ export async function statusLineOf(
     `Fable ${state.fable_use ?? 0} of ${project.profile.staffing.fable_limit}`,
     `inbox ${notes} new`,
   ].join(' · ')
+}
+
+/** One lane line of the row, with the number of its lane. */
+export type BandLine = { lane: number; text: string }
+
+/** The detail of a lane that the process holds: its number, the title of its pane and the lines of the body. */
+export type LaneDetail = { lane: number; title: string; lines: string[] }
+
+/**
+ * What the band shows for a process: the head line, one line per held lane in the order of the lane numbers, and the
+ * detail of the lane that the caller named, where the process holds that lane.
+ */
+export type Band = { head: string; lanes: BandLine[]; detail?: LaneDetail }
+
+/**
+ * The band of the process of `ports`, or undefined where the process holds no lane. `detailOf` names the lane whose
+ * detail the caller asks for. The product is the one of the lease notes, which are read before any record, so a process
+ * with no note takes no lock, and a noted path whose records do not read answers undefined. Binds no session, takes no
+ * lease and takes up no inbox note.
+ */
+export async function bandOf(ports: Ports, detailOf?: number): Promise<Band | undefined> {
+  const notes = leasesIn(await ports.store.get(processKeyOf(ports)))
+  const [first] = notes
+  if (first === undefined) return undefined
+  const project = (await readLeniently(ports, first.product))?.project
+  if (project === undefined) return undefined
+  const numbers = notes
+    .filter(note => note.product === first.product)
+    .map(note => note.lane)
+    .sort((a, b) => a - b)
+  return withLock(ports, project.gitDir, async locked => {
+    const lanes: BandLine[] = []
+    let detail: LaneDetail | undefined
+    for (const number of numbers) {
+      // A lane_open whose commit failed notes the lease of a lane that the product never got.
+      if ((await laneFolderOf(locked, project.product, number)) === undefined) continue
+      const lane = await laneOf(locked, project, number)
+      const state = await readState(locked, lane)
+      if (state.closed !== undefined || !isHolder(locked, state)) continue
+      const unseen = (await unseenNotes(locked, lane, state.inbox_seen ?? [])).length
+      const ids = taskIds(state.tasks)
+      const closed = ids.filter(id => isTaskClosed(state.tasks[id]?.state)).length
+      const text = [
+        `lane ${numberText(number)} ${lane.file.name}`,
+        `stage ${state.stage}`,
+        `tasks ${closed} closed, ${ids.length - closed} open`,
+        `Fable ${state.fable_use ?? 0} of ${project.profile.staffing.fable_limit}`,
+        `inbox ${unseen} new`,
+      ].join(' · ')
+      lanes.push({ lane: number, text })
+      if (number === detailOf) detail = await laneDetail(locked, project, lane, state, unseen)
+    }
+    if (lanes.length === 0) return undefined
+    return { head: `pipeline · ${project.profile.project}`, lanes, ...(detail === undefined ? {} : { detail }) }
+  })
+}
+
+async function laneDetail(
+  locked: Locked,
+  project: Project,
+  lane: LaneRef,
+  state: State,
+  unseen: number,
+): Promise<LaneDetail> {
+  const byState = Object.entries(tasksByState(state.tasks)).sort(([a], [b]) => (a < b ? -1 : 1))
+  const items = (await readLaneItems(locked, lane)).filter(item => item.state === 'open')
+  const { eye, eye_journal } = await forTheEye(locked, lane)
+  const use = useOf(state, project.profile)
+  const stages = stagesOf(await loadStages(locked), lane.file.kind)
+  const next = await nextStep(locked, lane, state, stages.find(stage => stage.id === state.stage))
+  return {
+    lane: lane.number,
+    title: `lane ${numberText(lane.number)} ${lane.file.name}`,
+    lines: [
+      `stage ${state.stage}`,
+      ...detailField('tasks', byState.map(([name, ids]) => `${name} ${ids.join(', ')}`)),
+      ...detailField('fix rounds', fixRounds(state.tasks).map(({ task, round }) => `task ${task} round ${round}`)),
+      ...detailField('waiting', waitingOf(state, project.profile)),
+      `inbox: ${unseen} unseen`,
+      ...detailField('items', items.map(item => `${item.id} ${item.title}`)),
+      `use: Fable ${use.fable} of ${use.limit} · all ${use.all} · controller ${use.controller}`,
+      ...detailField("for the owner's eye", [...eye, ...eye_journal.map(printLine)]),
+      `next: ${next}`,
+    ],
+  }
+}
+
+function detailField(label: string, entries: readonly string[]): string[] {
+  return entries.length === 0 ? [`${label}: none`] : entries.map(entry => `${label}: ${entry}`)
 }
 
 /**
@@ -282,7 +371,7 @@ function waitingOf(state: State, profile: Profile): string[] {
   return waiting
 }
 
-function useOf(state: State, profile: Profile): Record<string, number> {
+function useOf(state: State, profile: Profile): { fable: number; limit: number; all: number; controller: number } {
   let all = 0
   let controller = 0
   for (const [counter, totals] of Object.entries(state.usage ?? {})) {

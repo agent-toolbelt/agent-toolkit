@@ -173,7 +173,7 @@ async function productBefore(ports: Ports, call: Call): Promise<Before> {
 }
 
 /** The project of `path`, undefined outside a checkout of a product, or `unchecked` where its records do not read. */
-async function readLeniently(ports: Ports, path: string): Promise<Before | undefined> {
+export async function readLeniently(ports: Ports, path: string): Promise<Before | undefined> {
   try {
     const found = await recordsAt(ports, path)
     return found === undefined ? undefined : { project: projectOf(found) }
