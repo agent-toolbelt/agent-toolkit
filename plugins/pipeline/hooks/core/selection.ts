@@ -112,12 +112,12 @@ export async function projectFor(ports: Ports, call: Call): Promise<Project | un
 
 /**
  * Selects the product repository of `input` for the process of the call, so that each session of the process takes it,
- * also after a /clear. A switch to another product drops the binding of the session, and the switch is refused while
- * the lane or the prep of that binding holds a run that has not ended. The call releases the leases that the process
- * holds in another product, and is refused while one of those lanes holds a run that has not ended, or while the
- * process notes a lane in a product whose path exists and whose records do not read. The answer names the released
- * lanes under `released`. The binding and the selection change behind the releases, so a refused call leaves both as
- * it found them.
+ * also after a /clear. The call drops a binding of the session whose product is another checkout than the one of the
+ * selected records, and releases the leases that the process holds in another product. It is refused while one of
+ * those lanes, or the lane or the prep to which the session is bound in the product before the switch or in a product
+ * whose leases the call releases, holds a run that has not ended, or while the process notes a lane in a product whose
+ * path exists and whose records do not read. The answer names the released lanes under `released`. The binding and the
+ * selection change behind the releases, so a refused call leaves both as it found them.
  */
 export async function useProduct(ports: Ports, call: Call, input: Input): Promise<string> {
   const { product: path } = await productRepository(ports, input, 'project_use')
@@ -136,11 +136,10 @@ export async function useProduct(ports: Ports, call: Call, input: Input): Promis
   const spans = old === undefined || isOldNoted ? notes.others : [{ project: old, lanes: [] }, ...notes.others]
   const released: Array<{ product: string; lanes: number[] }> = []
   for (const span of spans) {
-    const bound = span.project.gitDir === old?.gitDir ? await boundOf(ports, call, span.project) : undefined
-    const lanes = await releaseHeld(ports, span.project, bound, span.lanes)
+    const lanes = await releaseHeld(ports, span.project, await boundOf(ports, call, span.project), span.lanes)
     if (lanes.length > 0) released.push({ product: span.project.product, lanes })
   }
-  if (!isSame) await ports.store.delete(sessionKeyOf(call))
+  if ((await productIn(ports, sessionKeyOf(call))) !== ledger.product) await ports.store.delete(sessionKeyOf(call))
   // The checkout of the records, since the input can name a linked worktree that the owner removes later.
   const leases = notes.kept.map(lane => ({ product: ledger.product, lane }))
   await mergeProcessEntry(ports, () => ({ product: ledger.product, leases }))

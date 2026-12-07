@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import { closeLane } from '../hooks/core/closes'
 import { moveStage, openLane } from '../hooks/core/lanes'
 import type { Ports, Ran } from '../hooks/core/ports'
-import { boundOf, type Project } from '../hooks/core/project'
+import { bind, boundOf, type Project } from '../hooks/core/project'
 import { ledgerOfCall, releaseLeases, useProduct } from '../hooks/core/selection'
 import { decideSpawn, recordSpawn, releaseStart } from '../hooks/core/spawn'
 import { bandOf, statusText } from '../hooks/core/status'
@@ -494,6 +494,26 @@ test('project_use of /other from /other releases lane 012 of /product, which pro
   await statusText(one, PROJECT, SESSION_1, { lane: 12 })
   await useProduct(one, IN_OTHER, { product: '/other' })
   expect((await laneState(world, LANE)).lease).toBeUndefined()
+})
+
+// process-1 selected no product, so /other is the product before the switch, and /product, which the session leaves,
+// takes the span of the release of lane 012. Catches a check of the binding in the product before the switch alone,
+// after which a spawn of the prepared run of the prep looks for it in /other, and a switch that keeps the binding to
+// the prep, which a switch back to /product would revive.
+test('project_use of /other from /other is refused with batch-15/-/collect/1 named while session-1 is bound to the prep batch-15 of /product, which holds that prepared run, and lane 012 keeps its lease, and the switch drops the binding once the run ended', async () => {
+  const { world, one } = lane012()
+  otherAt(world)
+  const collect = (state: string): string =>
+    'prep: batch-15\nstate: collect\nscope: []\nlanes: []\nnext: null\n' +
+    `dispatches: {batch-15/-/collect/1: {state: ${state}, role: reader, model: opus, brief: /product/b.md}}\n`
+  world.put('/product/pipeline/preps/batch-15/prep.yaml', collect('prepared'))
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await bind(one, SESSION_1, PROJECT, { prep: 'batch-15' })
+  await expect(useProduct(one, IN_OTHER, { product: '/other' })).rejects.toThrow('batch-15/-/collect/1')
+  expect((await laneState(world, LANE)).lease?.token).toBe('process-1')
+  world.put('/product/pipeline/preps/batch-15/prep.yaml', collect('ended'))
+  await useProduct(one, IN_OTHER, { product: '/other' })
+  expect(await boundOf(one, IN_OTHER, PROJECT)).toBeUndefined()
 })
 
 // The folder of the session moved into /other with no selection. Catches a lease in a second product, so that the
