@@ -1076,6 +1076,30 @@ test('the spawn of an implement of task 7 dispatched under one pass is denied af
   })
 })
 
+// profile_set of gates.full takes back the pass while plan.md keeps the text that implement/1 was cut from, and a pass
+// of that text keeps the run prepared. Catches a step that names a new dispatch there, which the prepared run refuses
+// as a second writer of the worktree, and a step that names the same prompt after an edit of plan.md.
+test('the spawn of implement/1 of task 7 behind a profile_set of gates.full names plan_check and a spawn of the same prompt, and behind an edit of plan.md a new dispatch', async () => {
+  const world = await laneAt('stage: plan\ntasks: {}\n')
+  world.put(`${LANE}/plan.md`, CHECKED_PLAN)
+  const ports = world.ports()
+  await propose(ports, PROJECT, CALL, { lane: 12 })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
+  await setProfile(ports, CALL, { gates: { full: 'make gate-all' } })
+  const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
+  const nextStep = async (): Promise<string> => {
+    const decision = await decideSpawn(ports, CALL, spawn)
+    return 'deny' in decision ? (decision.deny.split(' Next: ')[1] ?? '') : ''
+  }
+  const behindProfile = await nextStep()
+  expect(behindProfile).toContain('plan_check')
+  expect(behindProfile).not.toContain('dispatch')
+  world.put(`${LANE}/plan.md`, EDITED_PLAN)
+  expect(await nextStep()).toContain('dispatch')
+})
+
 // A pass of plan_check on an edit of plan.md lands between the decision of the spawn and its record, as a second
 // session or a second call of one message makes it. Catches a decision that leaves the run prepared, so that the pass
 // ends the run and gives task 7 back to open while its agent works.

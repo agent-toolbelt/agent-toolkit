@@ -22,7 +22,7 @@ import type { Call, Ports } from './ports'
 import { changePrep, changePrepWith } from './preps'
 import { type Project, projectAt, projectIn } from './project'
 import { AGENT_PREFIX } from './purposes'
-import { branchOf, fromRecord, numberText, readText, stampToSecond } from './records'
+import { branchOf, digestOf, fromRecord, numberText, readText, stampToSecond } from './records'
 import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
 import { projectOfCall } from './selection'
@@ -52,9 +52,10 @@ type Spawn = { ref: string; role: string; prompt: string; resumeAgentId: string 
 type Outcome = { record: Dispatch; decision: Started } | { record: Dispatch; refusal: Refusal }
 /**
  * What the checks of a spawn read from its lane, with `cwd`, the folder of a start of its run. A run of a prep has no
- * staffing to wait for, no plan and no worktree.
+ * staffing to wait for, no plan and no worktree. `isPlanUnchanged` tells that plan.md holds the text that the brief of
+ * the run was cut from.
  */
-type LaneFacts = { isWaiting: boolean; isPlanStale: boolean; cwd?: string }
+type LaneFacts = { isWaiting: boolean; isPlanStale: boolean; isPlanUnchanged: boolean; cwd?: string }
 
 const PROMPT = /^Dispatch ([^\s/]+\/[^\s/]+\/[^\s/]+\/\d+)/
 
@@ -145,13 +146,13 @@ async function outcomeInLane(
     const state = await openLeased(locked, project, call, lane)
     const record = state.dispatches?.[ref]
     const isTaskRun = TASK_PURPOSES.includes(parseRef(ref).purpose)
+    const text = isTaskRun ? await readText(locked, `${lane.folder}/${PLAN}`) : undefined
     const isPlanStale =
-      isTaskRun &&
-      (!(await hasPlanPass(state, await readText(locked, `${lane.folder}/${PLAN}`))) ||
-        record?.plan_digest !== state.plan_checked)
+      isTaskRun && (!(await hasPlanPass(state, text)) || record?.plan_digest !== state.plan_checked)
+    const isPlanUnchanged = text !== undefined && record?.plan_digest === (await digestOf(text))
     const isWaiting = state.staffing?.state === 'waiting'
     const cwd = await startFolderOf(locked, project, lane, ref)
-    const outcome = outcomeOf(project, spawn, record, { isWaiting, isPlanStale, cwd })
+    const outcome = outcomeOf(project, spawn, record, { isWaiting, isPlanStale, isPlanUnchanged, cwd })
     const dispatches = { ...state.dispatches, [ref]: outcome.record }
     if ('decision' in outcome) {
       // A resume keeps the folder of its first start, so it works in the worktree as well.
@@ -197,7 +198,7 @@ async function checkBranch(locked: Locked, lane: LaneRef, worktree: string, ref:
 
 /** The checks take the profile under the lock, as `outcomeInLane` does. */
 async function outcomeInPrep(ports: Ports, called: Project, name: string, spawn: Spawn): Promise<Outcome> {
-  const facts = { isWaiting: false, isPlanStale: false }
+  const facts = { isWaiting: false, isPlanStale: false, isPlanUnchanged: false }
   return changePrepWith(ports, called, name, async (prep, locked) => {
     const found = outcomeOf(await projectIn(locked, called), spawn, prep.dispatches?.[spawn.ref], facts)
     return { file: { ...prep, dispatches: { ...prep.dispatches, [spawn.ref]: found.record } }, value: found }
@@ -238,6 +239,15 @@ function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined,
     )
   }
   if (facts.isWaiting) throw staffingWaits(`the lane of ${ref}`)
+  // A pass of the same text keeps the run prepared, so a new dispatch would meet it as a second writer of the worktree.
+  if (facts.isPlanStale && facts.isPlanUnchanged) {
+    throw new Refusal(
+      `The pass of plan_check under which the brief of the run ${ref} was cut was taken back, and plan.md still ` +
+        'holds the text that the brief was cut from.',
+      'Call plan_check, then spawn the same prompt again, since its brief was cut from the text that the check ' +
+        'passes.',
+    )
+  }
   if (facts.isPlanStale) {
     throw new Refusal(
       `The brief of the run ${ref} was cut from another text of plan.md than the one that has a pass of plan_check ` +
