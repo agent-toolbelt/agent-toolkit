@@ -1,7 +1,6 @@
 import { checkLedger, withRecords } from './commit'
 import { RUN } from './dispatch'
-import { claimsBack, journalClaimsBack, type LaneRef, laneOf, readState, writeState } from './lanes'
-import { isHolder } from './lease'
+import { claimsBack, heldLane, journalClaimsBack, type LaneRef, laneOf, readState, writeState } from './lanes'
 import { type Locked, LockTooLate, withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { prepOf } from './preps'
@@ -10,7 +9,7 @@ import {
   branchWithProfile,
   codePathOf,
   INIT,
-  leasesIn,
+  lanesByProduct,
   mergeProcessEntry,
   missingCodePaths,
   processKeyOf,
@@ -197,21 +196,12 @@ async function sortNotes(
   return { kept: [...kept], others, ...(dropped === undefined ? {} : { dropped }) }
 }
 
-/** The noted lanes of the value of the key of a process, by the path of their product. */
-function lanesByProduct(entry: unknown): Map<string, number[]> {
-  const byProduct = new Map<string, number[]>()
-  for (const { product, lane } of leasesIn(entry)) byProduct.set(product, [...(byProduct.get(product) ?? []), lane])
-  return byProduct
-}
-
 /** The lanes of `numbers` that `project` holds with no close and with the lease of the process. */
 async function heldIn(ports: Ports, project: Project, numbers: readonly number[]): Promise<number[]> {
   return withLock(ports, project.gitDir, async locked => {
     const held: number[] = []
     for (const number of numbers) {
-      if ((await laneFolderOf(locked, project.product, number)) === undefined) continue
-      const state = await readState(locked, await laneOf(locked, project, number))
-      if (state.closed === undefined && isHolder(locked, state)) held.push(number)
+      if ((await heldLane(locked, project, number)) !== undefined) held.push(number)
     }
     return held
   })
@@ -264,8 +254,7 @@ export async function readLeniently(ports: Ports, path: string): Promise<Before 
  * look for it in the product that the session selects. Then removes the lease of the process from each such lane of
  * `numbers`, in the same span of the lock, and answers their numbers in ascending order. A lane that closed passes: it
  * refuses each spawn and each report, so no run of it looks for its product after the switch, and no call can end a run
- * that its close left. A lane that the product no longer holds passes as well, since it holds no run: the lease of a
- * lane_open whose commit failed is noted before the commit, and the owner can remove the folder of a lane by hand.
+ * that its close left. A lane that the product no longer holds passes as well, since it holds no run.
  */
 async function releaseHeld(
   ports: Ports,
@@ -281,22 +270,22 @@ async function releaseHeld(
       const place = `prep ${bound.prep} of the product ${project.product} to which the session is bound`
       if (run !== undefined) throw runRefusal(place, run)
     }
-    // Each lane passes its check before the first write, so a refused switch leaves each lease where it was.
+    // Each lane passes its check before the first write, so a refused switch leaves each lease where it was. The bound
+    // lane goes first, so that the refusal of its run names the binding, and it counts with no lease of the process.
+    if (boundLane !== undefined && (await laneFolderOf(locked, project.product, boundLane)) !== undefined) {
+      const state = await readState(locked, await laneOf(locked, project, boundLane))
+      const run = state.closed === undefined ? openRunOf(state.dispatches) : undefined
+      const place = `lane ${numberText(boundLane)} of the product ${project.product} to which the session is bound`
+      if (run !== undefined) throw runRefusal(place, run)
+    }
     const held: Array<{ lane: LaneRef; state: State }> = []
-    const ascending = [...numbers].sort((a, b) => a - b)
-    for (const number of new Set(boundLane === undefined ? ascending : [boundLane, ...ascending])) {
-      if ((await laneFolderOf(locked, project.product, number)) === undefined) continue
-      const lane = await laneOf(locked, project, number)
-      const state = await readState(locked, lane)
-      const isBound = number === boundLane
-      const isHeld = numbers.includes(number) && isHolder(locked, state)
-      if (state.closed !== undefined || !(isBound || isHeld)) continue
-      const run = openRunOf(state.dispatches)
-      const tie = isBound ? 'to which the session is bound' : 'whose lease the process holds'
-      if (run !== undefined) {
-        throw runRefusal(`lane ${numberText(number)} of the product ${project.product} ${tie}`, run)
-      }
-      if (isHeld) held.push({ lane, state })
+    for (const number of [...numbers].sort((a, b) => a - b)) {
+      const found = await heldLane(locked, project, number)
+      if (found === undefined) continue
+      const run = openRunOf(found.state.dispatches)
+      const place = `lane ${numberText(number)} of the product ${project.product} whose lease the process holds`
+      if (run !== undefined) throw runRefusal(place, run)
+      held.push(found)
     }
     // The ledger is checked ahead of a write alone, so a note with no held lane drops while its checkout is in a merge.
     if (held.length === 0) return []
@@ -306,7 +295,7 @@ async function releaseHeld(
       delete freed.lease
       await writeState(locked, lane, freed)
     }
-    return held.map(({ lane }) => lane.number).sort((a, b) => a - b)
+    return held.map(({ lane }) => lane.number)
   })
 }
 
@@ -434,19 +423,15 @@ async function releaseLane(
   isProcessGoingOn: boolean,
   faults: string[],
 ): Promise<boolean> {
-  // A lane_open whose commit failed notes the lease before the commit, and the owner can remove the folder of a lane by
-  // hand, so a noted lane can be missing from the product and holds no lease then.
-  if ((await laneFolderOf(locked, project.product, number)) === undefined) return true
-  const lane = await laneOf(locked, project, number)
-  const state = await readState(locked, lane)
-  const { lease } = state
-  if (state.closed !== undefined || lease === undefined || !isHolder(locked, state)) return true
+  const held = await heldLane(locked, project, number)
+  if (held === undefined) return true
+  const { lane, state } = held
   if (isProcessGoingOn && Object.values(state.dispatches ?? {}).some(run => run.state === 'starting')) return false
   const back = claimsBack(state)
   const freed: State = { ...back.state }
   delete freed.lease
   await writeState(locked, lane, freed)
-  await journalClaimsBack(locked, lane, lease.session, back.released, back.ended).catch((error: unknown) => {
+  await journalClaimsBack(locked, lane, state.lease.session, back.released, back.ended).catch((error: unknown) => {
     faults.push(
       `The lease of lane ${numberText(number)} of ${project.product} was released, and the journal line of the ` +
         `claims that the release set back failed: ${reasonOf(error)}`,

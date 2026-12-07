@@ -6,7 +6,7 @@ import { numberText, stamp } from './records'
 import { Refusal } from './refusal'
 import type { State } from './types'
 
-type Lease = NonNullable<State['lease']>
+export type Lease = NonNullable<State['lease']>
 
 /**
  * The state of `lane` with the lease of the session and the process of `call` at the time now, for a call of the main
@@ -40,24 +40,13 @@ export async function grantLease(
   lane: LaneRef,
   state: State,
 ): Promise<State> {
-  const notes = leasesIn(await locked.store.get(processKeyOf(locked)))
-  const other = notes.find(note => note.product !== product)?.product
-  if (other !== undefined) {
-    const numbers = notes.filter(note => note.product === other).map(note => numberText(note.lane))
-    const lanes = numbers.length === 1 ? `lane ${numbers[0]}` : `lanes ${numbers.join(', ')}`
-    throw new Refusal(
-      `The process holds ${lanes} of the product ${other}, and a process holds the lanes of one product.`,
-      `Call project_use with the product ${product}, which releases the lanes noted for ${other} or drops their ` +
-        'notes where that path no longer exists, then call again.',
-    )
-  }
   const lease = await leaseOf(locked, call)
   await noteLease(locked, product, lane.number)
   return { ...state, lease }
 }
 
 /** Whether the lease of `state` names the process of `locked`. */
-export function isHolder(locked: Locked, state: State): boolean {
+export function isHolder(locked: Locked, state: State): state is State & { lease: Lease } {
   return state.lease?.token === locked.process
 }
 
@@ -96,11 +85,21 @@ export async function dropLeaseNote(ports: Ports, product: string, lane: number)
 /**
  * Notes `lane` of `product` among the leases of the key of the process of `locked` and sets the time of the key to now,
  * keeping the selection and each other lease, so the end of the session finds the lane to release and the prune of
- * `bind` keeps the key of a process that works.
+ * `bind` keeps the key of a process that works. A note of another product refuses the lease before the write.
  */
 async function noteLease(locked: Locked, product: string, lane: number): Promise<void> {
   await mergeProcessEntry(locked, entry => {
     const leases = leasesIn(entry)
+    const other = leases.find(note => note.product !== product)?.product
+    if (other !== undefined) {
+      const numbers = leases.filter(note => note.product === other).map(note => numberText(note.lane))
+      const lanes = numbers.length === 1 ? `lane ${numbers[0]}` : `lanes ${numbers.join(', ')}`
+      throw new Refusal(
+        `The process holds ${lanes} of the product ${other}, and a process holds the lanes of one product.`,
+        `Call project_use with the product ${product}, which releases the lanes noted for ${other} or drops their ` +
+          'notes where that path no longer exists, then call again.',
+      )
+    }
     const isNoted = leases.some(note => note.product === product && note.lane === lane)
     return { leases: isNoted ? leases : [...leases, { product, lane }] }
   })

@@ -96,7 +96,7 @@ async function countInLane(ports: Ports, project: Project, number: number, sourc
     if (counter !== 'controller') next.fable_use = (state.fable_use ?? 0) + fableUse(turn, project.profile)
     // An owner reads the time of the lease to tell a holder that ended from one that works, and a controller that only
     // talks with the owner writes the lane with its turns alone.
-    if (state.lease !== undefined && isHolder(locked, state)) {
+    if (isHolder(locked, state)) {
       next.lease = { ...state.lease, at: stamp(await locked.clock.now()) }
     }
     await writeState(locked, lane, next)

@@ -12,6 +12,7 @@ import { withRecords } from './core/commit'
 import { journal, readState } from './core/lanes'
 import { rank } from './core/models'
 import type { Call, Input, Ports } from './core/ports'
+import type { Project } from './core/project'
 import { agentTypeOf, ROLES } from './core/purposes'
 import { reasonOf, Refusal } from './core/refusal'
 import { faultOf } from './core/schema'
@@ -125,14 +126,19 @@ const LANE_PANE = 'pipeline-lane'
  * pane, and answers the detail where the process holds that lane. Closes the open pane where its lane has no line in
  * the row.
  */
-async function showBand($: EngineInterface, ports: Ports, pressed?: number): Promise<PipelinePane | undefined> {
+async function showBand(
+  $: EngineInterface,
+  ports: Ports,
+  pressed?: number,
+  known?: Project,
+): Promise<PipelinePane | undefined> {
   let open: PipelinePane | undefined
   try {
     // The engine's record rather than a flag of the module, since it holds over a reload of the module and over a close
     // by the person.
     const isOpen = (await $.ui.panes()).some(pane => pane.id === LANE_PANE)
     if (isOpen) open = (await $.state.get(PANE)).value
-    const band = await bandOf(ports, pressed ?? open?.lane)
+    const band = await bandOf(ports, pressed ?? open?.lane, known)
     await $.state.set(BAND, band === undefined ? null : { head: band.head, lanes: band.lanes })
     if (band?.detail !== undefined) {
       await $.state.set(PANE, band.detail)
@@ -463,16 +469,17 @@ export const register: Register = on => {
     if (e.agentId !== undefined) turn.agentId = e.agentId
     if (e.usage !== undefined) turn.usage = e.usage
     await queued(async () => {
+      let project: Project | undefined
       // A product that does not read, as while the checkout of the records is off the product branch, leaves the turn
       // uncounted as a failed record does, so its fault gets the same note.
       try {
         // A turn of a role agent counts in the product of its run.
-        const project = await projectFor(ports, { ...call, agentId: e.agentId })
+        project = await projectFor(ports, { ...call, agentId: e.agentId })
         await recordTurn(ports, project, call, turn)
       } catch (error) {
         await tellUncounted($, error)
       }
-      await showBand($, ports)
+      await showBand($, ports, undefined, project)
     })
     return done
   }).catch(($, e, next) => (next.called ? next(e) : undefined))

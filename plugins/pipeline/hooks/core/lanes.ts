@@ -1,5 +1,5 @@
 import { gitDirOf, writeAndCommit } from './commit'
-import { grantLease, isHeldElsewhere, leased } from './lease'
+import { grantLease, isHeldElsewhere, isHolder, type Lease, leased } from './lease'
 import type { Locked } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { linkLane } from './preps'
@@ -48,7 +48,28 @@ export const PLAN = 'plan.md'
 export const SPEC = 'spec.md'
 
 export async function laneOf(ports: Ports, project: Project, number: number): Promise<LaneRef> {
-  const folder = await laneFolderOf(ports, project.product, number)
+  return laneAt(ports, number, await laneFolderOf(ports, project.product, number))
+}
+
+/**
+ * The lane `number` of `project` and its state, where the product holds the folder of the lane, the lane has no close
+ * and its lease names the process of `locked`, or undefined. The key of a process can note a lane that the product
+ * lacks, since a lane_open whose commit failed notes the lease before the commit, and the owner can remove the folder
+ * of a lane by hand.
+ */
+export async function heldLane(
+  locked: Locked,
+  project: Project,
+  number: number,
+): Promise<{ lane: LaneRef; state: State & { lease: Lease } } | undefined> {
+  const folder = await laneFolderOf(locked, project.product, number)
+  if (folder === undefined) return undefined
+  const lane = await laneAt(locked, number, folder)
+  const state = await readState(locked, lane)
+  return state.closed === undefined && isHolder(locked, state) ? { lane, state } : undefined
+}
+
+async function laneAt(ports: Ports, number: number, folder: string | undefined): Promise<LaneRef> {
   const file = folder === undefined ? undefined : await readYaml(ports, `${folder}/lane.yaml`)
   if (folder === undefined || file === undefined) {
     throw new Refusal(

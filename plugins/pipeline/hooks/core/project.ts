@@ -50,6 +50,13 @@ export function leasesIn(entry: unknown): LeaseNote[] {
   )
 }
 
+/** The noted lanes of the value of the key of a process, by the path of their product. */
+export function lanesByProduct(entry: unknown): Map<string, number[]> {
+  const byProduct = new Map<string, number[]>()
+  for (const { product, lane } of leasesIn(entry)) byProduct.set(product, [...(byProduct.get(product) ?? []), lane])
+  return byProduct
+}
+
 export function processKeyOf(ports: Ports): string {
   return `${PROCESS_KEY}${ports.process}`
 }

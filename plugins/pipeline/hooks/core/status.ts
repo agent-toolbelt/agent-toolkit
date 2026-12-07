@@ -5,6 +5,7 @@ import {
   codeOf,
   endedOf,
   failedChecks,
+  heldLane,
   isTaskClosed,
   journal,
   journalClaimsBack,
@@ -24,15 +25,15 @@ import { type Locked, withLock } from './lock'
 import { limitTokens } from './models'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
-import { bind, boundOf, codePathOf, leasesIn, processKeyOf, type Project } from './project'
-import { laneFolderOf, numberText, revParse } from './records'
+import { bind, boundOf, codePathOf, lanesByProduct, processKeyOf, type Project } from './project'
+import { numberText, revParse } from './records'
 import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
 import { eyeLines, forTheEye, loadRulings, prepRulingsFile } from './rulings'
 import { textOf } from './schema'
 import { readLeniently } from './selection'
 import { loadStages, type Stage, stageList, stagesOf } from './stages'
-import type { PrepFile, Profile, State } from './types'
+import type { LaneItem, PrepFile, Profile, State } from './types'
 import { print, printLine } from './yaml'
 
 type Tasks = State['tasks']
@@ -79,40 +80,38 @@ export type Band = { head: string; lanes: BandLine[]; detail?: LaneDetail }
 /**
  * The band of the process of `ports`, or undefined where the process holds no lane. `detailOf` names the lane whose
  * detail the caller asks for. The product is the one of the lease notes, which are read before any record, so a process
- * with no note takes no lock, and a noted path whose records do not read answers undefined. Binds no session, takes no
- * lease and takes up no inbox note.
+ * with no note takes no lock, and a noted path whose records do not read answers undefined. `known` is a project that
+ * the caller resolved, which the band takes where its product is the one of the notes. Binds no session, takes no lease
+ * and takes up no inbox note.
  */
-export async function bandOf(ports: Ports, detailOf?: number): Promise<Band | undefined> {
-  const notes = leasesIn(await ports.store.get(processKeyOf(ports)))
-  const [first] = notes
+export async function bandOf(ports: Ports, detailOf?: number, known?: Project): Promise<Band | undefined> {
+  const [first] = lanesByProduct(await ports.store.get(processKeyOf(ports)))
   if (first === undefined) return undefined
-  const project = (await readLeniently(ports, first.product))?.project
+  const [product, noted] = first
+  const project = known?.product === product ? known : (await readLeniently(ports, product))?.project
   if (project === undefined) return undefined
-  const numbers = notes
-    .filter(note => note.product === first.product)
-    .map(note => note.lane)
-    .sort((a, b) => a - b)
+  const numbers = noted.sort((a, b) => a - b)
   return withLock(ports, project.gitDir, async locked => {
     const lanes: BandLine[] = []
     let detail: LaneDetail | undefined
     for (const number of numbers) {
-      // A lane_open whose commit failed notes the lease of a lane that the product never got.
-      if ((await laneFolderOf(locked, project.product, number)) === undefined) continue
-      const lane = await laneOf(locked, project, number)
-      const state = await readState(locked, lane)
-      if (state.closed !== undefined || !isHolder(locked, state)) continue
+      const held = await heldLane(locked, project, number)
+      if (held === undefined) continue
+      const { lane, state } = held
       const unseen = (await unseenNotes(locked, lane, state.inbox_seen ?? [])).length
       const ids = taskIds(state.tasks)
       const closed = ids.filter(id => isTaskClosed(state.tasks[id]?.state)).length
+      const title = `lane ${numberText(number)} ${lane.file.name}`
+      const { fable, limit } = useOf(state, project.profile)
       const text = [
-        `lane ${numberText(number)} ${lane.file.name}`,
+        title,
         `stage ${state.stage}`,
         `tasks ${closed} closed, ${ids.length - closed} open`,
-        `Fable ${state.fable_use ?? 0} of ${project.profile.staffing.fable_limit}`,
+        `Fable ${fable} of ${limit}`,
         `inbox ${unseen} new`,
       ].join(' · ')
       lanes.push({ lane: number, text })
-      if (number === detailOf) detail = await laneDetail(locked, project, lane, state, unseen)
+      if (number === detailOf) detail = await laneDetail(locked, project, lane, state, title, unseen)
     }
     if (lanes.length === 0) return undefined
     return { head: `pipeline · ${project.profile.project}`, lanes, ...(detail === undefined ? {} : { detail }) }
@@ -124,17 +123,17 @@ async function laneDetail(
   project: Project,
   lane: LaneRef,
   state: State,
+  title: string,
   unseen: number,
 ): Promise<LaneDetail> {
   const byState = Object.entries(tasksByState(state.tasks)).sort(([a], [b]) => (a < b ? -1 : 1))
-  const items = (await readLaneItems(locked, lane)).filter(item => item.state === 'open')
+  const items = await openLaneItems(locked, lane)
   const { eye, eye_journal } = await forTheEye(locked, lane)
   const use = useOf(state, project.profile)
-  const stages = stagesOf(await loadStages(locked), lane.file.kind)
-  const next = await nextStep(locked, lane, state, stages.find(stage => stage.id === state.stage))
+  const next = await nextStep(locked, lane, state, stagesOf(await loadStages(locked), lane.file.kind))
   return {
     lane: lane.number,
-    title: `lane ${numberText(lane.number)} ${lane.file.name}`,
+    title,
     lines: [
       `stage ${state.stage}`,
       ...detailField('tasks', byState.map(([name, ids]) => `${name} ${ids.join(', ')}`)),
@@ -151,6 +150,10 @@ async function laneDetail(
 
 function detailField(label: string, entries: readonly string[]): string[] {
   return entries.length === 0 ? [`${label}: none`] : entries.map(entry => `${label}: ${entry}`)
+}
+
+async function openLaneItems(locked: Locked, lane: LaneRef): Promise<LaneItem[]> {
+  return (await readLaneItems(locked, lane)).filter(item => item.state === 'open')
 }
 
 /**
@@ -170,7 +173,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     // A status writes only where the lease changes hands or session, or new notes wait, so the holder still looks at
     // its lane while the checkout of the records is in a merge or on another branch. The time of the lease then moves
     // on with the next call that writes.
-    const isLeaseChange = taken !== undefined || !isHolder(locked, read) || read.lease?.session !== call.sessionId
+    const isLeaseChange = taken !== undefined || !isHolder(locked, read) || read.lease.session !== call.sessionId
     const hasNotes = isTaking && (await unseenNotes(locked, lane, read.inbox_seen ?? [])).length > 0
     if (isTaking && (isLeaseChange || hasNotes)) {
       await checkLedger(locked, project)
@@ -183,7 +186,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
       await journalClaimsBack(locked, lane, from, released, ended)
     }
     const inbox = isTaking ? await takeNew(locked, lane, state) : undefined
-    const items = (await readLaneItems(locked, lane)).filter(item => item.state === 'open')
+    const items = await openLaneItems(locked, lane)
     const isBinding = isMainLoop && (read.closed !== undefined || isTaking)
     return { state, taken, isBinding, inbox, items, eye: await forTheEye(locked, lane) }
   })
@@ -210,7 +213,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     items,
     use: useOf(state, project.profile),
     ...eye,
-    next: await nextStep(ports, lane, state, stages.find(stage => stage.id === state.stage)),
+    next: await nextStep(ports, lane, state, stages),
     stages: stageList(stages),
   })
 }
@@ -351,7 +354,7 @@ function useOf(state: State, profile: Profile): { fable: number; limit: number; 
   return { fable: state.fable_use ?? 0, limit: profile.staffing.fable_limit, all, controller }
 }
 
-async function nextStep(ports: Ports, lane: LaneRef, state: State, stage: Stage | undefined): Promise<string> {
+async function nextStep(ports: Ports, lane: LaneRef, state: State, stages: readonly Stage[]): Promise<string> {
   const label = `lane ${numberText(lane.number)}`
   if (state.closed !== undefined) return `None, since ${label} closed at ${state.closed.at}.`
   if (state.staffing?.state === 'waiting') {
@@ -367,6 +370,7 @@ async function nextStep(ports: Ports, lane: LaneRef, state: State, stage: Stage 
   const [failed] = failedChecks(state.checks ?? [], state.stage)
   // A session that takes the lane up again never saw the answer of check_record, so the status gives the same step.
   if (failed !== undefined) return stepAfterCheck(ports, lane, state.stage, failed)
+  const stage = stages.find(entry => entry.id === state.stage)
   if (stage === undefined) return `Move ${label} to a stage of its kind with lane_stage.`
   return `Follow the skill ${stage.skill} at the stage ${stage.id}.`
 }
