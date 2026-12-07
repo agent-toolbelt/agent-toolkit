@@ -71,6 +71,17 @@ test('the first status of session-2 of process-1 after session-1 holds the resum
   expect(parse(await statusText(one, project, SESSION_2, { lane: 12, take: true }))).not.toHaveProperty('resume')
 })
 
+// Catches a status that hands the resume commands to a session that only looks at the lane, which would run them in the
+// worktree where the agent of the holder works.
+test('status of lane 12 from session-2 of process-2 without take holds no resume commands of api while process-1 holds the lane', async () => {
+  const { world, one, two } = lane012()
+  const api = { name: 'api', path: '/work/shop-api', branch: 'main', worktrees: '/work/shop-api.worktrees', setup: [], resume: ['make index'] }
+  const project: Project = { ...PROJECT, profile: { ...PROFILE, code: [api] } }
+  world.put('/product/pipeline/project.yaml', print(project.profile))
+  await statusText(one, project, SESSION_1, { lane: 12 })
+  expect(parse(await statusText(two, project, SESSION_2, { lane: 12 }))).not.toHaveProperty('resume')
+})
+
 // process-1 crashed holding lane 012, so no end of its session released the lease. Catches a lease that no call can
 // move, and a move that leaves no mark for the owner.
 test('status of lane 12 with take moves the lease from session-1 of process-1 to session-2 of process-2 with a journal line for the eye, and lane_stage of process-2 then passes', async () => {
