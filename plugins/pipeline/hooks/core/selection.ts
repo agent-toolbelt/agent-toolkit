@@ -181,8 +181,9 @@ async function sortNotes(
       if (held.length < lanes.length) dropped ??= path
       continue
     }
-    // A refusal of these records passes, and the notes stay, since a switch that dropped the notes of a product that it
-    // cannot check would let the process take a lane of a second product while its lease and a run stay in the first.
+    // A refusal of these records refuses the switch and the notes stay, since a switch that dropped the notes of a
+    // product that it cannot check would let the process take a lane of a second product while its lease and a run stay
+    // in the first.
     const records = await recordsAt(ports, path)
     if (records === undefined) throw await noProfile(ports, path)
     // The product branch moved to another checkout of the selected repository, as a linked worktree, so the lanes are
