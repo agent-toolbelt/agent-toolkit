@@ -10,7 +10,7 @@ import type { PipelinePane } from '../types'
 import { paneOf, rowOf } from './band'
 import { withRecords } from './core/commit'
 import { journal, readState } from './core/lanes'
-import { rank } from './core/models'
+import { isSameModel } from './core/models'
 import type { Call, Input, Ports } from './core/ports'
 import type { Project } from './core/project'
 import { agentTypeOf, ROLES } from './core/purposes'
@@ -225,10 +225,7 @@ async function markModel(
   staffed: string,
   started: Started,
 ): Promise<void> {
-  // A model of no known family has no rank, so the comparison of ranks alone would mark a start on the staffed model.
-  if (lane === undefined || started.model === staffed) return
-  const ranked = rank(started.model, project.profile)
-  if (ranked !== undefined && ranked === rank(staffed, project.profile)) return
+  if (lane === undefined || isSameModel(started.model, staffed, project.profile)) return
   await withRecords(ports, project, async locked => {
     if ((await readState(locked, lane)).closed !== undefined) return
     const line = { event: 'spawn', ref, agent: started.agentId, staffed, model: started.model, eye: true }

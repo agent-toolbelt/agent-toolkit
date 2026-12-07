@@ -121,6 +121,16 @@ export function rank(model: string, profile: Profile): number | undefined {
   return undefined
 }
 
+/**
+ * Whether two names name one model: the same text, or two names of one rank, as the record of a run and the staffing
+ * name one model in two forms. A model of no known family has no rank, so only its own text matches it.
+ */
+export function isSameModel(a: string, b: string, profile: Profile): boolean {
+  if (a === b) return true
+  const ranked = rank(a, profile)
+  return ranked !== undefined && ranked === rank(b, profile)
+}
+
 /** The model of a run under an option of the plan: the most specific rule that names one. */
 export function modelFor(profile: Profile, option: Option, need: Need): string {
   const { staffing } = profile
