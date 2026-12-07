@@ -19,9 +19,12 @@ fold and the fix wave.
 - A chunk is one or more paths of the change, folders or files, from the top of the worktree. The controller lists the
   files that the range changed with `git -C <worktree> diff --numstat --no-renames --diff-filter=d <base>..<head>`,
   which names each changed file that the head holds by its path at the head, so a deleted file and the former path of
-  a renamed file stay out of the chunks, as they stay out of `files`. It groups them by folder up to about 3,000
-  changed lines for one chunk, joins small folders into one chunk and splits a larger folder by naming folders or files
-  below it. The module computes no groups. One reviewer reads one chunk under one angle.
+  a renamed file stay out of the chunks, as they stay out of `files`. It leaves the tests, the documents and the
+  generated files out of that list before it groups, because the reviewer leaves them out. Where no other file is left,
+  the controller starts no reviewer and writes in `findings.md` that the range changed no production file. It groups the
+  rest by folder up to about 3,000 changed lines for one chunk, joins small folders into one chunk and splits a larger
+  folder by naming folders or files below it. The module computes no groups. One reviewer reads one chunk under one
+  angle.
 - The module lists the files of the chunk that the range changed and that the head holds, and the reviewer leaves the
   tests, the documents and the generated files of that list out. The tests the branch added belong to the test-gate
   scan, which runs after the round.
