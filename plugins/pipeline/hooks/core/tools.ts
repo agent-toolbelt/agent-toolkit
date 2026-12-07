@@ -637,17 +637,19 @@ export const TOOLS: ToolDef[] = [
       'the folder, also after a /clear. A session in a checkout of the product repository finds its product with no ' +
       'selection, and a selection wins over that folder. A role agent takes the product of its run. product can ' +
       'name any checkout of the product repository, and the records live in the checkout on product_branch, which ' +
-      'the selection keeps and the answer names as product. A switch to another product is refused while the prep ' +
-      'or the open lane that the session is bound to there holds a run that has not ended, and the switch drops ' +
-      'that binding. A process holds the lanes of one product, so the call releases the leases that the process ' +
-      'holds in another product, and it is refused while one of those lanes holds a run that has not ended, or ' +
-      'while the process notes a lane in a product whose path exists and whose records do not read. Otherwise a ' +
-      'product of the session that does not read, as after a move of the product repository, gives way with no ' +
-      'check of its runs, and the answer names its path under unchecked. A lane noted at a path that no longer ' +
-      'exists stays noted where the selected product holds it for the process. Answers the name of the project, the ' +
-      'product branch under branch, the code repositories with name, branch and the path resolved against the ' +
-      'product repository, under missing the resolved code paths that are in no git repository, and under released ' +
-      'each product with the lanes whose lease the call released.',
+      'the selection keeps and the answer names as product. A process holds the lanes of one product, so the call ' +
+      'releases the leases that the process holds in another product. It is refused while one of those lanes, or ' +
+      'the prep or the open lane that the session is bound to in a product whose leases the call releases or in the ' +
+      'product before a switch to another product, holds a run that has not ended, or while the process notes a ' +
+      'lane at a path in a git repository whose records do not read. Otherwise a product of the session that does ' +
+      'not read, as after a move of the product repository, gives way with no check of its runs, and the answer ' +
+      'names its path under unchecked. A noted path that no longer exists or is in no git repository counts as a ' +
+      'moved product: a lane noted there stays noted where the selected product holds it for the process, and the ' +
+      'other notes of that path drop. A switch that passes drops the binding of the session to another checkout ' +
+      'than the one of the selected records. Answers the name of the project, the product branch under branch, the ' +
+      'code repositories with name, branch and the path resolved against the product repository, under missing the ' +
+      'resolved code paths that are in no git repository, and under released each product with the lanes whose ' +
+      'lease the call released.',
     inputSchema: {
       type: 'object',
       properties: {
