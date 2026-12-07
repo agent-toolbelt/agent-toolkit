@@ -288,9 +288,9 @@ usually share it, whatever their count and the size of the batch. A lane that sh
 own, and the owner decides that with the cost in view. So does a lane that another session runs. Either one takes a
 `spec` dispatch with `fresh: true`, behind the specs of the lanes that share their context, and
 `pipeline:authoring-specs-and-plans` says how the other session sees that those specs are written. The lane whose
-changes the other lanes read comes first, so one hand writes both sides of each seam. Each lane then gets a plan author
-of its own, and the plan authors run side by side, since a plan reads the spec of its own lane and shares no read with
-the plan of another lane.
+changes the other lanes read comes first, so one hand writes both sides of each seam. Each lane then has its own authors
+for the outline, the plan and the folds, which run side by side with the authors of the other lanes, since a plan reads
+the spec of its own lane and shares no read with the plan of another lane.
 
 For each lane the spec author gets the lane's rows of the index, the part files behind them, `rulings.yaml` of the prep
 and the delegated rulings file, whose "What lands" lines name the tasks. Write one hand-over note per lane into the
@@ -301,7 +301,7 @@ rows of `lanes` go by `name`, so a later call gives a row with its `name` and th
 takes a row out by its name. The author's brief takes the hand-over of a lane from its row alone, and
 `mcp__pipeline__lane_open` with `prep` refuses a lane that the rows do not list. From there `pipeline:running-lanes`
 opens each lane under the name of its row, and `pipeline:authoring-specs-and-plans` has the spec author write each spec
-and then the plan author of each lane write its plan.
+and then the authors of each lane write its plan.
 
 ## What goes wrong
 

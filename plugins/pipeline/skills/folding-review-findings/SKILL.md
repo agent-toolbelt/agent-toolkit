@@ -44,11 +44,12 @@ reads the findings in the seat's own words. A fix is a separate step, which the 
 
 ## Review point 1
 
-The author of the lane's plan applies the rows `fix` to the spec and the plan. Call `mcp__pipeline__dispatch` with
-`lane` and `purpose: fold`, which answers `action: resume` with that author, and send the prompt to that agent with the
-SendMessage tool. Under the first line of the prompt, add one line that names `reviews/point-1/fold.md`, because the
-author's brief takes the fold file from your message. When the author cannot be resumed, make the same call with
-`fresh: true` and pass its prompt to the Agent tool.
+The author of the fold applies the rows `fix` to the spec and the plan. Call `mcp__pipeline__dispatch` with `lane` and
+`purpose: fold`, which starts a new author for the first fold of the lane and resumes the author of the fold before it
+for a later one, and follow `action` of the answer: pass the prompt of `action: start` to the Agent tool, and send the
+prompt of `action: resume` to the agent of the answer with the SendMessage tool. Under the first line of the prompt, add
+one line that names `reviews/point-1/fold.md`, because the author's brief takes the fold file from your message. When
+the author cannot be resumed, make the same call with `fresh: true` and pass its prompt to the Agent tool.
 
 The amended plan gets no second pass, because point 2 catches what the fold missed. When the fold changed `plan.md`,
 call `mcp__pipeline__plan_check` again. An edit of `plan.md` after a pass of the check takes that pass back, so

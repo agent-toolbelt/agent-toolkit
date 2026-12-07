@@ -37,7 +37,7 @@ import {
 } from './lanes'
 import { checkHolder } from './lease'
 import type { Locked } from './lock'
-import { ESCALATION, INHERIT, modelFor, type Need, startFloorFault } from './models'
+import { ESCALATION, INHERIT, isSameModel, modelFor, type Need, startFloorFault } from './models'
 import { type Option, optionOfStaffing, type Plan, RECOMMENDED, readPlan, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { changePrepWith, checkPrepName, loadPrep, prepPath } from './preps'
@@ -51,11 +51,11 @@ import { isText, laneOrPrep, textOf } from './schema'
 import type { Dispatch, PrepFile, Profile, Role, State } from './types'
 import { print } from './yaml'
 
-// An author keeps what it read from part to part, so these runs continue the author of the lane. A plan reads the spec
-// of its own lane and shares no read with the plan of another lane, so in a prep of several lanes these runs continue
-// the lane's plan author and never the spec author that the lanes share.
-const AUTHOR_RESUMES = ['fold', 'outline', 'plan']
-const AUTHOR_PARTS = [...AUTHOR_RESUMES, 'spec']
+// A resumed author carries the context of each part before it into each later run, so each part has an author of its
+// own in the lane, which the first run of the part starts and each later run of the part resumes, as for an unfinished
+// spec. The first outline of a lane on its own resumes the spec author where both run on one model, since the outline
+// reads what the spec author read. The lanes of a prep with several lanes share one spec author.
+const AUTHOR_PARTS = ['fold', 'outline', 'plan', 'spec']
 /** The kit's brief template of each purpose of a lane run that the module cuts with no template of the call. */
 const LANE_TEMPLATES: Readonly<Record<string, string>> = {
   'final-review': 'brief-reviewer.md',
@@ -308,10 +308,9 @@ async function laneDispatch(
   // With no staffing applied yet, as for the spec and the outline, a run takes the profile's staffing.
   const option = state.staffing === undefined ? { name: RECOMMENDED } : optionOfStaffing(state.staffing)
   const need: Need = { role, purpose, task, taskClass: row?.class }
-  // A spec depends on the runs of the prep's lanes, whose spec author it resumes where its own lane has none. An
-  // outline, a plan and a fold depend only on the count of the prep's rows, and the other runs on nothing of the prep.
-  const isAuthorPart = AUTHOR_PARTS.includes(purpose)
-  const prep = isAuthorPart ? await sharedPrepOf(locked, project, lane) : undefined
+  // A spec depends on the runs of the prep's lanes, whose spec author it resumes where its own lane has none, and an
+  // outline on the count of the prep's rows. The other runs depend on nothing of the prep.
+  const prep = purpose === 'spec' || purpose === 'outline' ? await sharedPrepOf(locked, project, lane) : undefined
   const prepLanes = prep !== undefined && purpose === 'spec' ? await dispatchesOfLanes(locked, project, prep) : []
   const run = prepare(
     project.profile,
@@ -645,12 +644,16 @@ function prepare(
     const author = newestStarted(dispatches, isSpec) ?? newestOverLanes(prepLanes, isSpec)
     return continuing(profile, ref, author, isFresh, model)
   }
-  // In a lane on its own a second spec, for an unfinished or long spec, goes back to the one author of the lane, which
-  // read the context of the spec already. The first spec finds no author run and starts one.
   if (!AUTHOR_PARTS.includes(purpose)) return { ref, model, round }
-  const isAuthor = (key: string, dispatch: Dispatch): boolean =>
-    isShared ? AUTHOR_RESUMES.includes(parseRef(key).purpose) : dispatch.role === 'author'
-  return continuing(profile, ref, newestStarted(dispatches, isAuthor), isFresh, model)
+  const isPart =
+    (part: string) =>
+    (key: string): boolean =>
+      parseRef(key).purpose === part
+  const own = newestStarted(dispatches, isPart(purpose))
+  if (own !== undefined || purpose !== 'outline' || isShared) return continuing(profile, ref, own, isFresh, model)
+  const spec = newestStarted(dispatches, isPart('spec'))
+  const isSame = spec !== undefined && isSameModel(spec.model, model, profile)
+  return continuing(profile, ref, isSame ? spec : undefined, isFresh, model)
 }
 
 /**

@@ -22,7 +22,6 @@ export const ROLE_OF: Readonly<Record<string, Role>> = {
   'simplify-angle': 'reviewer',
   spec: 'author',
   'test-gate-scan': 'reviewer',
-  // An author run would be resumed by the next spec, outline, plan or fold of a lane on its own.
   [WALK_DRAFT]: 'reader',
   wave: 'implementer',
 }

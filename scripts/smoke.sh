@@ -361,7 +361,7 @@ lane_opened() {
 }
 
 runs_counted() {
-  local line ref purpose role key agent ok=0
+  local line ref purpose role key agent outline plan ok=0
   local -A roles=()
   while IFS= read -r line; do
     ref=$(field "$line" ref)
@@ -390,12 +390,16 @@ runs_counted() {
     ok=1
   fi
   agent=$(field "$(run_line "$id/-/spec/1")" agent)
-  for ref in "$id/-/outline/1" "$id/-/plan/1"; do
-    if [[ -z $agent || $(field "$(run_line "$ref")" agent) != "$agent" ]]; then
-      echo "  run: $ref ran as the agent $(field "$(run_line "$ref")" agent), the spec as $agent"
-      ok=1
-    fi
-  done
+  outline=$(field "$(run_line "$id/-/outline/1")" agent)
+  if [[ -z $agent || $outline != "$agent" ]]; then
+    echo "  run: $id/-/outline/1 ran as the agent $outline, the spec as $agent"
+    ok=1
+  fi
+  plan=$(field "$(run_line "$id/-/plan/1")" agent)
+  if [[ -z $plan || $plan == "$agent" ]]; then
+    echo "  run: $id/-/plan/1 ran as the agent $plan, the spec as $agent, where a plan starts an author of its own"
+    ok=1
+  fi
   return "$ok"
 }
 

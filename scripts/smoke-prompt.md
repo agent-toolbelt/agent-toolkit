@@ -77,7 +77,7 @@ passes `lane: <lane>`.
 
    Then call `mcp__pipeline__staffing_propose`.
 
-5. Call `mcp__pipeline__lane_stage` with `to: plan`. Call `mcp__pipeline__dispatch` with `purpose: plan`, and continue
+5. Call `mcp__pipeline__lane_stage` with `to: plan`. Call `mcp__pipeline__dispatch` with `purpose: plan`, and start
    the author with these lines, with `<item>` filled in:
 
    ```text

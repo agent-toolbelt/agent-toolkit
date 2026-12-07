@@ -5,11 +5,12 @@ description: Use when a lane of the plugin `pipeline` reaches the stage `spec`, 
 
 # Authoring specs and plans
 
-An author writes the spec, the outline block and the entries of `plan.md` in the folder of the lane, and you drive it
-from part to part. A lane on its own has one author for all of them. The lanes of one prep have one spec author between
-them and a plan author each (the section "The authors of a lane"). The author's brief, `kit/brief-author.md`, and the
-kit's `spec.md` and `plan.md` tell the author what to write and in which form, so this skill holds what you do around
-the author. The cadence and your rules are in `pipeline:running-lanes`.
+Authors write the spec, the outline block and the entries of `plan.md` in the folder of the lane, and you drive them
+from part to part. Each part has an author of its own, the lanes of one prep share one spec author, and the first
+outline of a lane on its own continues the spec author where both run on one model (the section "The authors of a
+lane"). The author's brief, `kit/brief-author.md`, and the kit's `spec.md` and `plan.md` tell the author what to write
+and in which form, so this skill holds what you do around the author. The cadence and your rules are in
+`pipeline:running-lanes`.
 
 **REQUIRED SUB-SKILL:** Use `conventions:writing-tests`, because you judge each test that the spec and the entries name
 and you write the entry of a hotfix.
@@ -21,8 +22,12 @@ At `spec`, `outline` and `plan`, call `mcp__pipeline__dispatch` with `lane` and 
 `action: resume`, send the prompt as a message to the agent of the answer with the SendMessage tool. A `fold` at review
 point 1 goes the same way.
 
-**A lane on its own.** A lane with no prep, and the one lane of a prep, has one author for all parts: the first `spec`
-starts it, and a second `spec`, `outline`, `plan` and `fold` resume it.
+**A lane on its own.** A lane with no prep, and the one lane of a prep, has an author for each part. The first `spec`
+starts the spec author. The first `outline` resumes it where the model that the staffing gives `outline` is the model
+of that author by name or by rank, and starts a new author on the staffed model otherwise. The first `plan` and the
+first `fold` each start a new author on the model of their part, and a second run of a part resumes the author of that
+part. The reason: a resumed author carries the context of each part before it into each later run, and the outline
+reads what the spec author read, so the outline is the one part that continues the author of another part.
 
 **The lanes of a prep that hands over several lanes.** One spec author writes the specs of the lanes that share their
 context, one lane after another: the `spec` dispatch of the first lane starts it, and the first `spec` dispatch of each
@@ -33,9 +38,9 @@ tokens each, about three million tokens together. Dispatch the specs one lane af
 because the one author takes one run at a time, and start with the lane whose changes the other lanes read, so one hand
 writes both sides of each seam. This author starts in the folder of the session and reaches the worktree of each lane by
 the path of its brief, since its later runs write the specs of lanes on other code repositories, while each other role
-agent of a lane starts in the worktree of its lane. Each lane then gets a plan author of its own: the first `outline`
-dispatch of the lane starts it, and `plan` and `fold` resume it. The reason: a plan reads the spec of its own lane and
-shares no read with the plan of another lane, so the plan authors run side by side.
+agent of a lane starts in the worktree of its lane. Each lane then has its own authors for the outline, the plan and the
+folds: the first dispatch of a part starts its author, and a second run of the part resumes it. The authors of the
+lanes run side by side, since a plan reads the spec of its own lane and shares no read with the plan of another lane.
 
 **A lane that shares little context with the other lanes of its prep** gets a spec author of its own, and the owner
 decides that with the cost of one more author in view. Dispatch its `spec` with `fresh: true`, behind the specs of the
@@ -69,7 +74,7 @@ ruling with `mcp__pipeline__ruling_add`: the author shortens the spec to the tar
 reason and `eye: true`. The reason: you can rule on a target, the author goes on, and a stop at the owner makes the lane
 wait. An unfinished spec and a ruling to shorten go back to the author of the spec as a line under the first line of
 the prompt of one more `spec` dispatch, because the `spec` job of the author's brief covers the whole spec and its size.
-In a lane on its own that dispatch resumes the one author of the lane, and in a lane of a prep with several lanes it
+In a lane on its own that dispatch resumes the spec author of the lane, and in a lane of a prep with several lanes it
 resumes the author of that lane's spec. Check and count the spec again when that report is in. Only a spec that ends
 with `SPEC COMPLETE` moves on, because the plan builds on it, and `mcp__pipeline__lane_stage` refuses the move until
 then, with or without `reason`. Call it with `to: outline`, which commits the folder of the lane.

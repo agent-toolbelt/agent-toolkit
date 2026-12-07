@@ -289,6 +289,34 @@ test("an outline resumes the agent of the lane's spec run and starts an author w
   expect(await dispatchIn(unwritten, { purpose: 'outline' })).toMatchObject({ action: 'start' })
 })
 
+// The run on record names the model that the engine answered, and the staffing names its alias. Catches an outline that
+// compares the two as text and starts a new author on each dispatch, and one that resumes the spec author on a model of
+// another rank than the staffed one.
+test('a first outline of lane 012 resumes the spec author on claude-fable-5-2 where runs.plan is fable, and starts a new author on opus under the default opus', async () => {
+  const afterSpec =
+    'stage: outline\ntasks: {}\ndispatches:\n' +
+    `  012/-/spec/1: {state: ended, role: author, model: claude-fable-5-2, brief: ${LANE}/spec-brief.md, agent: w1}\n`
+  const fable = await laneAt(afterSpec)
+  fable.put('/product/pipeline/project.yaml', print({ ...PROFILE, staffing: { ...PROFILE.staffing, runs: { plan: 'fable' } } }))
+  const opus = await laneAt(afterSpec)
+
+  expect(await dispatchIn(fable, { purpose: 'outline' })).toMatchObject({ action: 'resume', agent: 'w1' })
+  expect(await dispatchIn(opus, { purpose: 'outline' })).toMatchObject({ action: 'start', model: 'opus' })
+})
+
+// The plan author w3 is the newest author of the lane. Catches a rule of an author per part that covers the plan alone
+// and leaves the fold to resume the newest author of the lane.
+test('a first fold of lane 012 starts a new author after the plan author', async () => {
+  const world = await laneAt(
+    'stage: plan\ntasks: {}\ndispatches:\n' +
+      `  012/-/spec/1: {state: ended, role: author, model: opus, brief: ${LANE}/spec-brief.md, agent: w1}\n` +
+      `  012/-/outline/1: {state: ended, role: author, model: opus, brief: ${LANE}/outline-brief.md, agent: w1}\n` +
+      `  012/-/plan/1: {state: ended, role: author, model: opus, brief: ${LANE}/plan-brief.md, agent: w3}\n`,
+  )
+
+  expect(await dispatchIn(world, { purpose: 'fold' })).toMatchObject({ action: 'start' })
+})
+
 // The dispatch reads the profile on record under the lock, so the staffing goes into project.yaml. Catches a lookup that
 // reads the purpose fold and misses the key plan of its group, which answers the default opus.
 test('a fold of lane 012 with no author run starts an author on fable under runs.plan fable and default opus', async () => {
@@ -365,22 +393,23 @@ test('a spec resumes the newest started spec author of its prep across lanes', a
   expect(await dispatchIn(world, { lane: 14, purpose: 'spec' })).toMatchObject({ action: 'resume', agent: 'w2' })
 })
 
-test("in a lane of a two-lane prep a plan resumes the outline's author over a newer spec run", async () => {
+// Catches a plan that resumes the author of another part, and a plan that never resumes its own author.
+test('in a lane of a two-lane prep a first plan starts a new author after the outline author, and a second plan resumes the plan author', async () => {
   const afterOutline = prepsAt({
     'batch-15': [
-      {
-        lane: 12,
-        state: stateOf({
-          '012/-/spec/1': authorRun('w1'),
-          '012/-/outline/1': authorRun('p1'),
-          '012/-/spec/2': authorRun('w1'),
-        }),
-      },
+      { lane: 12, state: stateOf({ '012/-/outline/1': authorRun('p1') }) },
+      { lane: 13, state: stateOf({}) },
+    ],
+  })
+  const afterPlan = prepsAt({
+    'batch-15': [
+      { lane: 12, state: stateOf({ '012/-/outline/1': authorRun('p1'), '012/-/plan/1': authorRun('q1') }) },
       { lane: 13, state: stateOf({}) },
     ],
   })
 
-  expect(await dispatchIn(afterOutline, { purpose: 'plan' })).toMatchObject({ action: 'resume', agent: 'p1' })
+  expect(await dispatchIn(afterOutline, { purpose: 'plan' })).toMatchObject({ action: 'start' })
+  expect(await dispatchIn(afterPlan, { purpose: 'plan' })).toMatchObject({ action: 'resume', agent: 'q1' })
 })
 
 test("a fresh spec in a two-lane prep starts a new author on the model of the prep's spec author", async () => {

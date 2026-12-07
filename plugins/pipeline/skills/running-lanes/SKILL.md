@@ -91,7 +91,7 @@ entry of its one task yourself.
 
 **`simplify`.** `pipeline:running-simplify-rounds` runs the lane's one simplify round.
 
-**`spec`.** `pipeline:authoring-specs-and-plans` has the spec author write `spec.md` from the hand-over: the one author
+**`spec`.** `pipeline:authoring-specs-and-plans` has the spec author write `spec.md` from the hand-over: the spec author
 of a lane on its own, or the spec author that the lanes of a prep share, where a lane apart has one of its own.
 
 **`tasks`.** `pipeline:driving-task-loops` dispatches the implementer and the review of each task and the fix rounds
