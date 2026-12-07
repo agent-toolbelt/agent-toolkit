@@ -97,7 +97,7 @@ async function noteLease(locked: Locked, product: string, lane: number): Promise
       throw new Refusal(
         `The process holds ${lanes} of the product ${other}, and a process holds the lanes of one product.`,
         `Call project_use with the product ${product}, which releases the lanes noted for ${other} or drops their ` +
-          'notes where that path no longer exists, then call again.',
+          'notes where that path no longer exists or is in no git repository, then call again.',
       )
     }
     const isNoted = leases.some(note => note.product === product && note.lane === lane)
