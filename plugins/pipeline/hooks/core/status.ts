@@ -1,4 +1,4 @@
-import type { PipelineLane, PipelinePane, PipelineRun, PipelineWait } from '../../types'
+import type { PipelineDetail, PipelineLane, PipelineRun, PipelineTask, PipelineWait } from '../../types'
 import { stepAfterCheck } from './closes'
 import { checkLedger } from './commit'
 import { promptOf } from './dispatch'
@@ -13,6 +13,7 @@ import {
   type LaneRef,
   laneOf,
   lanesOf,
+  PLAN,
   parseRef,
   readLaneItems,
   readState,
@@ -25,10 +26,11 @@ import {
 import { isHeldElsewhere, isHolder, leased } from './lease'
 import { type Locked, withLock } from './lock'
 import { limitTokens } from './models'
+import { readPlan } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
 import { bind, boundOf, codePathOf, lanesByProduct, processKeyOf, type Project } from './project'
-import { numberText, revParse } from './records'
+import { numberText, readText, revParse, stamp } from './records'
 import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
 import { eyeLines, forTheEye, loadRulings, prepRulingsFile } from './rulings'
@@ -36,7 +38,7 @@ import { textOf } from './schema'
 import { readLeniently } from './selection'
 import { loadStages, type Stage, stageList, stagesOf } from './stages'
 import type { LaneItem, PrepFile, Profile, State } from './types'
-import { print, printLine } from './yaml'
+import { print } from './yaml'
 
 type Tasks = State['tasks']
 
@@ -71,7 +73,7 @@ export async function statusText(ports: Ports, project: Project, call: Call, inp
  * What the band shows for a process: each held lane in the order of the lane numbers, and the detail of the lane that
  * the caller named, where the process holds that lane.
  */
-export type Band = { lanes: PipelineLane[]; detail?: PipelinePane }
+export type Band = { lanes: PipelineLane[]; detail?: PipelineDetail }
 
 /**
  * The band of the process of `ports`, or undefined where the process holds no lane. `detailOf` names the lane whose
@@ -89,14 +91,15 @@ export async function bandOf(ports: Ports, detailOf?: number, known?: Project): 
   const numbers = noted.sort((a, b) => a - b)
   return withLock(ports, project.gitDir, async locked => {
     const lanes: PipelineLane[] = []
-    let detail: PipelinePane | undefined
+    let detail: PipelineDetail | undefined
     for (const number of numbers) {
       const held = await heldLane(locked, project, number)
       if (held === undefined) continue
       const { lane, state } = held
       const unseen = (await unseenNotes(locked, lane, state.inbox_seen ?? [])).length
-      lanes.push(bandLane(lane, state, project.profile, unseen))
-      if (number === detailOf) detail = await laneDetail(locked, project, lane, state, unseen)
+      const line = bandLane(lane, state, project.profile, unseen)
+      lanes.push(line)
+      if (number === detailOf) detail = await laneDetail(locked, project, lane, state, line)
     }
     if (lanes.length === 0) return undefined
     return { lanes, ...(detail === undefined ? {} : { detail }) }
@@ -120,37 +123,42 @@ function bandLane(lane: LaneRef, state: State, profile: Profile, notes: number):
   }
 }
 
+/** The detail of `lane` for the pane, which holds `line`, the line of the lane in the row. */
 async function laneDetail(
   locked: Locked,
   project: Project,
   lane: LaneRef,
   state: State,
-  unseen: number,
-): Promise<PipelinePane> {
-  const byState = Object.entries(tasksByState(state.tasks)).sort(([a], [b]) => (a < b ? -1 : 1))
-  const items = await openLaneItems(locked, lane)
-  const { eye, eye_journal } = await forTheEye(locked, lane)
-  const use = useOf(state, project.profile)
-  const next = await nextStep(locked, lane, state, stagesOf(await loadStages(locked), lane.file.kind))
+  line: PipelineLane,
+): Promise<PipelineDetail> {
+  const stages = stagesOf(await loadStages(locked), lane.file.kind)
+  const { limit, all, controller } = useOf(state, project.profile)
   return {
-    lane: lane.number,
-    title: `lane ${numberText(lane.number)} ${lane.file.name}`,
-    lines: [
-      `stage ${state.stage}`,
-      ...detailField('tasks', byState.map(([name, ids]) => `${name} ${ids.join(', ')}`)),
-      ...detailField('fix rounds', fixRounds(state.tasks).map(({ task, round }) => `task ${task} round ${round}`)),
-      ...detailField('waiting', waitingOf(state, project.profile)),
-      `inbox: ${unseen} unseen`,
-      ...detailField('items', items.map(item => `${item.id} ${item.title}`)),
-      `use: Fable ${use.fable} of ${use.limit} · all ${use.all} · controller ${use.controller}`,
-      ...detailField("for the owner's eye", [...eye, ...eye_journal.map(printLine)]),
-      `next: ${next}`,
-    ],
+    ...line,
+    kind: lane.file.kind,
+    code: lane.file.code,
+    project: project.profile.project,
+    stages: stages.map(stage => stage.id),
+    next: await nextStep(locked, lane, state, stages),
+    taskRows: await taskRowsOf(locked, lane, state),
+    use: { limit, agents: all, controller },
+    at: stamp(await locked.clock.now()),
   }
 }
 
-function detailField(label: string, entries: readonly string[]): string[] {
-  return entries.length === 0 ? [`${label}: none`] : entries.map(entry => `${label}: ${entry}`)
+/**
+ * Each task of the state in the order of the ids, with the title of the outline row of its id. A task gets the title
+ * `''` where `plan.md` is absent, its outline does not parse or it holds no row of that id, since an author edits the
+ * plan while the state holds the tasks, and a refresh in that span still draws the lane.
+ */
+async function taskRowsOf(locked: Locked, lane: LaneRef, state: State): Promise<PipelineTask[]> {
+  const text = await readText(locked, `${lane.folder}/${PLAN}`)
+  const rows = text === undefined ? [] : (readPlan(text).outline?.tasks ?? [])
+  const titles = new Map(rows.map(row => [row.id, row.title]))
+  return taskIds(state.tasks).flatMap(id => {
+    const task = state.tasks[id]
+    return task === undefined ? [] : [{ id, title: titles.get(id) ?? '', state: task.state, round: task.round }]
+  })
 }
 
 async function openLaneItems(locked: Locked, lane: LaneRef): Promise<LaneItem[]> {

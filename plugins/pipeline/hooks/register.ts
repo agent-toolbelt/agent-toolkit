@@ -6,7 +6,7 @@ import type {
   ToolCallInput,
   ToolCallResult,
 } from 'claude-code'
-import type { PipelinePane } from '../types'
+import type { PipelineDetail, PipelinePane } from '../types'
 import { paneOf, rowOf } from './band'
 import { withRecords } from './core/commit'
 import { journal, readState } from './core/lanes'
@@ -120,6 +120,7 @@ function denial(reason: string, nextStep: string): { deny: string } {
 const BAND = { plugin: 'pipeline', key: 'band' } as const
 const PANE = { plugin: 'pipeline', key: 'pane' } as const
 const LANE_PANE = 'pipeline-lane'
+const PANE_OPEN = { id: LANE_PANE, title: 'Pipeline', columns: 72 } as const
 
 /**
  * Writes the row of the band and the detail of the pressed lane, or with no press the detail of the lane of the open
@@ -131,7 +132,7 @@ async function showBand(
   ports: Ports,
   pressed?: number,
   known?: Project,
-): Promise<PipelinePane | undefined> {
+): Promise<PipelineDetail | undefined> {
   let open: PipelinePane | undefined
   try {
     // The engine's record rather than a flag of the module, since it holds over a reload of the module and over a close
@@ -150,8 +151,8 @@ async function showBand(
     const fault = `pipeline: no status (${reasonOf(error)})`
     try {
       await $.state.set(BAND, { fault })
-      // The lines of the lane would read as its state while the row says that the build cannot read it.
-      if (open !== undefined) await $.state.set(PANE, { ...open, lines: [fault] })
+      // The sections of the lane would read as its state while the row says that the build cannot read it.
+      if (open !== undefined) await $.state.set(PANE, { lane: open.lane, fault })
     } catch {
       // The row comes after a change that landed, and a tool call that answered as failed would send the controller
       // into a second run of that change.
@@ -164,7 +165,7 @@ async function showBand(
 function pressLane($: EngineInterface, lane: number): Promise<void> {
   return queued(async () => {
     const pane = await showBand($, portsOf($), lane)
-    if (pane !== undefined) await $.ui.open({ id: LANE_PANE, title: pane.title })
+    if (pane !== undefined) await $.ui.open(PANE_OPEN)
   })
 }
 

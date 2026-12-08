@@ -1,5 +1,14 @@
 import type { Color, EngineInterface, RenderElement, RenderInput } from 'claude-code'
-import type { PipelineBand, PipelineLane, PipelinePane, PipelineRun } from '../types'
+import type {
+  PipelineBand,
+  PipelineCheck,
+  PipelineLane,
+  PipelinePane,
+  PipelineRun,
+  PipelineTask,
+  PipelineWait,
+} from '../types'
+import { isTaskClosed } from './core/lanes'
 import { numberText } from './core/records'
 
 const LABEL = 'pipeline'
@@ -9,6 +18,8 @@ const BAR = 10
 const NAME = 28
 /** The narrowest name column that a narrow band cuts the names to. */
 const NARROWEST_NAME = 8
+/** The widest line of the pane, so that a pane as wide as the terminal keeps each aside near its label. */
+const PANE_COLUMNS = 80
 
 /** A run of text of one style, the unit that the row is set from. */
 type Span = { text: string; color?: Color; dim?: boolean; bold?: boolean }
@@ -30,11 +41,11 @@ function clip(text: string, width: number): string {
   return text.length <= width ? text.padEnd(width) : `${text.slice(0, width - 1)}…`
 }
 
-/** The spans of a bar of `BAR` cells with the share `done` of `total` filled. */
-function bar(done: number, total: number): Span[] {
+/** The spans of a bar of `BAR` cells with the share `done` of `total` filled in `color`. */
+function bar(done: number, total: number, color: Color = 'success'): Span[] {
   const filled = total <= 0 ? 0 : Math.min(BAR, Math.round((done / total) * BAR))
   return [
-    { text: '━'.repeat(filled), color: 'success' },
+    { text: '━'.repeat(filled), color },
     { text: '━'.repeat(BAR - filled), dim: true },
   ]
 }
@@ -47,13 +58,17 @@ function runOf(run: PipelineRun): string {
   return run.task === undefined ? run.purpose : `${run.purpose} ${run.task}`
 }
 
+/** A check by its kind and its name, or by its kind alone where the two are one word, as for the setup. */
+function checkText(check: PipelineCheck): string {
+  return check.kind === check.name ? check.kind : `${check.kind} ${check.name}`
+}
+
 /** What a lane needs or does now, the loudest first: the failed checks, what waits, the runs that started. */
 function conditionOf(lane: PipelineLane): Span[] {
   const chips: Span[] = []
   const [check, ...more] = lane.failed
   if (check !== undefined) {
-    const name = check.kind === check.name ? check.kind : `${check.kind} ${check.name}`
-    const text = more.length > 0 ? `${lane.failed.length} checks` : name
+    const text = more.length > 0 ? `${lane.failed.length} checks` : checkText(check)
     chips.push({ text: `✗ ${text} failed`, color: 'error' })
   }
   if (lane.waiting.length > 0) {
@@ -174,15 +189,188 @@ export function rowOf(
   )
 }
 
-/** The body of the lane pane: the title line and under it one line of text per line of the detail. */
+/** The mark of each task state. Three states share `▸` and two share `✓`, so the note of a task tells them apart. */
+const TASK_MARK: Record<PipelineTask['state'], Span> = {
+  approved: { text: '✓', color: 'success' },
+  complete: { text: '✓', color: 'success' },
+  dropped: { text: '-', dim: true },
+  fixes: { text: '▸', color: 'claude' },
+  open: { text: '○', dim: true },
+  review: { text: '▸', color: 'claude' },
+  running: { text: '▸', color: 'claude' },
+  waiting: { text: '●', color: 'warning' },
+}
+
+function noteOf(task: PipelineTask): string {
+  // The state fixes asks for the round after the one that the task holds, which the dispatch of the fix then counts.
+  if (task.state === 'fixes') return `needs fix round ${task.round + 1}`
+  if (task.state === 'review') return task.round > 0 ? `in review, round ${task.round}` : 'in review'
+  if (task.state === 'running') return task.round > 0 ? `fix round ${task.round}` : 'running'
+  if (task.state === 'approved' || task.state === 'waiting' || task.state === 'dropped') return task.state
+  return ''
+}
+
+function waitOf(wait: PipelineWait): string {
+  if (wait.kind === 'task') return `Task ${wait.task} waits for a ruling.`
+  return (
+    `The staffing option ${wait.option} waits for your words. Its estimate is ${tokens(wait.estimate)} tokens on ` +
+    `Fable-type models, above the limit of ${tokens(wait.limit)}.`
+  )
+}
+
+/** A time of the records in the form of `stamp`: `21:02Z` on the UTC day of `read`, and `12-06 21:02Z` on another. */
+function timeText(at: string, read: string): string {
+  const time = `${at.slice(11, 16)}Z`
+  return at.slice(0, 10) === read.slice(0, 10) ? time : `${at.slice(5, 10)} ${time}`
+}
+
+/**
+ * The body of the lane pane: the fault line of a failed build alone, or a head with the lane and its condition, the
+ * sections, which scroll between the head and the foot, and a foot with the time of the read.
+ */
 export function paneOf($: EngineInterface, e: RenderInput<'Pane'>, pane: PipelinePane): RenderElement {
   const { Box, Text } = $.ui.resolve(e)
+  if ('fault' in pane) return <Text color="error">{pane.fault}</Text>
+
+  const head = (title: string, aside?: string): RenderElement => (
+    <Box flexDirection="row" justifyContent="space-between" marginTop={1}>
+      <Text weight="bold">{title}</Text>
+      {aside === undefined ? null : <Text dimColor>{aside}</Text>}
+    </Box>
+  )
+
+  /** A row of a list: its mark in a column of `width` cells, its text, and a dim note at the right end. */
+  const row = (mark: Span | Span[], width: number, text: RenderElement, note?: string): RenderElement => (
+    <Box flexDirection="row" columnGap={1}>
+      <Box width={width} flexShrink={0} flexDirection="row">
+        {(Array.isArray(mark) ? mark : [mark]).map(span => textOf(Text, span))}
+      </Box>
+      <Box flexGrow={1} flexShrink={1}>
+        {text}
+      </Box>
+      {note === undefined || note === '' ? null : (
+        <Box flexShrink={0}>
+          <Text dimColor>{note}</Text>
+        </Box>
+      )}
+    </Box>
+  )
+
+  const useRow = (label: string, count: number, rest?: RenderElement): RenderElement => (
+    <Box flexDirection="row" columnGap={2}>
+      <Text>{label.padEnd(11)}</Text>
+      <Text weight="bold">{tokens(count).padStart(5)}</Text>
+      {rest ?? null}
+    </Box>
+  )
+
+  const hasFailed = pane.failed.length > 0
+  const frame =
+    !hasFailed && pane.waiting.length === 0 ? null : (
+      <Box
+        flexDirection="column"
+        borderStyle="round"
+        borderColor={hasFailed ? 'error' : 'warning'}
+        paddingX={1}
+        marginTop={1}
+      >
+        {pane.failed.map(check =>
+          row(
+            { text: '✗', color: 'error' },
+            1,
+            <Text>{`The check ${checkText(check)} failed at the stage ${pane.stage}.`}</Text>,
+          ),
+        )}
+        {pane.waiting.map(wait => row({ text: '●', color: 'warning' }, 1, <Text>{waitOf(wait)}</Text>))}
+      </Box>
+    )
+
+  // A stage that the list of its kind lacks gets no bar, since its index of -1 would count a negative width of cells, and
+  // the draw would throw.
+  const at = pane.stages.indexOf(pane.stage)
+  const then = pane.stages[at + 1]
+  const stage =
+    at === -1 ? (
+      <Text weight="bold">{pane.stage}</Text>
+    ) : (
+      // The bar keeps its width, and the two names wrap behind it where the pane is narrower than all three.
+      <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
+        <Box flexDirection="row" flexShrink={0}>
+          <Text color="success">{'━'.repeat(at)}</Text>
+          <Text color="claude">●</Text>
+          <Text dimColor>{'━'.repeat(pane.stages.length - at - 1)}</Text>
+        </Box>
+        <Text weight="bold">{pane.stage}</Text>
+        {then === undefined ? null : <Text dimColor>{`then ${then}`}</Text>}
+      </Box>
+    )
+
+  const { closed, total } = pane.tasks
+  const tasks =
+    total === 0 ? (
+      <Text dimColor>None yet. The plan of the lane adds them.</Text>
+    ) : (
+      pane.taskRows.map(task =>
+        row(
+          [{ text: `${String(task.id).padStart(2)} `, dim: true }, TASK_MARK[task.state]],
+          4,
+          <Text wrap="truncate-end" {...(isTaskClosed(task.state) ? { dimColor: true } : {})}>
+            {task.title}
+          </Text>,
+          noteOf(task),
+        ),
+      )
+    )
+
+  const { fable } = pane
+  const { limit } = pane.use
+  // From 80 percent of the limit, compared in whole numbers so that no rounded share moves the bound.
+  const fableColor: Color = fable > limit ? 'error' : fable * 5 >= limit * 4 ? 'warning' : 'success'
+  const fableRest =
+    limit > 0 ? (
+      <Box flexDirection="row" columnGap={1}>
+        {bar(fable, limit, fableColor).map(span => textOf(Text, span))}
+        <Text dimColor>{`of ${tokens(limit)}`}</Text>
+      </Box>
+    ) : (
+      <Text dimColor>limit 0</Text>
+    )
+
   return (
-    <Box flexDirection="column">
-      <Text>{pane.title}</Text>
-      {pane.lines.map(line => (
-        <Text>{line}</Text>
-      ))}
+    <Box flexDirection="column" paddingX={1} width={Math.min(e.props.bodyColumns, PANE_COLUMNS)}>
+      <Text weight="bold">{`${numberText(pane.lane)} ${pane.name}`}</Text>
+      {/* The condition goes to a line of its own where it does not fit beside the names, and its chips wrap there. */}
+      <Box flexDirection="row" flexWrap="wrap" justifyContent="space-between" columnGap={2}>
+        <Text dimColor wrap="truncate-end">
+          {`${pane.code} · ${pane.project} · ${pane.kind} lane`}
+        </Text>
+        <Box flexDirection="row" flexWrap="wrap" columnGap={GAP}>
+          {conditionOf(pane).map(chip => textOf(Text, chip))}
+        </Box>
+      </Box>
+      <Box overflowY="scroll" flexDirection="column">
+        {frame}
+
+        {at === -1 ? head('Stage') : head('Stage', `${at + 1} of ${pane.stages.length}`)}
+        {stage}
+        <Box flexDirection="row" columnGap={1}>
+          <Text dimColor>next</Text>
+          <Box flexShrink={1}>
+            <Text>{pane.next}</Text>
+          </Box>
+        </Box>
+
+        {head('Tasks', total === 0 ? undefined : `${closed} of ${total} closed`)}
+        {tasks}
+
+        {head('Use', 'tokens')}
+        {useRow('Fable', fable, fableRest)}
+        {useRow('Subagents', pane.use.agents)}
+        {useRow('Controller', pane.use.controller)}
+      </Box>
+      <Box flexDirection="row" justifyContent="flex-end" marginTop={1}>
+        <Text dimColor>{`as of ${timeText(pane.at, pane.at)}`}</Text>
+      </Box>
     </Box>
   )
 }

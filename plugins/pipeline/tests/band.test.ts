@@ -106,11 +106,10 @@ test('the band of process-1, which selected /product and holds no lane, is undef
   expect(await bandOf(one)).toBeUndefined()
 })
 
-// The lines whose sentence waitingOf or nextStep writes are matched by their start, so that an edit of that wording
-// fails no test of the band. Catches the fix round of the closed task 1, a task under another state, a second entry
-// that a field drops, a lane item that is not open, and a marked journal line that is left out or printed in another
-// form than printLine gives it.
-test('the detail of lane 012 lists each task state, the fix round of task 3, both waits, the open item and both lines for the eye', async () => {
+// The step that nextStep writes is matched by its start, so that an edit of that wording fails no test of the band.
+// Catches a task under another state or round, a wait that the build drops or misorders, and a field of the line that
+// the detail does not carry.
+test('the detail of lane 012 holds the fields of its line, each task with its state and its round, both waits in their order and the time of the read', async () => {
   const state12 = [
     'stage: tasks',
     'staffing: {state: waiting, option: recommended, estimate: 500}',
@@ -136,24 +135,62 @@ test('the detail of lane 012 lists each task state, the fix round of task 3, bot
   await statusText(one, PROJECT, SESSION_1, { lane: 12 })
   expect((await bandOf(one, 12))?.detail).toEqual({
     lane: 12,
-    title: 'lane 012 batch-15-api',
-    lines: [
-      'stage tasks',
-      'tasks: complete 1',
-      'tasks: fixes 3',
-      'tasks: running 2',
-      'tasks: waiting 4',
-      'fix rounds: task 3 round 2',
-      expect.stringMatching(/^waiting: The staffing option recommended waits /),
-      expect.stringMatching(/^waiting: Task 4 waits /),
-      'inbox: 0 unseen',
-      'items: M-01 Name the sort key',
-      'use: Fable 0 of 0 · all 0 · controller 0',
-      "for the owner's eye: K-001: Keep the CSV export",
-      "for the owner's eye: {at: 2026-11-17T08:50Z, event: spawn, ref: 012/07/review/1, eye: true}",
-      expect.stringMatching(/^next: Show the owner the proposal /),
+    name: 'batch-15-api',
+    stage: 'tasks',
+    tasks: { closed: 1, total: 4 },
+    failed: [],
+    waiting: [
+      { kind: 'staffing', option: 'recommended', estimate: 500, limit: 0 },
+      { kind: 'task', task: 4 },
     ],
+    runs: [],
+    notes: 0,
+    fable: 0,
+    kind: 'plan',
+    code: 'api',
+    project: 'shop',
+    stages: ['tasks'],
+    next: expect.stringMatching(/^Show the owner the proposal /),
+    taskRows: [
+      { id: 1, title: '', state: 'complete', round: 1 },
+      { id: 2, title: '', state: 'running', round: 0 },
+      { id: 3, title: '', state: 'fixes', round: 2 },
+      { id: 4, title: '', state: 'waiting', round: 0 },
+    ],
+    use: { limit: 0, agents: 0, controller: 0 },
+    at: '2026-11-17T09:00Z',
   })
+})
+
+// The outline lists task 2 before task 1 and has no row of task 3. Catches a title taken by the position of the row,
+// and a throw for a task that the outline lacks.
+test('the detail of lane 012 gives tasks 1 and 2 the titles of their own outline rows, and task 3, which the outline lacks, the title ""', async () => {
+  const state12 = AT_TASKS.replace(
+    'tasks: {}',
+    'tasks:\n  1: {state: complete, class: design, round: 0, commits: []}\n' +
+      '  2: {state: running, class: design, round: 0, commits: []}\n' +
+      '  3: {state: open, class: design, round: 0, commits: []}',
+  )
+  const { world, one } = twoLanes(state12)
+  const fence = '```'
+  const outline = [
+    `${fence}yaml`,
+    'outline:',
+    '  tasks:',
+    '    - {id: 2, title: Export the order list as CSV, class: design}',
+    '    - {id: 1, title: Stable sort key for the order list, class: design}',
+    '  options:',
+    '    - {name: recommended}',
+    fence,
+    '',
+  ].join('\n')
+  world.put(`${LANE_12}/plan.md`, outline)
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  expect((await bandOf(one, 12))?.detail?.taskRows).toEqual([
+    { id: 1, title: 'Stable sort key for the order list', state: 'complete', round: 0 },
+    { id: 2, title: 'Export the order list as CSV', state: 'running', round: 0 },
+    { id: 3, title: '', state: 'open', round: 0 },
+  ])
 })
 
 const SETUP_FAILED = '{at: 2026-11-17T08:00Z, kind: setup, name: setup, result: fail, stage: open, note: npm ci}'

@@ -160,8 +160,8 @@ test('once the state of lane 012 is gone, a turn of the main loop leaves the fau
   expect(used.result).toContain('project: shop')
 })
 
-// Catches a press handler built on statusText, which binds the session to lane 012 and takes the note up, a field with
-// no entry that draws no line, and a body that does not name its lane.
+// Catches a press handler built on statusText, which binds the session to lane 012 and takes the note up, a lane with
+// no task that draws no line under Tasks, and a body that does not name its lane.
 test('a press on the line of lane 012 opens its pane and leaves session-1 bound to lane 013 and the note of 012 unseen', async (
   $,
   on,
@@ -175,11 +175,11 @@ test('a press on the line of lane 012 opens its pane and leaves session-1 bound 
     const row = await mountRow($, surface)
     await row.press({ key: 'lane-12' })
     await row.unmount()
-    expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'lane 012 batch-15-api' }])
+    expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'Pipeline' }])
     const pane = await mountPane($, surface)
     const texts = (await pane.findAll({ type: 'Text' })).map(text => text.text)
-    expect(texts[0]).toBe('lane 012 batch-15-api')
-    expect(texts).toEqual(expect.arrayContaining(['inbox: 1 unseen', 'tasks: none']))
+    expect(texts[0]).toBe('012 batch-15-api')
+    expect(texts).toContain('None yet. The plan of the lane adds them.')
     await pane.unmount()
   }
   expect(await world.store.get('session/session-1')).toMatchObject({ lane: 13 })
@@ -187,9 +187,10 @@ test('a press on the line of lane 012 opens its pane and leaves session-1 bound 
   expect(parse(String(status.result))).toMatchObject({ inbox: [{ from: { lane: 11 }, text: 'Rebase' }] })
 })
 
-// Catches a detail that is read at the press alone, a routine that takes the lane of the open pane over the pressed one,
-// a mark on a lane that the pane does not show, and a mark on each lane while the pane is open.
-test('the open pane of lane 012 shows stage b once lane_stage moved the lane, and a press on the line of lane 013 puts lane 013 into the one pane and the mark on its line', async (
+// The kit holds the stages a and b. Catches a detail that is read at the press alone, a stage count from zero, a next
+// stage past the end, a routine that takes the lane of the open pane over the pressed one, a mark on a lane that the
+// pane does not show, and a mark on each lane while the pane is open.
+test('the open pane of lane 012 shows stage b of 2 with no next stage once lane_stage moved the lane, and a press on the line of lane 013 puts lane 013 into the one pane and the mark on its line', async (
   $,
   on,
 ) => {
@@ -199,14 +200,19 @@ test('the open pane of lane 012 shows stage b once lane_stage moved the lane, an
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 13 })
   const row = await mountRow($, 'terminal')
   await row.press({ key: 'lane-12' })
+  for (const surface of SURFACES) expect(await paneTexts($, surface)).toEqual(expect.arrayContaining(['1 of 2', 'then b']))
   await $.tool.call({ tool: 'mcp__pipeline__lane_stage', lane: 12, to: 'b' })
-  for (const surface of SURFACES) expect(await paneTexts($, surface)).toContain('stage b')
+  for (const surface of SURFACES) {
+    const texts = await paneTexts($, surface)
+    expect(texts).toEqual(expect.arrayContaining(['2 of 2', 'b']))
+    expect(texts.filter(text => text.includes('then'))).toEqual([])
+  }
   await row.press({ key: 'lane-13' })
   expect((await row.find({ type: 'Button', key: 'lane-13' }))?.text).toMatch(/^› 013/)
   expect((await row.find({ type: 'Button', key: 'lane-12' }))?.text).toMatch(/^ {2}012/)
   await row.unmount()
-  expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'lane 013 batch-15-web' }])
-  for (const surface of SURFACES) expect((await paneTexts($, surface))[0]).toBe('lane 013 batch-15-web')
+  expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'Pipeline' }])
+  for (const surface of SURFACES) expect((await paneTexts($, surface))[0]).toBe('013 batch-15-web')
 })
 
 // The row of the test is drawn before each take and holds the line of the taken lane at its press. Catches a pane that
@@ -224,7 +230,7 @@ test('a press on the line of lane 012, which process-2 took, leaves the pane of 
   await row.press({ key: 'lane-13' })
   await takenByProcess2(world, LANE_12)
   await row.press({ key: 'lane-12' })
-  expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'lane 013 batch-15-web' }])
+  expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'Pipeline' }])
   await takenByProcess2(world, LANE_13)
   await row.press({ key: 'lane-13' })
   await row.unmount()
@@ -232,8 +238,9 @@ test('a press on the line of lane 012, which process-2 took, leaves the pane of 
 })
 
 // The record of the turn fails on the same file and tells the controller, which mock.session answers. Catches a routine
-// that writes the fault to the row alone, so that the pane keeps lines that read as the state of the lane.
-test('once the state of lane 012 is gone, a turn of the main loop leaves the title of lane 012 over the fault line in its open pane', async (
+// that writes the fault to the row alone, so that the pane keeps sections that read as the state of the lane, and a
+// fault that the pane draws under the head of a lane whose records the build cannot read.
+test('once the state of lane 012 is gone, a turn of the main loop leaves the fault line alone in its open pane', async (
   $,
   on,
 ) => {
@@ -248,8 +255,85 @@ test('once the state of lane 012 is gone, a turn of the main loop leaves the tit
   await world.host.run(['rm', `${LANE_12}/ledger/state.yaml`])
   await $.turn.complete(TURN)
   for (const surface of SURFACES) {
+    expect(await paneTexts($, surface)).toEqual([expect.stringMatching(/^pipeline: no status \(/)])
+  }
+})
+
+// The kit holds the stages a and b alone. Catches the throw of a bar of negative width, after which the engine draws its
+// own pane.
+test('the pane of lane 012 at the stage retired, which the kit lacks, draws the stage with no count of the stages', async (
+  $,
+  on,
+) => {
+  const world = shopWorld(on)
+  await takeBoth($, world, AT_A.replace('stage: a', 'stage: retired'), AT_A)
+  const row = await mountRow($, 'terminal')
+  await row.press({ key: 'lane-12' })
+  await row.unmount()
+  for (const surface of SURFACES) {
     const texts = await paneTexts($, surface)
-    expect(texts).toEqual(['lane 012 batch-15-api', expect.stringMatching(/^pipeline: no status \(/)])
+    expect(texts).toContain('retired')
+    expect(texts.filter(text => text.endsWith('of 2'))).toEqual([])
+  }
+})
+
+/** Takes lanes 012 and 013 with the Fable uses `fable12` and `fable13` under a fable_limit of 1,000 in the profile. */
+async function fableLanes($: Engine, on: On, fable12: number, fable13: number): Promise<void> {
+  const world = shopWorld(on)
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, staffing: { ...PROFILE.staffing, fable_limit: 1000 } }))
+  await takeBoth($, world, `${AT_A}fable_use: ${fable12}\n`, `${AT_A}fable_use: ${fable13}\n`)
+}
+
+/** The color of the filled cells of the Fable bar in the pane on each surface, after a press on the line of `lane`. */
+async function fableColor($: Engine, lane: number): Promise<unknown[]> {
+  const row = await mountRow($, 'terminal')
+  await row.press({ key: `lane-${lane}` })
+  await row.unmount()
+  const colors: unknown[] = []
+  for (const surface of SURFACES) {
+    const pane = await mountPane($, surface)
+    colors.push((await pane.find({ type: 'Text', text: /━{8,}/ }))?.props['color'])
+    await pane.unmount()
+  }
+  return colors
+}
+
+// 799 and 800 fill eight cells of ten, so the filled cells are the first Text with a run of eight. Catches a flipped
+// comparison at the bound of 80 percent.
+test('under a limit of 1,000, a Fable use of 799 draws the filled cells of the Fable bar in success and one of 800 in warning', async (
+  $,
+  on,
+) => {
+  await fableLanes($, on, 799, 800)
+  expect(await fableColor($, 12)).toEqual(['success', 'success'])
+  expect(await fableColor($, 13)).toEqual(['warning', 'warning'])
+})
+
+// 1,000 and 1,001 fill each of the ten cells. Catches a flipped comparison at the bound of the limit.
+test('under a limit of 1,000, a Fable use of 1,000 draws the filled cells of the Fable bar in warning and one of 1,001 in error', async (
+  $,
+  on,
+) => {
+  await fableLanes($, on, 1000, 1001)
+  expect(await fableColor($, 12)).toEqual(['warning', 'warning'])
+  expect(await fableColor($, 13)).toEqual(['error', 'error'])
+})
+
+// Catches a note one round off, as fix round 0 before the first fix, and a running fix that reads as a first run.
+test('the pane of lane 012 with task 1 in fixes at round 0 and task 2 running at round 1 draws needs fix round 1 and fix round 1', async (
+  $,
+  on,
+) => {
+  const world = shopWorld(on)
+  const tasks =
+    'tasks:\n  1: {state: fixes, class: design, round: 0, commits: []}\n' +
+    '  2: {state: running, class: design, round: 1, commits: []}'
+  await takeBoth($, world, AT_A.replace('tasks: {}', tasks), AT_A)
+  const row = await mountRow($, 'terminal')
+  await row.press({ key: 'lane-12' })
+  await row.unmount()
+  for (const surface of SURFACES) {
+    expect(await paneTexts($, surface)).toEqual(expect.arrayContaining(['needs fix round 1', 'fix round 1']))
   }
 })
 

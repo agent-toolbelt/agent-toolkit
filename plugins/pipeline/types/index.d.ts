@@ -30,8 +30,27 @@ export type PipelineLane = {
 }
 /** The row: its lanes in the order of the lane numbers, or the one line of a failed build. */
 export type PipelineBand = { lanes: PipelineLane[] } | { fault: string }
-/** The pane of the lane that was pressed last: the lane, the title, which the body shows first, and its lines. */
-export type PipelinePane = { lane: number; title: string; lines: string[] }
+
+export type PipelineTask = {
+  id: number
+  title: string
+  state: 'approved' | 'complete' | 'dropped' | 'fixes' | 'open' | 'review' | 'running' | 'waiting'
+  round: number
+}
+/** What the pane shows of one lane: the fields of its line in the row and of its sections. */
+export type PipelineDetail = PipelineLane & {
+  kind: string
+  code: string
+  project: string
+  stages: string[]
+  next: string
+  taskRows: PipelineTask[]
+  use: { limit: number; agents: number; controller: number }
+  /** The time of the read that built the detail. */
+  at: string
+}
+/** The pane of the lane that was shown last, or the lane and the one line of a failed build. */
+export type PipelinePane = PipelineDetail | { lane: number; fault: string }
 
 declare module 'claude-code' {
   interface PluginState {
