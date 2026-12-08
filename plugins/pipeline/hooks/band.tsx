@@ -240,7 +240,10 @@ function waitOf(wait: PipelineWait): string {
   )
 }
 
-/** A time of the records in the form of `stamp`: `21:02Z` on the UTC day of `read`, and `12-06 21:02Z` on another. */
+/**
+ * A time of the records, to the minute as `stamp` writes it or to the second as `stampToSecond` writes the start of a
+ * run, drawn to the minute: `21:02Z` on the UTC day of `read`, and `12-06 21:02Z` on another.
+ */
 function timeText(at: string, read: string): string {
   const time = `${at.slice(11, 16)}Z`
   return at.slice(0, 10) === read.slice(0, 10) ? time : `${at.slice(5, 10)} ${time}`
