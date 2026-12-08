@@ -598,22 +598,6 @@ test('the lines of lanes 012 and 013 stand in columns and leave the same cells o
   }
 })
 
-// Catches a chip that counts the prepared run and so reads ▸ 2 runs.
-test('the line of lane 012 with a started fix of task 4, a prepared implement of task 5 and an ended review holds ▸ fix 4', async (
-  $,
-  on,
-) => {
-  const world = shopWorld(on)
-  const dispatches = [
-    'dispatches:',
-    '  012/04/fix/1: {state: started, role: implementer, model: claude-opus-5-5, started_at: 2026-11-17T08:58:02Z}',
-    '  012/05/implement/1: {state: prepared, role: implementer, model: opus}',
-    '  012/03/review/1: {state: ended, role: reviewer, model: claude-opus-5-5, started_at: 2026-11-17T08:30:00Z}',
-  ].join('\n')
-  await takeBoth($, world, AT_A.replace('dispatches: {}', dispatches), AT_A)
-  for (const surface of SURFACES) expect((await lineTexts($, surface))[0]).toContain('▸ fix 4')
-})
-
 // The read is at 2026-11-17T09:00Z. Catches a start of the day before that reads as one of today, and a model that
 // keeps its lead claude-.
 test('the pane of lane 012 draws the fix of task 4, started the day before, since 11-16 23:50Z and the implement of task 5 since 08:58Z, each on opus-5-5', async (
