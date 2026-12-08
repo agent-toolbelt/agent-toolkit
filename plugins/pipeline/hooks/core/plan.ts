@@ -76,7 +76,7 @@ export function readPlan(text: string): Plan {
     return [{ id: Number(id), start: heading.line, end }]
   })
 
-  const outline = outlineIn(fences, spans[0]?.start ?? lines.length, faults)
+  const outline = outlineIn(headings, fences, lines.length, faults)
   for (const { id, start, end } of spans) {
     if (entries.has(id)) {
       faults.push(`Task ${id}: the plan has a second entry for it.`)
@@ -100,6 +100,13 @@ export function readPlan(text: string): Plan {
     }
   }
   return { outline, blocks, entries, faults }
+}
+
+/** The outline of the plan in `text`, or undefined where it has a fault, with no parse of the task blocks. */
+export function readOutline(text: string): Outline | undefined {
+  const lines = text.split(/\r?\n/)
+  const { headings, fences } = scan(lines)
+  return outlineIn(headings, fences, lines.length, [])
 }
 
 export async function planOf(ports: Ports, lane: LaneRef): Promise<Plan> {
@@ -347,7 +354,14 @@ function blockWith(
   return { broken }
 }
 
-function outlineIn(fences: readonly Fence[], to: number, faults: string[]): Outline | undefined {
+/** The outline before the first entry, or anywhere in a plan of `count` lines that holds no entry. */
+function outlineIn(
+  headings: readonly Heading[],
+  fences: readonly Fence[],
+  count: number,
+  faults: string[],
+): Outline | undefined {
+  const to = headings.find(heading => ENTRY.test(heading.text))?.line ?? count
   const { value, broken } = blockWith(fences, 0, to, 'outline')
   if (value === undefined) {
     faults.push(

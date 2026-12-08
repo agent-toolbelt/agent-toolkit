@@ -27,6 +27,12 @@ type Span = { text: string; color?: Color; dim?: boolean; bold?: boolean }
 /** What a narrow band leaves out of each line of the row, the same for each lane so that the columns hold. */
 type Fit = { name: number; hasBar: boolean; hasCount: boolean; hasNotes: boolean; hasFable: boolean }
 
+/** The widths of the stage and count columns over each lane of the row, and whether a lane of the row has tasks. */
+type Columns = { stage: number; count: number; hasTasks: boolean }
+
+/** The cells of the line of one lane, with the lane that a press on the line names. */
+type Line = { lane: number; cells: Span[][] }
+
 type TextTag = ReturnType<EngineInterface['ui']['resolve']>['Text']
 
 /** A count of tokens in at most four characters: 912k, 1.2M, 12M. */
@@ -43,7 +49,7 @@ function clip(text: string, width: number): string {
 
 /** The spans of a bar of `BAR` cells with the share `done` of `total` filled in `color`. */
 function bar(done: number, total: number, color: Color = 'success'): Span[] {
-  const filled = total <= 0 ? 0 : Math.min(BAR, Math.round((done / total) * BAR))
+  const filled = Math.min(BAR, Math.round((done / total) * BAR))
   return [
     { text: '━'.repeat(filled), color },
     { text: '━'.repeat(BAR - filled), dim: true },
@@ -112,21 +118,19 @@ function fitsOf(lanes: readonly PipelineLane[]): { wider: Fit[]; narrowest: Fit 
  * count are as wide for each lane of the row, so the lines stand in columns, and each later cell is left out where the
  * lane has nothing to say in it.
  */
-function cellsOf(lane: PipelineLane, lanes: readonly PipelineLane[], isShown: boolean, fit: Fit): Span[][] {
-  const stageWidth = Math.max(...lanes.map(each => each.stage.length))
-  const countWidth = Math.max(...lanes.map(each => countOf(each).length))
+function cellsOf(lane: PipelineLane, columns: Columns, isShown: boolean, fit: Fit): Span[][] {
   const cells: Span[][] = [
     [
       { text: isShown ? '› ' : '  ', bold: true },
       { text: numberText(lane.lane), bold: true },
       { text: ` ${clip(lane.name, fit.name)}` },
     ],
-    [{ text: lane.stage.padEnd(stageWidth) }],
+    [{ text: lane.stage.padEnd(columns.stage) }],
   ]
-  if (fit.hasCount && lanes.some(each => each.tasks.total > 0)) {
+  if (fit.hasCount && columns.hasTasks) {
     const { closed, total } = lane.tasks
-    const count = { text: countOf(lane).padEnd(countWidth) }
-    if (total === 0) cells.push([{ text: ' '.repeat((fit.hasBar ? BAR + 1 : 0) + countWidth) }])
+    const count = { text: countOf(lane).padEnd(columns.count) }
+    if (total === 0) cells.push([{ text: ' '.repeat((fit.hasBar ? BAR + 1 : 0) + columns.count) }])
     else if (fit.hasBar) cells.push([...bar(closed, total), { text: ' ' }, count])
     else cells.push([count])
   }
@@ -171,19 +175,32 @@ export function rowOf(
   const { lanes } = band
   const room = e.props.bodyColumns - LABEL.length - 1
   const { wider, narrowest } = fitsOf(lanes)
-  const isWideEnough = (fit: Fit) =>
-    lanes.every(lane => widthOf(cellsOf(lane, lanes, lane.lane === shown, fit)) <= room)
-  const fit = wider.find(isWideEnough) ?? narrowest
+  const columns: Columns = {
+    stage: Math.max(...lanes.map(each => each.stage.length)),
+    count: Math.max(...lanes.map(each => countOf(each).length)),
+    hasTasks: lanes.some(each => each.tasks.total > 0),
+  }
+  const linesAt = (fit: Fit): Line[] =>
+    lanes.map(lane => ({ lane: lane.lane, cells: cellsOf(lane, columns, lane.lane === shown, fit) }))
+  let lines: Line[] | undefined
+  for (const fit of wider) {
+    const atFit = linesAt(fit)
+    if (atFit.every(line => widthOf(line.cells) <= room)) {
+      lines = atFit
+      break
+    }
+  }
+  lines ??= linesAt(narrowest)
   return (
     <Box flexDirection="column">
-      {lanes.map((lane, index) => (
+      {lines.map(({ lane, cells }, index) => (
         <Box flexDirection="row">
           {/* The label keeps its width, so a line that is wider than the band wraps below its own cells. */}
           <Box flexShrink={0}>
             <Text dimColor>{index === 0 ? `${LABEL} ` : ' '.repeat(LABEL.length + 1)}</Text>
           </Box>
-          <Button plain key={`lane-${lane.lane}`} onPress={() => onPress(lane.lane)}>
-            {cellsOf(lane, lanes, lane.lane === shown, fit).flatMap((cell, at) => [
+          <Button plain key={`lane-${lane}`} onPress={() => onPress(lane)}>
+            {cells.flatMap((cell, at) => [
               ...(at === 0 ? [] : [<Text>{' '.repeat(GAP)}</Text>]),
               ...cell.map(span => textOf(Text, span)),
             ])}

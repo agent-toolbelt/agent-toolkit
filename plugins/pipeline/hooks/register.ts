@@ -6,8 +6,9 @@ import type {
   Register,
   ToolCallInput,
   ToolCallResult,
+  UiPane,
 } from 'claude-code'
-import type { PipelineDetail, PipelinePane } from '../types'
+import type { PipelineBand, PipelineDetail, PipelineLane, PipelinePane } from '../types'
 import { paneOf, rowOf } from './band'
 import { withRecords } from './core/commit'
 import { journal, readState } from './core/lanes'
@@ -123,6 +124,16 @@ const PANE = { plugin: 'pipeline', key: 'pane' } as const
 const LANE_PANE = 'pipeline-lane'
 const PANE_OPEN = { id: LANE_PANE, title: 'Pipeline', columns: 72 } as const
 
+/** The entry of the lane pane in the engine's list of open panes, or undefined where the pane is closed. */
+async function lanePane($: EngineInterface): Promise<UiPane | undefined> {
+  return (await $.ui.panes()).find(pane => pane.id === LANE_PANE)
+}
+
+/** The lanes of the stored row, none where the store holds no row or the fault line of a failed build. */
+function rowLanes(band: PipelineBand | null | undefined): readonly PipelineLane[] {
+  return band === undefined || band === null || 'fault' in band ? [] : band.lanes
+}
+
 /**
  * Writes the row of the band and the detail of the pressed lane, or with no press the detail of the lane of the open
  * pane, and answers the detail where the process holds that lane. Closes the open pane where its lane has no line in
@@ -138,7 +149,7 @@ async function showBand(
   try {
     // The engine's record rather than a flag of the module, since it holds over a reload of the module and over a close
     // by the person. The id alone counts, since a pane behind another one still takes the new values.
-    const isOpen = (await $.ui.panes()).some(pane => pane.id === LANE_PANE)
+    const isOpen = (await lanePane($)) !== undefined
     if (isOpen) open = (await $.state.get(PANE)).value
     const band = await bandOf(ports, pressed ?? open?.lane, known)
     await $.state.set(BAND, band === undefined ? null : { lanes: band.lanes })
@@ -165,7 +176,7 @@ async function showBand(
 /** Opens the lane pane, or puts it in front where it stands behind another pane. */
 async function openPane($: EngineInterface, focus?: { focus: true }): Promise<void> {
   // A second open of an open pane leaves it behind the other pane.
-  if ((await $.ui.panes()).some(pane => pane.id === LANE_PANE && !pane.isShown)) await $.ui.close({ id: LANE_PANE })
+  if ((await lanePane($))?.isShown === false) await $.ui.close({ id: LANE_PANE })
   await $.ui.open({ ...PANE_OPEN, ...focus })
   // The mark of the row reads $.ui.panes() at a draw, and the engine documents no draw of the band at an open of a
   // pane.
@@ -178,7 +189,7 @@ async function openPane($: EngineInterface, focus?: { focus: true }): Promise<vo
  */
 function pressLane($: EngineInterface, lane: number): Promise<void> {
   return queued(async () => {
-    const isShown = (await $.ui.panes()).some(pane => pane.id === LANE_PANE && pane.isShown)
+    const isShown = (await lanePane($))?.isShown === true
     if (isShown && (await $.state.get(PANE)).value?.lane === lane) {
       await $.ui.close({ id: LANE_PANE })
       await showBand($, portsOf($))
@@ -211,7 +222,7 @@ function runLanes($: EngineInterface): Promise<CommandRunResult> {
     let detail = await showBand($, ports, pane?.lane)
     if (detail === undefined) {
       const { value: band } = await $.state.get(BAND)
-      const [lowest] = band === undefined || band === null || 'fault' in band ? [] : band.lanes
+      const [lowest] = rowLanes(band)
       if (lowest !== undefined) detail = await showBand($, ports, lowest.lane)
     }
     if (detail !== undefined) {
@@ -409,7 +420,7 @@ export const register: Register = on => {
     if (e.props.hasSurvey || value === undefined || value === null) return next(e)
     // This read subscribes the row as well, so the mark moves with the lane of the pane.
     const { value: pane } = await $.state.get(PANE)
-    const isShown = (await $.ui.panes()).some(open => open.id === LANE_PANE && open.isShown)
+    const isShown = (await lanePane($))?.isShown === true
     return rowOf($, e, value, isShown ? pane?.lane : undefined, lane => pressLane($, lane))
   })
 
@@ -418,8 +429,7 @@ export const register: Register = on => {
     if (value === undefined) return next(e)
     // The read subscribes the pane, so the tabs follow a change of the held lanes.
     const { value: band } = await $.state.get(BAND)
-    const lanes = band === undefined || band === null || 'fault' in band ? [] : band.lanes
-    return paneOf($, e, value, lanes, lane => pressTab($, lane))
+    return paneOf($, e, value, rowLanes(band), lane => pressTab($, lane))
   })
 
   on('command.run', { command: 'lanes' }, $ => runLanes($))

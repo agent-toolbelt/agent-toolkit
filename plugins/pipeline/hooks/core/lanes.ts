@@ -168,11 +168,16 @@ export async function takeNew(locked: Locked, lane: LaneRef, state: State): Prom
 
   const entries: InboxEntry[] = []
   for (const name of names) {
-    entries.push((await readYaml(locked, `${lane.folder}/${INBOX}/${name}`)) as InboxEntry)
+    entries.push(await readNote(locked, lane, name))
     await journal(locked, lane, { event: 'inbox', file: name })
   }
   await writeState(locked, lane, { ...state, inbox_seen: [...seen, ...names] })
   return entries
+}
+
+/** The note of the lane's inbox with the file name `name`. */
+export async function readNote(ports: Ports, lane: LaneRef, name: string): Promise<InboxEntry> {
+  return (await readYaml(ports, `${lane.folder}/${INBOX}/${name}`)) as InboxEntry
 }
 
 /** The file names of the notes in the lane's inbox that `seen` lacks, in the order that they arrived. */

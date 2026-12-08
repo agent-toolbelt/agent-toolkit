@@ -16,7 +16,6 @@ import {
   endedOf,
   failedChecks,
   heldLane,
-  INBOX,
   isTaskClosed,
   journal,
   journalClaimsBack,
@@ -25,8 +24,8 @@ import {
   lanesOf,
   PLAN,
   parseRef,
-  readJournal,
   readLaneItems,
+  readNote,
   readState,
   takeLease,
   takeNew,
@@ -37,18 +36,18 @@ import {
 import { isHeldElsewhere, isHolder, leased } from './lease'
 import { type Locked, withLock } from './lock'
 import { limitTokens } from './models'
-import { readPlan } from './plan'
+import { readOutline } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
 import { bind, boundOf, codePathOf, lanesByProduct, processKeyOf, type Project } from './project'
-import { numberText, readText, readYaml, revParse, stamp } from './records'
+import { numberText, readText, revParse, stamp } from './records'
 import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
-import { eyeLines, forTheEye, loadRulings, prepRulingsFile, rulingsFile } from './rulings'
+import { eyeLines, forTheEye, loadRulings, markedForTheEye, prepRulingsFile } from './rulings'
 import { textOf } from './schema'
 import { readLeniently } from './selection'
 import { loadStages, type Stage, stageList, stagesOf } from './stages'
-import type { InboxEntry, LaneItem, PrepFile, Profile, State } from './types'
+import type { LaneItem, PrepFile, Profile, State } from './types'
 import { print, printLine } from './yaml'
 
 type Tasks = State['tasks']
@@ -150,7 +149,7 @@ async function laneDetail(
   const { limit, all, controller } = useOf(state, project.profile)
   const inbox: PipelineNote[] = []
   for (const name of unseen) {
-    const entry = (await readYaml(locked, `${lane.folder}/${INBOX}/${name}`)) as InboxEntry
+    const entry = await readNote(locked, lane, name)
     inbox.push({ from: senderLabel(entry.from), text: entry.text })
   }
   return {
@@ -174,20 +173,18 @@ async function laneDetail(
  * their times. The text of a journal line holds its other keys in the order of the line.
  */
 async function eyeOf(locked: Locked, lane: LaneRef): Promise<PipelineEye[]> {
-  const rulings = (await loadRulings(locked, rulingsFile(lane)))
-    .filter(ruling => ruling.eye === true)
-    .map(ruling => ({ label: ruling.id, text: ruling.text }))
-  const lines = (await readJournal(locked, lane))
-    .filter(line => line['eye'] === true)
-    .map(line => ({
+  const { rulings, lines } = await markedForTheEye(locked, lane)
+  return [
+    ...rulings.map(ruling => ({ label: ruling.id, text: ruling.text })),
+    ...lines.map(line => ({
       label: String(line['event']),
       text: Object.entries(line)
         .filter(([key]) => key !== 'at' && key !== 'event' && key !== 'eye')
         .map(([key, value]) => `${key} ${valueText(value)}`)
         .join(' · '),
       at: String(line['at']),
-    }))
-  return [...rulings, ...lines]
+    })),
+  ]
 }
 
 /** A value of a journal line: a list or a mapping in the flow form of YAML, as the journal writes it. */
@@ -202,7 +199,7 @@ function valueText(value: unknown): string {
  */
 async function taskRowsOf(locked: Locked, lane: LaneRef, state: State): Promise<PipelineTask[]> {
   const text = await readText(locked, `${lane.folder}/${PLAN}`)
-  const rows = text === undefined ? [] : (readPlan(text).outline?.tasks ?? [])
+  const rows = text === undefined ? [] : (readOutline(text)?.tasks ?? [])
   const titles = new Map(rows.map(row => [row.id, row.title]))
   return taskIds(state.tasks).flatMap(id => {
     const task = state.tasks[id]
