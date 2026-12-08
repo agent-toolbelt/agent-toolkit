@@ -545,12 +545,13 @@ test('a session.start after process-2 took lane 012 clears the line of lane 012 
 // characters, so it fits from 81 columns, and its lines at the next fits are 59, 46, 35, 29 and 28 characters. Each
 // pair of widths around a bound of a step puts the last width that keeps a cell next to the first that leaves it out.
 // Catches at 81 a name that is not padded, so that the stage stands at another offset in the two lines, a cell 3 that a
-// lane with no task leaves out, a cell in another order, and a gap of another width. Catches at 80 a fit that cuts the
-// long line of lane 012 alone, since the line of lane 013 fits there in full, at each pair a step out of its order or a
-// bound one column off, at 37 a name column that does not narrow and a cut that does not end in …, and at 20 a row that
-// draws no line below the narrowest fit. The chip of the failed setup and its gap add 17 characters, so the full line
-// of lane 012 is then 89 characters and fits from 98 columns. Catches at 97 a measure that leaves the condition out,
-// which keeps the Fable use, and at 20 a narrow fit that drops the chip.
+// lane with no task leaves out, a cell in another order, a gap of another width, and a Fable use of lane 013 that
+// starts where the cells of its own line end, though lane 012 has a note in the column before it. Catches at 80 spaces
+// behind the last text of a line, since the line of lane 013 ends behind the count column there, at each pair a step
+// out of its order or a bound one column off, at 37 a name column that does not narrow and a cut that does not end in
+// …, and at 20 a row that draws no line below the narrowest fit. The chip of the failed setup and its gap add 17
+// characters, so the full line of lane 012 is then 89 characters and fits from 98 columns. Catches at 97 a measure that
+// leaves the condition out, which keeps the Fable use, and at 20 a narrow fit that drops the chip.
 test('the lines of lanes 012 and 013 stand in columns and leave the same cells out as the band narrows, and a failed setup of lane 012 counts in its width and stays at the narrowest fit', async (
   $,
   on,
@@ -558,7 +559,7 @@ test('the lines of lanes 012 and 013 stand in columns and leave the same cells o
   await rowLanes($, on)
   const full = [
     '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   1 new note   Fable 1.2M',
-    '  013 batch-15-web-export   a                    Fable 310k',
+    '  013 batch-15-web-export   a                                 Fable 310k',
   ]
   const withoutFable = [
     '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   1 new note',
@@ -595,6 +596,29 @@ test('the lines of lanes 012 and 013 stand in columns and leave the same cells o
   ]
   for (const [width, line] of failed) {
     for (const surface of SURFACES) expect((await lineTexts($, surface, width))[0]).toBe(line)
+  }
+})
+
+// No lane has a task, so the condition column follows the stage. The condition of lane 012 is 23 characters wide with
+// the gap between its two chips, and ▸ outline is 9. Catches a width of the condition column that leaves out the gap
+// between two chips, 20 in place of 23, and a condition with no spaces behind it, which puts 3 spaces before the Fable
+// use of lane 013.
+test('the Fable uses of lanes 012 and 013 start at one column behind conditions of two widths', async ($, on) => {
+  const world = shopWorld(on)
+  const plan = 'dispatches:\n  012/-/plan/1: {state: started, role: author, model: claude-opus-5-5}'
+  const outline = 'dispatches:\n  013/-/outline/1: {state: started, role: author, model: claude-opus-5-5}'
+  const setup = 'checks: [{at: 2026-11-17T08:00Z, kind: setup, name: setup, result: fail, stage: a}]\n'
+  await takeBoth(
+    $,
+    world,
+    `${AT_A.replace('dispatches: {}', plan)}${setup}fable_use: 1200000\n`,
+    `${AT_A.replace('dispatches: {}', outline)}fable_use: 310000\n`,
+  )
+  for (const surface of SURFACES) {
+    expect(await lineTexts($, surface)).toEqual([
+      '  012 batch-15-api   a   ✗ setup failed   ▸ plan   Fable 1.2M',
+      '  013 batch-15-web   a   ▸ outline                 Fable 310k',
+    ])
   }
 })
 

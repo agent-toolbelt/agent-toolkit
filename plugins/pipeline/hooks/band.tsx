@@ -27,8 +27,11 @@ type Span = { text: string; color?: Color; dim?: boolean; bold?: boolean }
 /** What a narrow band leaves out of each line of the row, the same for each lane so that the columns hold. */
 type Fit = { name: number; hasBar: boolean; hasCount: boolean; hasNotes: boolean; hasFable: boolean }
 
-/** The widths of the stage and count columns over each lane of the row, and whether a lane of the row has tasks. */
-type Columns = { stage: number; count: number; hasTasks: boolean }
+/**
+ * The widths of the stage, count, condition and notes columns over each lane of the row, and whether a lane of the row
+ * has tasks. `condition` counts the gaps between the chips of a lane, and a column that no lane fills is 0 wide.
+ */
+type Columns = { stage: number; count: number; hasTasks: boolean; condition: number; notes: number }
 
 /** The cells of the line of one lane, with the lane that a press on the line names. */
 type Line = { lane: number; cells: Span[][] }
@@ -93,6 +96,15 @@ function conditionOf(lane: PipelineLane): Span[] {
   return chips
 }
 
+/** The chips of the condition of `lane` as one cell of the condition column, `GAP` spaces apart. */
+function conditionCell(lane: PipelineLane): Span[] {
+  return conditionOf(lane).flatMap((chip, at) => (at === 0 ? [chip] : [{ text: ' '.repeat(GAP) }, chip]))
+}
+
+function notesText(notes: number): string {
+  return `${notes} new ${notes === 1 ? 'note' : 'notes'}`
+}
+
 /**
  * The fits of the row from the widest on: each cell, then without the Fable use, also without the notes, also without
  * the bar, also without the count, then the name column one character narrower per step. `narrowest` is the bare fit
@@ -114,9 +126,11 @@ function fitsOf(lanes: readonly PipelineLane[]): { wider: Fit[]; narrowest: Fit 
 }
 
 /**
- * The cells of the line of `lane` in the row at `fit`, in their order. The cells of the name, the stage and the task
- * count are as wide for each lane of the row, so the lines stand in columns, and each later cell is left out where the
- * lane has nothing to say in it.
+ * The cells of the line of `lane` in the row at `fit`, in their order, each in a column of the row. The name, the stage
+ * and the task count are as wide for each lane. The condition, the notes and the Fable use behind them take no cell
+ * where no lane of the row has a text in them at `fit`. The line ends with the last text of its lane, so that it gets
+ * no wider for a column in which it has nothing to say, and each column before that text is as wide as the widest text
+ * of the row in it.
  */
 function cellsOf(lane: PipelineLane, columns: Columns, isShown: boolean, fit: Fit): Span[][] {
   const cells: Span[][] = [
@@ -134,10 +148,19 @@ function cellsOf(lane: PipelineLane, columns: Columns, isShown: boolean, fit: Fi
     else if (fit.hasBar) cells.push([...bar(closed, total), { text: ' ' }, count])
     else cells.push([count])
   }
-  cells.push(...conditionOf(lane).map(chip => [chip]))
   const { notes } = lane
-  if (fit.hasNotes && notes > 0) cells.push([{ text: `${notes} new ${notes === 1 ? 'note' : 'notes'}` }])
-  if (fit.hasFable && lane.fable > 0) cells.push([{ text: `Fable ${tokens(lane.fable)}`, dim: true }])
+  // No text stands behind the Fable use, so its column needs no width. A fit leaves the notes out only after the Fable
+  // use, so no line reaches past the notes column at a fit without the notes.
+  const later: Array<{ cell: Span[]; width: number }> = [
+    { cell: conditionCell(lane), width: columns.condition },
+    { cell: fit.hasNotes && notes > 0 ? [{ text: notesText(notes) }] : [], width: columns.notes },
+    { cell: fit.hasFable && lane.fable > 0 ? [{ text: `Fable ${tokens(lane.fable)}`, dim: true }] : [], width: 0 },
+  ]
+  const last = later.findLastIndex(({ cell }) => cell.length > 0)
+  later.forEach(({ cell, width }, at) => {
+    if (at === last) cells.push(cell)
+    else if (at < last && width > 0) cells.push([...cell, { text: ' '.repeat(width - widthOf([cell])) }])
+  })
   return cells
 }
 
@@ -179,6 +202,8 @@ export function rowOf(
     stage: Math.max(...lanes.map(each => each.stage.length)),
     count: Math.max(...lanes.map(each => countOf(each).length)),
     hasTasks: lanes.some(each => each.tasks.total > 0),
+    condition: Math.max(...lanes.map(each => widthOf([conditionCell(each)]))),
+    notes: Math.max(...lanes.map(each => (each.notes > 0 ? notesText(each.notes).length : 0))),
   }
   const linesAt = (fit: Fit): Line[] =>
     lanes.map(lane => ({ lane: lane.lane, cells: cellsOf(lane, columns, lane.lane === shown, fit) }))
