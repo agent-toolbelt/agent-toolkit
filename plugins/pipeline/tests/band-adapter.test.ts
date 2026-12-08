@@ -101,7 +101,7 @@ async function takeBoth($: Engine, world: World, state12: string, state13: strin
 /**
  * Takes the lanes 012 and 013 of shopWorld at the stage a, with lane 013 named batch-15-web-export: lane 012 with task
  * 1 complete, task 2 open, a Fable use of 1,200,000 and one new note, and lane 013 with no task and a Fable use of
- * 310,000.
+ * 12,000,000.
  */
 async function rowLanes($: Engine, on: On): Promise<void> {
   const world = shopWorld(on)
@@ -113,7 +113,7 @@ async function rowLanes($: Engine, on: On): Promise<void> {
     'tasks:\n  1: {state: complete, class: design, round: 0, commits: []}\n' +
     '  2: {state: open, class: design, round: 0, commits: []}'
   world.put(`${LANE_12}/ledger/state.yaml`, `${AT_A.replace('tasks: {}', tasks)}fable_use: 1200000\n`)
-  world.put(`${LANE_13}/ledger/state.yaml`, `${AT_A}fable_use: 310000\n`)
+  world.put(`${LANE_13}/ledger/state.yaml`, `${AT_A}fable_use: 12000000\n`)
   await $.session.start(START)
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
   world.put(`${LANE_12}/ledger/inbox/2026-11-17T0900Z-011.yaml`, '{at: 2026-11-17T09:00Z, from: {lane: 11}, text: Rebase}\n')
@@ -542,12 +542,14 @@ test('a session.start after process-2 took lane 012 clears the line of lane 012 
 })
 
 // The room of a line is the width of the band less the 9 columns of `pipeline `. The full line of lane 012 is 72
-// characters, so it fits from 81 columns, and its lines at the next fits are 59, 46, 35, 29 and 28 characters. Each
-// pair of widths around a bound of a step puts the last width that keeps a cell next to the first that leaves it out.
-// Catches at 81 a name that is not padded, so that the stage stands at another offset in the two lines, a cell 3 that a
-// lane with no task leaves out, a cell in another order, a gap of another width, and a Fable use of lane 013 that
-// starts where the cells of its own line end, though lane 012 has a note in the column before it. Catches at 80 spaces
-// behind the last text of a line, since the line of lane 013 ends behind the count column there, at each pair a step
+// characters, so it fits from 81 columns, and its lines at the next fits are 59, 46, 35, 29 and 28 characters. The
+// Fable use 12M of lane 013 is one character shorter than the 1.2M of lane 012, so the full line of lane 013 is 71
+// characters and fits at 80. Each pair of widths around a bound of a step puts the last width that keeps a cell next to
+// the first that leaves it out. Catches at 81 a name that is not padded, so that the stage stands at another offset in
+// the two lines, a cell 3 that a lane with no task leaves out, a cell in another order, a gap of another width, and a
+// Fable use of lane 013 that starts where the cells of its own line end, though lane 012 has a note in the column
+// before it. Catches at 80 a fit picked for each line alone, which keeps the Fable use of lane 013, and spaces behind
+// the last text of a line, since the line of lane 013 ends behind the count column there. Catches at each pair a step
 // out of its order or a bound one column off, at 37 a name column that does not narrow and a cut that does not end in
 // …, and at 20 a row that draws no line below the narrowest fit. The chip of the failed setup and its gap add 17
 // characters, so the full line of lane 012 is then 89 characters and fits from 98 columns. Catches at 97 a measure that
@@ -559,7 +561,7 @@ test('the lines of lanes 012 and 013 stand in columns and leave the same cells o
   await rowLanes($, on)
   const full = [
     '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   1 new note   Fable 1.2M',
-    '  013 batch-15-web-export   a                                 Fable 310k',
+    '  013 batch-15-web-export   a                                 Fable 12M',
   ]
   const withoutFable = [
     '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   1 new note',
