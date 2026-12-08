@@ -35,6 +35,8 @@ export class World {
   readonly panes: Array<{ id: string; title?: string; isShown?: false }> = []
   /** Each call of `ui.open` in its order, which tells a second open of a pane from none, as `panes` cannot. */
   readonly opened: Array<{ id: string; title?: string; focus?: true }> = []
+  /** The text of each call of `ui.log` in its order. */
+  readonly logged: string[] = []
 
   readonly clock: Clock
   readonly files: Files

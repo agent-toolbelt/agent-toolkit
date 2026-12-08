@@ -1,5 +1,6 @@
 import type {
   AgentSpawnResult,
+  CommandRunResult,
   EngineInterface,
   HookFailure,
   Register,
@@ -198,6 +199,35 @@ function pressTab($: EngineInterface, lane: number): Promise<void> {
   })
 }
 
+/**
+ * The command `/lanes`, in the queue: opens the pane with the keys on the lane that the pane showed last, or on the
+ * held lane with the lowest number where the process no longer holds that one. Where it shows no lane, it logs the
+ * fault line of the row or that the session holds no lane. It answers no text.
+ */
+function runLanes($: EngineInterface): Promise<CommandRunResult> {
+  return queued(async () => {
+    const ports = portsOf($)
+    const { value: pane } = await $.state.get(PANE)
+    let detail = await showBand($, ports, pane?.lane)
+    if (detail === undefined) {
+      const { value: band } = await $.state.get(BAND)
+      const [lowest] = band === undefined || band === null || 'fault' in band ? [] : band.lanes
+      if (lowest !== undefined) detail = await showBand($, ports, lowest.lane)
+    }
+    if (detail !== undefined) {
+      await openPane($, { focus: true })
+      return {}
+    }
+    // The build of the lowest lane reads the files of its detail, so the row can hold a fault that it did not hold
+    // before that build.
+    const { value: band } = await $.state.get(BAND)
+    // The answer of a command that runs during a turn keeps its text in the requests, whatever isTextDisplayOnly says,
+    // and the line is for the person alone.
+    $.ui.log(band !== undefined && band !== null && 'fault' in band ? band.fault : 'This session holds no lane.')
+    return {}
+  })
+}
+
 async function answer(
   $: EngineInterface,
   e: ToolCallInput,
@@ -361,6 +391,12 @@ export const register: Register = on => {
     }
     // The main conversation asks the reloaded offer hook again, as the engine asks of a plugin.
     $.ui.invalidate('tool.offer')
+    // The controller of a lane works in turns of many minutes, and the owner looks at the lanes during them.
+    await $.command.register({
+      name: 'lanes',
+      description: 'Show the lanes that this session holds in the pipeline pane',
+      immediate: true,
+    })
     // The values in $.state stay over a reload of the plugin, whose token holds no lane, so the row of the token before
     // goes at once rather than at the end of the first turn.
     await queued(() => showBand($, portsOf($)))
@@ -385,6 +421,8 @@ export const register: Register = on => {
     const lanes = band === undefined || band === null || 'fault' in band ? [] : band.lanes
     return paneOf($, e, value, lanes, lane => pressTab($, lane))
   })
+
+  on('command.run', { command: 'lanes' }, $ => runLanes($))
 
   for (const tool of TOOLS) {
     const qualified = `mcp__pipeline__${tool.name}` as const

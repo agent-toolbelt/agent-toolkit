@@ -314,6 +314,72 @@ test('a press on the line of lane 012, which process-2 took, leaves the pane of 
   expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'Pipeline' }])
 })
 
+/** Runs `/lanes` as the person types it at the prompt. */
+function lanesCommand($: Engine) {
+  return $.command.run({
+    args: '',
+    command: 'lanes',
+    origin: { kind: 'composer' },
+    presentation: { columns: 120, isFullscreen: true },
+  })
+}
+
+// Lane 012 stands at the stage a and lane 013 at the stage b of the two stages of the kit. Catches a command that opens
+// the lowest lane each time, one that shows a lane that the process lost, and an open without the keys.
+test('/lanes opens the pane with the keys on lane 012, then on lane 013, which the closed pane showed last, and on lane 012 once process-2 took lane 013', async (
+  $,
+  on,
+) => {
+  const world = shopWorld(on)
+  const focused = { id: 'pipeline-lane', title: 'Pipeline', focus: true }
+  await takeBoth($, world, AT_A, AT_A.replace('stage: a', 'stage: b'))
+  await lanesCommand($)
+  expect(world.opened.at(-1)).toEqual(focused)
+  for (const surface of SURFACES) expect(await paneTexts($, surface)).toContain('1 of 2')
+  const row = await mountRow($, 'terminal')
+  await row.press({ key: 'lane-13' })
+  await row.press({ key: 'lane-13' })
+  await row.unmount()
+  expect(world.panes).toEqual([])
+  await lanesCommand($)
+  expect(world.opened.at(-1)).toEqual(focused)
+  for (const surface of SURFACES) expect(await paneTexts($, surface)).toContain('2 of 2')
+  await takenByProcess2(world, LANE_13)
+  await lanesCommand($)
+  expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'Pipeline' }])
+  for (const surface of SURFACES) expect(await paneTexts($, surface)).toContain('1 of 2')
+})
+
+// Catches a pane with no lane in it, and a line that goes back as the answer and so into the requests of a turn in
+// flight.
+test('/lanes in a session that holds no lane opens no pane, logs that the session holds no lane and answers no text', async (
+  $,
+  on,
+) => {
+  const world = shopWorld(on)
+  await $.session.start(START)
+  const answered = await lanesCommand($)
+  expect(world.panes).toEqual([])
+  expect(world.logged).toEqual(['This session holds no lane.'])
+  expect(answered.text).toBeUndefined()
+})
+
+// The row reads no ruling, and the detail reads the rulings for the owner's eye, so the row builds and the detail
+// fails. Catches a command that names no fault, one that reads the row of before the second build, and a line that goes
+// back as the answer.
+test('/lanes once the rulings of lane 012 hold a mapping logs the fault line, opens no pane and answers no text', async (
+  $,
+  on,
+) => {
+  const world = shopWorld(on)
+  await takeBoth($, world, AT_A, AT_A)
+  world.put(`${LANE_12}/ledger/rulings.yaml`, 'id: K-001\n')
+  const answered = await lanesCommand($)
+  expect(world.logged).toEqual([expect.stringMatching(/^pipeline: no status \(/)])
+  expect(world.panes).toEqual([])
+  expect(answered.text).toBeUndefined()
+})
+
 // The record of the turn fails on the same file and tells the controller, which mock.session answers. Catches a routine
 // that writes the fault to the row alone, so that the pane keeps sections that read as the state of the lane, and a
 // fault that the pane draws under the head of a lane whose records the build cannot read.
