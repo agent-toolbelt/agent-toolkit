@@ -135,14 +135,14 @@ function rowLanes(band: PipelineBand | null | undefined): readonly PipelineLane[
 }
 
 /**
- * Writes the row of the band and the detail of the pressed lane, or with no press the detail of the lane of the open
- * pane, and answers the detail where the process holds that lane. Closes the open pane where its lane has no line in
- * the row.
+ * Writes the row of the band and the detail of the lane that the caller names, or with no such lane the detail of the
+ * lane of the open pane, and answers the detail where the process holds that lane. Closes the open pane where its lane
+ * has no line in the row.
  */
 async function showBand(
   $: EngineInterface,
   ports: Ports,
-  pressed?: number,
+  named?: number,
   known?: Project,
 ): Promise<PipelineDetail | undefined> {
   let open: PipelinePane | undefined
@@ -151,7 +151,7 @@ async function showBand(
     // by the person. The id alone counts, since a pane behind another one still takes the new values.
     const isOpen = (await lanePane($)) !== undefined
     if (isOpen) open = (await $.state.get(PANE)).value
-    const band = await bandOf(ports, pressed ?? open?.lane, known)
+    const band = await bandOf(ports, named ?? open?.lane, known)
     await $.state.set(BAND, band === undefined ? null : { lanes: band.lanes })
     if (band?.detail !== undefined) {
       await $.state.set(PANE, band.detail)
