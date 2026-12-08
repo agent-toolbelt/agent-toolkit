@@ -621,8 +621,8 @@ test('the pane of lane 012 draws the fix of task 4, started the day before, sinc
   }
 })
 
-// Catches the name of the first check standing for both, and setup setup.
-test('the line of lane 012 with a failed gate and a failed seat holds ✗ 2 checks failed, and the line of lane 013 with a failed setup ✗ setup failed', async (
+// Catches the name of the first check standing for both, and a check named by its kind alone, as ✗ gate failed.
+test('the line of lane 012 with a failed gate and a failed seat holds ✗ 2 checks failed, and the line of lane 013 with a failed gate full ✗ gate full failed', async (
   $,
   on,
 ) => {
@@ -633,12 +633,12 @@ test('the line of lane 012 with a failed gate and a failed seat holds ✗ 2 chec
     '  - {at: 2026-11-17T08:30Z, kind: seat, name: regular-astra, result: fail, stage: a}',
     '',
   ].join('\n')
-  const checks13 = 'checks: [{at: 2026-11-17T08:00Z, kind: setup, name: setup, result: fail, stage: a}]\n'
+  const checks13 = 'checks: [{at: 2026-11-17T08:00Z, kind: gate, name: full, result: fail, stage: a}]\n'
   await takeBoth($, world, `${AT_A}${checks12}`, `${AT_A}${checks13}`)
   for (const surface of SURFACES) {
     const [line12, line13] = await lineTexts($, surface)
     expect(line12).toContain('✗ 2 checks failed')
-    expect(line13).toContain('✗ setup failed')
+    expect(line13).toContain('✗ gate full failed')
   }
 })
 
@@ -654,7 +654,9 @@ test('a Fable use of 999,499 draws Fable 999k, and one of 999,500 draws Fable 1.
   }
 })
 
-// Catches a count of five characters, 10.0M, which a bound one step off prints.
+// (9950000 / 1000000).toFixed(1) is 9.9, since 9.95 has no exact binary form. Catches a bound one step high and a
+// missing branch of whole millions, which print 9.9M for 9,950,000, and a bound one step low, which prints 10M for
+// 9,949,999.
 test('a Fable use of 9,949,999 draws Fable 9.9M, and one of 9,950,000 draws Fable 10M', async ($, on) => {
   const world = shopWorld(on)
   await takeBoth($, world, `${AT_A}fable_use: 9949999\n`, `${AT_A}fable_use: 9950000\n`)

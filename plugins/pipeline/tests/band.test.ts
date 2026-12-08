@@ -74,7 +74,7 @@ test('the band of process-1, which took lane 013 and then lane 012, lists 012 wi
   })
 })
 
-// Catches a build that lists an ended run.
+// Catches a list of runs that keeps the started runs alone and drops the prepared implement of task 5.
 test('the runs of lane 012 hold its started fix of task 4 and its prepared implement of task 5, and not its ended review of task 3', async () => {
   const dispatches = [
     'dispatches:',
