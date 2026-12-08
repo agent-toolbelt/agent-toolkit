@@ -70,16 +70,18 @@ export function beneath(on: On, world: World): void {
   // The test engine answers no pane call beneath a plugin, so the world keeps the record that the engine keeps: one pane
   // per id, which a later open retitles.
   on('ui.open', (_, e) => {
-    const open = world.panes.find(pane => pane.id === e.id)
-    if (open === undefined) world.panes.push({ id: e.id, title: e.title })
-    else open.title = e.title
+    const { id, title, focus } = e
+    world.opened.push({ id, ...(title === undefined ? {} : { title }), ...(focus === undefined ? {} : { focus }) })
+    const open = world.panes.find(pane => pane.id === id)
+    if (open === undefined) world.panes.push({ id, title })
+    else open.title = title
     return { value: { isPlaced: true } }
   })
   on('ui.panes', () => ({
     value: world.panes.map(pane => ({
       id: pane.id,
       title: pane.title ?? pane.id,
-      isShown: true,
+      isShown: pane.isShown ?? true,
       isFocused: false,
       isPlaced: true,
     })),

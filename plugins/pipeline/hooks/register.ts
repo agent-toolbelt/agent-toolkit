@@ -136,7 +136,7 @@ async function showBand(
   let open: PipelinePane | undefined
   try {
     // The engine's record rather than a flag of the module, since it holds over a reload of the module and over a close
-    // by the person.
+    // by the person. The id alone counts, since a pane behind another one still takes the new values.
     const isOpen = (await $.ui.panes()).some(pane => pane.id === LANE_PANE)
     if (isOpen) open = (await $.state.get(PANE)).value
     const band = await bandOf(ports, pressed ?? open?.lane, known)
@@ -161,11 +161,40 @@ async function showBand(
   }
 }
 
-/** The press on the line of `lane`: writes the row and the detail in the queue, then opens the lane pane. */
+/** Opens the lane pane, or puts it in front where it stands behind another pane. */
+async function openPane($: EngineInterface, focus?: { focus: true }): Promise<void> {
+  // A second open of an open pane leaves it behind the other pane.
+  if ((await $.ui.panes()).some(pane => pane.id === LANE_PANE && !pane.isShown)) await $.ui.close({ id: LANE_PANE })
+  await $.ui.open({ ...PANE_OPEN, ...focus })
+  // The mark of the row reads $.ui.panes() at a draw, and the engine documents no draw of the band at an open of a
+  // pane.
+  $.ui.invalidate('ui.render')
+}
+
+/**
+ * The press on the line of `lane`, in the queue: closes the pane where the surface shows it on that lane and writes the
+ * row, and else writes the row and the detail of the lane and opens the pane on it.
+ */
 function pressLane($: EngineInterface, lane: number): Promise<void> {
   return queued(async () => {
+    const isShown = (await $.ui.panes()).some(pane => pane.id === LANE_PANE && pane.isShown)
+    if (isShown && (await $.state.get(PANE)).value?.lane === lane) {
+      await $.ui.close({ id: LANE_PANE })
+      await showBand($, portsOf($))
+      return
+    }
     const pane = await showBand($, portsOf($), lane)
-    if (pane !== undefined) await $.ui.open(PANE_OPEN)
+    if (pane !== undefined) await openPane($)
+  })
+}
+
+/**
+ * The press on the tab of `lane`, in the queue: writes the row and the detail of that lane. The pane is open, so the
+ * press opens nothing.
+ */
+function pressTab($: EngineInterface, lane: number): Promise<void> {
+  return queued(async () => {
+    await showBand($, portsOf($), lane)
   })
 }
 
@@ -350,7 +379,11 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: LANE_PANE }, async ($, e, next) => {
     const { value } = await $.state.get(PANE)
-    return value === undefined ? next(e) : paneOf($, e, value)
+    if (value === undefined) return next(e)
+    // The read subscribes the pane, so the tabs follow a change of the held lanes.
+    const { value: band } = await $.state.get(BAND)
+    const lanes = band === undefined || band === null || 'fault' in band ? [] : band.lanes
+    return paneOf($, e, value, lanes, lane => pressTab($, lane))
   })
 
   for (const tool of TOOLS) {

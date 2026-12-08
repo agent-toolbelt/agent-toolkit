@@ -28,8 +28,13 @@ export class World {
   sessionId = 'session-1'
   sessionModel = 'opus'
   process = 'process-1'
-  /** The panes that the plugin opened, in the order of their first open, as the engine records them. */
-  readonly panes: Array<{ id: string; title?: string }> = []
+  /**
+   * The panes that the plugin opened, in the order of their first open, as the engine records them. `isShown: false`
+   * marks a pane that stands behind another pane.
+   */
+  readonly panes: Array<{ id: string; title?: string; isShown?: false }> = []
+  /** Each call of `ui.open` in its order, which tells a second open of a pane from none, as `panes` cannot. */
+  readonly opened: Array<{ id: string; title?: string; focus?: true }> = []
 
   readonly clock: Clock
   readonly files: Files

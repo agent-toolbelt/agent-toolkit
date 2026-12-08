@@ -3,6 +3,7 @@ import { type Engine, expect, mock, test } from 'claude-code/testing'
 import { parse, print } from '../hooks/core/yaml'
 import { beneath, ROW_PROPS } from './support/engine'
 import { World } from './support/fakes'
+import { PLAN_7_AND_8 } from './support/plans'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
 import { writeLane } from './support/records'
@@ -161,8 +162,7 @@ test('once the state of lane 012 is gone, a turn of the main loop leaves the fau
 })
 
 // Catches a press handler built on statusText, which binds the session to lane 012 and takes the note up, a lane with
-// no task that draws no line under Tasks, a body that does not name its lane, and a pane that draws no note that the
-// lane has not seen.
+// no task that draws no line under Tasks, and a pane that draws no note that the lane has not seen.
 test('a press on the line of lane 012 opens its pane and leaves session-1 bound to lane 013 and the note of 012 unseen', async (
   $,
   on,
@@ -172,11 +172,11 @@ test('a press on the line of lane 012 opens its pane and leaves session-1 bound 
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 13 })
   world.put(`${LANE_12}/ledger/inbox/2026-11-17T0900Z-011.yaml`, '{at: 2026-11-17T09:00Z, from: {lane: 11}, text: Rebase}\n')
+  const row = await mountRow($, 'terminal')
+  await row.press({ key: 'lane-12' })
+  await row.unmount()
+  expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'Pipeline' }])
   for (const surface of SURFACES) {
-    const row = await mountRow($, surface)
-    await row.press({ key: 'lane-12' })
-    await row.unmount()
-    expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'Pipeline' }])
     const pane = await mountPane($, surface)
     const texts = (await pane.findAll({ type: 'Text' })).map(text => text.text)
     expect(texts[0]).toBe('012 batch-15-api')
@@ -187,6 +187,51 @@ test('a press on the line of lane 012 opens its pane and leaves session-1 bound 
   expect(await world.store.get('session/session-1')).toMatchObject({ lane: 13 })
   const status = await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
   expect(parse(String(status.result))).toMatchObject({ inbox: [{ from: { lane: 11 }, text: 'Rebase' }] })
+})
+
+// Catches a press that opens the pane again, and a mark that stays after the close.
+test('a second press on the line of lane 012 closes its pane and takes the mark from the line', async ($, on) => {
+  const world = shopWorld(on)
+  await $.session.start(START)
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 13 })
+  for (const surface of SURFACES) {
+    const row = await mountRow($, surface)
+    await row.press({ key: 'lane-12' })
+    expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'Pipeline' }])
+    expect((await row.find({ type: 'Button', key: 'lane-12' }))?.text).toMatch(/^› 012/)
+    await row.press({ key: 'lane-12' })
+    expect(world.panes).toEqual([])
+    expect((await row.find({ type: 'Button', key: 'lane-12' }))?.text).toMatch(/^ {2}012/)
+    await row.unmount()
+  }
+})
+
+// The world records the pane of lane 012 behind another pane, and its open alone puts the pane in front. Catches a
+// press that closes a pane behind another pane and leaves it closed, and a mark on a lane that the surface does not
+// show.
+test('a press on the line of lane 012, whose pane stands behind another pane, puts the pane in front and the mark on the line', async (
+  $,
+  on,
+) => {
+  const world = shopWorld(on)
+  await $.session.start(START)
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 13 })
+  const opener = await mountRow($, 'terminal')
+  await opener.press({ key: 'lane-12' })
+  await opener.unmount()
+  for (const surface of SURFACES) {
+    world.panes.splice(0, 1, { id: 'pipeline-lane', title: 'Pipeline', isShown: false })
+    const row = await mountRow($, surface)
+    expect((await row.find({ type: 'Button', key: 'lane-12' }))?.text).toMatch(/^ {2}012/)
+    await row.press({ key: 'lane-12' })
+    await row.unmount()
+    expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'Pipeline' }])
+    const shown = await mountRow($, surface)
+    expect((await shown.find({ type: 'Button', key: 'lane-12' }))?.text).toMatch(/^› 012/)
+    await shown.unmount()
+  }
 })
 
 // The kit holds the stages a and b. Catches a detail that is read at the press alone, a stage count from zero, a next
@@ -214,16 +259,49 @@ test('the open pane of lane 012 shows stage b of 2 with no next stage once lane_
   expect((await row.find({ type: 'Button', key: 'lane-12' }))?.text).toMatch(/^ {2}012/)
   await row.unmount()
   expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'Pipeline' }])
-  for (const surface of SURFACES) expect((await paneTexts($, surface))[0]).toBe('013 batch-15-web')
+  // Lane 013 stands at the stage a and lane 012 at the stage b, and the first tab is the tab of lane 012.
+  for (const surface of SURFACES) expect(await paneTexts($, surface)).toContain('1 of 2')
 })
 
-// The row of the test is drawn before each take and holds the line of the taken lane at its press. Catches a pane that
-// keeps the lines of a lane that the process no longer holds, a close that a press skips, and a press that closes the
-// pane of another held lane.
-test('a press on the line of lane 012, which process-2 took, leaves the pane of lane 013 open, and a press on the line of lane 013 once process-2 took it closes the pane', async (
+// Task 7 of lane 013 has its title in the plan, and lane 012 has no task. Catches a tab that shows the lane of another
+// position, a tab row for one lane, and a tab press that opens the pane a second time.
+test('the pane of lane 012 draws no tab while the process holds lane 012 alone, and the tabs 1 and 2 of lanes 012 and 013 once it holds both, and a press on the tab of lane 013 draws its task 7 with no second open', async (
   $,
   on,
 ) => {
+  const world = shopWorld(on)
+  const task7 = 'tasks:\n  7: {state: open, class: design, round: 0, commits: []}'
+  world.put(`${LANE_13}/ledger/state.yaml`, AT_A.replace('tasks: {}', task7))
+  world.put(`${LANE_13}/plan.md`, PLAN_7_AND_8)
+  await $.session.start(START)
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
+  const row = await mountRow($, 'terminal')
+  await row.press({ key: 'lane-12' })
+  await row.unmount()
+  for (const surface of SURFACES) {
+    const pane = await mountPane($, surface)
+    expect(await pane.find({ type: 'Button' })).toBeUndefined()
+    await pane.unmount()
+  }
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 13 })
+  for (const surface of SURFACES) {
+    const pane = await mountPane($, surface)
+    expect(await pane.findAll({ type: 'Button' })).toMatchObject([
+      { key: 'tab-12', props: { hotkey: '1' } },
+      { key: 'tab-13', props: { hotkey: '2' } },
+    ])
+    const opens = world.opened.length
+    await pane.press({ key: 'tab-13' })
+    const texts = (await pane.findAll({ type: 'Text' })).map(text => text.text)
+    expect(texts).toContain('Stable sort key for the order list')
+    expect(world.opened).toHaveLength(opens)
+    await pane.unmount()
+  }
+})
+
+// The row of the test is drawn before the take and holds the line of the taken lane at its press. Catches a press that
+// closes the pane of another held lane.
+test('a press on the line of lane 012, which process-2 took, leaves the pane of lane 013 open', async ($, on) => {
   const world = shopWorld(on)
   await $.session.start(START)
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
@@ -232,11 +310,8 @@ test('a press on the line of lane 012, which process-2 took, leaves the pane of 
   await row.press({ key: 'lane-13' })
   await takenByProcess2(world, LANE_12)
   await row.press({ key: 'lane-12' })
-  expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'Pipeline' }])
-  await takenByProcess2(world, LANE_13)
-  await row.press({ key: 'lane-13' })
   await row.unmount()
-  expect(world.panes).toEqual([])
+  expect(world.panes).toEqual([{ id: 'pipeline-lane', title: 'Pipeline' }])
 })
 
 // The record of the turn fails on the same file and tells the controller, which mock.session answers. Catches a routine
@@ -368,21 +443,32 @@ test('after a turn of a1, whose run is of /product, the line of lane 005 of /oth
   }
 })
 
-// Catches a module that writes no row at session.start, so that the row from before stays until the first turn ends.
-test('a session.start after process-2 took lane 012 clears the line of lane 012 from the row', async ($, on) => {
+// The process keeps lane 013. Catches a module that writes no row at session.start, so that the row from before stays
+// until the first turn ends, a refresh that closes the pane only where the process holds no lane, and a pane that keeps
+// a lane that the process lost.
+test('a session.start after process-2 took lane 012 clears the line of lane 012 from the row and closes its pane', async (
+  $,
+  on,
+) => {
   const world = shopWorld(on)
   await $.session.start(START)
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
+  await $.tool.call({ tool: 'mcp__pipeline__status', lane: 13 })
   for (const surface of SURFACES) {
     const row = await mountRow($, surface)
     expect((await row.find({ type: 'Button', key: 'lane-12' }))?.text).toMatch(/^ {2}012 batch-15-api /)
     await row.unmount()
   }
+  const opener = await mountRow($, 'terminal')
+  await opener.press({ key: 'lane-12' })
+  await opener.unmount()
   await takenByProcess2(world, LANE_12)
   await $.session.start(START)
+  expect(world.panes).toEqual([])
   for (const surface of SURFACES) {
     const row = await mountRow($, surface)
-    expect(await row.find({ type: 'Button' })).toBeUndefined()
+    expect((await row.find({ type: 'Button', key: 'lane-13' }))?.text).toMatch(/^ {2}013 batch-15-web /)
+    expect(await row.find({ type: 'Button', key: 'lane-12' })).toBeUndefined()
     await row.unmount()
   }
 })

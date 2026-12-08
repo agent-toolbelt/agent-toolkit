@@ -231,11 +231,40 @@ function timeText(at: string, read: string): string {
 
 /**
  * The body of the lane pane: the fault line of a failed build alone, or a head with the lane and its condition, the
- * sections, which scroll between the head and the foot, and a foot with the time of the read.
+ * sections, which scroll between the head and the foot, and a foot with the time of the read. Where `lanes`, the lanes
+ * of the row, holds two lanes or more, the head holds a tab per lane in place of the name of the lane, and `onTab`
+ * takes the press on a tab.
  */
-export function paneOf($: EngineInterface, e: RenderInput<'Pane'>, pane: PipelinePane): RenderElement {
-  const { Box, Text } = $.ui.resolve(e)
+export function paneOf(
+  $: EngineInterface,
+  e: RenderInput<'Pane'>,
+  pane: PipelinePane,
+  lanes: readonly PipelineLane[],
+  onTab: (lane: number) => Promise<void>,
+): RenderElement {
+  const { Box, Button, Text } = $.ui.resolve(e)
   if ('fault' in pane) return <Text color="error">{pane.fault}</Text>
+
+  const firstLine =
+    lanes.length < 2 ? (
+      <Text weight="bold">{`${numberText(pane.lane)} ${pane.name}`}</Text>
+    ) : (
+      <Box flexDirection="row" flexWrap="wrap" columnGap={GAP}>
+        {lanes.map((lane, index) => (
+          <Button
+            plain
+            key={`tab-${lane.lane}`}
+            // The engine refuses a hotkey of two characters, so a tab past the ninth holds none.
+            {...(index < 9 ? { hotkey: String(index + 1) } : {})}
+            onPress={() => onTab(lane.lane)}
+          >
+            <Text {...(lane.lane === pane.lane ? { weight: 'bold' as const } : { dimColor: true })}>
+              {`${numberText(lane.lane)} ${lane.name}`}
+            </Text>
+          </Button>
+        ))}
+      </Box>
+    )
 
   const head = (title: string, aside?: string): RenderElement => (
     <Box flexDirection="row" justifyContent="space-between" marginTop={1}>
@@ -364,7 +393,7 @@ export function paneOf($: EngineInterface, e: RenderInput<'Pane'>, pane: Pipelin
 
   return (
     <Box flexDirection="column" paddingX={1} width={Math.min(e.props.bodyColumns, PANE_COLUMNS)}>
-      <Text weight="bold">{`${numberText(pane.lane)} ${pane.name}`}</Text>
+      {firstLine}
       {/* The condition goes to a line of its own where it does not fit beside the names, and its chips wrap there. */}
       <Box flexDirection="row" flexWrap="wrap" justifyContent="space-between" columnGap={2}>
         <Text dimColor wrap="truncate-end">
