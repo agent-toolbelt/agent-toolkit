@@ -30,7 +30,7 @@ staffing:
   floor: opus
   default: opus
   runs: {delegated-rulings: fable, final-review: fable, plan: fable, spec: fable}
-  classes: {docs: {implementer: fable}}
+  classes: {docs: {implementer: opus}}
   escalation: fable
   fable_models: ["claude-fable-*"]
   fable_limit: 0
