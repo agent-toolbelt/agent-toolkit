@@ -201,8 +201,8 @@ function pressTab($: EngineInterface, lane: number): Promise<void> {
 
 /**
  * The command `/lanes`, in the queue: opens the pane with the keys on the lane that the pane showed last, or on the
- * held lane with the lowest number where the process no longer holds that one. Where it shows no lane, it logs the
- * fault line of the row or that the session holds no lane. It answers no text.
+ * held lane with the lowest number where the pane showed no lane or the process no longer holds that one. Where it
+ * shows no lane, it logs the fault line of the row or that the session holds no lane. It answers no text.
  */
 function runLanes($: EngineInterface): Promise<CommandRunResult> {
   return queued(async () => {
