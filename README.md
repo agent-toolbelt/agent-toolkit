@@ -27,10 +27,17 @@ repository and commits them there, sets the model of each dispatch from the staf
 the main loop for the agent that drafts the items of an owner walk, and counts the tokens of each run. Each lane is held
 by the main loop of one process at a time through the lease of the lane, so a session of another process reads the lane
 and writes nothing into it. A process holds lanes of one product at a time. For the lanes that a process holds, the
-hooks module draws a row in the band above the prompt, with the name of the project and one line per lane, and a press
-on the line of a lane opens a pane with the detail of that lane. `seats/` holds the runner of the review seats, and
-`kit/` holds the angle texts of a simplify round, the brief templates, the rubrics and the templates of the project
-profile, the spec and the plan. The manifest names `conventions` as a dependency.
+hooks module draws a row in the band above the prompt with one line per lane: its number and name, its stage, its closed
+tasks as a bar and a count, its failed checks, its waits and the runs that work on it, its new inbox notes and its use
+of Fable-type models. Where the band is narrow, as beside the docked pane, each line leaves out the same cells, so the
+lines keep their columns. A press on the line of a lane opens a pane with the detail of that lane: its code repository,
+project and kind, what failed or waits, its stage among the stages of its kind with the next step, its tasks with their
+titles, its runs, its new inbox notes, its open lane items, its use of tokens and the rulings and journal lines for the
+owner's eye. A second press on that line closes the pane. Where the process holds two lanes or more, the pane holds one
+tab per lane, and the digits 1 to 9 press the tabs while the pane holds the keys. The command `/lanes` opens the pane
+and gives it the keys, also while a turn runs. `seats/` holds the runner of the review seats, and `kit/` holds the angle
+texts of a simplify round, the brief templates, the rubrics and the templates of the project profile, the spec and the
+plan. The manifest names `conventions` as a dependency.
 
 ## Install on a new machine
 
