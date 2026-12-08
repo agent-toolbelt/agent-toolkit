@@ -401,7 +401,10 @@ export function paneOf(
   const fableRest =
     limit > 0 ? (
       <Box flexDirection="row" columnGap={1}>
-        {bar(fable, limit, fableColor).map(span => textOf(Text, span))}
+        {/* The bar is one child of the row, since the gap of the row would split its two spans. */}
+        <Box flexDirection="row" flexShrink={0}>
+          {bar(fable, limit, fableColor).map(span => textOf(Text, span))}
+        </Box>
         <Text dimColor>{`of ${tokens(limit)}`}</Text>
       </Box>
     ) : (
