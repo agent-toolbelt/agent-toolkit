@@ -13,6 +13,6 @@ export function print(value: unknown): string {
   return dump(value, BLOCK)
 }
 
-export function printLine(mapping: Record<string, unknown>): string {
-  return dump(mapping, { ...BLOCK, flowLevel: 0 }).trimEnd()
+export function printLine(value: unknown): string {
+  return dump(value, { ...BLOCK, flowLevel: 0 }).trimEnd()
 }

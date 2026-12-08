@@ -8,6 +8,11 @@ import { neededText, textOf } from './schema'
 import type { InboxEntry } from './types'
 import { print, printLine } from './yaml'
 
+/** The sender of a note as the subject of its commit and the lane pane name it: `lane 004` or `prep maintenance-2`. */
+export function senderLabel(from: InboxEntry['from']): string {
+  return 'lane' in from ? `lane ${numberText(from.lane)}` : `prep ${from.prep}`
+}
+
 export async function sendInbox(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const to = await laneOf(ports, project, input['to'] as number)
   const from = await boundOf(ports, call, project)
@@ -18,7 +23,7 @@ export async function sendInbox(ports: Ports, project: Project, call: Call, inpu
     )
   }
   const sender = 'lane' in from ? numberText(from.lane) : from.prep
-  const label = 'lane' in from ? `lane ${sender}` : `prep ${sender}`
+  const label = senderLabel(from)
   const text = neededText(input, 'text', 'A note')
   const ruling = textOf(input, 'ruling')
 

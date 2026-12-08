@@ -58,6 +58,11 @@ function runOf(run: PipelineRun): string {
   return run.task === undefined ? run.purpose : `${run.purpose} ${run.task}`
 }
 
+/** The runs in the state `starting` or `started`, which the chip of the row and the aside of Runs count. */
+function startedOf(runs: readonly PipelineRun[]): PipelineRun[] {
+  return runs.filter(run => run.state !== 'prepared')
+}
+
 /** A check by its kind and its name, or by its kind alone where the two are one word, as for the setup. */
 function checkText(check: PipelineCheck): string {
   return check.kind === check.name ? check.kind : `${check.kind} ${check.name}`
@@ -74,7 +79,7 @@ function conditionOf(lane: PipelineLane): Span[] {
   if (lane.waiting.length > 0) {
     chips.push({ text: lane.waiting.length === 1 ? '● waiting' : `● ${lane.waiting.length} waiting`, color: 'warning' })
   }
-  const started = lane.runs.filter(run => run.state !== 'prepared')
+  const started = startedOf(lane.runs)
   const [run] = started
   if (run !== undefined) {
     chips.push({ text: `▸ ${started.length > 1 ? `${started.length} runs` : runOf(run)}`, color: 'claude' })
@@ -322,6 +327,27 @@ export function paneOf($: EngineInterface, e: RenderInput<'Pane'>, pane: Pipelin
       )
     )
 
+  const inFlight = startedOf(pane.runs).length
+  const runs = pane.runs.map(run => {
+    const model = run.model.replace(/^claude-/, '')
+    const since = run.since === undefined ? run.state : `since ${timeText(run.since, pane.at)}`
+    return (
+      // The note goes below the run, with the indent of the text of the run, where the pane is narrower than both.
+      <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
+        <Text color="claude">▸</Text>
+        <Box flexGrow={1}>
+          <Text>{runOf(run)}</Text>
+        </Box>
+        <Box paddingLeft={2}>
+          <Text dimColor>{`${run.role} · ${model} · ${since}`}</Text>
+        </Box>
+      </Box>
+    )
+  })
+
+  const idWidth = Math.max(...pane.items.map(item => item.id.length))
+  const labelWidth = Math.max(...pane.eye.map(entry => entry.label.length))
+
   const { fable } = pane
   const { limit } = pane.use
   // From 80 percent of the limit, compared in whole numbers so that no rounded share moves the bound.
@@ -363,10 +389,36 @@ export function paneOf($: EngineInterface, e: RenderInput<'Pane'>, pane: Pipelin
         {head('Tasks', total === 0 ? undefined : `${closed} of ${total} closed`)}
         {tasks}
 
+        {pane.runs.length === 0 ? null : head('Runs', inFlight === 0 ? undefined : `${inFlight} in flight`)}
+        {runs}
+
+        {pane.inbox.length === 0 ? null : head('Inbox', `${pane.inbox.length} new`)}
+        {pane.inbox.map(note => (
+          <Text>
+            <Text dimColor>{`${note.from}  `}</Text>
+            {note.text}
+          </Text>
+        ))}
+
+        {pane.items.length === 0 ? null : head('Lane items', `${pane.items.length} open`)}
+        {pane.items.map(item => row({ text: item.id, dim: true }, idWidth, <Text>{item.title}</Text>))}
+
         {head('Use', 'tokens')}
         {useRow('Fable', fable, fableRest)}
         {useRow('Subagents', pane.use.agents)}
         {useRow('Controller', pane.use.controller)}
+
+        {pane.eye.length === 0 ? null : head("For the owner's eye", String(pane.eye.length))}
+        {pane.eye.map(entry =>
+          row(
+            { text: entry.label, color: 'warning' },
+            labelWidth,
+            <Text>
+              {entry.text}
+              {entry.at === undefined ? null : <Text dimColor>{` · ${timeText(entry.at, pane.at)}`}</Text>}
+            </Text>,
+          ),
+        )}
       </Box>
       <Box flexDirection="row" justifyContent="flex-end" marginTop={1}>
         <Text dimColor>{`as of ${timeText(pane.at, pane.at)}`}</Text>

@@ -161,7 +161,8 @@ test('once the state of lane 012 is gone, a turn of the main loop leaves the fau
 })
 
 // Catches a press handler built on statusText, which binds the session to lane 012 and takes the note up, a lane with
-// no task that draws no line under Tasks, and a body that does not name its lane.
+// no task that draws no line under Tasks, a body that does not name its lane, and a pane that draws no note that the
+// lane has not seen.
 test('a press on the line of lane 012 opens its pane and leaves session-1 bound to lane 013 and the note of 012 unseen', async (
   $,
   on,
@@ -180,6 +181,7 @@ test('a press on the line of lane 012 opens its pane and leaves session-1 bound 
     const texts = (await pane.findAll({ type: 'Text' })).map(text => text.text)
     expect(texts[0]).toBe('012 batch-15-api')
     expect(texts).toContain('None yet. The plan of the lane adds them.')
+    expect(texts).toContain('lane 011  Rebase')
     await pane.unmount()
   }
   expect(await world.store.get('session/session-1')).toMatchObject({ lane: 13 })
@@ -456,6 +458,29 @@ test('the line of lane 012 with a started fix of task 4, a prepared implement of
   ].join('\n')
   await takeBoth($, world, AT_A.replace('dispatches: {}', dispatches), AT_A)
   for (const surface of SURFACES) expect((await lineTexts($, surface))[0]).toContain('▸ fix 4')
+})
+
+// The read is at 2026-11-17T09:00Z. Catches a start of the day before that reads as one of today, and a model that
+// keeps its lead claude-.
+test('the pane of lane 012 draws the fix of task 4, started the day before, since 11-16 23:50Z and the implement of task 5 since 08:58Z, each on opus-5-5', async (
+  $,
+  on,
+) => {
+  const world = shopWorld(on)
+  const dispatches = [
+    'dispatches:',
+    '  012/04/fix/1: {state: started, role: implementer, model: claude-opus-5-5, started_at: 2026-11-16T23:50:10Z}',
+    '  012/05/implement/1: {state: started, role: implementer, model: claude-opus-5-5, started_at: 2026-11-17T08:58:02Z}',
+  ].join('\n')
+  await takeBoth($, world, AT_A.replace('dispatches: {}', dispatches), AT_A)
+  const row = await mountRow($, 'terminal')
+  await row.press({ key: 'lane-12' })
+  await row.unmount()
+  for (const surface of SURFACES) {
+    expect(await paneTexts($, surface)).toEqual(
+      expect.arrayContaining(['implementer · opus-5-5 · since 11-16 23:50Z', 'implementer · opus-5-5 · since 08:58Z']),
+    )
+  }
 })
 
 // Catches the name of the first check standing for both, and setup setup.

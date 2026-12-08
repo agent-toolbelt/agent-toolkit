@@ -37,6 +37,9 @@ export type PipelineTask = {
   state: 'approved' | 'complete' | 'dropped' | 'fixes' | 'open' | 'review' | 'running' | 'waiting'
   round: number
 }
+export type PipelineNote = { from: string; text: string }
+/** A ruling for the owner's eye under its id, or a marked journal line under its event with its time. */
+export type PipelineEye = { label: string; text: string; at?: string }
 /** What the pane shows of one lane: the fields of its line in the row and of its sections. */
 export type PipelineDetail = PipelineLane & {
   kind: string
@@ -45,7 +48,10 @@ export type PipelineDetail = PipelineLane & {
   stages: string[]
   next: string
   taskRows: PipelineTask[]
+  inbox: PipelineNote[]
+  items: Array<{ id: string; title: string }>
   use: { limit: number; agents: number; controller: number }
+  eye: PipelineEye[]
   /** The time of the read that built the detail. */
   at: string
 }

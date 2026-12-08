@@ -107,9 +107,10 @@ test('the band of process-1, which selected /product and holds no lane, is undef
 })
 
 // The step that nextStep writes is matched by its start, so that an edit of that wording fails no test of the band.
-// Catches a task under another state or round, a wait that the build drops or misorders, and a field of the line that
-// the detail does not carry.
-test('the detail of lane 012 holds the fields of its line, each task with its state and its round, both waits in their order and the time of the read', async () => {
+// Catches a task under another state or round, a wait that the build drops or misorders, a field of the line that the
+// detail does not carry, a lane item that is not open, an unmarked ruling or journal line among the entries for the
+// owner's eye, a text that still holds the keys at, event or eye, and a list that String prints as a,b.
+test('the detail of lane 012 holds the fields of its line, each task with its state and its round, both waits in their order, its open lane item, its marked ruling and journal lines and the time of the read', async () => {
   const state12 = [
     'stage: tasks',
     'staffing: {state: waiting, option: recommended, estimate: 500}',
@@ -129,9 +130,18 @@ test('the detail of lane 012 holds the fields of its line, each task with its st
   )
   world.put(
     `${LANE_12}/ledger/rulings.yaml`,
-    '- {id: K-001, at: 2026-11-17T08:00Z, by: owner, text: Keep the CSV export, eye: true}\n',
+    '- {id: K-001, at: 2026-11-17T08:00Z, by: owner, text: Keep the CSV export, eye: true}\n' +
+      '- {id: K-002, at: 2026-11-17T08:10Z, by: owner, text: Sort the orders by id}\n',
   )
-  world.put(`${LANE_12}/ledger/journal.yaml`, '- {at: 2026-11-17T08:50Z, event: spawn, ref: 012/07/review/1, eye: true}\n')
+  world.put(
+    `${LANE_12}/ledger/journal.yaml`,
+    [
+      '- {at: 2026-11-17T08:40Z, event: inbox, file: 2026-11-17T0800Z-011.yaml}',
+      '- {at: 2026-11-17T08:50Z, event: spawn, ref: 012/07/review/1, eye: true}',
+      '- {at: 2026-11-17T08:55Z, event: start-release, refs: [012/07/review/1, 012/08/implement/1], from: session-0, eye: true}',
+      '',
+    ].join('\n'),
+  )
   await statusText(one, PROJECT, SESSION_1, { lane: 12 })
   expect((await bandOf(one, 12))?.detail).toEqual({
     lane: 12,
@@ -157,9 +167,38 @@ test('the detail of lane 012 holds the fields of its line, each task with its st
       { id: 3, title: '', state: 'fixes', round: 2 },
       { id: 4, title: '', state: 'waiting', round: 0 },
     ],
+    inbox: [],
+    items: [{ id: 'M-01', title: 'Name the sort key' }],
     use: { limit: 0, agents: 0, controller: 0 },
+    eye: [
+      { label: 'K-001', text: 'Keep the CSV export' },
+      { label: 'spawn', text: 'ref 012/07/review/1', at: '2026-11-17T08:50Z' },
+      {
+        label: 'start-release',
+        text: 'refs [012/07/review/1, 012/08/implement/1] · from session-0',
+        at: '2026-11-17T08:55Z',
+      },
+    ],
     at: '2026-11-17T09:00Z',
   })
+})
+
+// The status takes up the note of 08:00, so lane 012 has seen it. Catches an inbox that lists each note of the folder,
+// and a sender printed as YAML, as {lane: 11}.
+test('the inbox of the detail of lane 012 holds the notes from lane 011 and prep batch-15 that came after its status, and not the note that the status took up', async () => {
+  const { world, one } = twoLanes()
+  const inbox = `${LANE_12}/ledger/inbox`
+  world.put(`${inbox}/2026-11-17T0800Z-011.yaml`, '{at: 2026-11-17T08:00Z, from: {lane: 11}, text: Hold the merge}\n')
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  world.put(`${inbox}/2026-11-17T0830Z-011.yaml`, '{at: 2026-11-17T08:30Z, from: {lane: 11}, text: Rebase onto main}\n')
+  world.put(
+    `${inbox}/2026-11-17T0845Z-batch-15.yaml`,
+    '{at: 2026-11-17T08:45Z, from: {prep: batch-15}, text: R-0130 stays with this lane}\n',
+  )
+  expect((await bandOf(one, 12))?.detail?.inbox).toEqual([
+    { from: 'lane 011', text: 'Rebase onto main' },
+    { from: 'prep batch-15', text: 'R-0130 stays with this lane' },
+  ])
 })
 
 // The outline lists task 2 before task 1 and has no row of task 3. Catches a title taken by the position of the row,
