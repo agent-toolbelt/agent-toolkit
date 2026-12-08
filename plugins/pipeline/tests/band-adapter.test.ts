@@ -621,12 +621,24 @@ test('the pane of lane 012 draws the fix of task 4, started the day before, sinc
   }
 })
 
-// Catches the name of the first check standing for both, and a check named by its kind alone, as ✗ gate failed.
-test('the line of lane 012 with a failed gate and a failed seat holds ✗ 2 checks failed, and the line of lane 013 with a failed gate full ✗ gate full failed', async (
+// Catches the name of the first check standing for both, a check named by its kind alone, as ✗ gate failed, a bound of
+// the count of the waits or of the started runs one step off, which draws ● waiting or ▸ fix 4, and chips in another
+// order than the loudest first.
+test('the line of lane 012 with a failed gate, a failed seat, two waiting tasks and two started runs holds ✗ 2 checks failed, ● 2 waiting and ▸ 2 runs in that order, and the line of lane 013 with a failed gate full ✗ gate full failed', async (
   $,
   on,
 ) => {
   const world = shopWorld(on)
+  const tasks12 = [
+    'tasks:',
+    '  1: {state: waiting, class: design, round: 0, commits: []}',
+    '  2: {state: waiting, class: design, round: 0, commits: []}',
+  ].join('\n')
+  const dispatches12 = [
+    'dispatches:',
+    '  012/04/fix/1: {state: started, role: implementer, model: claude-opus-5-5, started_at: 2026-11-17T08:50:10Z}',
+    '  012/05/implement/1: {state: started, role: implementer, model: claude-opus-5-5, started_at: 2026-11-17T08:58:02Z}',
+  ].join('\n')
   const checks12 = [
     'checks:',
     '  - {at: 2026-11-17T08:00Z, kind: gate, name: full, result: fail, stage: a}',
@@ -634,10 +646,11 @@ test('the line of lane 012 with a failed gate and a failed seat holds ✗ 2 chec
     '',
   ].join('\n')
   const checks13 = 'checks: [{at: 2026-11-17T08:00Z, kind: gate, name: full, result: fail, stage: a}]\n'
-  await takeBoth($, world, `${AT_A}${checks12}`, `${AT_A}${checks13}`)
+  const state12 = `${AT_A.replace('tasks: {}', tasks12).replace('dispatches: {}', dispatches12)}${checks12}`
+  await takeBoth($, world, state12, `${AT_A}${checks13}`)
   for (const surface of SURFACES) {
     const [line12, line13] = await lineTexts($, surface)
-    expect(line12).toContain('✗ 2 checks failed')
+    expect(line12).toContain('✗ 2 checks failed   ● 2 waiting   ▸ 2 runs')
     expect(line13).toContain('✗ gate full failed')
   }
 })
