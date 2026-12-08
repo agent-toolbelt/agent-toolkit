@@ -263,8 +263,9 @@ test('the open pane of lane 012 shows stage b of 2 with no next stage once lane_
   for (const surface of SURFACES) expect(await paneTexts($, surface)).toContain('1 of 2')
 })
 
-// Task 7 of lane 013 has its title in the plan, and lane 012 has no task. Catches a tab that shows the lane of another
-// position, a tab row for one lane, and a tab press that opens the pane a second time.
+// Task 7 of lane 013 has its title in the plan, and lane 012 has no task. Catches a head that does not name the lane of
+// a session with one lane, a tab that shows the lane of another position, a tab row for one lane, and a tab press that
+// opens the pane a second time.
 test('the pane of lane 012 draws no tab while the process holds lane 012 alone, and the tabs 1 and 2 of lanes 012 and 013 once it holds both, and a press on the tab of lane 013 draws its task 7 with no second open', async (
   $,
   on,
@@ -281,6 +282,7 @@ test('the pane of lane 012 draws no tab while the process holds lane 012 alone, 
   for (const surface of SURFACES) {
     const pane = await mountPane($, surface)
     expect(await pane.find({ type: 'Button' })).toBeUndefined()
+    expect((await pane.find({ type: 'Text' }))?.text).toBe('012 batch-15-api')
     await pane.unmount()
   }
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 13 })
