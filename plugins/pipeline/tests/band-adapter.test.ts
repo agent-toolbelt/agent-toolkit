@@ -207,9 +207,9 @@ test('a second press on the line of lane 012 closes its pane and takes the mark 
   }
 })
 
-// The world records the pane of lane 012 behind another pane, and its open alone puts the pane in front. Catches a
-// press that closes a pane behind another pane and leaves it closed, and a mark on a lane that the surface does not
-// show.
+// The world marks the pane of lane 012 as behind another pane, and an open of a listed pane keeps that mark, so only a
+// close before the open puts the pane in front. Catches a press that closes a pane behind another pane and leaves it
+// closed, and a mark on a lane that the surface does not show.
 test('a press on the line of lane 012, whose pane stands behind another pane, puts the pane in front and the mark on the line', async (
   $,
   on,
