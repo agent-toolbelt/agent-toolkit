@@ -363,7 +363,7 @@ export function paneOf(
     return (
       // The note goes below the run, with the indent of the text of the run, where the pane is narrower than both.
       <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
-        <Text color="claude">▸</Text>
+        {textOf(Text, run.state === 'prepared' ? TASK_MARK.open : TASK_MARK.running)}
         <Box flexGrow={1}>
           <Text>{runOf(run)}</Text>
         </Box>
