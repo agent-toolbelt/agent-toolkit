@@ -432,6 +432,14 @@ export const register: Register = on => {
     return paneOf($, e, value, rowLanes(band), lane => pressTab($, lane))
   })
 
+  // The engine draws the band at a close only where the close changes a prop of the band, which the close of a pane
+  // above the prompt does not, so the mark of the row would stay on the line of the lane up to the next refresh.
+  on('ui.close', { id: LANE_PANE }, async ($, e, next) => {
+    const closed = await next(e)
+    $.ui.invalidate('ui.render')
+    return closed
+  })
+
   on('command.run', { command: 'lanes' }, $ => runLanes($))
 
   for (const tool of TOOLS) {
