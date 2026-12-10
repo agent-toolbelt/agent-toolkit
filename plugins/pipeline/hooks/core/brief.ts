@@ -238,7 +238,9 @@ export async function prepSlotsFor(
   }
 }
 
-/** One line per output file of a collector part in `notes`, in the order of the names, with its count of line breaks. */
+/**
+ * One line per output file of a collector part in `notes`, in the order of the names, with its count of line breaks.
+ */
 async function partFilesOf(ports: Ports, notes: string): Promise<string> {
   const names = (await ports.files.list(notes)).filter(entry => PART_FILE.test(entry))
   const lines = await allInOrder(
@@ -257,8 +259,8 @@ async function partFilesOf(ports: Ports, notes: string): Promise<string> {
 export function checkPartLetter(letter: string | undefined): void {
   if (letter === undefined || PART_FILE.test(`requirements-${letter}.md`)) return
   throw new Refusal(
-    `The letter ${letter} names the output file requirements-${letter}.md, and the part_files slot of the index lists ` +
-      'the output file of a part by one lowercase letter.',
+    `The letter ${letter} names the output file requirements-${letter}.md, and the part_files slot of the index ` +
+      'lists the output file of a part by one lowercase letter.',
     'Call again with one lowercase letter as letter.',
   )
 }

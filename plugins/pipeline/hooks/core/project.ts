@@ -141,9 +141,9 @@ export async function ledgerOf(ports: Ports, path: string, repaired?: string): P
 /**
  * The checkout of the records of the repository of `path`: the one checkout that `git worktree list` names whose own
  * profile names its branch as `product_branch`. Undefined where git lists no checkout or no checkout holds a profile
- * file, and a refusal where checkouts hold one and none or more than one of them matches, or where the match has the git
- * folder of another repository. A checkout whose profile names no product branch stays out while another one matches,
- * as a worktree on a branch made before the profile does.
+ * file, and a refusal where checkouts hold one and none or more than one of them matches, or where the match has the
+ * git folder of another repository. A checkout whose profile names no product branch stays out while another one
+ * matches, as a worktree on a branch made before the profile does.
  * A profile file that does not read counts as no profile only where it is `repaired`, which project_init writes anew.
  */
 export async function recordsAt(ports: Ports, path: string, repaired?: string): Promise<Records | undefined> {

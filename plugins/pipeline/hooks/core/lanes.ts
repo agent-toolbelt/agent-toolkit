@@ -630,10 +630,10 @@ function isUncoveredTaskRun(ref: string, dispatch: Dispatch, digest: string | un
 
 /**
  * Gives back what the writer runs among `refs`, which end before they started, took in their task rows. A task none of
- * whose implement and fix runs started goes back to open, where next_task names it again. An ended fix of the round of its task sets that round back by one and the task to fixes,
- * the state that asks for the round, so a round that never started does not count toward the escalation, and a ruling
- * of the task recorded at that round counts for the round it goes back to. A task with a started writer run keeps its
- * other fields.
+ * whose implement and fix runs started goes back to open, where next_task names it again. An ended fix of the round of
+ * its task sets that round back by one and the task to fixes, the state that asks for the round, so a round that never
+ * started does not count toward the escalation, and a ruling of the task recorded at that round counts for the round it
+ * goes back to. A task with a started writer run keeps its other fields.
  */
 export function givenBack(state: State, refs: readonly string[]): State {
   const tasks = { ...state.tasks }

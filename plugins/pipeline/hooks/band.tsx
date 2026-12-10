@@ -370,8 +370,8 @@ export function paneOf(
       </Box>
     )
 
-  // A stage that the list of its kind lacks gets no bar, since its index of -1 would count a negative width of cells, and
-  // the draw would throw.
+  // A stage that the list of its kind lacks gets no bar, since its index of -1 would count a negative width of cells,
+  // and the draw would throw.
   const at = pane.stages.indexOf(pane.stage)
   const then = pane.stages[at + 1]
   const stage =

@@ -200,12 +200,17 @@ export async function dispatch(ports: Ports, project: Project, call: Call, input
   return answer
 }
 
-/** The slots of the call. The adapter holds the input to a mapping, and each value has to be a text that is not blank. */
+/**
+ * The slots of the call. The adapter holds the input to a mapping, and each value has to be a text that is not blank.
+ */
 function callSlotsOf(input: Input): Record<string, string> {
   const slots = (input['slots'] ?? {}) as Record<string, unknown>
   const [name] = Object.entries(slots).find(([, value]) => !isText(value)) ?? []
   if (name !== undefined) {
-    throw new Refusal(`The slot ${name} of the call holds no text, or a blank one.`, `Call again with a text for ${name}.`)
+    throw new Refusal(
+      `The slot ${name} of the call holds no text, or a blank one.`,
+      `Call again with a text for ${name}.`,
+    )
   }
   return slots as Record<string, string>
 }
@@ -770,10 +775,10 @@ function fixRound(
 }
 
 /**
- * The floor holds on each path that starts or resumes an agent. A run resumes the agent of `last`, or a fresh run starts
- * on the model of `last`, only where that model passes the floor. Where it ranks below the floor, as after the floor
- * rose, the run starts a new agent on `model`, the model of the staffing, since the spawn would refuse the model of
- * `last`, and each dispatch would record it again.
+ * The floor holds on each path that starts or resumes an agent. A run resumes the agent of `last`, or a fresh run
+ * starts on the model of `last`, only where that model passes the floor. Where it ranks below the floor, as after the
+ * floor rose, the run starts a new agent on `model`, the model of the staffing, since the spawn would refuse the model
+ * of `last`, and each dispatch would record it again.
  */
 function continuing(
   profile: Profile,

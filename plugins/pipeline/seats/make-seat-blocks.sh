@@ -8,7 +8,9 @@ MB=$(git -C "$REPO" merge-base "$BASE_REF" "$HEAD")
 LOG=$(git -C "$REPO" log --oneline --reverse "$MB..$HEAD")
 mkdir -p "$OUT"
 { echo "Repository: $REPO"; echo "Target: branch diff against $BASE_REF"; echo "Base ref: $BASE_REF"
-  echo "Merge-base: $MB"; echo "Head: $HEAD"; echo "Commit log, oldest first:"; echo "$LOG"; } > "$OUT/$PREFIX-regular-seat.md"
+  echo "Merge-base: $MB"; echo "Head: $HEAD"; echo "Commit log, oldest first:"; echo "$LOG"
+} > "$OUT/$PREFIX-regular-seat.md"
 { cat "$OUT/$PREFIX-regular-seat.md"
-  if [ -n "$FOCUS" ] && [ -f "$FOCUS" ]; then cat "$FOCUS"; else echo "Focus: none"; fi; } > "$OUT/$PREFIX-adversarial-seat.md"
+  if [ -n "$FOCUS" ] && [ -f "$FOCUS" ]; then cat "$FOCUS"; else echo "Focus: none"; fi
+} > "$OUT/$PREFIX-adversarial-seat.md"
 echo "$OUT/$PREFIX-regular-seat.md"; echo "$OUT/$PREFIX-adversarial-seat.md"

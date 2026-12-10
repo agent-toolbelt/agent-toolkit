@@ -66,8 +66,8 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
       const ref = await laneFileIn(locked, given)
       const read = await openState(locked, ref)
       const state = await leased(locked, project.product, call, ref, read)
-      // The worktree is the repository of each block of the lane, and `product` the product of each block of point 1, so
-      // they take the check of a repo before any write.
+      // The worktree is the repository of each block of the lane, and `product` the product of each block of point 1,
+      // so they take the check of a repo before any write.
       const { worktree } = ref.file
       if (!REPO.test(worktree)) {
         throw new Refusal(
