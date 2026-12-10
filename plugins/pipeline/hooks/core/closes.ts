@@ -336,7 +336,8 @@ async function checkCompleteClose(
   const label = `task ${task} of lane ${numberText(lane.number)}`
   if (!(await hasDoneReport(ports, project.product, state, task))) {
     throw new Refusal(
-      `The ${label} has no report of its implementer with the status done or done-with-concerns.`,
+      `The newest report of an implement or a fix of ${label} is missing, or its status is neither done nor ` +
+        'done-with-concerns.',
       'Dispatch the implementer of the task, or drop the task with a ruling.',
     )
   }
@@ -375,8 +376,8 @@ async function checkCompleteClose(
   return !isApproved
 }
 
-// The newest report of an implement or a fix speaks for the task. A run of other can name the task but carries none of
-// its contract, so it stays out.
+// The newest report of an implement or a fix speaks for the task. A run of the purpose `other` can name the task but
+// carries none of its contract, so it stays out.
 async function hasDoneReport(ports: Ports, product: string, state: State, task: number): Promise<boolean> {
   return isDone((await newestReportHead(ports, product, state.dispatches, ref => isWriterOf(ref, task)))?.status)
 }

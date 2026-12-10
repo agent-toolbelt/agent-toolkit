@@ -197,7 +197,7 @@ test('closeTask takes the verdict of the review or rereview of task 7 that was d
 
 // Catches a close on the done report of implement/1 after implement/2 handed in blocked.
 test('closeTask takes the report of the implement or fix of task 7 that was dispatched last and has a report', async () => {
-  await expect(closeAfter([['implement/1', 'done'], ['implement/2', 'blocked'], ['review/1', 'approved']])).rejects.toThrow('no report of its implementer')
+  await expect(closeAfter([['implement/1', 'done'], ['implement/2', 'blocked'], ['review/1', 'approved']])).rejects.toThrow('newest report of an implement or a fix')
   await closeAfter([['implement/1', 'blocked'], ['implement/2', 'done'], ['review/1', 'approved']])
 })
 
