@@ -214,6 +214,17 @@ test('status of the prep batch-15 keeps the lane binding of session-1 and binds 
   expect(await boundOf(ports, session2, PROJECT)).toEqual({ prep: 'batch-15' })
 })
 
+// A hand edit left the state of lane 012 a text that does not parse, so nothing tells whether the lane closed.
+// Catches a check that reads such a lane as closed and moves the binding to the prep.
+test('status of the prep batch-15 by session-1, bound to lane 012 whose state does not read, keeps the lane binding', async () => {
+  const world = await prepBatch15()
+  world.put('/product/pipeline/lanes/012-batch-15-12/ledger/state.yaml', 'stage: [spec\n')
+  const ports = world.ports()
+  await bind(ports, CALL, PROJECT, { lane: 12 })
+  await statusText(ports, PROJECT, CALL, { prep: 'batch-15' })
+  expect(await boundOf(ports, CALL, PROJECT)).toEqual({ lane: 12 })
+})
+
 // Catches a session whose lane closed, which leaves it no controller work there, kept off the prep that it reads.
 test('status of the prep batch-15 binds session-1, bound to lane 13, which closed, to the prep', async () => {
   const world = await prepBatch15()
