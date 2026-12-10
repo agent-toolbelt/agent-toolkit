@@ -31,8 +31,9 @@ per message gets one clear answer.
 ledgers and the register. The project takes its name from the folder name of that path.
 
 **The product repository is the code repository.** Stop when the path that the owner gave is a code repository of the
-profile and the owner did not confirm that it holds the records. Plans and ledgers stay out of a code repository, so ask
-once whether the owner means it, and call nothing until the owner confirms it.
+profile and the owner did not confirm that it holds the records. Plans and ledgers are working records and no
+deliverable, and the module commits them on the product branch, so in a code repository they land in the history of the
+code. Ask once whether the owner means it, and call nothing until the owner confirms it.
 
 **The commands of a worktree.** For each code repository, ask for the commands of `setup`, which run once in a new
 worktree, and of `resume`, which run when a session takes a lane up. Propose no command of your own, because the owner
@@ -104,7 +105,8 @@ branch into the branch of the checkout, which then holds the records, and to cha
 **No remote and no push.** The skill creates no remote and pushes nothing, because a push leaves the machine and waits
 for the owner's word for that act.
 
-After the call, call the tool again that answered that the session has no product.
+After the call, call the tool again that answered that the session has no product. A session outside the product
+checkout calls `mcp__pipeline__project_use` first, as the section "The product of a session" below says.
 
 ## The product of a session
 
@@ -142,10 +144,10 @@ path with `mcp__pipeline__lane_set`, because `mcp__pipeline__dispatch` refuses i
 key that the profile does not know, `null` for a key that cannot be empty, `null` for a key other than `owner_mark` that
 the profile lacks, a remove of a name that the profile lacks, the removal of a code repository that an open lane names,
 a change of a code path that fails the checks above, and a change under `staffing` or of `gates.full` or of a code path
-while the state of a lane that it reaches does not read. `null` clears `owner_mark` whether or not the profile holds
-it. For the state, repair `ledger/state.yaml` of the lane that the refusal names by hand, then call again.
-`mcp__pipeline__profile_set` has no input for a key at the top of `project.yaml` that the profile does not know, so
-remove such a key by hand.
+while the state of a lane that it reaches does not read. `null` clears `owner_mark` whether or not the profile holds it.
+For the state, repair `ledger/state.yaml` of the lane that the refusal names by hand, or remove the folder of that lane
+where it never finished opening, then call again. `mcp__pipeline__profile_set` has no input for a key at the top of
+`project.yaml` that the profile does not know, so remove such a key by hand.
 
 ## Stops
 
