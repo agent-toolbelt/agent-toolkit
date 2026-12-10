@@ -2,7 +2,7 @@ import type { Option } from './plan'
 import { PURPOSES, ROLES, WALK_DRAFT } from './purposes'
 import { leavesRepository } from './records'
 import { Refusal } from './refusal'
-import { isMapping, NAME, TYPES } from './schema'
+import { isMapping, NAME, NAME_FORM, TYPES } from './schema'
 import type { Effort, Profile, Role, SeatRow } from './types'
 
 export const EFFORTS = ['max', 'xhigh'] as const
@@ -269,8 +269,8 @@ function checkSeats(rows: readonly SeatRow[]): void {
     const label = `The seat row ${name}`
     if (!NAME.test(name)) {
       throw new Refusal(
-        `The name ${name} of a seat row holds a character other than a lowercase letter, a digit or a hyphen, and ` +
-          'the name goes into the file name of each report of the row.',
+        `The name ${name} of a seat row is no ${NAME_FORM}, and the name goes into the file name of each report of ` +
+          'the row.',
         FIX,
       )
     }

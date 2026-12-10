@@ -517,8 +517,8 @@ export const TOOLS: ToolDef[] = [
         name: {
           type: 'string',
           description:
-            'Lowercase letters, digits and hyphens with a letter or a hyphen in it, since a reference reads digits ' +
-            'alone as a lane number, and the folder of the prep takes it.',
+            `A ${NAME_FORM} with a letter or a hyphen in it, since a reference reads digits alone as a lane number, ` +
+            'and the folder of the prep takes it.',
         },
         state: { type: 'string', enum: [...PREP_STATES] },
         scope_add: {
