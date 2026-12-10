@@ -33,9 +33,9 @@ The batch's walk presents open questions to the owner one at a time. The owner d
 controller: a question whose answer is a minor edge case (an attention condition, a code-only shape, a doc line, a
 metrics label, a record or a log row, a surface that an operator reads) is ruled under the most-correct rule, which
 reads the code first, runs the gate of `conventions:justifying-handling` on the scenario of the question, and adds the
-right fix where the recorded readings miss it. One class of question stays with the
-owner: {{owner_mark}} The collectors marked the questions of that class ("owner"), and the owner walks those. You
-prepare the rulings of the others, and the controller records them.
+right fix where the recorded readings miss it. The collectors marked the questions that stay with the owner ("owner"),
+and the owner walks those. You prepare the rulings of the others, and the controller records them. One class of question
+stays with the owner: {{owner_mark}}
 
 ## Read first
 
@@ -79,9 +79,9 @@ earns handling. Then write one entry:
   where no test passes that gate, say what covers the change.
 - For the owner's eye: "no", or "yes" with one sentence, where the ruling changes something an operator sees or another
   program reads from the product, or adds handling beyond a tiny change, and the owner may want to reverse it.
-- Escalate: "no", or "YES" with one sentence, where your read of the code shows that the ruling falls in the class that
-  stays with the owner: {{owner_mark}} An escalated question goes back to the owner's walk, so say why in the code's
-  terms.
+- Escalate: "no", or "YES" with one sentence that says why in the code's terms, since an escalated question goes back to
+  the owner's walk. Say "YES" where your read of the code shows that the ruling falls in the class that stays with the
+  owner: {{owner_mark}}
 
 Where a question's answer hangs on a question that stays with the owner (the index's section 4 names the pairs, and the
 questions with the owner mark are {{owner_rows}}), do not rule the owner's question. Give your ruling for each answer

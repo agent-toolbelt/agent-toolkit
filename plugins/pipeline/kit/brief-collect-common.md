@@ -96,8 +96,8 @@ nothing on it. Each question takes these marks:
   finding, "visible" for a held item whose readings differ on a visible surface or in an API answer, and "as built" for
   a held item whose default is the landed code and whose other reading is a revert or a one-line change. A held item
   that fits both visible and as built is as built.
-- "owner" for a question that stays with the owner, by this definition: {{owner_mark}} The owner rules those, and the
-  controller rules the rest under the owner's delegation.
+- "owner" for a question that stays with the owner. The owner rules those, and the controller rules the rest under the
+  owner's delegation. A question stays with the owner by this definition: {{owner_mark}}
 
 ## A candidate task
 
