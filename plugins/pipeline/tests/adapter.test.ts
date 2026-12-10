@@ -687,7 +687,7 @@ test('two calls of a session at once run in turn, so the second keeps the check 
   ])
 
   const state = parse(await world.files.read(STATE)) as State
-  expect(state.checks?.map(check => check.name)).toEqual(['full', 'unit'])
+  expect(state.checks.map(check => check.name)).toEqual(['full', 'unit'])
 })
 
 // A plugin above the pipeline answers a check named abandoned and each turn once the pipeline's hook has asked for the
@@ -844,7 +844,7 @@ test('a call that the engine gave up on while it waited in the queue changes not
   await $.tool.call({ ...CHECK, name: 'unit' })
 
   const state = parse(await world.files.read(STATE)) as State
-  expect(state.checks?.map(check => check.name)).toEqual(['full', 'unit'])
+  expect(state.checks.map(check => check.name)).toEqual(['full', 'unit'])
 })
 
 // The checkout of the records is in a merge when a1 ends its turn. Catches a hook that swallows the fault of a turn

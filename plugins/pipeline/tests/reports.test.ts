@@ -462,7 +462,7 @@ test('lane_close of 9f1c2d3e4b5a before a failed run of the gate full there that
     command: 'make gate',
   }
   const line = { event: 'check', kind: 'gate', name: 'full', result: 'fail' }
-  const record = (state: State): State => ({ ...state, checks: [...(state.checks ?? []), fail] })
+  const record = (state: State): State => ({ ...state, checks: [...state.checks, fail] })
   const ports = behindLock(world, () => writeLane(world, LANE, record, line))
   await closeLane(ports, PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' })
   expect((await laneState(world, LANE)).checks).toContainEqual(fail)
