@@ -26,7 +26,10 @@ import { print } from './yaml'
 
 const CODE: Named = { what: 'the code repositories of the profile', input: 'code' }
 const SEATS: Named = { what: 'the seat matrix of the profile', input: 'seats' }
-/** The keys of the profile that plan_check reads, so a change of one takes back a pass that it gave before. */
+/**
+ * The keys of the profile that a pass of plan_check depends on, so a change of one takes back a pass that it gave
+ * before.
+ */
 const PLAN_CHECK_READS = ['gates.full']
 const RECHECK = 'run it again, since the profile changed after it passed'
 const SUBJECT = 'Change the pipeline profile'
