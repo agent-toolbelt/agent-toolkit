@@ -73,8 +73,8 @@ async function leaseOf(locked: Locked, call: Call): Promise<Lease> {
 }
 
 /**
- * Drops the note of `lane` of `product` from the key of the process of `ports`, for a lane whose close cleared its
- * lease, so the end of the session spends no time on it.
+ * Drops the note of `lane` of `product` from the key of the process of `ports`, for a lane that has closed, since the
+ * release at the end of the session writes no closed lane and so would spend its time on the note for nothing.
  */
 export async function dropLeaseNote(ports: Ports, product: string, lane: number): Promise<void> {
   const noted = leasesOf(await ports.store.get(processKeyOf(ports)))

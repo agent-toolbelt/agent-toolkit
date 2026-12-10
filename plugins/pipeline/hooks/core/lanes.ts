@@ -41,7 +41,7 @@ export type LaneRef = { number: number; folder: string; file: LaneFile }
 
 export const LANE_KINDS: ReadonlyArray<LaneFile['kind']> = ['hotfix', 'plan']
 
-const JOURNAL = 'ledger/journal.yaml'
+export const JOURNAL = 'ledger/journal.yaml'
 /** The folder of the notes that other lanes and preps send, relative to the folder of a lane. */
 export const INBOX = 'ledger/inbox'
 export const NOTE = '.yaml'

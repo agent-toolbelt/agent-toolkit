@@ -131,13 +131,23 @@ test('a turn of the main loop of session-1 of process-1, which holds lane 012, m
   expect((await laneState(world, LANE)).lease?.at).toBe('2026-11-17T10:00Z')
 })
 
-// Catches a close that leaves the lease in the state, which the release at the end of the session would then write in
-// a closed lane after its last commit.
-test('lane_close of lane 012 clears the lease of session-1', async () => {
+// Catches a close that clears the lease, after which the turn of the main loop that closed the lane finds no holder and
+// counts nowhere.
+test('lane_close of lane 012 keeps the lease of session-1', async () => {
   const { world, one } = lane012()
   await statusText(one, PROJECT, SESSION_1, { lane: 12 })
   await closeLane(one, PROJECT, SESSION_1, { lane: 12, landed: '9f1c2d3e4b5a' })
-  expect((await laneState(world, LANE)).lease).toBeUndefined()
+  expect((await laneState(world, LANE)).lease).toMatchObject({ session: 'session-1', token: 'process-1' })
+})
+
+// Catches a close that leaves the binding of its session on another lane, after which the turn of the close counts
+// there.
+test('lane_close of lane 012 by session-1 bound to lane 13 leaves session-1 bound to lane 12', async () => {
+  const { one } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await bind(one, SESSION_1, PROJECT, { lane: 13 })
+  await closeLane(one, PROJECT, SESSION_1, { lane: 12, landed: '9f1c2d3e4b5a' })
+  expect(await boundOf(one, SESSION_1, PROJECT)).toEqual({ lane: 12 })
 })
 
 // Catches a spawn from the process that lost the lane, which starts a run that the controller of the lane does not

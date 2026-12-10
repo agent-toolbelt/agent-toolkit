@@ -59,8 +59,8 @@ item assigned to the lane that no complete task delivered, with no target and a 
 answers their ids under `opened`, so you find such an item among the open items of the register at the next collection
 with `pipeline:collecting-owner-items`. It files each lane item that is still open as a register item of the kind
 `residual`. It ends each prepared dispatch of the lane, since no such run can start once the lane closed. It records the
-close in the lane's state with a journal line, clears the lease of the lane and commits the lane with the register
-files.
+close in the lane's state with a journal line and commits the lane with the register files. It keeps the lease of your
+session until the next turn of your main loop counts in the use of the lane.
 
 **What it refuses.** It refuses a lane that closed already, and a lane with a task that is neither complete nor dropped,
 which you close first with `mcp__pipeline__task_close`. It refuses a `landed` that is no commit of 7 to 40 lowercase hex

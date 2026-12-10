@@ -1,11 +1,11 @@
-import { withRecords } from './commit'
+import { commitIn, withRecords } from './commit'
 import { runOf } from './dispatch'
-import { attemptOf, ended, journal, laneOf, parseRef, readState, writeState } from './lanes'
+import { attemptOf, ended, JOURNAL, journal, laneOf, parseRef, pathOf, readState, writeState } from './lanes'
 import { isHolder } from './lease'
 import type { Call, Ports } from './ports'
 import { changePrep } from './preps'
 import { boundOf, type Project, type Scope } from './project'
-import { numberText, stamp } from './records'
+import { numberText, STATE, stamp } from './records'
 import { reasonOf } from './refusal'
 import type { Dispatch, State } from './types'
 
@@ -38,8 +38,9 @@ type Source = { ref: string; attempt: number } | { counter: 'controller' | 'othe
  * ends that dispatch while it is still started as the attempt of the run key. The turn counts its tokens whichever
  * attempt the dispatch holds now. A lane gets a journal line and its totals, and the time of its lease moves to now
  * where the process of the turn holds it. A prep gets its totals. It makes no commit, so the next commit of the folder
- * takes the records along. A turn outside a project, whose `project` is undefined, counts nowhere. A count that fails
- * names the turn and its lane or prep in its fault.
+ * takes the records along, except for the first turn of the main loop after the close of its lane, which commits them
+ * itself. A turn outside a project, whose `project` is undefined, counts nowhere. A count that fails names the turn and
+ * its lane or prep in its fault.
  */
 export async function recordTurn(ports: Ports, project: Project | undefined, call: Call, turn: Turn): Promise<void> {
   if (project === undefined) return
@@ -82,8 +83,26 @@ async function countInLane(ports: Ports, project: Project, number: number, sourc
   const lane = await laneOf(ports, project, number)
   await withRecords(ports, project, async locked => {
     const state = await readState(locked, lane)
-    // The close made the last commit of the lane, so a record written after it would stay out of each commit.
-    if (state.closed !== undefined) return
+    // The close keeps the lease of its session, so the first turn of its main loop after the close counts in the lane,
+    // clears the lease and commits the two files itself, since no other commit of the lane follows the close. Each
+    // other turn of a closed lane counts nowhere: a turn of a role agent, and a later turn of the session, which finds
+    // no lease.
+    if (state.closed !== undefined) {
+      if ('ref' in source || source.counter !== 'controller' || !isHolder(locked, state)) return
+      const next: State = { ...state, usage: added(state.usage, source.counter, turn.usage) }
+      delete next.lease
+      await commitIn(locked, project, async written => {
+        await writeState(written, lane, next)
+        await journal(written, lane, lineOf(source, turn))
+        const folder = pathOf(lane)
+        return {
+          paths: [`${folder}/${STATE}`, `${folder}/${JOURNAL}`],
+          subject: `Count the closing turn of lane ${numberText(lane.number)}`,
+          answer: undefined,
+        }
+      })
+      return
+    }
     // A session stays bound to a lane that another process took, and its turns are no use of the lane's controller.
     if (!('ref' in source) && !isHolder(locked, state)) return
     const counter = counterOf(source, state.dispatches)

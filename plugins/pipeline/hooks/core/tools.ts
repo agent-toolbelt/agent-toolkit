@@ -343,10 +343,11 @@ export const TOOLS: ToolDef[] = [
       'gates.full at the close, or with no command on record. Closes each id in delivers of a complete task that ' +
       'the register holds as open or assigned, and leaves the others. Opens each item assigned to the lane that no ' +
       'complete task delivered, with no target and a history line. Files each open lane item as a register ' +
-      'residual, ends each prepared dispatch, records the close with a journal line, clears the lease and commits ' +
-      'the lane with the register files. Answers the landed commit, the filed points with their register ids, each ' +
-      'id of delivers that it left with its state, the ids that it opened under opened, the rulings and journal ' +
-      "lines for the owner's eye under eye and eye_journal, and the token use." +
+      'residual, ends each prepared dispatch, records the close with a journal line and commits the lane with the ' +
+      'register files. The close keeps the lease of its session until the next turn of its main loop counts in the ' +
+      'use of the lane. Answers the landed commit, the filed points with their register ids, each id of delivers ' +
+      'that it left with its state, the ids that it opened under opened, the rulings and journal lines for the ' +
+      "owner's eye under eye and eye_journal, and the token use." +
       HELD,
     inputSchema: {
       type: 'object',

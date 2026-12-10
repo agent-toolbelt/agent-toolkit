@@ -20,7 +20,7 @@ import { leased } from './lease'
 import type { Locked } from './lock'
 import { planOf, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
-import { type Project, profileIn } from './project'
+import { bind, type Project, profileIn } from './project'
 import { firstLineOf, numberText, stamp } from './records'
 import { Refusal } from './refusal'
 import { changeItem, isTakeable, type ItemChange, loadHeads, writeIndex } from './registry'
@@ -180,11 +180,10 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     const { filed, paths: filedPaths } = await fileOpenItems(locked, project, lane)
     for (const path of filedPaths) paths.add(path)
     if (changed + filed.length + opened.length > 0) paths.add(await writeIndex(locked, project))
-    // A prepared run can no longer start once its lane closed, so the close ends it. The lease goes, since the release
-    // at the end of the session writes no closed lane and so would leave it after the last commit of the lane.
+    // A prepared run can no longer start once its lane closed, so the close ends it. The lease stays, since the first
+    // turn of the main loop after the close counts into the lane and clears it.
     const dispatches = ended(state.dispatches, (_, dispatch) => dispatch.state === 'prepared')
     const next: State = { ...state, dispatches, closed: { landed, at: stamp(await locked.clock.now()) } }
-    delete next.lease
     await writeState(locked, lane, next)
     await journal(locked, lane, { event: 'lane-close', landed, ...(ruling ? { ruling: ruling.id, eye: true } : {}) })
     // An append takes a journal whose earlier entry broke as long as its last line is an entry, so the answer reads the
@@ -207,6 +206,9 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   // After the commit, so that a close that failed keeps the keys that the reports of its agents need. A fault here
   // leaves keys of a closed lane, which the refusal of a new close of the lane clears.
   await forgetLane(ports, project.product, lane.number)
+  // The turn of the close counts in the lane that its session is bound to, and a status or a dispatch of another lane
+  // can have bound the session there since the status of this lane.
+  await bind(ports, call, project, { lane: lane.number })
   return print({
     landed,
     open_points: closed.filed.map(item => `${item.id} as ${item.register}: ${item.title}`),
