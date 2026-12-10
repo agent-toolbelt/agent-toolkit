@@ -131,13 +131,14 @@ test('status answers the next step that check_record gave for the failed run of 
 })
 
 // The seat regular failed its run at review-point-1, and the owner moved the lane to tasks with a reason.
-// Catches a failure of one stage that names the retry for the rest of the lane.
+// Catches a failure of one stage that names the retry for the rest of the lane, and a step from a stage lookup that
+// misses, which asks for a move to a stage of the kind.
 test('status at tasks gives the step of the stage and not the retry of the seat that failed at review-point-1', async () => {
   const ports = (await laneAtPointOne()).ports()
   await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'seat', name: 'regular', result: 'failed-run' })
   await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'tasks', reason: 'The owner runs the seat at point 2.' })
   const status = parse(await statusText(ports, PROJECT, CALL, { lane: 12 })) as { next: string }
-  expect(status.next).not.toContain('regular')
+  expect(status.next).toContain('at the stage tasks')
 })
 
 // The state of lane 012 holds a failed run of the seat regular from before a check had a stage, and the retry of the
