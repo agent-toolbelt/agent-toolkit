@@ -102,6 +102,18 @@ export function neededText(input: Input, name: string, what: string): string {
   return text
 }
 
+/** The entries of the list input `input` as texts, none where the call leaves the input out. */
+export function textsOf(value: unknown, input: string): string[] {
+  if (value === undefined) return []
+  if (!Array.isArray(value) || !value.every(isText)) {
+    throw new Refusal(
+      `The input ${input} takes a list of texts, and the call gives ${JSON.stringify(value)}.`,
+      `Call again with ${input} as a list of texts.`,
+    )
+  }
+  return value
+}
+
 export function isText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== ''
 }

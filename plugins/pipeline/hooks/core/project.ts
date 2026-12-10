@@ -16,7 +16,7 @@ import {
 } from './records'
 import { Refusal } from './refusal'
 import { writeIndex } from './registry'
-import { isMapping, pathOfInput, textOf } from './schema'
+import { isMapping, isText, pathOfInput, textOf } from './schema'
 import type { Ledger, Profile } from './types'
 import { print } from './yaml'
 
@@ -180,7 +180,7 @@ export async function recordsAt(ports: Ports, path: string, repaired?: string): 
     }
     if (!isMapping(profile)) continue
     const named = profile['product_branch']
-    profiled.push({ ...checkout, profile, named: typeof named === 'string' && named.trim() !== '' ? named : undefined })
+    profiled.push({ ...checkout, profile, named: isText(named) ? named : undefined })
   }
   if (profiled.length === 0 && unread.length === 0) return undefined
   const gitDir = await gitDirOf(ports, path)

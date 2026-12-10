@@ -27,7 +27,7 @@ import { changeItem, isTakeable, type ItemChange, itemStates, writeIndex } from 
 import { isDone, newestReportHead, newestReview } from './reportform'
 import { fileOpenItems } from './reports'
 import { forTheEye, hasTaskRuling, loadRulings, type Ruling, rulingsFile, unrevised } from './rulings'
-import { textOf } from './schema'
+import { isText, neededText, textOf } from './schema'
 import { forgetLane } from './spawn'
 import { loadStages, stagesOf } from './stages'
 import type { Check, Dispatch, State } from './types'
@@ -52,8 +52,7 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   const lane = await laneOf(ports, project, input['lane'] as number)
   const kind = input['kind'] as Check['kind']
   const result = input['result'] as Check['result']
-  const name = textOf(input, 'name')
-  if (name === undefined) throw new Refusal('A check needs the name of what ran.', 'Call again with name.')
+  const name = neededText(input, 'name', 'The name of a check')
   const head = textOf(input, 'head')
   const given = textOf(input, 'stage')
   const { check, laneStage } = await withRecords(ports, project, async locked => {
@@ -122,8 +121,7 @@ export async function closeTask(ports: Ports, project: Project, call: Call, inpu
 export async function closeLane(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
   const label = `lane ${numberText(lane.number)}`
-  const landed = textOf(input, 'landed')
-  if (landed === undefined) throw new Refusal(`A close of ${label} needs the landed commit.`, 'Call again with landed.')
+  const landed = neededText(input, 'landed', `The landed commit of a close of ${label}`)
   if (!COMMIT.test(landed)) {
     throw new Refusal(
       `The landed ${landed} of ${label} is no commit of ${COMMIT_DIGITS}.`,
@@ -227,7 +225,7 @@ async function gateRuling(
   // The checks hold their runs in the order of their records, so a later failure at the commit takes back a pass.
   const newest = state.checks.findLast(check => isFullAt(check, landed, command))
   if (newest?.result === 'pass') return undefined
-  const isOwners = (entry: Ruling): boolean => entry.by === 'owner' && (entry.words ?? '').trim() !== ''
+  const isOwners = (entry: Ruling): boolean => entry.by === 'owner' && isText(entry.words)
   const ruling = await rulingOf(locked, lane, textOf(input, 'ruling'), isOwners)
   if (ruling !== undefined) return ruling
   const gate = `the gate ${FULL} (${command})`

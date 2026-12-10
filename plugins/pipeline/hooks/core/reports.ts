@@ -25,7 +25,7 @@ import { fromRecord, NOTES, nextId, numberText, stamp, toRecord, writeText } fro
 import { Refusal } from './refusal'
 import { type NewItem, putItem } from './registry'
 import { isBlocking, isDone, reportName, reportText, statusesOf, TASK_PURPOSES } from './reportform'
-import { isMapping, isText, textOf } from './schema'
+import { isMapping, isText, neededText, textOf, textsOf } from './schema'
 import type { Dispatch, Finding, LaneItem, ReportHead, Role, State } from './types'
 import { print } from './yaml'
 
@@ -68,8 +68,7 @@ export async function submitReport(ports: Ports, project: Project, call: Call, i
       `Call again with one of ${statuses.join(', ')}.`,
     )
   }
-  const text = textOf(input, 'text')
-  if (text === undefined) throw new Refusal('A report needs its text.', 'Call again with text.')
+  const text = neededText(input, 'text', 'A report')
   const findings = findingsOf(input['findings'])
   if (status === 'needs-fixes' && !findings.some(isBlocking)) {
     throw new Refusal(
@@ -390,19 +389,6 @@ function residualOf(lane: LaneRef, item: LaneItem): NewItem {
     body: lines.join('\n\n'),
     origin: item.source === CONTROLLER ? 'controller' : 'agent',
   }
-}
-
-// The schema check of the adapter stops at the top level of an input, so the entries of a list are checked here.
-function textsOf(value: unknown, name: string): string[] {
-  if (value === undefined) return []
-  const texts = value as unknown[]
-  if (!texts.every(isText)) {
-    throw new Refusal(
-      `The field ${name} holds an entry that is no text.`,
-      `Call again with ${name} as a list of texts.`,
-    )
-  }
-  return texts as string[]
 }
 
 function findingsOf(value: unknown): Finding[] {

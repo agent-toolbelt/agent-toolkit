@@ -1,5 +1,5 @@
 import { Refusal } from './refusal'
-import { isMapping, isText } from './schema'
+import { isMapping, isText, textsOf } from './schema'
 
 /** How a refusal names a list: `what` as `the scope of batch-15`, and `input`, the name of its input, as `scope`. */
 export type Named = { what: string; input: string }
@@ -8,14 +8,7 @@ type PatchRow = Record<string, unknown> & { name: string }
 
 /** The entries of the list input `input` as texts, each once, and none for an input that the call leaves out. */
 export function namesOf(value: unknown, input: string): string[] {
-  if (value === undefined) return []
-  if (!Array.isArray(value) || !value.every(isText)) {
-    throw new Refusal(
-      `The input ${input} takes a list of texts, and the call gives ${JSON.stringify(value)}.`,
-      `Call again with ${input} as a list of texts.`,
-    )
-  }
-  return [...new Set(value)]
+  return [...new Set(textsOf(value, input))]
 }
 
 /** `list` without the entries of `remove`, followed by each entry of `add` that it lacks. */
