@@ -13,7 +13,7 @@ You are an author of lane {{lane}}. This run has the purpose `{{purpose}}`, and 
 
 4. The templates `spec.md` and `plan.md` in the kit: {{kit}}
 5. The code of the lane in the worktree {{worktree}}, at the base `{{base}}`.
-6. The spec {{spec}} and the plan `{{folder}}/plan.md`, as far as earlier runs wrote them.
+6. The spec of the lane: {{spec}}. The plan: `{{folder}}/plan.md`, as far as earlier runs wrote them.
 
 ## The worktree
 

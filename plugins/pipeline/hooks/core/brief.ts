@@ -11,6 +11,7 @@ import { loadHeads } from './registry'
 import { isBlocking, newestReview, statusesOf } from './reportform'
 import { inForce, loadRulings, type Ruling, rulingLine, rulingLineWithTask, rulingsFile, unrevised } from './rulings'
 import { NAME } from './schema'
+import { loadStages, stagesOf } from './stages'
 import type { Dispatch } from './types'
 
 /** The text of a slot that a run has no value for, so that one template serves each of its purposes. */
@@ -86,8 +87,10 @@ export function withCallSlots(
  * `round` is the round of a fix or a rereview, and `rubric` the rubric of a reviewer's purpose in the kit. `rulings`
  * holds the rulings in force for the task. A run outside a task, such as the minor pass or the final review, works over
  * each task, so its `rulings` holds each ruling that no later ruling revises and names the task of a ruling for one.
- * The paths are absolute. A simplify angle adds `angle_text` and `files` from the slots `chunk` and `angle` of the
- * call, which `given` holds, where `chunk` holds one or more paths, one per line.
+ * `spec` is the path of `spec.md` of the lane where the stages of the lane's kind in `kit/stages.yaml` hold the stage
+ * `spec`, and `none` for a kind that skips it, such as `hotfix`. The paths are absolute. A simplify angle adds
+ * `angle_text` and `files` from the slots `chunk` and `angle` of the call, which `given` holds, where `chunk` holds one
+ * or more paths, one per line.
  */
 export async function slotsFor(
   locked: Locked,
@@ -97,12 +100,14 @@ export async function slotsFor(
 ): Promise<Record<string, string>> {
   const { purpose, task } = need
   const { base, worktree } = lane.file
-  const [log, recorded, { branch, head }, instructions] = await allInOrder([
+  const [log, recorded, { branch, head }, instructions, stages] = await allInOrder([
     logOf(locked, lane),
     need.rulings ?? loadRulings(locked, rulingsFile(lane)),
     checkoutOf(locked, worktree, lane.file.branch),
     instructionsOf(locked, project, lane),
+    loadStages(locked),
   ])
+  const hasSpec = stagesOf(stages, lane.file.kind).some(stage => stage.id === 'spec')
   const rulings =
     task === undefined ? unrevised(recorded).map(rulingLineWithTask) : inForce(recorded, task).map(rulingLine)
   const rubric = RUBRICS[purpose]
@@ -128,7 +133,7 @@ export async function slotsFor(
     round: need.round === undefined ? NONE : String(need.round),
     rubric: rubric === undefined ? NONE : `${kitOf(locked)}/${rubric}`,
     rulings: listOf(rulings),
-    spec: `${lane.folder}/${SPEC}`,
+    spec: hasSpec ? `${lane.folder}/${SPEC}` : NONE,
     task: NONE,
     title: NONE,
     worktree,

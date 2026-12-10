@@ -32,10 +32,12 @@ const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 /** The SHA-256 of the plan.md that `laneAt` puts, which a pass of plan_check writes as plan_checked. */
 const PLAN_SHA = '82eb01fc4987ae796eaf5fe66aa2f227c955ab54981bf945922e6e509a3a0d9f'
+/** A list of stages whose stage `spec` a `hotfix` lane skips, which the cut of a lane brief reads. */
+const STAGES = 'stages:\n  - {id: spec, skill: s, skip: [hotfix]}\n  - {id: tasks, skill: s}\n'
 
 /**
- * Lane 012 of a project at `state`, with an entry for task 7, the templates of the author, fix and implementer, and the
- * two wrapper templates of a lane run with a supplied brief.
+ * Lane 012 of a project at `state`, with an entry for task 7, the templates of the author, fix and implementer, the
+ * two wrapper templates of a lane run with a supplied brief, and the list STAGES.
  */
 async function laneAt(state: string): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
@@ -43,6 +45,7 @@ async function laneAt(state: string): Promise<World> {
   // A dispatch binds the session, which finds its project through the git directory of its working directory.
   productAt(world)
   world.put('/product/pipeline/project.yaml', print(PROFILE))
+  world.put('/plugin/kit/stages.yaml', STAGES)
   world.put(
     `${LANE}/lane.yaml`,
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
@@ -246,6 +249,24 @@ test('a read of lane 012 cut from the template /product-briefs/read.md answers a
   expect(await world.files.read(wrapper)).toBe(`${LANE}/scratch/briefs/012---read-1.md\n`)
 })
 
+// The first half catches a slot with no check of the kind of the lane, and the second a check that gives none to each
+// lane.
+test('the implement brief of a hotfix lane holds none for the spec, and the one of a plan lane holds the path of its spec.md', async () => {
+  const hotfix = await laneAt(CHECKED_7)
+  hotfix.put(
+    `${LANE}/lane.yaml`,
+    'lane: 12\nname: batch-15-api\nkind: hotfix\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
+  )
+  hotfix.put('/product-briefs/implement.md', '{{spec}}\n')
+  await dispatchIn(hotfix, { purpose: 'implement', task: 7, template: '/product-briefs/implement.md' })
+  expect(await hotfix.files.read(`${LANE}/tasks/07/brief.md`)).toBe('none\n')
+
+  const plan = await laneAt(CHECKED_7)
+  plan.put('/product-briefs/implement.md', '{{spec}}\n')
+  await dispatchIn(plan, { purpose: 'implement', task: 7, template: '/product-briefs/implement.md' })
+  expect(await plan.files.read(`${LANE}/tasks/07/brief.md`)).toBe(`${LANE}/spec.md\n`)
+})
+
 // Catches a slot that lists the names of the classes alone, which leaves the outline author to guess what belongs to a
 // class.
 test('the brief of an outline under classes.docs lists docs with its text', async () => {
@@ -330,13 +351,14 @@ test('a first fold of lane 012 starts a new author after the plan author', async
 })
 
 /**
- * A project with the preps of `preps`, each of which hands over its lanes in the order given, and the profile that a
- * dispatch of a lane run reads under the lock.
+ * A project with the preps of `preps`, each of which hands over its lanes in the order given, and the profile and the
+ * list STAGES that a dispatch of a lane run reads under the lock.
  */
 function prepsAt(preps: Readonly<Record<string, readonly PrepLane[]>>): World {
   const world = new World(Date.parse('2026-11-17T11:00Z'))
   productAt(world)
   world.put('/product/pipeline/project.yaml', print(PROFILE))
+  world.put('/plugin/kit/stages.yaml', STAGES)
   world.put('/plugin/kit/brief-author.md', 'Dispatch {{ref}}.\n')
   for (const [name, lanes] of Object.entries(preps)) putPrep(world, PROJECT.product, name, lanes)
   return world
