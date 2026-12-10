@@ -319,10 +319,11 @@ function isClaimOf(record: Dispatch | undefined, attempt: number): record is Dis
 
 /**
  * Takes back the claim of attempt `attempt` of `ref` in the project of `product` after its start failed: in a prep it
- * goes back to prepared, and in a lane `releasedClaim` decides. A lane that closed takes no write, since its close made
- * the last commit of the lane, and it refuses each spawn. A dispatch in another state or of another attempt stays as it
- * is, and so does each dispatch of a lane whose lease names another process: a take of the lane sets the claim back at
- * the same attempt, so the claim there can be the one of the process that took the lane.
+ * goes back to prepared, and in a lane `releasedClaim` decides. A lane that closed takes no write, since the commit of
+ * the closing turn of its main loop is the last commit of the lane, and it refuses each spawn. A dispatch in another
+ * state or of another attempt stays as it is, and so does each dispatch of a lane whose lease names another process: a
+ * take of the lane sets the claim back at the same attempt, so the claim there can be the one of the process that took
+ * the lane.
  */
 export async function releaseStart(ports: Ports, product: string, ref: string, attempt: number): Promise<void> {
   const project = await projectAt(ports, product)

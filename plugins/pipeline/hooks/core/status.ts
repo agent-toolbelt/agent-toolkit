@@ -226,9 +226,9 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
   const records = await withLock(ports, project.gitDir, async locked => {
     const read = await readState(locked, lane)
     const taken = isTake ? await takeLease(locked, project.product, call, lane, read) : undefined
-    // A note that a role agent took up would never reach the controller, and a closed lane gets no further commit to
-    // take the journal line of a note along. A session of a process that does not hold the lane only looks, so the
-    // notes stay for the holder and its turns count nowhere.
+    // A note that a role agent took up would never reach the controller, and a closed lane gets no commit after the one
+    // of its closing turn to take the journal line of a note along. A session of a process that does not hold the lane
+    // only looks, so the notes stay for the holder and its turns count nowhere.
     const isTaking = isMainLoop && read.closed === undefined && (taken !== undefined || !isHeldElsewhere(locked, read))
     let state = read
     const isNewHolder = !isHolder(locked, read) || read.lease.session !== call.sessionId
