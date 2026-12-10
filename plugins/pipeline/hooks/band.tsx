@@ -250,10 +250,7 @@ function noteOf(task: PipelineTask): string {
 
 function waitOf(wait: PipelineWait): string {
   if (wait.kind === 'task') return `Task ${wait.task} waits for a ruling.`
-  return (
-    `The staffing option ${wait.option} waits for your words. Its estimate is ${tokens(wait.estimate)} tokens on ` +
-    `Fable-type models, above the limit of ${tokens(wait.limit)}.`
-  )
+  return `The staffing option ${wait.option} waits for your words.`
 }
 
 /**

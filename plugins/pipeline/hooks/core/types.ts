@@ -177,9 +177,6 @@ export type Profile = {
     classes: Record<string, Partial<Record<Role, string>>>
     /** The model of the third fix round. */
     escalation: string
-    fable_models: string[]
-    fable_limit: number
-    estimates: { author: number; implementer: number; reviewer: number; fix_rate: number }
   }
   /**
    * The product's own definition, in words, of the questions that stay with the owner. The collectors and the
@@ -206,14 +203,13 @@ export type State = {
    * back. A lane checked before the key held a digest holds `true`, which equals no digest and so counts as no pass.
    */
   plan_checked?: string
-  /** The option of the plan's outline that staffs the lane, with its deviations and its estimated Fable use. */
+  /** The option of the plan's outline that staffs the lane, with its deviations. */
   staffing?: {
     state: 'applied' | 'waiting'
     option: string
-    estimate: number
     classes?: Record<string, Partial<Record<Role, string>>>
     tasks?: Record<number, Partial<Record<Role, string>>>
-    /** The owner's words that applied the option, which an option above the Fable limit needs. */
+    /** The owner's words that applied the option. */
     words?: string
   }
   /** The landed commit and the time of the lane's close. */

@@ -112,7 +112,7 @@ test('the band of process-1, which selected /product and holds no lane, is undef
 test('the detail of lane 012 holds the fields of its line, each task with its state and its round, both waits in their order, its open lane item, its marked ruling and journal lines and the time of the read', async () => {
   const state12 = [
     'stage: tasks',
-    'staffing: {state: waiting, option: product-default, estimate: 500}',
+    'staffing: {state: waiting, option: product-default}',
     'tasks:',
     '  1: {state: complete, class: design, round: 1, commits: []}',
     '  2: {state: running, class: design, round: 0, commits: []}',
@@ -149,7 +149,7 @@ test('the detail of lane 012 holds the fields of its line, each task with its st
     tasks: { closed: 1, total: 4 },
     failed: [],
     waiting: [
-      { kind: 'staffing', option: 'product-default', estimate: 500, limit: 0 },
+      { kind: 'staffing', option: 'product-default' },
       { kind: 'task', task: 4 },
     ],
     runs: [],
@@ -158,7 +158,7 @@ test('the detail of lane 012 holds the fields of its line, each task with its st
     code: 'api',
     project: 'shop',
     stages: ['tasks'],
-    next: expect.stringMatching(/^Show the owner the proposal /),
+    next: expect.stringMatching(/^Show the owner the table /),
     taskRows: [
       { id: 1, title: '', state: 'complete', round: 1 },
       { id: 2, title: '', state: 'running', round: 0 },

@@ -3,7 +3,7 @@ import { endedOf, journal, type LaneRef, lanesOf, pathOf, readState, writeState 
 import type { Locked } from './lock'
 import { checkProfile, rowFields } from './models'
 import { checkCodeMove } from './moves'
-import { addRemove, changedPaths, mergeMapping, type Named, namesOf, patchRows } from './patch'
+import { changedPaths, mergeMapping, type Named, namesOf, patchRows } from './patch'
 import type { Call, Input, Ports } from './ports'
 import {
   checkCodePaths,
@@ -16,23 +16,19 @@ import {
   projectNameOf,
   recordedProfile,
 } from './project'
-import { numberText, STATE, unreadableLane, writeYaml } from './records'
+import { numberText, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { clearableTextOf } from './schema'
 import { ledgerOfCall } from './selection'
-import { restaffedState, staffingUnder } from './staffing'
+import { restaffedState } from './staffing'
 import type { Ledger, State } from './types'
 import { print } from './yaml'
 
 const CODE: Named = { what: 'the code repositories of the profile', input: 'code' }
 const SEATS: Named = { what: 'the seat matrix of the profile', input: 'seats' }
-const FABLE_MODELS: Named = { what: 'the Fable-type model patterns of the profile', input: 'staffing.fable_models' }
 /** The keys of the profile that plan_check reads, so a change of one takes back a pass that it gave before. */
 const PLAN_CHECK_READS = ['gates.full']
 const RECHECK = 'run it again, since the profile changed after it passed'
-const HELD =
-  "the profile changed, and the estimate is above the fable_limit and, for a staffing with the owner's words, above " +
-  'the estimate that the words approved'
 const SUBJECT = 'Change the pipeline profile'
 
 export async function setProfile(ports: Ports, call: Call, input: Input): Promise<string> {
@@ -43,7 +39,7 @@ export async function setProfile(ports: Ports, call: Call, input: Input): Promis
   const codeRemove = namesOf(input['code_remove'], 'code_remove')
   const seatsRemove = namesOf(input['seats_remove'], 'seats_remove')
 
-  const { changed, origin, rechecked, ended, held } = await writeAndCommit(ports, ledger, async ports => {
+  const { changed, origin, rechecked, ended } = await writeAndCommit(ports, ledger, async ports => {
     const before = await recordedProfile(ports, product)
     if (before === undefined) throw await noProfile(ports, product)
     // The profile on record goes in with no check, so a call can repair a hand edit that fails the check.
@@ -54,25 +50,24 @@ export async function setProfile(ports: Ports, call: Call, input: Input): Promis
     await checkCodePaths(ports, project, 'profile_set')
     const changed = changedPaths(before, profile)
     if (changed.length === 0) {
-      return { paths: [], subject: SUBJECT, answer: { changed, origin: {}, rechecked: [], ended: [], held: [] } }
+      return { paths: [], subject: SUBJECT, answer: { changed, origin: {}, rechecked: [], ended: [] } }
     }
     const origin = await checkCodeMoves(ports, project, lanes, changed)
     await writeYaml(ports, `${product}/${PROFILE_PATH}`, profile)
 
     const isReread = changed.some(isReadByPlanCheck)
     const isRestaffed = changed.some(path => touches(path, 'staffing'))
-    const { rechecked, ended, held, written } = await changeOpenLanes(ports, project, lanes, isReread, isRestaffed)
+    const { rechecked, ended, written } = await changeOpenLanes(ports, lanes, isReread, isRestaffed)
 
     // With the folders of the lanes, so a checkout of the commit holds no pass that its profile took back and no run
     // that it ended as prepared.
     const paths = [PROFILE_PATH, ...written.map(pathOf)]
-    return { paths, subject: SUBJECT, answer: { changed, origin, rechecked, ended, held } }
+    return { paths, subject: SUBJECT, answer: { changed, origin, rechecked, ended } }
   })
 
   const origins = Object.keys(origin).length === 0 ? {} : { origin }
   const passes = rechecked.length === 0 ? {} : { plan_check: rechecked.map(lane => lane.number) }
-  const waits = held.length === 0 ? {} : { staffing: held.map(lane => lane.number) }
-  return print({ changed, ...origins, ...passes, ...endedOf(ended), ...waits })
+  return print({ changed, ...origins, ...passes, ...endedOf(ended) })
 }
 
 /**
@@ -143,29 +138,12 @@ function patched(
     if (patch !== undefined) profile[key] = mergeMapping(before[key], patch as Record<string, unknown>, key)
   }
   if (input['staffing'] !== undefined) {
-    profile['staffing'] = staffingOf(before['staffing'], input['staffing'] as Record<string, unknown>)
+    profile['staffing'] = mergeMapping(before['staffing'], input['staffing'] as Record<string, unknown>, 'staffing')
   }
   const mark = clearableTextOf(input, 'owner_mark')
   if (mark === null) delete profile['owner_mark']
   else if (mark !== undefined) profile['owner_mark'] = mark
   return profile
-}
-
-function staffingOf(before: unknown, patch: Record<string, unknown>): Record<string, unknown> {
-  const { fable_models, fable_models_add, fable_models_remove, ...rest } = patch
-  if (fable_models !== undefined) {
-    throw new Refusal(
-      'The input staffing.fable_models would replace the whole list of the Fable-type model patterns, and ' +
-        'profile_set changes it by entry.',
-      'Call again with staffing.fable_models_add and staffing.fable_models_remove.',
-    )
-  }
-  const add = namesOf(fable_models_add, 'staffing.fable_models_add')
-  const remove = namesOf(fable_models_remove, 'staffing.fable_models_remove')
-  const staffing = mergeMapping(before, rest, 'staffing')
-  if (add.length === 0 && remove.length === 0) return staffing
-  const patterns = listOf<string>(staffing['fable_models'])
-  return { ...staffing, fable_models: addRemove(patterns, add, remove, FABLE_MODELS) }
 }
 
 function listOf<T>(value: unknown): T[] {
@@ -203,64 +181,36 @@ function touches(path: string, key: string): boolean {
  * answers the lanes that it wrote. With `isReread` it takes back the pass of plan_check of each lane that holds one,
  * since plan_check checked the tasks against the full gate of the profile that it read. With `isRestaffed` it ends the
  * prepared task runs of each lane and takes the plan digest off each claim that reads as starting, as staffing_apply
- * does for another option. It also estimates the applied option of each lane again under the changed profile, and a
- * lane whose estimate is now above the fable_limit and, for a staffing with the owner's words, also above the estimate
- * that the words approved waits for the owner's words, since the words on record approved the option at that estimate.
- * A change of gates.full reaches no brief and no model, so it ends no run. A change with `isReread` or `isRestaffed` refuses a lane whose state does not read, since a
- * skipped lane would keep the pass and the runs that the change takes back. Under the lock that profile_set holds, no
- * session is opening that lane, so the fault lies in the file.
+ * does for another option, since they carry the model of the staffing before. A change of gates.full reaches no brief
+ * and no model, so it ends no run. A change with `isReread` or `isRestaffed` refuses a lane whose state does not read,
+ * since a skipped lane would keep the pass and the runs that the change takes back. Under the lock that profile_set
+ * holds, no session is opening that lane, so the fault lies in the file.
  */
 async function changeOpenLanes(
   locked: Locked,
-  project: Project,
   lanes: readonly LaneRef[],
   isReread: boolean,
   isRestaffed: boolean,
-): Promise<{ rechecked: LaneRef[]; ended: string[]; held: LaneRef[]; written: LaneRef[] }> {
+): Promise<{ rechecked: LaneRef[]; ended: string[]; written: LaneRef[] }> {
   const rechecked: LaneRef[] = []
   const ended: string[] = []
-  const held: LaneRef[] = []
   const written: LaneRef[] = []
-  if (!isReread && !isRestaffed) return { rechecked, ended, held, written }
-  const taken = [
-    ...(isReread ? ['the pass of plan_check'] : []),
-    ...(isRestaffed ? ['the prepared runs and the staffing'] : []),
-  ]
+  if (!isReread && !isRestaffed) return { rechecked, ended, written }
+  const taken = [...(isReread ? ['the pass of plan_check'] : []), ...(isRestaffed ? ['the prepared runs'] : [])]
   const reach = `the change reaches ${taken.join(' and ')} of each open lane, so the call changed nothing`
-  // The loop and the mean use of the roles that staffingUnder computes share one read of each state. A read can be
-  // older than the write of its lane by this loop, but the means count the closed lanes alone, and the loop writes no
-  // closed lane.
-  const reads = new Map<number, Promise<State>>()
-  const stateOf = (lane: LaneRef): Promise<State> => {
-    const read = reads.get(lane.number) ?? readState(locked, lane)
-    reads.set(lane.number, read)
-    return read
-  }
-  const staffingOfLane = staffingUnder(locked, project, stateOf)
   for (const lane of lanes) {
-    const state = await stateOf(lane).catch((error: unknown) => {
-      throw unreadableLane(lane.number, STATE, error, reach)
-    })
+    const state = await readState(locked, lane, reach)
     if (state.closed !== undefined) continue
     const isTaken = isReread && state.plan_checked !== undefined
     const end = restaffedState(state, isRestaffed, isTaken)
-    const applied = isRestaffed && state.staffing?.state === 'applied' ? state.staffing : undefined
-    const staffing = applied === undefined ? undefined : await staffingOfLane(lane, applied)
-    const isHeld = staffing?.state === 'waiting'
-    if (!isTaken && end.ended.length === 0 && end.unpinned.length === 0 && !isHeld) continue
-    if (isHeld) end.state.staffing = staffing
+    if (!isTaken && end.ended.length === 0 && end.unpinned.length === 0) continue
     await writeState(locked, lane, end.state)
-    // The line of a hold takes the event of the lines of staffing_propose and staffing_apply, so a reader of the
-    // journal finds each change of the staffing under one event.
-    const line: Record<string, unknown> = isHeld
-      ? { event: 'staffing', state: 'waiting', option: staffing.option, estimate: staffing.estimate, reason: HELD }
-      : { event: 'profile' }
+    const line: Record<string, unknown> = { event: 'profile' }
     if (isTaken) line['plan_check'] = RECHECK
     await journal(locked, lane, { ...line, ...endedOf(end.ended) })
     if (isTaken) rechecked.push(lane)
-    if (isHeld) held.push(lane)
     ended.push(...end.ended)
     written.push(lane)
   }
-  return { rechecked, ended, held, written }
+  return { rechecked, ended, written }
 }

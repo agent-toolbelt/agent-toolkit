@@ -651,7 +651,7 @@ function prepare(
   const own = newestStarted(dispatches, isPurpose(purpose))
   if (own !== undefined || purpose !== 'outline' || isShared) return continuing(profile, ref, own, isFresh, model)
   const spec = newestStarted(dispatches, isPurpose('spec'))
-  const isSame = spec !== undefined && isSameModel(spec.model, model, profile)
+  const isSame = spec !== undefined && isSameModel(spec.model, model)
   return continuing(profile, ref, isSame ? spec : undefined, isFresh, model)
 }
 

@@ -3,24 +3,14 @@ import type { Ports } from '../hooks/core/ports'
 import type { Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
 import { apply, propose } from '../hooks/core/staffing'
-import type { Profile, State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
-import { whileWaiting } from './support/lock'
+import { PLAN_7_AND_8 } from './support/plans'
 import { productAt } from './support/product'
-import { PROFILE as BASE } from './support/profile'
+import { PROFILE } from './support/profile'
 import { laneState, laneStateText } from './support/records'
 
-// The reviewer of the class design is the one Fable-type model, so the use of a task is one review and half a
-// rereview: 100,000 + 0.5 x 100,000 = 150,000.
-const PROFILE: Profile = {
-  ...BASE,
-  staffing: {
-    ...BASE.staffing,
-    classes: { design: { reviewer: 'fable' } },
-    estimates: { author: 900_000, implementer: 300_000, reviewer: 100_000, fix_rate: 0.5 },
-  },
-}
+const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANES = '/product/pipeline/lanes'
 const LANE = `${LANES}/014-batch-15-api`
@@ -28,13 +18,6 @@ const FENCE = '```'
 const RECOMMENDED = '{name: product-default}'
 const FABLE_ON_7 = '{name: fable-on-7, tasks: {7: {implementer: fable}}}'
 const HAIKU_ON_7 = '{name: haiku-on-7, tasks: {7: {implementer: claude-haiku-4-5}}}'
-
-/** The project under the Fable limit `limit`, with `reviewer` as the start value of the reviewer's mean. */
-function projectWith(limit: number, reviewer: number): Project {
-  const estimates = { ...PROFILE.staffing.estimates, reviewer }
-  const profile = { ...PROFILE, staffing: { ...PROFILE.staffing, fable_limit: limit, estimates } }
-  return { product: '/product', gitDir: '/product/.git', branch: 'main', profile }
-}
 
 /** The ports of `world` with the profile of `project` on record, which staffing_propose and staffing_apply read. */
 function portsUnder(world: World, project: Project): Ports {
@@ -64,91 +47,30 @@ function worldWithPlan(options = [RECOMMENDED], state = 'stage: outline\ntasks: 
   return world
 }
 
-async function staffingOf(world: World, project: Project): Promise<State['staffing']> {
-  await propose(portsUnder(world, project), project, CALL, { lane: 14 })
-  return (await laneState(world, LANE)).staffing
-}
-
-test('staffing_propose applies an estimate equal to the limit and holds one a token above it', async () => {
-  expect(await staffingOf(worldWithPlan(), projectWith(150_000, 100_000))).toEqual({
-    state: 'applied',
-    option: 'product-default',
-    estimate: 150_000,
-  })
-  expect(await staffingOf(worldWithPlan(), projectWith(149_999, 100_000))).toEqual({
-    state: 'waiting',
-    option: 'product-default',
-    estimate: 150_000,
-  })
-})
-
-// The closed lane's reviewer mean is (150,000 + 10 + 49,990) / 2 = 100,000 without its cache reads, and the open lane
-// and the start value of 1 count for nothing.
-test('staffing_propose takes the mean of a role from the closed lanes alone and leaves cache reads out', async () => {
+// The profile staffs each run on opus. Catches a proposal that still applies an option with no word of the owner.
+test('staffing_propose under a profile that staffs each run on opus writes waiting for product-default', async () => {
   const world = worldWithPlan()
-  world.put(
-    `${LANES}/012-batch-14-api/ledger/state.yaml`,
-    laneStateText(
-      [
-        'stage: close-out',
-        'tasks: {}',
-        'closed: {landed: 4c893a3, at: 2026-11-16T21:55Z}',
-        'usage: {reviewer: {runs: 2, in: 10, cache_write: 150000, cache_read: 999999, out: 49990}}',
-        '',
-      ].join('\n'),
-    ),
-  )
-  world.put(`${LANES}/012-batch-14-api/lane.yaml`, 'lane: 12\nkind: plan\ncode: api\n')
-  world.put(
-    `${LANES}/013-batch-14-web/ledger/state.yaml`,
-    laneStateText('stage: tasks\ntasks: {}\nusage: {reviewer: {runs: 1, in: 0, cache_write: 5000000, cache_read: 0, out: 0}}\n'),
-  )
-  world.put(`${LANES}/013-batch-14-web/lane.yaml`, 'lane: 13\nkind: plan\ncode: api\n')
-
-  expect((await staffingOf(world, projectWith(2_000_000, 1)))?.estimate).toBe(150_000)
+  world.put(`${LANE}/plan.md`, PLAN_7_AND_8)
+  const answer = parse(await propose(portsUnder(world, PROJECT), PROJECT, CALL, { lane: 14 }))
+  expect(answer).toMatchObject({ state: 'waiting' })
+  expect((await laneState(world, LANE)).staffing).toEqual({ state: 'waiting', option: 'product-default' })
 })
 
-/** Lane 014 of the kind `kind` on the code repository api, whose outline holds no task. */
-function laneOfKind(kind: string): World {
+// Catches a blank text taken as the owner's words, which would apply an option with no word of the owner.
+test('staffing_apply refuses the words of a space and applies product-default with the words go', async () => {
   const world = worldWithPlan()
-  world.put(`${LANES}/014-batch-15-api/lane.yaml`, `lane: 14\nkind: ${kind}\ncode: api\n`)
-  world.put(
-    `${LANES}/014-batch-15-api/plan.md`,
-    `${FENCE}yaml\noutline: {tasks: [], options: [${RECOMMENDED}]}\n${FENCE}\n`,
-  )
-  return world
-}
-
-// The final review, the test-gate scan and the simplify angles are the Fable-type runs at the reviewer mean of 100, so a
-// plan lane counts its final review, its test-gate scan and the four angles of one chunk: 200 + 4 x 100 = 600.
-test('staffing_propose counts the final review, the test-gate scan and the four angles of one chunk for a plan lane, and none for a hotfix lane', async () => {
-  const base = projectWith(2_000_000, 100)
-  const runs = { 'final-review': 'fable', 'simplify-angle': 'fable', 'test-gate-scan': 'fable' }
-  const staffing = { ...base.profile.staffing, runs }
-  const api = { name: 'api', path: '/work/shop-api', branch: 'main', worktrees: '/work/shop-api.worktrees', setup: [], resume: [] }
-  const project: Project = { ...base, profile: { ...base.profile, staffing, code: [api] } }
-
-  expect((await staffingOf(laneOfKind('plan'), project))?.estimate).toBe(600)
-  expect((await staffingOf(laneOfKind('hotfix'), project))?.estimate).toBe(0)
-})
-
-// The lane has no task, so no class entry counts, and its outline, plan and fold run on the model of the key plan at
-// the author mean of 900,000: 3 x 900,000 = 2,700,000. Catches an estimate that counts the key plan once, and a lookup
-// of the purpose fold or outline that misses the key plan of its group.
-test('staffing_propose estimates a plan lane with no task under runs.plan fable at three author runs', async () => {
-  const base = projectWith(5_000_000, 100_000)
-  const staffing = { ...base.profile.staffing, runs: { plan: 'fable' } }
-  const project: Project = { ...base, profile: { ...base.profile, staffing } }
-
-  expect((await staffingOf(laneOfKind('plan'), project))?.estimate).toBe(2_700_000)
+  const ports = portsUnder(world, PROJECT)
+  const blank = apply(ports, PROJECT, CALL, { lane: 14, option: 'product-default', words: ' ' })
+  await expect(blank).rejects.toThrow('not blank')
+  await apply(ports, PROJECT, CALL, { lane: 14, option: 'product-default', words: 'go' })
+  expect((await laneState(world, LANE)).staffing).toEqual({ state: 'applied', option: 'product-default', words: 'go' })
 })
 
 /** Whether lane 014, whose plan passed its check under `staffing`, stays checked after staffing_apply of `option`. */
 async function checkedAfter(staffing: string, option: string): Promise<unknown> {
   const state = `stage: tasks\ntasks: {}\nplan_checked: true\nstaffing: ${staffing}\n`
   const world = worldWithPlan([RECOMMENDED, FABLE_ON_7], state)
-  const project = projectWith(2_000_000, 100_000)
-  await apply(portsUnder(world, project), project, CALL, { lane: 14, option })
+  await apply(portsUnder(world, PROJECT), PROJECT, CALL, { lane: 14, option, words: 'go' })
   return (await laneState(world, LANE)).plan_checked
 }
 
@@ -181,8 +103,7 @@ const PREPARED_RUNS = [
 // running, where next_task passes it over, and an ended fix that uses up round 2 of task 8 on the way to the escalation.
 test('staffing_apply of fable-on-7 ends the prepared runs of tasks 7 and 8 of lane 014, sets task 7 back to open and task 8 back to round 1', async () => {
   const world = worldWithPlan([RECOMMENDED, FABLE_ON_7], PREPARED_RUNS)
-  const project = projectWith(2_000_000, 100_000)
-  await apply(portsUnder(world, project), project, CALL, { lane: 14, option: 'fable-on-7' })
+  await apply(portsUnder(world, PROJECT), PROJECT, CALL, { lane: 14, option: 'fable-on-7', words: 'go' })
   const state = await laneState(world, LANE)
   expect(state.dispatches?.['014/07/implement/1']?.state).toBe('ended')
   expect(state.dispatches?.['014/08/fix/2']?.state).toBe('ended')
@@ -208,17 +129,15 @@ const REPORTED_UNRECORDED = [
 // open, where plan_check overwrites its class and next_task names it again.
 test('staffing_apply of fable-on-7 ends fix/1 of task 7, whose implement/1 has a report and no started_at, and sets task 7 to fixes at round 0', async () => {
   const world = worldWithPlan([RECOMMENDED, FABLE_ON_7], REPORTED_UNRECORDED)
-  const project = projectWith(2_000_000, 100_000)
-  await apply(portsUnder(world, project), project, CALL, { lane: 14, option: 'fable-on-7' })
+  await apply(portsUnder(world, PROJECT), PROJECT, CALL, { lane: 14, option: 'fable-on-7', words: 'go' })
   const state = await laneState(world, LANE)
   expect(state.tasks[7]).toEqual({ state: 'fixes', class: 'design', round: 0, commits: [] })
 })
 
 test('staffing_propose refuses an option on a model below the floor or of no known family', async () => {
   const unknown = '{name: other-on-7, tasks: {7: {implementer: gpt-6}}}'
-  const project = projectWith(2_000_000, 100_000)
   const proposal = (options: string[]): Promise<string> =>
-    propose(portsUnder(worldWithPlan(options), project), project, CALL, { lane: 14 })
+    propose(portsUnder(worldWithPlan(options), PROJECT), PROJECT, CALL, { lane: 14 })
 
   await expect(proposal([RECOMMENDED, HAIKU_ON_7])).rejects.toBeInstanceOf(Refusal)
   await expect(proposal([RECOMMENDED, unknown])).rejects.toBeInstanceOf(Refusal)
@@ -226,67 +145,35 @@ test('staffing_propose refuses an option on a model below the floor or of no kno
 })
 
 test('staffing_apply refuses an option on a model below the floor', async () => {
-  const project = projectWith(2_000_000, 100_000)
   const world = worldWithPlan([RECOMMENDED, HAIKU_ON_7])
-  const applied = apply(portsUnder(world, project), project, CALL, { lane: 14, option: 'haiku-on-7' })
+  const applied = apply(portsUnder(world, PROJECT), PROJECT, CALL, { lane: 14, option: 'haiku-on-7', words: 'go' })
 
   await expect(applied).rejects.toBeInstanceOf(Refusal)
   await expect(applied).rejects.toThrow('tasks.7.implementer')
 })
 
-// The option product-default takes 150,000 tokens on Fable-type models, and profile_set of another session lowers the
-// Fable limit from 2,000,000 to 0 while the apply waits for the lock. Catches an apply that weighs the estimate against
-// the limit of the profile that it read before the lock, which applies the option with no word of the owner.
-test("staffing_apply of product-default without the owner's words is refused behind a profile_set that lowers the Fable limit to 0", async () => {
-  const world = worldWithPlan()
-  const project = projectWith(2_000_000, 100_000)
-  portsUnder(world, project)
-  const ports = whileWaiting(world, () => world.put('/product/pipeline/project.yaml', print(projectWith(0, 100_000).profile)))
-  await expect(apply(ports, project, CALL, { lane: 14, option: 'product-default' })).rejects.toThrow('above the limit 0')
-})
-
-// The option product-default takes 150,000 tokens on Fable-type models, one token above the limit of 149,999.
-test("staffing_apply holds an option above the limit for the owner's words and records them", async () => {
-  const world = worldWithPlan()
-  const project = projectWith(149_999, 100_000)
-  const words = 'go ahead with the fable reviews'
-
-  const ports = portsUnder(world, project)
-  await expect(apply(ports, project, CALL, { lane: 14, option: 'product-default' })).rejects.toBeInstanceOf(Refusal)
-  await apply(ports, project, CALL, { lane: 14, option: 'product-default', words })
-
-  expect((await laneState(world, LANE)).staffing).toEqual({
-    state: 'applied',
-    option: 'product-default',
-    estimate: 150_000,
-    words,
-  })
-  const journal = parse(await world.files.read(`${LANES}/014-batch-15-api/ledger/journal.yaml`)) as unknown[]
-  expect(journal[journal.length - 1]).toMatchObject({ event: 'staffing', option: 'product-default', words })
-})
-
-// The owner applied fable-on-7 with words, and the author ran outline again, after which the controller proposes anew.
-test('staffing_propose names the option of the owner that it replaced, and none when product-default was applied', async () => {
-  const project = projectWith(2_000_000, 100_000)
+// The owner applied an option with words, and the author ran outline again, after which the controller proposes anew.
+// A proposal applies nothing, so it takes the place of each applied staffing. Catches a proposal that names no
+// replaced staffing where the owner applied product-default.
+test('staffing_propose names the applied option of the owner that it replaced, fable-on-7 and product-default alike', async () => {
   const applied = (option: string): string =>
-    `stage: outline\ntasks: {}\nstaffing: {state: applied, option: ${option}, estimate: 150000, words: take fable}\n`
+    `stage: outline\ntasks: {}\nstaffing: {state: applied, option: ${option}, words: take fable}\n`
   const proposal = async (option: string): Promise<unknown> => {
     const world = worldWithPlan([RECOMMENDED, FABLE_ON_7], applied(option))
-    return parse(await propose(portsUnder(world, project), project, CALL, { lane: 14 }))
+    return parse(await propose(portsUnder(world, PROJECT), PROJECT, CALL, { lane: 14 }))
   }
 
   expect(await proposal('fable-on-7')).toMatchObject({ replaced: { option: 'fable-on-7', words: 'take fable' } })
-  expect(await proposal('product-default')).not.toHaveProperty('replaced')
+  expect(await proposal('product-default')).toMatchObject({ replaced: { option: 'product-default', words: 'take fable' } })
 })
 
-// The estimate of 300,000 + 0.5 x 300,000 = 450,000 for the Fable-type implementer of task 7 stays under the limit, so
-// the option applies without words. Catches a lookup in which the entry of the run implement wins over the class.
+// Catches a lookup in which the entry of the run implement wins over the class.
 test('staffing_apply answers the implementer of task 7 of the class design on fable under classes.design.implementer fable and runs.implement opus', async () => {
-  const base = projectWith(2_000_000, 100_000)
   const classes = { design: { implementer: 'fable' } }
-  const staffing = { ...base.profile.staffing, classes, runs: { implement: 'opus' } }
-  const project: Project = { ...base, profile: { ...base.profile, staffing } }
+  const staffing = { ...PROFILE.staffing, classes, runs: { implement: 'opus' } }
+  const project: Project = { ...PROJECT, profile: { ...PROFILE, staffing } }
 
-  const answer = await apply(portsUnder(worldWithPlan(), project), project, CALL, { lane: 14, option: 'product-default' })
+  const input = { lane: 14, option: 'product-default', words: 'go' }
+  const answer = await apply(portsUnder(worldWithPlan(), project), project, CALL, input)
   expect(parse(answer)).toMatchObject({ tasks: [{ task: 7, implementer: 'fable' }] })
 })

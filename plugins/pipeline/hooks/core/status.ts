@@ -46,7 +46,7 @@ import { eyeLines, forTheEye, loadRulings, markedForTheEye, prepRulingsFile } fr
 import { textOf } from './schema'
 import { readLeniently } from './selection'
 import { loadStages, type Stage, stageList, stagesOf } from './stages'
-import type { LaneItem, PrepFile, Profile, State } from './types'
+import type { LaneItem, PrepFile, State } from './types'
 import { print, printLine } from './yaml'
 
 type Tasks = State['tasks']
@@ -106,7 +106,7 @@ export async function bandOf(ports: Ports, detailOf?: number, known?: Project): 
       if (held === undefined) continue
       const { lane, state } = held
       const unseen = await unseenNotes(locked, lane, state.inbox_seen)
-      const line = bandLane(lane, state, project.profile, unseen.length)
+      const line = bandLane(lane, state, unseen.length)
       lanes.push(line)
       if (number === detailOf) detail = await laneDetail(locked, project, lane, state, line, unseen)
     }
@@ -116,7 +116,7 @@ export async function bandOf(ports: Ports, detailOf?: number, known?: Project): 
 }
 
 /** The lane of the row for `lane`, where `notes` counts the inbox notes that the lane has not seen. */
-function bandLane(lane: LaneRef, state: State, profile: Profile, notes: number): PipelineLane {
+function bandLane(lane: LaneRef, state: State, notes: number): PipelineLane {
   const ids = taskIds(state.tasks)
   return {
     lane: lane.number,
@@ -125,7 +125,7 @@ function bandLane(lane: LaneRef, state: State, profile: Profile, notes: number):
     tasks: { closed: ids.filter(id => isTaskClosed(state.tasks[id]?.state)).length, total: ids.length },
     // The row goes into $.state, so each check keeps the keys of PipelineCheck alone.
     failed: failedChecks(state.checks, state.stage).map(({ kind, name }) => ({ kind, name })),
-    waiting: waitsOf(state, profile),
+    waiting: waitsOf(state),
     runs: runsOf(state),
     notes,
   }
@@ -267,7 +267,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     ...endedOf(taken?.ended ?? []),
     tasks: tasksByState(state.tasks),
     fix_rounds: fixRounds(state.tasks),
-    waiting: waitingOf(state, project.profile),
+    waiting: waitingOf(state),
     inbox,
     items,
     use: useOf(state),
@@ -386,24 +386,20 @@ function fixRounds(tasks: Tasks): Array<{ task: number; round: number }> {
 }
 
 /** The staffing that waits for the owner's words, then each task that waits for a ruling, in the order of the ids. */
-function waitsOf(state: State, profile: Profile): PipelineWait[] {
+function waitsOf(state: State): PipelineWait[] {
   const waits: PipelineWait[] = []
   const { staffing } = state
-  if (staffing?.state === 'waiting') {
-    const { option, estimate } = staffing
-    waits.push({ kind: 'staffing', option, estimate, limit: profile.staffing.fable_limit })
-  }
+  if (staffing?.state === 'waiting') waits.push({ kind: 'staffing', option: staffing.option })
   for (const id of taskIds(state.tasks)) {
     if (state.tasks[id]?.state === 'waiting') waits.push({ kind: 'task', task: id })
   }
   return waits
 }
 
-function waitingOf(state: State, profile: Profile): string[] {
-  return waitsOf(state, profile).map(wait =>
+function waitingOf(state: State): string[] {
+  return waitsOf(state).map(wait =>
     wait.kind === 'staffing'
-      ? `The staffing option ${wait.option} waits for the owner's words, at an estimate of ${wait.estimate} ` +
-        `tokens on Fable-type models above the limit ${wait.limit}.`
+      ? `The staffing option ${wait.option} waits for the owner's words.`
       : `Task ${wait.task} waits for a ruling after a report of blocked or needs-ruling.`,
   )
 }
@@ -441,7 +437,7 @@ async function nextStep(ports: Ports, lane: LaneRef, state: State, stages: reado
   const label = `lane ${numberText(lane.number)}`
   if (state.closed !== undefined) return `None, since ${label} closed at ${state.closed.at}.`
   if (state.staffing?.state === 'waiting') {
-    return "Show the owner the proposal of staffing_propose, then call staffing_apply with the owner's words."
+    return "Show the owner the table of staffing_propose, then call staffing_apply with the owner's words."
   }
   const waiting = taskIds(state.tasks).find(id => state.tasks[id]?.state === 'waiting')
   if (waiting !== undefined) {

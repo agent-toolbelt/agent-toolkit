@@ -1,8 +1,8 @@
 /** A gate, a scan, a seat or the setup whose newest run at the stage of the lane is no pass. */
 export type PipelineCheck = { kind: 'gate' | 'scan' | 'seat' | 'setup'; name: string }
-/** What a lane waits for: the owner's words for a staffing option above the Fable limit, or a ruling for a task. */
+/** What a lane waits for: the owner's words for a staffing option, or a ruling for a task. */
 export type PipelineWait =
-  | { kind: 'staffing'; option: string; estimate: number; limit: number }
+  | { kind: 'staffing'; option: string }
   | { kind: 'task'; task: number }
 /** A run of a role agent that has not ended. `since` is the time of its start as the records hold it. */
 export type PipelineRun = {

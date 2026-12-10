@@ -37,7 +37,7 @@ async function laneWith(staffing: 'applied' | 'waiting'): Promise<World> {
     laneStateText(
       [
         'stage: tasks',
-        `staffing: {state: ${staffing}, option: product-default, estimate: 0}`,
+        `staffing: {state: ${staffing}, option: product-default}`,
         `plan_checked: ${PLAN_SHA}`,
         'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
         'dispatches:',
@@ -837,7 +837,7 @@ test('a turn of a1 while the checkout of the records has a detached HEAD tells t
   ])
 })
 
-// A turn that happened is counted whatever became of its hook, since the staffing limit reads the counts.
+// A turn that happened is counted whatever became of its hook, since the use of the lane reads the counts.
 test('a turn whose hook the engine gave up on while its record waited is counted', { plugins: [GIVE_UP] }, async (
   $,
   on,

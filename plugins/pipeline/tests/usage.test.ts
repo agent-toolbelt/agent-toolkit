@@ -1,16 +1,15 @@
 import { expect, test } from 'claude-code/testing'
 import { projectFor } from '../hooks/core/selection'
-import type { Profile, State } from '../hooks/core/types'
+import type { State } from '../hooks/core/types'
 import { recordTurn } from '../hooks/core/usage'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
 import { behindLock, whileWaiting } from './support/lock'
 import { productAt } from './support/product'
-import { PROFILE as BASE } from './support/profile'
+import { PROFILE } from './support/profile'
 import { laneState, laneStateText, writeLane } from './support/records'
 
-const PROFILE: Profile = { ...BASE, staffing: { ...BASE.staffing, fable_limit: 2000000 } }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 

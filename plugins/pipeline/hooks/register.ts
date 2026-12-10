@@ -295,7 +295,7 @@ async function markModel(
   staffed: string,
   started: Started,
 ): Promise<void> {
-  if (lane === undefined || isSameModel(started.model, staffed, project.profile)) return
+  if (lane === undefined || isSameModel(started.model, staffed)) return
   await withRecords(ports, project, async locked => {
     if ((await readState(locked, lane)).closed !== undefined) return
     const line = { event: 'spawn', ref, agent: started.agentId, staffed, model: started.model, eye: true }

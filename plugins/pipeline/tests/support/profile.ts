@@ -15,8 +15,5 @@ export const PROFILE: Profile = {
     runs: {},
     classes: {},
     escalation: 'opus',
-    fable_models: ['claude-fable-*'],
-    fable_limit: 0,
-    estimates: { author: 1, implementer: 1, reviewer: 1, fix_rate: 0 },
   },
 }

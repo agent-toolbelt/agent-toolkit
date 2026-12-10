@@ -89,7 +89,8 @@ export function readPlan(text: string): Plan {
     const rows = new Set(outline.tasks.map(row => row.id))
     for (const id of rows) if (!entries.has(id)) faults.push(`Task ${id}: the outline has a row and the plan no entry.`)
     for (const id of entries.keys()) if (!rows.has(id)) faults.push(`Task ${id}: the entry has no row in the outline.`)
-    // The estimate reads the class of the row and a dispatch the class of the block, so the two must agree.
+    // The answer of staffing_apply reads the class of the row and a dispatch the class of the block, so the two must
+    // agree.
     for (const row of outline.tasks) {
       const block = blocks.get(row.id)
       if (block !== undefined && block.class !== row.class) {

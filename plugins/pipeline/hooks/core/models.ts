@@ -73,9 +73,6 @@ const PROFILE: ShapeOf<Profile> = {
     runs: { [EACH]: 'string' },
     classes: { [EACH]: { [EACH]: 'string' } },
     escalation: 'string',
-    fable_models: ['string'],
-    fable_limit: 'number',
-    estimates: { author: 'number', implementer: 'number', reviewer: 'number', fix_rate: 'number' },
   },
   'owner_mark?': 'string',
 }
@@ -95,27 +92,9 @@ export function rowFields(list: 'code' | 'seats'): string[] {
   return Object.keys(PROFILE[list][0]).filter(key => !key.endsWith(MAYBE))
 }
 
-/**
- * The tokens of a use in the unit of the Fable limit of the profile, so that the use of a lane, its Fable use and the
- * staffing estimate compare with one another.
- */
-export function limitTokens(use: { cache_write: number; in: number; out: number }): number {
-  return use.cache_write + use.in + use.out
-}
-
-export function isFable(model: string, profile: Profile): boolean {
-  return model === 'fable' || profile.staffing.fable_models.some(pattern => matches(pattern, model))
-}
-
-function matches(pattern: string, model: string): boolean {
-  const parts = pattern.split('*').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  return new RegExp(`^${parts.join('.*')}$`).test(model)
-}
-
-function rank(model: string, profile: Profile): number | undefined {
-  // The profile's patterns decide what is a Fable-type model, so a model that they match ranks as one whatever its name
-  // holds.
-  if (isFable(model, profile)) return 3
+// A model ranks by its name, so an id such as claude-fable-5-2 ranks as the family that its name holds.
+function rank(model: string): number | undefined {
+  if (model.includes('fable')) return 3
   if (model.includes('opus')) return 2
   if (model.includes('sonnet')) return 1
   if (model.includes('haiku')) return 0
@@ -126,10 +105,10 @@ function rank(model: string, profile: Profile): number | undefined {
  * Whether two names name one model: the same text, or two names of one rank, as the record of a run and the staffing
  * name one model in two forms. A model of no known family has no rank, so only its own text matches it.
  */
-export function isSameModel(a: string, b: string, profile: Profile): boolean {
+export function isSameModel(a: string, b: string): boolean {
   if (a === b) return true
-  const ranked = rank(a, profile)
-  return ranked !== undefined && ranked === rank(b, profile)
+  const ranked = rank(a)
+  return ranked !== undefined && ranked === rank(b)
 }
 
 /** The model of a run under an option of the plan: the most specific rule that names one. */
@@ -152,8 +131,8 @@ export function modelFor(profile: Profile, option: Option, need: Need): string {
  */
 export function floorFault(model: string, profile: Profile): string | undefined {
   const { floor } = profile.staffing
-  const least = rank(floor, profile)
-  const ranked = rank(model, profile)
+  const least = rank(floor)
+  const ranked = rank(model)
   if (ranked === undefined) return `is of no known family, so the floor ${floor} cannot rank it`
   if (least === undefined) return `cannot be held to the floor ${floor}, which is of no known family`
   if (ranked < least) return `ranks below the floor ${floor}`
@@ -167,7 +146,7 @@ export function floorFault(model: string, profile: Profile): string | undefined 
  * refused.
  */
 export function startFloorFault(model: string, profile: Profile): string | undefined {
-  return rank(model, profile) === undefined ? undefined : floorFault(model, profile)
+  return rank(model) === undefined ? undefined : floorFault(model, profile)
 }
 
 export function checkProfile(raw: unknown): Profile {
@@ -175,7 +154,6 @@ export function checkProfile(raw: unknown): Profile {
   if (fault !== undefined) throw new Refusal(fault, FIX)
 
   const profile = raw as Profile
-  const { fable_limit } = profile.staffing
   // The shape takes any key in a class, so a misspelt role would pass and its deviation would never apply.
   for (const [name, deviations] of Object.entries(profile.staffing.classes)) {
     const unknown = Object.keys(deviations).find(role => !ROLES.includes(role as Role))
@@ -219,15 +197,6 @@ export function checkProfile(raw: unknown): Profile {
         FIX,
       )
     }
-  }
-  // The YAML core schema reads .nan and .inf as numbers, and an estimate or a limit of NaN makes the comparison of an
-  // option with the limit false, so the option would apply without the owner's words.
-  if (!Number.isFinite(fable_limit)) throw new Refusal(`The fable_limit ${fable_limit} is no finite number.`, FIX)
-  if (fable_limit < 0) throw new Refusal(`The fable_limit ${fable_limit} is below zero.`, FIX)
-  // An estimate below zero lowers the Fable estimate of an option, which the owner compares with the limit.
-  for (const [key, value] of Object.entries(profile.staffing.estimates)) {
-    if (!Number.isFinite(value)) throw new Refusal(`The estimate ${key} ${value} is no finite number.`, FIX)
-    if (value < 0) throw new Refusal(`The estimate ${key} ${value} is below zero.`, FIX)
   }
   if (profile.lanes.first < 1) throw new Refusal(`The first lane ${profile.lanes.first} is below 1.`, FIX)
   return profile

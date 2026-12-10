@@ -93,7 +93,7 @@ test('each lane writer refuses lane 012, which closed, and leaves its records as
   await expect(addRuling(ports, PROJECT, CALL, { lane: 12, by: 'controller', text: 'Keep it', reason: 'r' })).rejects.toThrow(refused)
   await expect(checkPlan(ports, PROJECT, CALL, { lane: 12 })).rejects.toThrow(refused)
   await expect(propose(ports, PROJECT, CALL, { lane: 12 })).rejects.toThrow(refused)
-  await expect(apply(ports, PROJECT, CALL, { lane: 12, option: 'product-default' })).rejects.toThrow(refused)
+  await expect(apply(ports, PROJECT, CALL, { lane: 12, option: 'product-default', words: 'go' })).rejects.toThrow(refused)
   await expect(sendInbox(ports, PROJECT, CALL, { to: 12, text: 'Rebase first.' })).rejects.toThrow(refused)
   await expect(submitReport(ports, PROJECT, CALL, { ref: '012/-/read/1', attempt: 1, status: 'done', text: 'Done.' })).rejects.toThrow(refused)
   const spawn = { subagentType: 'pipeline:reader', prompt: READ, parentModel: 'claude-opus-5-5' }

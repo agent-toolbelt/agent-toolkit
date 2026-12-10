@@ -53,15 +53,8 @@ test('checkProfile refuses the first lane 0 and passes the first lane 1', () => 
 
 const API = { name: 'api', path: '/work/shop-api', branch: 'main', worktrees: '/work/shop-api.worktrees', setup: [], resume: [] }
 
-// Catches an estimate below zero, which lowers the staffing estimate, a fix_rate of .nan and a fable_limit of .inf
-// from a hand edit, which let staffing_apply pass an option without the owner's words, and two code entries that lanes
-// cannot tell apart.
-test('checkProfile refuses a reviewer estimate of -1, a fix_rate NaN, a fable_limit Infinity and two code repositories named api, and passes api and web', () => {
-  const estimates = { ...PROFILE.staffing.estimates, reviewer: -1 }
-  expect(() => checkProfile({ ...PROFILE, staffing: { ...PROFILE.staffing, estimates } })).toThrow(Refusal)
-  const nanRate = { ...PROFILE.staffing.estimates, fix_rate: Number.NaN }
-  expect(() => checkProfile({ ...PROFILE, staffing: { ...PROFILE.staffing, estimates: nanRate } })).toThrow(Refusal)
-  expect(() => checkProfile({ ...PROFILE, staffing: { ...PROFILE.staffing, fable_limit: Number.POSITIVE_INFINITY } })).toThrow(Refusal)
+// Catches two code entries that lanes cannot tell apart.
+test('checkProfile refuses two code repositories named api and passes api and web', () => {
   expect(() => checkProfile({ ...PROFILE, code: [API, { ...API, path: '/work/other' }] })).toThrow(Refusal)
   expect(checkProfile({ ...PROFILE, code: [API, { ...API, name: 'web' }] }).code).toHaveLength(2)
 })
@@ -271,24 +264,13 @@ test('profile_set refuses staffing.floor null and leaves project.yaml as it was,
   expect(await profileOf(world)).not.toHaveProperty('owner_mark')
 })
 
-// Catches a misspelt key that the patch writes beside the key it meant or drops in the merge with no word, and a whole
-// list in place of the add and remove forms, which would replace the patterns.
-test('profile_set refuses the key staffing.flor with a value and with null and the whole list staffing.fable_models, and leaves project.yaml as it was', async () => {
+// Catches a misspelt key that the patch writes beside the key it meant or drops in the merge with no word.
+test('profile_set refuses the key staffing.flor with a value and with null, and leaves project.yaml as it was', async () => {
   const world = await setUp()
   const before = await world.files.read('/product/pipeline/project.yaml')
   await expect(setProfile(world.ports(), CALL, { staffing: { flor: 'opus' } })).rejects.toThrow('staffing.flor')
   await expect(setProfile(world.ports(), CALL, { staffing: { flor: null } })).rejects.toThrow('staffing.flor')
-  await expect(setProfile(world.ports(), CALL, { staffing: { fable_models: ['claude-fable-6-*'] } })).rejects.toThrow('fable_models_add')
   expect(await world.files.read('/product/pipeline/project.yaml')).toBe(before)
-})
-
-// Catches a profile_set that takes fable_models_add and fable_models_remove and writes the patterns as they were,
-// which checkProfile passes.
-test('profile_set with fable_models_add claude-fable-6-* and fable_models_remove claude-fable-* writes the one pattern claude-fable-6-*', async () => {
-  const world = await setUp()
-  const staffing = { fable_models_add: ['claude-fable-6-*'], fable_models_remove: ['claude-fable-*'] }
-  await setProfile(world.ports(), CALL, { staffing })
-  expect((await profileOf(world)).staffing.fable_models).toEqual(['claude-fable-6-*'])
 })
 
 // Catches a row of a new name that takes the place of the rows on record or goes before them.
@@ -400,113 +382,6 @@ test('profile_set keeps the pass of open lane 012 for landing.push and a new imp
   ])
 })
 
-const FENCE = '`'.repeat(3)
-
-// Catches a lane that keeps its applied staffing after a change of the profile puts its Fable estimate above the
-// fable_limit, so its runs spend on Fable-type models with no words of the owner, and a hold of a lane whose estimate
-// stays under the limit.
-test('profile_set holds the applied staffing of open lane 012 for the run review on claude-fable-5-2, which puts its estimate above the fable_limit 0, and keeps it for the final-review on opus', async () => {
-  const world = await setUp({ ...SET_UP, code: [API, WEB] })
-  withLanes(world)
-  const lane = `${LANES}/012-batch-15-api`
-  world.put(
-    `${lane}/ledger/state.yaml`,
-    laneStateText('stage: tasks\ntasks: {}\nstaffing: {state: applied, option: product-default, estimate: 0}\n'),
-  )
-  world.put(
-    `${lane}/plan.md`,
-    [
-      `${FENCE}yaml`,
-      'outline:',
-      '  tasks:',
-      '    - {id: 7, title: Stable sort key for the order list, class: design}',
-      '  options:',
-      '    - {name: product-default}',
-      FENCE,
-      '',
-    ].join('\n'),
-  )
-  const staffingOf = async (): Promise<State['staffing']> =>
-    (parse(await world.files.read(`${lane}/ledger/state.yaml`)) as State).staffing
-  await setProfile(world.ports(), CALL, { staffing: { runs: { 'final-review': 'opus' } } })
-  expect(await staffingOf()).toMatchObject({ state: 'applied', estimate: 0 })
-  const answer = parse(await setProfile(world.ports(), CALL, { staffing: { runs: { review: 'claude-fable-5-2' } } }))
-  expect(answer).toMatchObject({ staffing: [12] })
-  expect(await staffingOf()).toMatchObject({ state: 'waiting', option: 'product-default', estimate: 1 })
-})
-
-/**
- * Lane 012 of `withLanes` with the outline of task 7 of the class design and the flow mapping `staffing` as its
- * staffing, and a reader of the staffing of its state.
- */
-function withStaffedLane(world: World, staffing: string): () => Promise<State['staffing']> {
-  withLanes(world)
-  const lane = `${LANES}/012-batch-15-api`
-  world.put(`${lane}/ledger/state.yaml`, laneStateText(`stage: tasks\ntasks: {}\nstaffing: {${staffing}}\n`))
-  world.put(
-    `${lane}/plan.md`,
-    [
-      `${FENCE}yaml`,
-      'outline:',
-      '  tasks:',
-      '    - {id: 7, title: Stable sort key for the order list, class: design}',
-      '  options:',
-      '    - {name: product-default}',
-      FENCE,
-      '',
-    ].join('\n'),
-  )
-  return async () => (parse(await world.files.read(`${lane}/ledger/state.yaml`)) as State).staffing
-}
-
-// Catches a comparison against the limit alone, which holds the lane at 1, and an off-by-one at the approved figure.
-test("profile_set keeps the applied staffing of lane 012 with the owner's words at the approved estimate 1 and holds it without them at 2", async () => {
-  const world = await setUp({ ...SET_UP, code: [API, WEB] })
-  const staffingOf = withStaffedLane(world, 'state: applied, option: product-default, estimate: 1, words: go')
-  await setProfile(world.ports(), CALL, { staffing: { runs: { review: 'claude-fable-5-2' } } })
-  expect(await staffingOf()).toEqual({ state: 'applied', option: 'product-default', estimate: 1, words: 'go' })
-  await setProfile(world.ports(), CALL, { staffing: { estimates: { reviewer: 2 } } })
-  expect(await staffingOf()).toEqual({ state: 'waiting', option: 'product-default', estimate: 2 })
-})
-
-// Catches a rule that drops the condition of the words, which compares 1 with 3 and keeps the lane applied.
-test('profile_set holds the applied staffing of lane 012 without words at the estimate 1 above the limit 0, though its record holds 3', async () => {
-  const world = await setUp({ ...SET_UP, code: [API, WEB], staffing: { ...SET_UP.staffing, fable_limit: 5 } })
-  const staffingOf = withStaffedLane(world, 'state: applied, option: product-default, estimate: 3')
-  const change = { fable_limit: 0, runs: { review: 'claude-fable-5-2' } }
-  await setProfile(world.ports(), CALL, { staffing: change })
-  expect(await staffingOf()).toEqual({ state: 'waiting', option: 'product-default', estimate: 1 })
-})
-
-// Catches a hold at an estimate that the limit lets pass, which the next staffing_propose would lift without the
-// owner's words.
-test("profile_set keeps the applied staffing of lane 012 with the owner's words at the estimate 2 under the limit 5, though the words approved 1", async () => {
-  const world = await setUp({ ...SET_UP, code: [API, WEB], staffing: { ...SET_UP.staffing, fable_limit: 5 } })
-  const staffingOf = withStaffedLane(world, 'state: applied, option: product-default, estimate: 1, words: go')
-  const change = { runs: { review: 'claude-fable-5-2' }, estimates: { reviewer: 2 } }
-  await setProfile(world.ports(), CALL, { staffing: change })
-  expect(await staffingOf()).toEqual({ state: 'applied', option: 'product-default', estimate: 1, words: 'go' })
-})
-
-// The flow mapping of task 7 in the outline of lane 012 never closes. Catches a hold of the lane, which dispatch then
-// keeps for each run of the lane, the outline author's included, while staffing_propose and staffing_apply refuse a
-// lane with no outline, so that no call releases it.
-test('profile_set refuses a staffing change while the outline of open lane 012 does not parse, and lane 012 stays applied', async () => {
-  const world = await setUp({ ...SET_UP, code: [API, WEB] })
-  withLanes(world)
-  const lane = `${LANES}/012-batch-15-api`
-  world.put(
-    `${lane}/ledger/state.yaml`,
-    laneStateText('stage: tasks\ntasks: {}\nstaffing: {state: applied, option: product-default, estimate: 0}\n'),
-  )
-  world.put(
-    `${lane}/plan.md`,
-    [`${FENCE}yaml`, 'outline:', '  tasks:', '    - {id: 7, title: Stable sort key, class: design', FENCE, ''].join('\n'),
-  )
-  await expect(setProfile(world.ports(), CALL, { staffing: { runs: { 'final-review': 'opus' } } })).rejects.toThrow('lane 012')
-  expect((parse(await world.files.read(`${lane}/ledger/state.yaml`)) as State).staffing).toMatchObject({ state: 'applied' })
-})
-
 // The flow mapping of task 7 in the state of lane 012 never closes, as after a hand edit gone wrong. Catches a change of
 // gates.full that skips the lane and commits, so that its pass of plan_check under make gate holds again once the file
 // reads, and a refusal of a change that reaches no lane.
@@ -521,13 +396,13 @@ test('profile_set refuses gates.full make gate-all while the state of open lane 
 
 // Catches a patch tool that loads the profile through its own check, and so cannot repair a hand edit that fails it,
 // and the key project, which no input of the call can give back.
-test('profile_set repairs a profile whose fable_limit reads .nan and whose key project is gone with the fable_limit 0', async () => {
-  const broken: Record<string, unknown> = { ...SET_UP, staffing: { ...SET_UP.staffing, fable_limit: Number.NaN } }
+test('profile_set repairs a profile whose floor ultra is of no known family and whose key project is gone with the floor opus', async () => {
+  const broken: Record<string, unknown> = { ...SET_UP, staffing: { ...SET_UP.staffing, floor: 'ultra' } }
   delete broken['project']
   const world = await setUp(broken)
-  await setProfile(world.ports(), CALL, { staffing: { fable_limit: 0 } })
+  await setProfile(world.ports(), CALL, { staffing: { floor: 'opus' } })
   const repaired = await profileOf(world)
-  expect(repaired.staffing.fable_limit).toBe(0)
+  expect(repaired.staffing.floor).toBe('opus')
   expect(repaired.project).toBe('product')
 })
 

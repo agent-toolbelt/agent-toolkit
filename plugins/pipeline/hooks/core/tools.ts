@@ -544,21 +544,16 @@ export const TOOLS: ToolDef[] = [
       'row on record changes the fields that it gives, a list field that it gives (resume, setup, templates) ' +
       'replaces that list, and a new row needs the fields of project_init. code_remove and seats_remove take names. ' +
       'null clears a key that can be empty, as an entry of staffing.classes or staffing.runs, and owner_mark ' +
-      'whether or not the profile holds it. staffing.fable_models_add and staffing.fable_models_remove change the ' +
-      'Fable-type model patterns by entry. The result passes the profile check of project_init, while the profile ' +
+      'whether or not the profile holds it. The result passes the profile check of project_init, while the profile ' +
       'on record may fail it, so a call can repair it, and a profile without project takes the folder name of the ' +
       'product repository. A change of the path of a code repository is checked against its open lanes and refused ' +
       'while one holds a run that has not ended. Each open lane of the repository then moves to a worktree of the ' +
       'new path with lane_set, and dispatch refuses its runs until then. A change of gates.full takes back the pass ' +
-      'of plan_check of each open lane. A change under staffing ends the ' +
-      'prepared task runs of each open lane, as staffing_apply describes, and estimates its applied option again: a ' +
-      "lane now above staffing.fable_limit goes back to waiting, and a lane applied with the owner's words only " +
-      'where the estimate is also above the one that the words approved, and dispatch and the spawn refuse its runs ' +
-      "until staffing_apply gets the owner's words. Each changed lane gets a journal line with the ended runs under " +
-      'ended, and the event staffing where it now waits. Commits project.yaml with the folder of each changed lane, ' +
-      'and a call that changes nothing writes nothing. Answers the changed paths under changed, the origin URL of ' +
-      'each moved code repository by name under origin, as lane_set answers it, the lanes whose pass it took back ' +
-      'under plan_check, the ended runs under ended and the lanes set to waiting under staffing.',
+      'of plan_check of each open lane. A change under staffing ends the prepared task runs of each open lane, as ' +
+      'staffing_apply describes. Each changed lane gets a journal line with the ended runs under ended. Commits ' +
+      'project.yaml with the folder of each changed lane, and a call that changes nothing writes nothing. Answers ' +
+      'the changed paths under changed, the origin URL of each moved code repository by name under origin, as ' +
+      'lane_set answers it, the lanes whose pass it took back under plan_check and the ended runs under ended.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -597,8 +592,7 @@ export const TOOLS: ToolDef[] = [
         staffing: {
           type: 'object',
           description:
-            'The keys of the staffing block that change, in the form of kit/project.yaml of the plugin, with ' +
-            'fable_models_add and fable_models_remove in place of fable_models.',
+            'The keys of the staffing block that change, in the form of kit/project.yaml of the plugin.',
         },
         first_lane: { type: 'integer', minimum: 1, description: 'The number of the first lane, as lanes.first.' },
         owner_mark: {
@@ -921,13 +915,12 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'staffing_apply',
     description:
-      "Applies an option of the outline in plan.md as the lane's staffing: records the option with its deviations, " +
-      "its estimated Fable use and the owner's words, with a journal line. An option above the Fable limit needs the " +
-      "owner's words, and one at or below it passes without, with a journal line for the owner's eye. " +
-      'A change of the staffing takes back no pass of plan_check. A staffing other than the one on record ends each ' +
-      'prepared run of a task purpose of the lane: ' +
-      `${GIVEN_BACK}. The journal line and the answer name the ended runs under ended. ` +
-      'Answers the models of each task by role. Makes no commit.' +
+      "Applies an option of the outline in plan.md as the lane's staffing on the owner's words: checks the option " +
+      'against the floor of the profile and records it with its deviations and the words, with a journal line. The ' +
+      "words are the owner's choice of the option, or the owner's order to skip the approval, which applies " +
+      'product-default alone. A change of the staffing takes back no pass of plan_check. A staffing other than the ' +
+      `one on record ends each prepared run of a task purpose of the lane: ${GIVEN_BACK}. The journal line and the ` +
+      'answer name the ended runs under ended. Answers the models of each task by role. Makes no commit.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -936,10 +929,11 @@ export const TOOLS: ToolDef[] = [
         option: { type: 'string', description: 'The name of an option of the outline.' },
         words: {
           type: 'string',
-          description: "The owner's words as typed. Needed for an option above the Fable limit.",
+          description:
+            "The owner's words as typed: the owner's choice of the option, or the owner's order to skip the approval.",
         },
       },
-      required: ['lane', 'option'],
+      required: ['lane', 'option', 'words'],
     },
     isForRoleAgents: false,
     run: inProject(apply),
@@ -947,13 +941,13 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'staffing_propose',
     description:
-      'Estimates the Fable use of each option of the outline in plan.md from the mean use of a run per role in the ' +
-      "closed lanes or the profile's start values. Writes the option product-default as the staffing: applied, " +
-      "with a journal line for the owner's eye, at or below the Fable limit, and waiting above it until " +
-      "staffing_apply gets the owner's words. " +
-      'A staffing other than the one on record ends prepared task runs, as staffing_apply describes. ' +
-      'Makes no commit. Answers one row per option with deviations and estimate, the limit and the state, and ' +
-      "under replaced the applied staffing that it replaced, with the owner's words." +
+      'Checks each option of the outline in plan.md against the floor of the profile and writes the staffing of the ' +
+      'lane as waiting for the option product-default, the staffing of the profile, with a journal line. Applies no ' +
+      'option, also over an applied staffing, so dispatch and the spawn refuse the runs of the lane until ' +
+      "staffing_apply gets the owner's words. A staffing other than the one on record ends prepared task runs, as " +
+      'staffing_apply describes. Makes no commit. Answers each option with its deviations under options, the state ' +
+      "waiting, under replaced the applied staffing that it replaced with the owner's words, and the ended runs " +
+      'under ended.' +
       HELD,
     inputSchema: {
       type: 'object',
