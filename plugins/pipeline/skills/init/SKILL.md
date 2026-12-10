@@ -22,9 +22,9 @@ holds the start values and says what the keys of a repository take.
 change of its profile goes through the section "A change of the profile" below. A session in which a tool answered that
 the session has no product selects the product as the section "The product of a session" says.
 
-## The four questions
+## The three questions
 
-Ask the owner four questions, one per message, in this order, because each answer is the owner's alone and one question
+Ask the owner three questions, one per message, in this order, because each answer is the owner's alone and one question
 per message gets one clear answer.
 
 **The product repository.** Ask for the absolute path of the product repository, a git repository that holds plans,
@@ -33,16 +33,6 @@ ledgers and the register. The project takes its name from the folder name of tha
 **The product repository is the code repository.** Stop when the path that the owner gave is a code repository of the
 profile and the owner did not confirm that it holds the records. Plans and ledgers stay out of a code repository, so ask
 once whether the owner means it, and call nothing until the owner confirms it.
-
-**The Fable limit of a lane.** Ask for `fable_limit`, the tokens that one lane can spend on Fable-type models. Beside
-the question, show what a typical lane uses in the same unit by `staffing.estimates` of the profile. Under the staffing
-of the template, a lane of the kind `plan` makes five runs on a Fable-type model beside its tasks: four author runs
-(`spec`, and `outline`, `plan` and `fold` under the key `plan`) at `author` each and the whole-branch review at
-`reviewer`, so 4 times `author` plus `reviewer`. Each task of a class that staffs its implementer on a Fable-type model
-adds `implementer` times one plus `fix_rate`, and each task of a class that staffs its reviewer on one adds `reviewer`
-times one plus `fix_rate`. The unit is the fresh input plus the output of a run, without cache reads. Say that a limit
-of 0 makes each option with Fable use wait for the owner's words, because the owner then rules on the staffing of each
-lane.
 
 **The commands of a worktree.** For each code repository, ask for the commands of `setup`, which run once in a new
 worktree, and of `resume`, which run when a session takes a lane up. Propose no command of your own, because the owner
@@ -100,12 +90,11 @@ missing key, a key that the plugin does not know, a value of the wrong type, a r
 the plugin does not know, a seat matrix with no row, a seat row with a template that the plugin does not know, with a
 name that another row has or that is no word of lowercase letters, digits and hyphens, with a launcher that is no plain
 file name, with an effort other than `max` or `xhigh` or with a model that is no single word, a model below the floor or
-of no known family, two code repositories of one name, a `fable_limit` or an estimate below zero or no finite number,
-such as `.nan` or `.inf`, or a first lane below 1. The refusal names the branch, the key, the model, the name or the
-path. Correct a value that you read from the repository yourself, and take a value that the owner gave back to the
-owner. Then call again. For the clone, the refusal asks you to merge that remote-tracking branch into the branch of the
-checkout, which then holds the records, and to change the profile with `mcp__pipeline__profile_set` in place of a second
-`mcp__pipeline__project_init`.
+of no known family, two code repositories of one name, or a first lane below 1. The refusal names the branch, the key,
+the model, the name or the path. Correct a value that you read from the repository yourself, and take a value that the
+owner gave back to the owner. Then call again. For the clone, the refusal asks you to merge that remote-tracking
+branch into the branch of the checkout, which then holds the records, and to change the profile with
+`mcp__pipeline__profile_set` in place of a second `mcp__pipeline__project_init`.
 
 **No remote and no push.** The skill creates no remote and pushes nothing, because a push leaves the machine and waits
 for the owner's word for that act.
@@ -129,17 +118,12 @@ Then call `mcp__pipeline__profile_set` with `product`, the absolute path of that
 alone, in the forms of its description. The lists `setup` and `resume` of a code repository change through it too, and
 it replaces a list that it is given.
 
-**Its answer.** It names the changed keys under `changed`, under `plan_check` the lanes whose pass it took back, under
-`ended` the prepared task runs that a change under `staffing` ended, and under `staffing` the lanes whose applied
-staffing it set back to waiting, because the estimate of their option under the changed profile is above the Fable limit
-and, for a staffing applied with the owner's words, also above the estimate that the words approved. For each lane under
-`staffing`, call `mcp__pipeline__staffing_propose` with `lane`, show the owner the proposal with its estimates as the
-whole final message of a turn, and call `mcp__pipeline__staffing_apply` with the option that the owner chooses and the
-owner's words as typed, since `mcp__pipeline__dispatch` refuses each run of the lane until then. The lanes under
-`plan_check` run `mcp__pipeline__plan_check` again, a lane under `staffing` once its staffing is applied, and you
-dispatch the ended runs again once their lane passes it. A change of `gates.full` makes `mcp__pipeline__lane_close`
-refuse the runs of the gate `full` under the earlier command, so each open lane that ran the gate before the change runs
-it again.
+**Its answer.** It names the changed keys under `changed`, under `plan_check` the lanes whose pass it took back, and
+under `ended` the prepared task runs that a change under `staffing` ended. A change under `staffing` holds no lane and
+takes back no pass, so each open lane follows the changed profile under its applied option. The lanes under
+`plan_check` run `mcp__pipeline__plan_check` again. Dispatch the ended runs again, those of a lane under `plan_check`
+once that lane passes it. A change of `gates.full` makes `mcp__pipeline__lane_close` refuse the runs of the gate `full`
+under the earlier command, so each open lane that ran the gate before the change runs it again.
 
 **A change of a code path.** A change of the `path` of a code repository is checked against the open lanes of that
 repository: the new path is the top of its checkout, that checkout holds the default branch of the row as well as the
@@ -152,18 +136,15 @@ path with `mcp__pipeline__lane_set`, because `mcp__pipeline__dispatch` refuses i
 **Its refusals.** It refuses what `mcp__pipeline__project_init` refuses in a profile, an input that it does not take, a
 key that the profile does not know, `null` for a key that cannot be empty, `null` for a key other than `owner_mark` that
 the profile lacks, a remove of a name that the profile lacks, the removal of a code repository that an open lane names,
-a change of a code path that fails the checks above, a change under `staffing` or of `gates.full` or of a code path
-while the state of a lane that it reaches does not read, and a change under `staffing` while the plan of a lane with
-applied staffing has no outline that reads. `null` clears `owner_mark` whether or not the profile holds it. For the
-state, repair `ledger/state.yaml` of the lane that the refusal names by hand. For the outline, dispatch `outline` for
-that lane with the faults of the refusal under the first line of the prompt, as `pipeline:authoring-specs-and-plans`
-does for an outline that does not parse. Then call again. `mcp__pipeline__profile_set` has no input for a key at the top
-of `project.yaml` that the profile does not know, so remove such a key by hand.
+a change of a code path that fails the checks above, and a change under `staffing` or of `gates.full` or of a code path
+while the state of a lane that it reaches does not read. `null` clears `owner_mark` whether or not the profile holds
+it. For the state, repair `ledger/state.yaml` of the lane that the refusal names by hand, then call again.
+`mcp__pipeline__profile_set` has no input for a key at the top of `project.yaml` that the profile does not know, so
+remove such a key by hand.
 
 ## Stops
 
 - After the answer of `mcp__pipeline__project_init` or `mcp__pipeline__profile_set`, once the call that sent you here
   ran again.
-- At each of the four questions and at the confirmation, each the whole final message of a turn.
-- At the proposal of each lane under `staffing` in the answer of `mcp__pipeline__profile_set`, until the owner's words.
+- At each of the three questions and at the confirmation, each the whole final message of a turn.
 - When the product repository is the code repository and the owner did not confirm that.

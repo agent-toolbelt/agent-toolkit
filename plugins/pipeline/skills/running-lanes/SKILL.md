@@ -25,10 +25,9 @@ the lane, so call `mcp__pipeline__status` with `lane` and `take: true` only on t
 ended without a release. Then spawn each run under `released` again with the `prompt` that the status names for it, and
 dispatch each run under `ended` again. A `fix`, an `implement`, a `rereview` or a `review` whose task closed in the
 meantime needs no new dispatch, since `mcp__pipeline__dispatch` refuses these purposes for a task that is complete or
-dropped. Dispatch a `read` of such a task again where its report is still needed. A run whose task the take set back to
-`open` waits for a new pass of `mcp__pipeline__plan_check` before its dispatch, since the pass made during its start
-read the task as running. A process holds lanes of one product at a time. A tool that refuses a lane of a second product
-names `mcp__pipeline__project_use`, and that call releases the lanes that the process holds in the first product.
+dropped. Dispatch a `read` of such a task again where its report is still needed. A process holds lanes of one product
+at a time. A tool that refuses a lane of a second product names `mcp__pipeline__project_use`, and that call releases
+the lanes that the process holds in the first product.
 
 **No product.** When a tool answers that the session has no product, call `mcp__pipeline__project_use` with the path
 of the product repository, or follow `pipeline:init` where none is set up, then call the tool again.
@@ -89,8 +88,8 @@ in `checks` of `ledger/state.yaml` in the folder of the lane, since the answer o
 step names a check only while the check failed.
 
 **`outline`.** `pipeline:authoring-specs-and-plans` has the author write the outline block of `plan.md` with the
-staffing options, and `mcp__pipeline__staffing_propose` estimates them. A waiting proposal holds the lane until
-`mcp__pipeline__staffing_apply` gets the owner's words.
+staffing options, and `mcp__pipeline__staffing_propose` writes a waiting staffing whose table the owner approves. The
+waiting staffing holds the lane until `mcp__pipeline__staffing_apply` gets the owner's words.
 
 **`plan`.** `pipeline:authoring-specs-and-plans` has the author write the entries of `plan.md`, and
 `mcp__pipeline__plan_check` passes before the first task is dispatched. In a hotfix you write the outline row and the
@@ -216,8 +215,10 @@ The call slots of a kit template are in the skill of its stage: those of a colle
 
 ## Your rules
 
-**Ask before Fable use outside the estimate.** Before a run on a Fable-type model that the lane's applied estimate does
-not hold, ask the owner a blocking question that states the cost first, because the Fable limit is the owner's to spend.
+**A standing order on a role goes to the profile.** When the owner gives a standing order on the model of a role, such
+as each review on opus, name to the owner the key of `staffing` in `project.yaml` that changes, and call
+`mcp__pipeline__profile_set` with it on the owner's word, because each open lane follows the profile under its applied
+option.
 
 **Inbox notes when you differ.** Send `mcp__pipeline__inbox_send` only for a ruling that adds to, answers or differs
 from the default of the other lane, because the owner wants a note only where the lanes differ.

@@ -42,19 +42,18 @@ that is complete or dropped already, so the first close of a task stands. A clos
 which then can no longer start.
 
 **A plan that changed.** The spawn of a prepared run of a task is refused while `plan.md` has no pass of
-`mcp__pipeline__plan_check` for its current text, as after an edit of the plan or a change of the staffing. After an
-edit of the plan, a pass of `mcp__pipeline__plan_check` ends each prepared run of a task whose brief was cut from the
-text before and names it under `ended` in the answer. A task whose implement and fix runs never started goes back to
-`open`, and a fix round that never started gives its round back. Dispatch the ended runs again, so that their briefs
-come from the current plan. An ended run no longer counts as the writer of the worktree, so its new dispatch needs no
-`reason` for it.
+`mcp__pipeline__plan_check` for its current text, as after an edit of the plan. After an edit of the plan, a pass of
+`mcp__pipeline__plan_check` ends each prepared run of a task whose brief was cut from the text before and names it
+under `ended` in the answer. A task whose implement and fix runs never started goes back to `open`, and a fix round
+that never started gives its round back. Dispatch the ended runs again, so that their briefs come from the current
+plan. An ended run no longer counts as the writer of the worktree, so its new dispatch needs no `reason` for it.
 
 A change of the staffing through `mcp__pipeline__profile_set`, `mcp__pipeline__staffing_apply` or
 `mcp__pipeline__staffing_propose` ends each prepared run of a task and names it under `ended` in the answer, because
 the run would otherwise start on the model of the old staffing. A task whose implement and fix runs never started goes
-back to `open`, and a fix round that never started gives its round back. Dispatch the ended runs again after the next
-pass of `mcp__pipeline__plan_check`. An ended run no longer counts as the writer of the worktree, so its new dispatch
-needs no `reason` for it.
+back to `open`, and a fix round that never started gives its round back. Dispatch the ended runs again with no wait for
+a pass of `mcp__pipeline__plan_check`, since a change of the staffing takes back no pass. An ended run no longer counts
+as the writer of the worktree, so its new dispatch needs no `reason` for it.
 
 A new dispatch of an ended run can take its reference again as its next attempt, so spawn the prompt of the new answer.
 Its first line names the attempt from attempt 2 on, and the spawn refuses the prompt of an earlier attempt, whose first
@@ -64,10 +63,9 @@ needs no `reason` for it. Dispatch it again, which cuts its brief at the new pla
 
 A start that the engine denies goes back to prepared, so spawn its prompt again. Where the pass of
 `mcp__pipeline__plan_check` on record no longer covers the run, the start ends instead, and its task goes back to `open`
-where none of its implement and fix runs started. Dispatch such a run again after a new pass of
-`mcp__pipeline__plan_check`. Where its task closed in the meantime, the start ends, and a `fix`, an `implement`, a
-`rereview` or a `review` needs no new dispatch, since `mcp__pipeline__dispatch` refuses these purposes for a task that
-is complete or dropped.
+where none of its implement and fix runs started. Dispatch such a run again. Where its task closed in the meantime,
+the start ends, and a `fix`, an `implement`, a `rereview` or a `review` needs no new dispatch, since
+`mcp__pipeline__dispatch` refuses these purposes for a task that is complete or dropped.
 
 **One writer.** One implementer works in the worktree at a time, and reviewers and readers can run beside it, because a
 commit of one agent can sweep the change of another. `mcp__pipeline__dispatch` refuses a run of the purpose `fix`,
@@ -108,9 +106,7 @@ ended before the record of the run, and the journal marks that dispatch for the 
    `action: start` otherwise. Follow the `action` of the answer. Send the prompt of a resume to that agent with the
    SendMessage tool, because it holds the task in its context, and pass the prompt of a start to the Agent tool.
 2. Round 3 answers `action: start` on `staffing.escalation` of the profile. Pass the prompt to the Agent tool, so a new
-   agent on that model reads the task after two rounds of one agent left it open. The applied estimate counts each fix
-   round on the model of the task's implementer, so when the escalation model is of the Fable type and the implementer's
-   is not, the rule of `pipeline:running-lanes` on Fable use outside the estimate holds before you pass the prompt.
+   agent on that model reads the task after two rounds of one agent left it open.
 3. A fourth round is refused until a ruling for the task is on record after round 3. Record it with
    `mcp__pipeline__ruling_add` and `task`. After the ruling the task closes with it through `mcp__pipeline__task_close`
    with the id of the ruling as `ruling`, or it gets one more round, and each later round needs a ruling after the one

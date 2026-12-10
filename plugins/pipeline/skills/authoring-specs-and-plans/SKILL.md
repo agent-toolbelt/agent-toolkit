@@ -81,62 +81,55 @@ then, with or without `reason`. Call it with `to: outline`, which commits the fo
 
 ## The outline
 
-The outline comes before the entries, because the detail of an entry follows its implementer. Dispatch `outline`, and
-the author writes the outline block at the head of `plan.md` with the classes of the tasks and the options. Read the
-classes against `staffing` of the profile `project.yaml`, which gives the classes and the models of the outline,
-because a class that the profile lacks staffs its task by `runs` and `default` and the proposal estimates it so.
+The outline comes before the entries, and the owner approves the staffing between them. Dispatch `outline`, and the
+author writes the outline block at the head of `plan.md` with the classes of the tasks and the options. Read the
+classes against `staffing` of the profile `project.yaml`: the class of a row is a class of `staffing.classes`, or
+`general` for a task that fits none, which takes `runs` and `default` of the profile.
 
-When the report is in, call `mcp__pipeline__staffing_propose` with `lane`. It answers a table, one row per option with
-the estimate beside the limit and the state, and the state decides whether the lane waits for the owner.
+When the report is in, call `mcp__pipeline__staffing_propose` with `lane`. It writes the staffing of the lane as
+waiting and answers its table: under `tasks` the class of each task and the models of its implementer and its reviewer
+under `product-default`, and under `options` each option with its deviations. Show the owner that table as the final
+message of your turn. The lane waits until the owner's words as typed reach `mcp__pipeline__staffing_apply` with the
+`option` that the owner chose, because `mcp__pipeline__dispatch` refuses each run of the lane while the staffing waits.
+An order of the owner to skip the approval is the `words` of the apply, and it applies `product-default` alone with
+no stop of the lane.
 
-**`applied`.** The option `recommended` is at or below the Fable limit of the profile. Go on to `plan` in the same
-turn, because the journal marks the applied staffing for the owner's eye, which `status` lists under `eye_journal` and
-`mcp__pipeline__lane_close` names. When the owner chooses another option, record it with
-`mcp__pipeline__staffing_apply`, the `option` and the owner's `words` as typed.
-
-**`waiting`.** The option `recommended` is above the limit. The table is the final message of your turn, so the owner
-chooses the staffing before the author writes an entry. `mcp__pipeline__dispatch` refuses each run of the lane until
-the owner's `words` as typed reach `mcp__pipeline__staffing_apply` with the `option`, because the Fable limit is the
-owner's to spend.
+**A staffing that no option holds.** Where the owner answers the table with a staffing that no option of the outline
+holds, add that option in the owner's terms to `options` of the outline block of `plan.md` yourself, and call
+`mcp__pipeline__staffing_propose` again, because `mcp__pipeline__dispatch` refuses the outline author while the
+staffing waits. Then apply the new option with the owner's words.
 
 Send each refusal of the proposal back to the author as a line under the first line of the prompt of a new dispatch
-of `outline`: an option with a model below the floor or of no known family, an outline with no option `recommended`,
-or an outline that does not parse. Once the staffing is applied, call `mcp__pipeline__lane_stage` with `to: plan`.
+of `outline`: an option with a model below the floor or of no known family, an outline with no option
+`product-default`, or an outline that does not parse. Once the staffing is applied, call `mcp__pipeline__lane_stage`
+with `to: plan`.
 
 ## The entries
 
-Dispatch `plan`. Under the first line of the prompt, add one line per task with the model of its implementer under
-the applied staffing, because the author learns it from your message alone and no slot of a brief holds it. The answer
-of `mcp__pipeline__staffing_apply` lists the models of each task. When `mcp__pipeline__staffing_propose` applied
-`recommended`, take them from `staffing` of `project.yaml`: the class of the task under `classes`, else
-`runs.implement`, else `default`.
-
-Each entry follows the applied staffing: `full` for an opus implementer and `contract` for a Fable-type one, which is
-the alias `fable` or a model that a pattern of `fable_models` matches, because `mcp__pipeline__plan_check` refuses a
-detail that does not fit. Each test in an entry passes the gate of `conventions:writing-tests` with its break named,
-because the implementer writes each test that its entry names. An entry cites symbols and no line numbers and holds no
-command transcript, because the module cuts a brief at the dispatch and a line list is stale by then. The check reads
-neither the tests nor the citations, so you read the entries for them and send a fault back to the author with a
-dispatch of `plan`, the fault under the first line of the prompt.
+Dispatch `plan`. Each test in an entry passes the gate of `conventions:writing-tests` with its break named, because
+the implementer writes each test that its entry names. An entry cites symbols and no line numbers and holds no command
+transcript, because the module cuts a brief at the dispatch and a line list is stale by then.
+`mcp__pipeline__plan_check` reads neither the tests nor the citations, so you read the entries for them and send a
+fault back to the author with a dispatch of `plan`, the fault under the first line of the prompt.
 
 ## The plan check
 
 Call `mcp__pipeline__plan_check` with `lane` before the stage moves on. A pass answers the task table and adds each task
 to the state of the lane, and `mcp__pipeline__dispatch` refuses a task purpose until then. A refusal names the faults by
 task, and each fault goes back to the author by message: a dispatch of `plan` with the faults under the first line of
-the prompt, then the check again. A change of the applied staffing after a pass takes the pass back, and so does an edit
-of `plan.md`, the line `PLAN COMPLETE` included, so the check runs again before the next task is dispatched. After a
-pass, call `mcp__pipeline__lane_stage` with the next stage. It refuses a move out of `plan` or past it until a pass of
-the check for the current text of `plan.md` is on record and the last line of `plan.md` is `PLAN COMPLETE`, and no
-`reason` lifts that refusal.
+the prompt, then the check again. An edit of `plan.md` after a pass, the line `PLAN COMPLETE` included, takes the pass
+back, so the check runs again before the next task is dispatched. A change of the applied staffing takes back no pass.
+After a pass, call `mcp__pipeline__lane_stage` with the next stage. It refuses a move out of `plan` or past it until a
+pass of the check for the current text of `plan.md` is on record and the last line of `plan.md` is `PLAN COMPLETE`,
+and no `reason` lifts that refusal.
 
 ## A hotfix
 
 A `hotfix` lane has no stage `spec` or `outline` and no author. At `plan` you write `plan.md` in the folder of the lane
-in the form of the kit's `plan.md`: first the outline block with the one row and the option `recommended`, then
-`mcp__pipeline__staffing_propose`, then the one entry at the detail of its implementer, then
-`mcp__pipeline__plan_check`. You call the proposal before the check because the lane has no stage `outline` and the
-check refuses while no staffing is applied. A waiting proposal stops a hotfix as it stops a lane of the kind `plan`.
+in the form of the kit's `plan.md`: first the outline block with the one row and the option `product-default`, then
+`mcp__pipeline__staffing_propose`, then the one entry, then `mcp__pipeline__plan_check`. You call the proposal before
+the check because the lane has no stage `outline` and the check refuses while no staffing is applied. The proposal
+stops a hotfix until the owner's words reach `mcp__pipeline__staffing_apply`, as it stops a lane of the kind `plan`.
 Like the kit's `plan.md`, the plan ends with the line `PLAN COMPLETE` under a heading of level two of its own, because
 `mcp__pipeline__lane_stage` refuses to move the lane out of `plan` without it.
 
@@ -144,8 +137,8 @@ Like the kit's `plan.md`, the plan ends with the line `PLAN COMPLETE` under a he
 
 After the report of a part you go on in the same turn. The lane stops:
 
-- At a waiting proposal, whose table is the final message of your turn, until the owner's words reach
-  `mcp__pipeline__staffing_apply`.
+- At the proposal, whose table is the final message of your turn, until the owner's words reach
+  `mcp__pipeline__staffing_apply`, unless an order of the owner to skip the approval stands.
 - At a question that the owner alone can answer, which is the whole final message of a turn, as
   `pipeline:running-lanes` orders.
 
