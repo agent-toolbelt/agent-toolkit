@@ -168,10 +168,12 @@ test('staffing_propose names the applied option of the owner that it replaced, f
 })
 
 // Catches a table that reads no class, which would show the owner the default model for a task whose class the profile
-// staffs on another.
-test('staffing_propose names opus for task 7 of the class design and fable for task 8 of the class docs under classes.docs.implementer fable', async () => {
+// staffs on another, and a table that leaves the efforts out or reads them under another role than the dispatch, so
+// that the owner approves an effort that the table does not show.
+test('staffing_propose names opus for task 7 of the class design and fable at the effort low for task 8 of the class docs under classes.docs.implementer fable and efforts.classes.docs.implementer low', async () => {
   const classes = { docs: { text: 'Tasks that change texts alone.', implementer: 'fable' } }
-  const project: Project = { ...PROJECT, profile: { ...PROFILE, staffing: { ...PROFILE.staffing, classes } } }
+  const efforts = { classes: { docs: { implementer: 'low' as const } } }
+  const project: Project = { ...PROJECT, profile: { ...PROFILE, staffing: { ...PROFILE.staffing, classes, efforts } } }
   const world = worldWithPlan()
   const outline = [
     `${FENCE}yaml`,
@@ -186,13 +188,17 @@ test('staffing_propose names opus for task 7 of the class design and fable for t
   ]
   world.put(`${LANE}/plan.md`, outline.join('\n'))
 
-  const answer = parse(await propose(portsUnder(world, project), project, CALL, { lane: 14 }))
+  const answer = parse(await propose(portsUnder(world, project), project, CALL, { lane: 14 })) as {
+    tasks: Array<Record<string, unknown>>
+  }
   expect(answer).toMatchObject({
     tasks: [
       { task: 7, class: 'design', implementer: 'opus', reviewer: 'opus' },
       { task: 8, class: 'docs', implementer: 'fable', reviewer: 'opus' },
     ],
   })
+  expect(answer.tasks[0]).not.toHaveProperty('efforts')
+  expect(answer.tasks[1]?.['efforts']).toEqual({ implementer: 'low' })
 })
 
 // Catches a lookup in which the entry of the run implement wins over the class.
