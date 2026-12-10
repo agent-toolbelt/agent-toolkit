@@ -105,10 +105,13 @@ staffing waits. Then apply the new option with the owner's words.
 `{name: low-on-8, efforts: {tasks: {8: {implementer: low}}}}` runs the implementer of task 8 at the effort `low`. The
 option `product-default` takes no deviation and no effort, as the kit's `plan.md` describes.
 
-Send each refusal of the proposal back to the author as a line under the first line of the prompt of a new dispatch
-of `outline`: an option with a model below the floor or of no known family, an outline with no option
-`product-default`, or an outline that does not parse. Once the staffing is applied, call `mcp__pipeline__lane_stage`
-with `to: plan`.
+Send each refusal of the first proposal back to the author as a line under the first line of the prompt of a new
+dispatch of `outline`: an option with a model below the floor or of no known family, an outline with no option
+`product-default`, or an outline that does not parse. A refusal while the staffing waits follows your own edit of the
+outline, since `mcp__pipeline__dispatch` refuses the author then, so repair that edit yourself and call
+`mcp__pipeline__staffing_propose` again. Where it names a model that the owner gave, below the floor or of no known
+family, take the model back to the owner, who names another model or raises the floor with `mcp__pipeline__profile_set`.
+Once the staffing is applied, call `mcp__pipeline__lane_stage` with `to: plan`.
 
 ## The entries
 

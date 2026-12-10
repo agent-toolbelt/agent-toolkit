@@ -117,8 +117,7 @@ function checkFloor(profile: Profile, option: Option): void {
       if (fault === undefined) continue
       throw new Refusal(
         `The option ${option.name} staffs ${at}.${role} on the model ${model}, which ${fault}.`,
-        `Have the author change the model of ${at}.${role} in the option ${option.name} of the outline, then call ` +
-          'again.',
+        `Change the model of ${at}.${role} in the option ${option.name} of the outline, then call again.`,
       )
     }
   }
