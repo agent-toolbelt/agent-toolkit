@@ -9,6 +9,7 @@ import { type Script, World } from './support/fakes'
 import { whileWaiting } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
+import { laneStateText } from './support/records'
 
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
@@ -54,7 +55,7 @@ async function laneAtPointOne(seats: SeatRow[] = ONE_ROW, head: Script = headIs(
   })
   world.put('/product/pipeline/project.yaml', print({ ...BASE, code: CODE, seats }))
   world.put(`${LANE}/lane.yaml`, `lane: 12\nname: batch-15-api\nkind: plan\nbase: 7652c3e\nworktree: ${WORKTREE}\n`)
-  world.put(`${LANE}/ledger/state.yaml`, 'stage: b\ntasks: {}\n')
+  world.put(`${LANE}/ledger/state.yaml`, laneStateText('stage: b\ntasks: {}\n'))
   world.put(`${LANE}/spec.md`, '# Spec\n')
   world.put(`${LANE}/plan.md`, '# Plan\n')
   return world
@@ -123,7 +124,7 @@ test('seat_commands point 1 passes a records checkout with a space when the lane
   const code = [{ name: 'api', path: '.', branch: 'main', worktrees: '.claude/worktrees', setup: [], resume: [] }]
   world.put(`${records}/pipeline/project.yaml`, print({ ...BASE, code, seats: ONE_ROW }))
   world.put(`${lane}/lane.yaml`, `lane: 12\nname: batch-15-api\nkind: plan\nbase: 7652c3e\nworktree: ${worktree}\n`)
-  world.put(`${lane}/ledger/state.yaml`, 'stage: b\ntasks: {}\n')
+  world.put(`${lane}/ledger/state.yaml`, laneStateText('stage: b\ntasks: {}\n'))
   world.put(`${lane}/spec.md`, '# Spec\n')
   world.put(`${lane}/plan.md`, '# Plan\n')
   await seatCommands(world.ports(), { sessionId: 'session-1', cwd: records }, { lane: 12, point: 1 })
@@ -137,7 +138,7 @@ test('seat_commands point 1 passes a records checkout with a space when the lane
 test('seat_commands at point 1 keeps the commit abc1234 of the earlier blocks once a seat of review-point-1 is on record, while HEAD of /product moved on', async () => {
   const world = await laneAtPointOne(ONE_ROW, headIs('def5678def5678def5678def5678def5678def56'))
   const failed = '{at: 2026-11-17T08:00Z, kind: seat, name: regular-main, result: failed-run, stage: review-point-1}'
-  world.put(`${LANE}/ledger/state.yaml`, `stage: tasks\ntasks: {}\nchecks:\n  - ${failed}\n`)
+  world.put(`${LANE}/ledger/state.yaml`, laneStateText(`stage: tasks\ntasks: {}\nchecks:\n  - ${failed}\n`))
   world.put(REGULAR_BLOCK, `Repository: ${WORKTREE}\nCommit: abc1234\n`)
   await seatCommands(world.ports(), CALL, { lane: 12, point: 1, seats: 'regular' })
   expect((await world.files.read(REGULAR_BLOCK)).split('\n')).toContain('Commit: abc1234')
@@ -301,11 +302,14 @@ test('seat_commands at point 1 refuses lane 012 in the worktree /work/shop api a
 
 test('seat_commands at point 1 refuses a closed lane with no block written and prints the runs once it is open', async () => {
   const world = await laneAtPointOne()
-  world.put(`${LANE}/ledger/state.yaml`, 'stage: b\ntasks: {}\nclosed: {at: 2026-11-17T08:00Z, landed: 9f1c2d3e4b5a}\n')
+  world.put(
+    `${LANE}/ledger/state.yaml`,
+    laneStateText('stage: b\ntasks: {}\nclosed: {at: 2026-11-17T08:00Z, landed: 9f1c2d3e4b5a}\n'),
+  )
 
   await expect(seatCommands(world.ports(), CALL, { lane: 12, point: 1 })).rejects.toBeInstanceOf(Refusal)
   expect(await world.files.list(POINT_1)).toEqual([])
-  world.put(`${LANE}/ledger/state.yaml`, 'stage: b\ntasks: {}\n')
+  world.put(`${LANE}/ledger/state.yaml`, laneStateText('stage: b\ntasks: {}\n'))
   expect(parse(await seatCommands(world.ports(), CALL, { lane: 12, point: 1 }))).toMatchObject({
     commands: [expect.stringContaining('regular'), expect.stringContaining('adversarial')],
   })
@@ -325,7 +329,9 @@ test('seat_commands at point 2 answers the blocks at HEAD before a seat of branc
   expect(await blocksOf()).toBe(`bash /plugin/seats/make-seat-blocks.sh ${WORKTREE} 7652c3e HEAD ${POINT_2} point2`)
   world.put(
     `${LANE}/ledger/state.yaml`,
-    'stage: branch-review\ntasks: {}\nchecks:\n  - {at: 2026-11-17T08:00Z, kind: seat, name: adversarial-main, result: failed-run, stage: branch-review}\n',
+    laneStateText(
+      'stage: branch-review\ntasks: {}\nchecks:\n  - {at: 2026-11-17T08:00Z, kind: seat, name: adversarial-main, result: failed-run, stage: branch-review}\n',
+    ),
   )
   expect(await blocksOf()).toBe(`bash /plugin/seats/make-seat-blocks.sh ${WORKTREE} 7652c3e abc1234 ${POINT_2} point2`)
 })

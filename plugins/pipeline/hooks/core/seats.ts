@@ -309,7 +309,7 @@ async function earlierLine(
   key: string,
   fallback: () => Promise<string>,
 ): Promise<string> {
-  const isRun = (state.checks ?? []).some(check => check.kind === 'seat' && check.stage === stage)
+  const isRun = state.checks.some(check => check.kind === 'seat' && check.stage === stage)
   const text = isRun ? await readText(ports, block) : undefined
   return new RegExp(`^${key}: (\\S+)$`, 'm').exec(text ?? '')?.[1] ?? fallback()
 }

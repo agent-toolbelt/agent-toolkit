@@ -7,6 +7,7 @@ import { beneath, ROW_PROPS } from './support/engine'
 import { World } from './support/fakes'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
+import { laneStateText } from './support/records'
 
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const STATE = `${LANE}/ledger/state.yaml`
@@ -33,18 +34,20 @@ async function laneWith(staffing: 'applied' | 'waiting'): Promise<World> {
   world.put(`${LANE}/plan.md`, '### Task 7: Sort\n')
   world.put(
     STATE,
-    [
-      'stage: tasks',
-      `staffing: {state: ${staffing}, option: recommended, estimate: 0}`,
-      `plan_checked: ${PLAN_SHA}`,
-      'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
-      'dispatches:',
-      `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, ` +
-        `plan_digest: ${PLAN_SHA}}`,
-      `  012/07/review/1: {state: prepared, role: reviewer, model: opus, brief: ${LANE}/scratch/briefs/review-1.md, ` +
-        `plan_digest: ${PLAN_SHA}}`,
-      '',
-    ].join('\n'),
+    laneStateText(
+      [
+        'stage: tasks',
+        `staffing: {state: ${staffing}, option: recommended, estimate: 0}`,
+        `plan_checked: ${PLAN_SHA}`,
+        'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
+        'dispatches:',
+        `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, ` +
+          `plan_digest: ${PLAN_SHA}}`,
+        `  012/07/review/1: {state: prepared, role: reviewer, model: opus, brief: ${LANE}/scratch/briefs/review-1.md, ` +
+          `plan_digest: ${PLAN_SHA}}`,
+        '',
+      ].join('\n'),
+    ),
   )
   return world
 }

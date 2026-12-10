@@ -197,7 +197,7 @@ async function checkPlanLocked(locked: Locked, project: Project, call: Call, lan
   for (const id of taskIds(given.tasks)) {
     if (plan.entries.has(id)) continue
     const held = given.tasks[id]?.state
-    const ref = Object.keys(given.dispatches ?? {}).find(key => key.split('/')[1] === taskText(id))
+    const ref = Object.keys(given.dispatches).find(key => key.split('/')[1] === taskText(id))
     const ruling = taskRuling(rulings, id)
     if (held !== 'open') {
       faults.push(`Task ${id}: the state holds it as ${held}, and the plan has no entry for it.`)

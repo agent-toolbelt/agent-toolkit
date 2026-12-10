@@ -7,7 +7,7 @@ import { World } from './support/fakes'
 import { whileWaiting } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
-import { laneState } from './support/records'
+import { laneState, laneStateText } from './support/records'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
@@ -39,7 +39,7 @@ function worldWith(fixture: Fixture): World {
   world.put(`${LANE}/lane.yaml`, 'lane: 12\nkind: plan\n')
   world.put(
     `${LANE}/ledger/state.yaml`,
-    `stage: plan\ntasks: ${tasks}\nstaffing: {state: applied, option: recommended}\ndispatches: ${dispatches}\n`,
+    laneStateText(`stage: plan\ntasks: ${tasks}\nstaffing: {state: applied, option: recommended}\ndispatches: ${dispatches}\n`),
   )
   world.put('/product/pipeline/register/items/R-0001.md', '---\nid: R-0001\nstate: closed\n---\n')
   world.put('/product/pipeline/register/items/R-0002.md', '---\nid: R-0002\nstate: open\n---\n')

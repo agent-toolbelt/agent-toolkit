@@ -430,7 +430,7 @@ async function releaseLane(
   const held = await heldLane(locked, project, number)
   if (held === undefined) return true
   const { lane, state } = held
-  if (isProcessGoingOn && Object.values(state.dispatches ?? {}).some(run => run.state === 'starting')) return false
+  if (isProcessGoingOn && Object.values(state.dispatches).some(run => run.state === 'starting')) return false
   const back = claimsBack(state)
   const freed: State = { ...back.state }
   delete freed.lease

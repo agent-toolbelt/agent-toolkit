@@ -157,8 +157,7 @@ export async function writeLaneItems(locked: Locked, lane: LaneRef, items: reado
  * next commit of the lane takes the records along.
  */
 export async function takeNew(locked: Locked, lane: LaneRef, state: State): Promise<InboxEntry[]> {
-  const seen = state.inbox_seen ?? []
-  const names = await unseenNotes(locked, lane, seen)
+  const names = await unseenNotes(locked, lane, state.inbox_seen)
   if (names.length === 0) return []
 
   const entries: InboxEntry[] = []
@@ -166,7 +165,7 @@ export async function takeNew(locked: Locked, lane: LaneRef, state: State): Prom
     entries.push(await readNote(locked, lane, name))
     await journal(locked, lane, { event: 'inbox', file: name })
   }
-  await writeState(locked, lane, { ...state, inbox_seen: [...seen, ...names] })
+  await writeState(locked, lane, { ...state, inbox_seen: [...state.inbox_seen, ...names] })
   return entries
 }
 
@@ -349,7 +348,7 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
         "Call again with reason, which the journal marks for the owner's eye.",
       )
     }
-    const failed = failedChecks(state.checks ?? [], state.stage)
+    const failed = failedChecks(state.checks, state.stage)
     if (reason === undefined && failed.length > 0) {
       const names = failed.map(check => `the ${check.kind} ${check.name}`)
       const listed = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
@@ -611,14 +610,13 @@ export function ended(
  * writer run gives back what its dispatch took in its task row, through `givenBack`.
  */
 export function endPrepared(state: State, digest?: string): { state: State; ended: string[] } {
-  const dispatches = state.dispatches ?? {}
   const isEnding = (ref: string, dispatch: Dispatch): boolean =>
     dispatch.state === 'prepared' && isUncoveredTaskRun(ref, dispatch, digest)
-  const refs = Object.entries(dispatches)
+  const refs = Object.entries(state.dispatches)
     .filter(([ref, dispatch]) => isEnding(ref, dispatch))
     .map(([ref]) => ref)
   if (refs.length === 0) return { state, ended: [] }
-  return { state: givenBack({ ...state, dispatches: ended(dispatches, isEnding) }, refs), ended: refs }
+  return { state: givenBack({ ...state, dispatches: ended(state.dispatches, isEnding) }, refs), ended: refs }
 }
 
 /**
@@ -639,7 +637,6 @@ function isUncoveredTaskRun(ref: string, dispatch: Dispatch, digest: string | un
  * other fields.
  */
 export function givenBack(state: State, refs: readonly string[]): State {
-  const dispatches = state.dispatches ?? {}
   const tasks = { ...state.tasks }
   for (const ref of refs) {
     const { task, purpose, n } = parseRef(ref)
@@ -653,7 +650,7 @@ export function givenBack(state: State, refs: readonly string[]): State {
       const ruled = row.ruled_round !== undefined && row.ruled_round > round ? { ruled_round: round } : {}
       given = { ...row, state: 'fixes', round, ...ruled }
     }
-    const hasStartedWriter = Object.entries(dispatches).some(
+    const hasStartedWriter = Object.entries(state.dispatches).some(
       ([key, dispatch]) => isWriterOf(key, task) && hasStarted(dispatch),
     )
     if (!hasStartedWriter) given = { ...given, state: 'open' }
@@ -738,7 +735,7 @@ export function claimsBack(state: State): { state: State; released: string[]; en
   let next = state
   const released: string[] = []
   const ended: string[] = []
-  for (const [ref, claim] of Object.entries(state.dispatches ?? {})) {
+  for (const [ref, claim] of Object.entries(state.dispatches)) {
     if (claim.state !== 'starting') continue
     const release = releasedClaim(next, ref, claim)
     next = release.state

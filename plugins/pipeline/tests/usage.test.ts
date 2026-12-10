@@ -8,7 +8,7 @@ import { lastJournalLine } from './support/journal'
 import { behindLock, whileWaiting } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
-import { laneState, writeLane } from './support/records'
+import { laneState, laneStateText, writeLane } from './support/records'
 
 const PROFILE: Profile = { ...BASE, staffing: { ...BASE.staffing, fable_limit: 2000000 } }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
@@ -26,13 +26,15 @@ async function laneWithRun(): Promise<World> {
   )
   world.put(
     `${LANE}/ledger/state.yaml`,
-    [
-      'stage: tasks',
-      'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
-      'dispatches:',
-      `  012/07/implement/1: {state: started, role: implementer, model: opus, brief: ${LANE}/b.md, agent: a1}`,
-      '',
-    ].join('\n'),
+    laneStateText(
+      [
+        'stage: tasks',
+        'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
+        'dispatches:',
+        `  012/07/implement/1: {state: started, role: implementer, model: opus, brief: ${LANE}/b.md, agent: a1}`,
+        '',
+      ].join('\n'),
+    ),
   )
   return world
 }
@@ -98,8 +100,9 @@ test('the turn of a1 before a take-back of the pass of lane 012 that follows its
 // which marks the run of a2 ended while a2 works, so that the lane reads idle and a second writer can enter.
 test('a late turn of a1 for attempt 1 of implement/1 leaves attempt 2, which a2 runs, started', async () => {
   const world = await laneWithRun()
-  const state = await world.files.read(`${LANE}/ledger/state.yaml`)
-  const retaken = state.replace('agent: a1}', 'agent: a2, attempt: 2}')
+  const state = await laneState(world, LANE)
+  const run = { ...state.dispatches['012/07/implement/1'], agent: 'a2', attempt: 2 }
+  const retaken = print({ ...state, dispatches: { '012/07/implement/1': run } })
   const ports = whileWaiting(world, () => world.put(`${LANE}/ledger/state.yaml`, retaken))
   const call = { sessionId: 'session-1', cwd: '/product' }
   await recordTurn(ports, await projectFor(world.ports(), call), call, { agentId: 'a1', durationMs: 4000, reason: 'answer' })

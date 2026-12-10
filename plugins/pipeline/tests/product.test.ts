@@ -11,6 +11,7 @@ import { World } from './support/fakes'
 import { whileWaiting } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
+import { laneStateText } from './support/records'
 
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LEDGER = { product: '/product', gitDir: '/product/.git', branch: 'main' }
@@ -286,8 +287,10 @@ test('report_submit of the agent a1 in /work/shop-api lands in lane 012 of /prod
   )
   world.put(
     `${LANE}/ledger/state.yaml`,
-    'stage: a\ntasks: {7: {state: running, class: design, round: 0, commits: []}}\ndispatches:\n' +
-      `  012/07/implement/1: {state: started, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1}\n`,
+    laneStateText(
+      'stage: a\ntasks: {7: {state: running, class: design, round: 0, commits: []}}\ndispatches:\n' +
+        `  012/07/implement/1: {state: started, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1}\n`,
+    ),
   )
   await world.store.set('run/a1', { product: '/product', ref: '012/07/implement/1' })
   const call = { sessionId: 'session-1', cwd: '/work/shop-api', agentId: 'a1' }
@@ -304,11 +307,11 @@ test('project_use of /other is refused while lane 012 of /product, to which sess
   world.put(`${LANE}/lane.yaml`, 'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nworktree: /work/shop-api\n')
   const run = (state: string): string =>
     `stage: a\ntasks: {}\ndispatches:\n  012/-/read/1: {state: ${state}, role: reader, model: opus, brief: /product/b.md}\n`
-  world.put(`${LANE}/ledger/state.yaml`, run('prepared'))
+  world.put(`${LANE}/ledger/state.yaml`, laneStateText(run('prepared')))
   const call = { sessionId: 'session-1', cwd: '/product' }
   await bind(world.ports(), call, PROJECT, { lane: 12 })
   await expect(tool('project_use').run(world.ports(), call, { product: '/other' })).rejects.toThrow('012/-/read/1')
-  world.put(`${LANE}/ledger/state.yaml`, run('ended'))
+  world.put(`${LANE}/ledger/state.yaml`, laneStateText(run('ended')))
   await tool('project_use').run(world.ports(), call, { product: '/other' })
   expect(await boundOf(world.ports(), call, PROJECT)).toBeUndefined()
 })
@@ -323,9 +326,11 @@ test('project_use of /other passes while lane 012 of /product, to which session-
   world.put(`${LANE}/lane.yaml`, 'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nworktree: /work/shop-api\n')
   world.put(
     `${LANE}/ledger/state.yaml`,
-    'stage: a\ntasks: {}\ndispatches:\n' +
-      '  012/-/read/1: {state: starting, attempt: 1, role: reader, model: opus, brief: /product/b.md}\n' +
-      'closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T08:00Z}\n',
+    laneStateText(
+      'stage: a\ntasks: {}\ndispatches:\n' +
+        '  012/-/read/1: {state: starting, attempt: 1, role: reader, model: opus, brief: /product/b.md}\n' +
+        'closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T08:00Z}\n',
+    ),
   )
   const call = { sessionId: 'session-1', cwd: '/product' }
   await bind(world.ports(), call, PROJECT, { lane: 12 })

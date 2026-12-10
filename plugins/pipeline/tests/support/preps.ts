@@ -2,6 +2,7 @@ import { numberText } from '../../hooks/core/records'
 import type { LaneFile, PrepFile } from '../../hooks/core/types'
 import { print } from '../../hooks/core/yaml'
 import type { World } from './fakes'
+import { laneStateText } from './records'
 
 /**
  * A lane that a prep hands over: an open lane by its number, with the text of its `ledger/state.yaml`, or a lane that
@@ -39,6 +40,6 @@ export function putPrep(world: World, product: string, prep: string, lanes: read
       branch: null,
     }
     world.put(`${folder}/lane.yaml`, print(laneFile))
-    world.put(`${folder}/ledger/state.yaml`, row.state)
+    world.put(`${folder}/ledger/state.yaml`, laneStateText(row.state))
   }
 }

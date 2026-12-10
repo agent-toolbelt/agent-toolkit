@@ -74,8 +74,7 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
     const command = isFullGate({ kind, name }) ? project.profile.gates.full : undefined
     const check: Check = { at, kind, name, result, stage, head, command, note: textOf(input, 'note') }
 
-    const earlier = state.checks ?? []
-    await writeState(locked, lane, { ...state, checks: [...earlier, check] })
+    await writeState(locked, lane, { ...state, checks: [...state.checks, check] })
     await journal(locked, lane, { event: 'check', kind, name, result, stage, head, command })
     return { check, laneStage: state.stage }
   })
@@ -105,8 +104,8 @@ export async function closeTask(ports: Ports, project: Project, call: Call, inpu
     // ends, so the close ends it.
     const isPreparedRun = (ref: string, dispatch: Dispatch): boolean =>
       dispatch.state === 'prepared' && parseRef(ref).task === task
-    const dispatches = state.dispatches === undefined ? {} : { dispatches: ended(state.dispatches, isPreparedRun) }
-    const written = { ...state, tasks, ...dispatches }
+    const dispatches = ended(state.dispatches, isPreparedRun)
+    const written = { ...state, tasks, dispatches }
     await writeState(locked, lane, written)
     const line = { event: 'task-close', task, outcome, ...(isByRuling ? { ruling: ruling?.id, eye: true } : {}) }
     await journal(locked, lane, line)
@@ -175,7 +174,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     if (changed + filed.length > 0) paths.add(await writeIndex(locked, project))
     // A prepared run can no longer start once its lane closed, so the close ends it. The lease goes, since the release
     // at the end of the session writes no closed lane and so would leave it after the last commit of the lane.
-    const dispatches = ended(state.dispatches ?? {}, (_, dispatch) => dispatch.state === 'prepared')
+    const dispatches = ended(state.dispatches, (_, dispatch) => dispatch.state === 'prepared')
     const next: State = { ...state, dispatches, closed: { landed, at: stamp(await locked.clock.now()) } }
     delete next.lease
     await writeState(locked, lane, next)
@@ -193,7 +192,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     return {
       paths: [...paths],
       subject: `Close lane ${numberText(lane.number)} ${lane.file.name}`,
-      answer: { filed, notClosed, eye, usage: state.usage ?? {} },
+      answer: { filed, notClosed, eye, usage: state.usage },
     }
   })
 
@@ -226,7 +225,7 @@ async function gateRuling(
   // from the profile on record in its span.
   const command = (await profileIn(locked, project)).gates.full
   // The checks hold their runs in the order of their records, so a later failure at the commit takes back a pass.
-  const newest = (state.checks ?? []).findLast(check => isFullAt(check, landed, command))
+  const newest = state.checks.findLast(check => isFullAt(check, landed, command))
   if (newest?.result === 'pass') return undefined
   const isOwners = (entry: Ruling): boolean => entry.by === 'owner' && (entry.words ?? '').trim() !== ''
   const ruling = await rulingOf(locked, lane, textOf(input, 'ruling'), isOwners)
@@ -328,9 +327,9 @@ async function checkCompleteClose(
       'Dispatch the implementer of the task, or drop the task with a ruling.',
     )
   }
-  const review = await newestReview(ports, project.product, state.dispatches ?? {}, task)
+  const review = await newestReview(ports, project.product, state.dispatches, task)
   // The map holds the dispatches in their order, so a verdict at a lower index judged work that a later run changed.
-  const entries = Object.entries(state.dispatches ?? {})
+  const entries = Object.entries(state.dispatches)
   const lastOf = (purposes: readonly string[], needsReport: boolean): number =>
     entries.findLastIndex(([ref, dispatch]) => {
       const run = parseRef(ref)
@@ -366,7 +365,7 @@ async function checkCompleteClose(
 // The newest report of an implement or a fix speaks for the task. A run of other can name the task but carries none of
 // its contract, so it stays out.
 async function hasDoneReport(ports: Ports, product: string, state: State, task: number): Promise<boolean> {
-  return isDone((await newestReportHead(ports, product, state.dispatches ?? {}, ref => isWriterOf(ref, task)))?.status)
+  return isDone((await newestReportHead(ports, product, state.dispatches, ref => isWriterOf(ref, task)))?.status)
 }
 
 async function missingCommit(ports: Ports, lane: LaneRef, commits: readonly string[]): Promise<string | undefined> {

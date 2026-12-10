@@ -6,7 +6,7 @@ import { World } from './support/fakes'
 import { PLAN_7_AND_8 } from './support/plans'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
-import { writeLane } from './support/records'
+import { laneStateText, writeLane } from './support/records'
 
 const LANE_12 = '/product/pipeline/lanes/012-batch-15-api'
 const LANE_13 = '/product/pipeline/lanes/013-batch-15-web'
@@ -42,12 +42,12 @@ function shopWorld(on: On): World {
     `${LANE_12}/lane.yaml`,
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
   )
-  world.put(`${LANE_12}/ledger/state.yaml`, AT_A)
+  world.put(`${LANE_12}/ledger/state.yaml`, laneStateText(AT_A))
   world.put(
     `${LANE_13}/lane.yaml`,
     'lane: 13\nname: batch-15-web\nkind: plan\nprep: null\ncode: web\nbase: 7652c3e\nworktree: /work/shop-web\n',
   )
-  world.put(`${LANE_13}/ledger/state.yaml`, AT_A)
+  world.put(`${LANE_13}/ledger/state.yaml`, laneStateText(AT_A))
   const stages = /\/kit\/stages\.yaml$/
   on('fs.exists', { path: stages }, () => ({ value: true }))
   on('fs.read', { path: stages }, () => ({ value: 'stages:\n  - {id: a, skill: s}\n  - {id: b, skill: s}\n' }))
@@ -91,8 +91,8 @@ async function lineTexts($: Engine, surface: Surface, bodyColumns?: number): Pro
 
 /** Writes `state12` and `state13` as the states of lanes 012 and 013, then takes both lanes with a status of each. */
 async function takeBoth($: Engine, world: World, state12: string, state13: string): Promise<void> {
-  world.put(`${LANE_12}/ledger/state.yaml`, state12)
-  world.put(`${LANE_13}/ledger/state.yaml`, state13)
+  world.put(`${LANE_12}/ledger/state.yaml`, laneStateText(state12))
+  world.put(`${LANE_13}/ledger/state.yaml`, laneStateText(state13))
   await $.session.start(START)
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 13 })
@@ -112,8 +112,8 @@ async function rowLanes($: Engine, on: On): Promise<void> {
   const tasks =
     'tasks:\n  1: {state: complete, class: design, round: 0, commits: []}\n' +
     '  2: {state: open, class: design, round: 0, commits: []}'
-  world.put(`${LANE_12}/ledger/state.yaml`, `${AT_A.replace('tasks: {}', tasks)}fable_use: 1200000\n`)
-  world.put(`${LANE_13}/ledger/state.yaml`, `${AT_A}fable_use: 12000000\n`)
+  world.put(`${LANE_12}/ledger/state.yaml`, laneStateText(`${AT_A.replace('tasks: {}', tasks)}fable_use: 1200000\n`))
+  world.put(`${LANE_13}/ledger/state.yaml`, laneStateText(`${AT_A}fable_use: 12000000\n`))
   await $.session.start(START)
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
   world.put(`${LANE_12}/ledger/inbox/2026-11-17T0900Z-011.yaml`, '{at: 2026-11-17T09:00Z, from: {lane: 11}, text: Rebase}\n')
@@ -272,7 +272,7 @@ test('the pane of lane 012 draws no tab while the process holds lane 012 alone, 
 ) => {
   const world = shopWorld(on)
   const task7 = 'tasks:\n  7: {state: open, class: design, round: 0, commits: []}'
-  world.put(`${LANE_13}/ledger/state.yaml`, AT_A.replace('tasks: {}', task7))
+  world.put(`${LANE_13}/ledger/state.yaml`, laneStateText(AT_A.replace('tasks: {}', task7)))
   world.put(`${LANE_13}/plan.md`, PLAN_7_AND_8)
   await $.session.start(START)
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
@@ -495,7 +495,7 @@ test('after a turn of a1, whose run is of /product, the line of lane 005 of /oth
     `${LANE_5}/lane.yaml`,
     'lane: 5\nname: shop-web\nkind: plan\nprep: null\ncode: web\nbase: 7652c3e\nworktree: /work/shop-web\n',
   )
-  world.put(`${LANE_5}/ledger/state.yaml`, AT_A)
+  world.put(`${LANE_5}/ledger/state.yaml`, laneStateText(AT_A))
   world.cwd = '/other'
   await world.store.set('run/a1', { product: '/product', ref: '012/07/implement/1' })
   on('turn.complete', (_, e) => ({ text: e.answer }))

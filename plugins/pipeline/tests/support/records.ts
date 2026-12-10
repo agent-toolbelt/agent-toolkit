@@ -3,6 +3,13 @@ import type { State } from '../../hooks/core/types'
 import { parse, print } from '../../hooks/core/yaml'
 import type { World } from './fakes'
 
+/** `yaml`, the text of a lane state, with the keys that lane_open writes added where the text lacks one. */
+export function laneStateText(yaml: string): string {
+  const state = parse(yaml) as Partial<State>
+  const { dispatches = {}, usage = {}, checks = [], inbox_seen = [] } = state
+  return print({ ...state, dispatches, usage, checks, inbox_seen })
+}
+
 /** The parsed `ledger/state.yaml` of the lane in `folder`. */
 export async function laneState(world: World, folder: string): Promise<State> {
   return parse(await world.files.read(`${folder}/${STATE}`)) as State

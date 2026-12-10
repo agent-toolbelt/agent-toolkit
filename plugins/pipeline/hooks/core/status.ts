@@ -106,7 +106,7 @@ export async function bandOf(ports: Ports, detailOf?: number, known?: Project): 
       const held = await heldLane(locked, project, number)
       if (held === undefined) continue
       const { lane, state } = held
-      const unseen = await unseenNotes(locked, lane, state.inbox_seen ?? [])
+      const unseen = await unseenNotes(locked, lane, state.inbox_seen)
       const line = bandLane(lane, state, project.profile, unseen.length)
       lanes.push(line)
       if (number === detailOf) detail = await laneDetail(locked, project, lane, state, line, unseen)
@@ -125,7 +125,7 @@ function bandLane(lane: LaneRef, state: State, profile: Profile, notes: number):
     stage: state.stage,
     tasks: { closed: ids.filter(id => isTaskClosed(state.tasks[id]?.state)).length, total: ids.length },
     // The row goes into $.state, so each check keeps the keys of PipelineCheck alone.
-    failed: failedChecks(state.checks ?? [], state.stage).map(({ kind, name }) => ({ kind, name })),
+    failed: failedChecks(state.checks, state.stage).map(({ kind, name }) => ({ kind, name })),
     waiting: waitsOf(state, profile),
     runs: runsOf(state),
     notes,
@@ -233,7 +233,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     // The holder before the call decides, since a take by the session that holds the lane gets a take result again,
     // and a list keyed on the take would hand the resume commands out twice.
     const isMoved = isTaking && isNewHolder
-    const hasNotes = isTaking && (await unseenNotes(locked, lane, read.inbox_seen ?? [])).length > 0
+    const hasNotes = isTaking && (await unseenNotes(locked, lane, read.inbox_seen)).length > 0
     if (isTaking && (isLeaseChange || hasNotes)) {
       await checkLedger(locked, project)
       state = taken?.state ?? (await leased(locked, project.product, call, lane, read))
@@ -431,7 +431,7 @@ function runsOf(state: State): PipelineRun[] {
 function useOf(state: State, profile: Profile): { fable: number; limit: number; all: number; controller: number } {
   let all = 0
   let controller = 0
-  for (const [counter, totals] of Object.entries(state.usage ?? {})) {
+  for (const [counter, totals] of Object.entries(state.usage)) {
     const use = totals === undefined ? 0 : limitTokens(totals)
     if (counter === 'controller') controller += use
     else all += use
@@ -452,7 +452,7 @@ async function nextStep(ports: Ports, lane: LaneRef, state: State, stages: reado
       'then dispatch its next run.'
     )
   }
-  const [failed] = failedChecks(state.checks ?? [], state.stage)
+  const [failed] = failedChecks(state.checks, state.stage)
   // A session that takes the lane up again never saw the answer of check_record, so the status gives the same step.
   if (failed !== undefined) return stepAfterCheck(ports, lane, state.stage, failed)
   const stage = stages.find(entry => entry.id === state.stage)

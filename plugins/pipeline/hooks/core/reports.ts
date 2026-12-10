@@ -155,7 +155,7 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
   return withRecords(ports, project, async locked => {
     // A role agent takes no lease, so its report lands whatever process holds the lane.
     const state = await openLeased(locked, project, call, lane, nextStep)
-    const recorded = await writeReport(locked, project, call, state.dispatches?.[ref], report, path)
+    const recorded = await writeReport(locked, project, call, state.dispatches[ref], report, path)
 
     const minor = findings.filter(finding => finding.severity === 'minor')
     const points = minor.map(
@@ -170,7 +170,7 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
     // The state of a task follows the runs that work on it, those of TASK_PURPOSES, and among them the one dispatched
     // last. A report of another purpose, such as a read, and a report of a run that a later such run followed add their
     // commits and leave the state as it is.
-    const refs = Object.keys(state.dispatches ?? {})
+    const refs = Object.keys(state.dispatches)
     const isFollowed = refs.slice(refs.indexOf(ref) + 1).some(key => {
       const later = parseRef(key)
       return later.task === task && TASK_PURPOSES.includes(later.purpose)

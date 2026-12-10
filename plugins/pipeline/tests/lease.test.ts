@@ -14,7 +14,7 @@ import { lastJournalLine } from './support/journal'
 import { whileWaiting } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
-import { laneState, writeLane } from './support/records'
+import { laneState, laneStateText, writeLane } from './support/records'
 
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
@@ -32,7 +32,7 @@ function lane012(state = FREE): { world: World; one: Ports; two: Ports } {
     `${LANE}/lane.yaml`,
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
   )
-  world.put(`${LANE}/ledger/state.yaml`, state)
+  world.put(`${LANE}/ledger/state.yaml`, laneStateText(state))
   return { world, one: world.ports(), two: { ...world.ports(), process: 'process-2' } }
 }
 
@@ -169,7 +169,7 @@ test('status of lane 12 with take is refused from the agent a1 and on the closed
   const { world, two } = lane012()
   await expect(statusText(two, PROJECT, { ...SESSION_2, agentId: 'a1' }, { lane: 12, take: true })).rejects.toThrow('role agent')
   expect((await laneState(world, LANE)).lease).toBeUndefined()
-  const closed = `${FREE}closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T08:00Z}\n`
+  const closed = laneStateText(`${FREE}closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T08:00Z}\n`)
   world.put(`${LANE}/ledger/state.yaml`, closed)
   await expect(statusText(two, PROJECT, SESSION_2, { lane: 12, take: true })).rejects.toThrow('closed')
   expect(await world.files.read(`${LANE}/ledger/state.yaml`)).toBe(closed)
@@ -265,7 +265,7 @@ test('a release whose state write of lane 012 fails still frees lane 013 in the 
     `${lane13}/lane.yaml`,
     'lane: 13\nname: batch-15-web\nkind: plan\nprep: null\ncode: web\nbase: 7652c3e\nworktree: /work/shop-web\n',
   )
-  world.put(`${lane13}/ledger/state.yaml`, FREE)
+  world.put(`${lane13}/ledger/state.yaml`, laneStateText(FREE))
   await statusText(one, PROJECT, SESSION_1, { lane: 12 })
   await statusText(one, PROJECT, SESSION_1, { lane: 13 })
   const failing: Ports = {
@@ -470,7 +470,7 @@ function lane013(world: World, state = FREE): void {
     `${LANE_13}/lane.yaml`,
     'lane: 13\nname: batch-15-web\nkind: plan\nprep: null\ncode: web\nbase: 7652c3e\nworktree: /work/shop-web\n',
   )
-  world.put(`${LANE_13}/ledger/state.yaml`, state)
+  world.put(`${LANE_13}/ledger/state.yaml`, laneStateText(state))
 }
 
 /** Puts the product /other beside /product, with its free lane 5. */
@@ -481,7 +481,7 @@ function otherAt(world: World): void {
     `${LANE_5}/lane.yaml`,
     'lane: 5\nname: batch-16-docs\nkind: plan\nprep: null\ncode: docs\nbase: 7652c3e\nworktree: /work/other-docs\n',
   )
-  world.put(`${LANE_5}/ledger/state.yaml`, FREE)
+  world.put(`${LANE_5}/ledger/state.yaml`, laneStateText(FREE))
 }
 
 // Catches a switch that keeps the leases of the product that the process leaves, so that its lanes wait for a take.

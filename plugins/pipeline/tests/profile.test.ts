@@ -5,11 +5,12 @@ import { bind, boundOf, initProject, type Project } from '../hooks/core/project'
 import { readYaml } from '../hooks/core/records'
 import { Refusal } from '../hooks/core/refusal'
 import { projectFor } from '../hooks/core/selection'
-import type { Profile, State } from '../hooks/core/types'
+import type { Dispatch, Profile, State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
+import { laneState, laneStateText } from './support/records'
 
 // Catches a floor check that skips default or an entry of runs.
 test('checkProfile refuses the default and the run review on claude-sonnet-5 under the floor opus and passes the default opus', () => {
@@ -160,10 +161,13 @@ function withLanes(world: World): void {
   world.put(`${LANES}/011-batch-15-web/lane.yaml`, laneFile(11, 'batch-15-web', 'web'))
   world.put(
     `${LANES}/011-batch-15-web/ledger/state.yaml`,
-    `stage: close-out\nplan_checked: ${SHA}\ntasks: {}\nclosed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T07:00Z}\n`,
+    laneStateText(`stage: close-out\nplan_checked: ${SHA}\ntasks: {}\nclosed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T07:00Z}\n`),
   )
   world.put(`${LANES}/012-batch-15-api/lane.yaml`, laneFile(12, 'batch-15-api', 'api'))
-  world.put(`${LANES}/012-batch-15-api/ledger/state.yaml`, `stage: tasks\nplan_checked: ${SHA}\ntasks: {}\n`)
+  world.put(
+    `${LANES}/012-batch-15-api/ledger/state.yaml`,
+    laneStateText(`stage: tasks\nplan_checked: ${SHA}\ntasks: {}\n`),
+  )
 }
 
 test('initProject leaves none of its files behind when its commit fails', async () => {
@@ -364,9 +368,9 @@ test('profile_set refuses the path /moved/shop-api of api while lane 012 holds t
   const world = await setUp()
   withLanes(world)
   movedApi(world, ['7652c3e'])
-  const state = await world.files.read(`${LANES}/012-batch-15-api/ledger/state.yaml`)
-  const run = 'dispatches:\n  012/-/read/1: {state: prepared, role: reader, model: opus, brief: pipeline/b.md}\n'
-  world.put(`${LANES}/012-batch-15-api/ledger/state.yaml`, `${state}${run}`)
+  const state = await laneState(world, `${LANES}/012-batch-15-api`)
+  const run: Dispatch = { state: 'prepared', role: 'reader', model: 'opus', brief: 'pipeline/b.md' }
+  world.put(`${LANES}/012-batch-15-api/ledger/state.yaml`, print({ ...state, dispatches: { '012/-/read/1': run } }))
   await expect(setProfile(world.ports(), CALL, MOVE_API)).rejects.toThrow('012/-/read/1')
 })
 
@@ -401,7 +405,10 @@ test('profile_set holds the applied staffing of open lane 012 for the run review
   const world = await setUp({ ...SET_UP, code: [API, WEB] })
   withLanes(world)
   const lane = `${LANES}/012-batch-15-api`
-  world.put(`${lane}/ledger/state.yaml`, 'stage: tasks\ntasks: {}\nstaffing: {state: applied, option: recommended, estimate: 0}\n')
+  world.put(
+    `${lane}/ledger/state.yaml`,
+    laneStateText('stage: tasks\ntasks: {}\nstaffing: {state: applied, option: recommended, estimate: 0}\n'),
+  )
   world.put(
     `${lane}/plan.md`,
     [
@@ -431,7 +438,7 @@ test('profile_set holds the applied staffing of open lane 012 for the run review
 function withStaffedLane(world: World, staffing: string): () => Promise<State['staffing']> {
   withLanes(world)
   const lane = `${LANES}/012-batch-15-api`
-  world.put(`${lane}/ledger/state.yaml`, `stage: tasks\ntasks: {}\nstaffing: {${staffing}}\n`)
+  world.put(`${lane}/ledger/state.yaml`, laneStateText(`stage: tasks\ntasks: {}\nstaffing: {${staffing}}\n`))
   world.put(
     `${lane}/plan.md`,
     [
@@ -484,7 +491,10 @@ test('profile_set refuses a staffing change while the outline of open lane 012 d
   const world = await setUp({ ...SET_UP, code: [API, WEB] })
   withLanes(world)
   const lane = `${LANES}/012-batch-15-api`
-  world.put(`${lane}/ledger/state.yaml`, 'stage: tasks\ntasks: {}\nstaffing: {state: applied, option: recommended, estimate: 0}\n')
+  world.put(
+    `${lane}/ledger/state.yaml`,
+    laneStateText('stage: tasks\ntasks: {}\nstaffing: {state: applied, option: recommended, estimate: 0}\n'),
+  )
   world.put(
     `${lane}/plan.md`,
     [`${FENCE}yaml`, 'outline:', '  tasks:', '    - {id: 7, title: Stable sort key, class: design', FENCE, ''].join('\n'),

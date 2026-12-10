@@ -222,7 +222,7 @@ export function restaffedState(
 ): { state: State; ended: string[]; unpinned: string[] } {
   const { state: kept, ended } = isRestaffed ? endPrepared(state) : { state, ended: [] }
   const isPinnedClaim = (run: Dispatch): boolean => run.state === 'starting' && run.plan_digest !== undefined
-  const claims = isRestaffed ? Object.entries(kept.dispatches ?? {}).filter(([, run]) => isPinnedClaim(run)) : []
+  const claims = isRestaffed ? Object.entries(kept.dispatches).filter(([, run]) => isPinnedClaim(run)) : []
   const dispatches = { ...kept.dispatches }
   for (const [ref, claim] of claims) {
     const unpinned = { ...claim }
@@ -340,7 +340,7 @@ async function meansOf(
     let runs = 0
     let use = 0
     for (const state of closed) {
-      const usage = state.usage?.[role]
+      const usage = state.usage[role]
       if (usage === undefined) continue
       runs += usage.runs
       use += limitTokens(usage)

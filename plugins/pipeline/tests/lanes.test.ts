@@ -12,7 +12,7 @@ import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
-import { laneState } from './support/records'
+import { laneState, laneStateText } from './support/records'
 
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const STAGES = 'stages:\n  - {id: a, skill: s}\n  - {id: b, skill: s, skip: [hotfix]}\n  - {id: c, skill: s}\n'
@@ -387,9 +387,9 @@ test('moveStage lets a plan lane skip b only with its reason on record and moves
   productAt(world)
   world.put('/plugin/kit/stages.yaml', STAGES)
   world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\nworktree: /work/api\n')
-  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: a\n')
+  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', laneStateText('stage: a\n'))
   world.put('/product/pipeline/lanes/013-fix-totals/lane.yaml', 'lane: 13\nkind: hotfix\nworktree: /work/totals\n')
-  world.put('/product/pipeline/lanes/013-fix-totals/ledger/state.yaml', 'stage: a\n')
+  world.put('/product/pipeline/lanes/013-fix-totals/ledger/state.yaml', laneStateText('stage: a\n'))
   const ports = world.ports()
 
   await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'c' })).rejects.toBeInstanceOf(Refusal)
@@ -408,7 +408,7 @@ function atStage(state: string): World {
   productAt(world)
   world.put('/plugin/kit/stages.yaml', STAGES)
   world.put(`${LANE_FOLDER}/lane.yaml`, 'lane: 12\nkind: plan\nworktree: /work/api\n')
-  world.put(`${LANE_FOLDER}/ledger/state.yaml`, state)
+  world.put(`${LANE_FOLDER}/ledger/state.yaml`, laneStateText(state))
   return world
 }
 
@@ -469,7 +469,7 @@ test('check_record refuses a failed gate full under the stage b, which a hotfix 
 
   const failed = { lane: 12, kind: 'gate', name: 'full', result: 'fail', stage: 'b' }
   await expect(recordCheck(ports, PROJECT, CALL, failed)).rejects.toThrow('A lane of the kind hotfix has no stage b')
-  expect((await laneState(world, LANE_FOLDER)).checks).toBeUndefined()
+  expect((await laneState(world, LANE_FOLDER)).checks).toEqual([])
 })
 
 // The state of lane 012 holds a failed run of the gate full from before a check had a stage.

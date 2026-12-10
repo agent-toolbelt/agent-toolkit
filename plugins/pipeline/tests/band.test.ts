@@ -8,6 +8,7 @@ import { print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
+import { laneStateText } from './support/records'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const SESSION_1 = { sessionId: 'session-1', cwd: '/product' }
@@ -25,12 +26,12 @@ function twoLanes(state12 = AT_TASKS): { world: World; one: Ports } {
     `${LANE_12}/lane.yaml`,
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
   )
-  world.put(`${LANE_12}/ledger/state.yaml`, state12)
+  world.put(`${LANE_12}/ledger/state.yaml`, laneStateText(state12))
   world.put(
     `${LANE_13}/lane.yaml`,
     'lane: 13\nname: batch-15-web\nkind: plan\nprep: null\ncode: web\nbase: 7652c3e\nworktree: /work/shop-web\n',
   )
-  world.put(`${LANE_13}/ledger/state.yaml`, AT_TASKS)
+  world.put(`${LANE_13}/ledger/state.yaml`, laneStateText(AT_TASKS))
   return { world, one: world.ports() }
 }
 
@@ -238,7 +239,8 @@ const GATE_FAILED = '{at: 2026-11-17T08:00Z, kind: gate, name: full, result: fai
 
 /** The failed checks of lane 012 at the stage open with `checks`, after a status of session-1 that holds the lane. */
 async function failedAtOpen(world: World, one: Ports, checks: string): Promise<PipelineCheck[] | undefined> {
-  world.put(`${LANE_12}/ledger/state.yaml`, `${AT_TASKS.replace('stage: tasks', 'stage: open')}checks: ${checks}\n`)
+  const state = `${AT_TASKS.replace('stage: tasks', 'stage: open')}checks: ${checks}\n`
+  world.put(`${LANE_12}/ledger/state.yaml`, laneStateText(state))
   await statusText(one, PROJECT, SESSION_1, { lane: 12 })
   return (await bandOf(one))?.lanes.find(lane => lane.lane === 12)?.failed
 }

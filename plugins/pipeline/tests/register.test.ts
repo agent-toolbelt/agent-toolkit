@@ -11,6 +11,7 @@ import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
+import { laneStateText } from './support/records'
 
 const PROJECT: Project = {
   product: '/product',
@@ -210,7 +211,7 @@ test('register_add, register_set, ruling_add and inbox_send refuse a text of spa
   const world = new World(Date.parse('2026-11-17T02:00Z'))
   productAt(world)
   world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\n')
-  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: tasks\ntasks: {}\n')
+  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', laneStateText('stage: tasks\ntasks: {}\n'))
   const ports = world.ports()
   // The binding gives the note of inbox_send its sender, so that the call reaches the check of its text.
   await bind(ports, CALL, PROJECT, { lane: 11 })

@@ -90,7 +90,7 @@ async function countInLane(ports: Ports, project: Project, number: number, sourc
     const counter = counterOf(source, state.dispatches)
     const next: State = {
       ...state,
-      dispatches: endedByTurn(state.dispatches ?? {}, source),
+      dispatches: endedByTurn(state.dispatches, source),
       usage: added(state.usage, counter, turn.usage),
     }
     if (counter !== 'controller') next.fable_use = (state.fable_use ?? 0) + fableUse(turn, project.profile)

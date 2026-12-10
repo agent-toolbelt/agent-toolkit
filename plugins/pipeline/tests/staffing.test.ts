@@ -9,7 +9,7 @@ import { World } from './support/fakes'
 import { whileWaiting } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
-import { laneState } from './support/records'
+import { laneState, laneStateText } from './support/records'
 
 // The reviewer of the class design is the one Fable-type model, so the use of a task is one review and half a
 // rereview: 100,000 + 0.5 x 100,000 = 150,000.
@@ -47,7 +47,7 @@ function worldWithPlan(options = [RECOMMENDED], state = 'stage: outline\ntasks: 
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   productAt(world)
   world.put(`${LANES}/014-batch-15-api/lane.yaml`, 'lane: 14\nkind: plan\ncode: api\n')
-  world.put(`${LANES}/014-batch-15-api/ledger/state.yaml`, state)
+  world.put(`${LANES}/014-batch-15-api/ledger/state.yaml`, laneStateText(state))
   world.put(
     `${LANES}/014-batch-15-api/plan.md`,
     [
@@ -88,18 +88,20 @@ test('staffing_propose takes the mean of a role from the closed lanes alone and 
   const world = worldWithPlan()
   world.put(
     `${LANES}/012-batch-14-api/ledger/state.yaml`,
-    [
-      'stage: close-out',
-      'tasks: {}',
-      'closed: {landed: 4c893a3, at: 2026-11-16T21:55Z}',
-      'usage: {reviewer: {runs: 2, in: 10, cache_write: 150000, cache_read: 999999, out: 49990}}',
-      '',
-    ].join('\n'),
+    laneStateText(
+      [
+        'stage: close-out',
+        'tasks: {}',
+        'closed: {landed: 4c893a3, at: 2026-11-16T21:55Z}',
+        'usage: {reviewer: {runs: 2, in: 10, cache_write: 150000, cache_read: 999999, out: 49990}}',
+        '',
+      ].join('\n'),
+    ),
   )
   world.put(`${LANES}/012-batch-14-api/lane.yaml`, 'lane: 12\nkind: plan\ncode: api\n')
   world.put(
     `${LANES}/013-batch-14-web/ledger/state.yaml`,
-    'stage: tasks\ntasks: {}\nusage: {reviewer: {runs: 1, in: 0, cache_write: 5000000, cache_read: 0, out: 0}}\n',
+    laneStateText('stage: tasks\ntasks: {}\nusage: {reviewer: {runs: 1, in: 0, cache_write: 5000000, cache_read: 0, out: 0}}\n'),
   )
   world.put(`${LANES}/013-batch-14-web/lane.yaml`, 'lane: 13\nkind: plan\ncode: api\n')
 

@@ -273,7 +273,7 @@ async function laneDispatch(
   if (isTaskPurpose && row !== undefined && isTaskClosed(row.state)) {
     throw new Refusal(`The task ${task} of ${label} is ${row.state}.`, 'Dispatch a run of an open task.')
   }
-  const dispatches = state.dispatches ?? {}
+  const dispatches = state.dispatches
   // A fix round with no implement before it would start the work of the task with none of the checks of an implement,
   // and an implement that ended before it started did none of that work.
   const hasImplement = Object.entries(dispatches).some(
@@ -370,7 +370,7 @@ async function laneDispatch(
     : kept.tasks
   // The pass above holds for the text that the brief came from, so its digest names that text.
   const digest = isTaskPurpose ? state.plan_checked : undefined
-  const { dispatches: dispatched, record } = added(kept.dispatches ?? {}, run, role, path, project.product, digest)
+  const { dispatches: dispatched, record } = added(kept.dispatches, run, role, path, project.product, digest)
   await writeState(locked, lane, { ...kept, tasks, dispatches: dispatched })
   // A late report of the agent of a retaken run would otherwise land as the report of the retry.
   const earlier = dispatches[run.ref]?.agent
@@ -511,7 +511,7 @@ async function dispatchesOfLanes(
   for (const { lane: number } of prep.lanes) {
     if (number === null) continue
     const state = await readState(locked, await laneOf(locked, project, number))
-    lanes.push(state.dispatches ?? {})
+    lanes.push(state.dispatches)
   }
   return lanes
 }
@@ -553,7 +553,7 @@ async function writersAt(
   state: State,
   ref: string,
 ): Promise<{ own: Writer[]; others: LaneWriters[] }> {
-  const own = writersOf(state.dispatches ?? {}).filter(writer => writer.ref !== ref)
+  const own = writersOf(state.dispatches).filter(writer => writer.ref !== ref)
   const others: LaneWriters[] = []
   const lanes = (await lanesOf(locked, project)).filter(
     other => other.number !== lane.number && other.file.worktree === lane.file.worktree,
@@ -563,7 +563,7 @@ async function writersAt(
     // fault of the file.
     const otherState = await readState(locked, other, 'a writer of the worktree may run in that lane')
     if (otherState.closed !== undefined) continue
-    const writers = writersOf(otherState.dispatches ?? {})
+    const writers = writersOf(otherState.dispatches)
     if (writers.length === 0) continue
     checkHolder(locked, other, otherState)
     others.push({ lane: other, state: otherState, writers })
@@ -578,7 +578,7 @@ async function writersAt(
 function writersEnded(state: State, writers: readonly Writer[]): State {
   const refs = new Set(writers.map(writer => writer.ref))
   const prepared = writers.filter(writer => writer.state === 'prepared').map(writer => writer.ref)
-  return givenBack({ ...state, dispatches: ended(state.dispatches ?? {}, ref => refs.has(ref)) }, prepared)
+  return givenBack({ ...state, dispatches: ended(state.dispatches, ref => refs.has(ref)) }, prepared)
 }
 
 function writersOf(dispatches: Readonly<Record<string, Dispatch>>): Writer[] {

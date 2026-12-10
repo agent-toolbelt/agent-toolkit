@@ -13,7 +13,7 @@ import { behindLock, whileWaiting } from './support/lock'
 import { PLAN_7_AND_8 } from './support/plans'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
-import { laneState, writeLane } from './support/records'
+import { laneState, laneStateText, writeLane } from './support/records'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
@@ -31,7 +31,7 @@ function laneAt(state: string): World {
     `${LANE}/lane.yaml`,
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
   )
-  world.put(`${LANE}/ledger/state.yaml`, state)
+  world.put(`${LANE}/ledger/state.yaml`, laneStateText(state))
   world.put(`${LANE}/plan.md`, '### Task 7: Stable sort key for the order list\n')
   return world
 }
@@ -402,8 +402,7 @@ function landingWith(checks: readonly string[]): World {
       'stage: landing',
       'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
       'dispatches: {}',
-      'checks:',
-      ...checks.map(check => `  - ${check}`),
+      `checks: [${checks.join(', ')}]`,
       '',
     ].join('\n'),
   )

@@ -145,7 +145,7 @@ async function outcomeInLane(
     const project = await projectIn(locked, called)
     const lane = await laneFileIn(locked, given)
     const state = await openLeased(locked, project, call, lane)
-    const record = state.dispatches?.[ref]
+    const record = state.dispatches[ref]
     const isTaskRun = TASK_PURPOSES.includes(parseRef(ref).purpose)
     const text = isTaskRun ? await readText(locked, `${lane.folder}/${PLAN}`) : undefined
     const digest = text === undefined ? undefined : await digestOf(text)
@@ -334,7 +334,7 @@ export async function releaseStart(ports: Ports, product: string, ref: string, a
   const { lane } = holder
   await withRecords(ports, project, async locked => {
     const state = await readState(locked, lane)
-    const record = state.dispatches?.[ref]
+    const record = state.dispatches[ref]
     if (state.closed !== undefined || !isHolder(locked, state) || !isClaimOf(record, attempt)) return
     await writeState(locked, lane, releasedClaim(state, ref, record).state)
   })
@@ -371,7 +371,7 @@ export async function recordSpawn(
           // The agent runs already, so a refusal would only fail the hook, and a lane that closed or that another
           // process took takes no record of it.
           if (state.closed !== undefined || !isHolder(locked, state)) return undefined
-          const marked = started(state.dispatches?.[ref])
+          const marked = started(state.dispatches[ref])
           if (marked !== undefined) {
             await writeState(locked, lane, { ...state, dispatches: { ...state.dispatches, [ref]: marked } })
           }

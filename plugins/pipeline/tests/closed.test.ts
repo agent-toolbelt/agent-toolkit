@@ -17,7 +17,7 @@ import { lastJournalLine } from './support/journal'
 import { behindLock } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
-import { laneState, writeLane } from './support/records'
+import { laneState, laneStateText, writeLane } from './support/records'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
@@ -28,33 +28,39 @@ const IMPLEMENT_7 = `Dispatch 012/07/implement/1. Read your brief at ${LANE}/tas
 
 /** Task 7 at `task7` with its commit, after the reports of its implementer and its reviewer. */
 const reviewedState = (task7: string): string =>
+  laneStateText(
+    [
+      'stage: a',
+      `tasks: {7: {state: ${task7}, class: design, round: 0, commits: [9f1c2d3e4b5a]}}`,
+      'dispatches:',
+      `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, ` +
+        `report: ${LANE}/tasks/07/report.md}`,
+      `  012/07/review/1: {state: ended, role: reviewer, model: opus, brief: ${LANE}/scratch/briefs/review.md, ` +
+        `report: ${LANE}/tasks/07/review.md}`,
+      '',
+    ].join('\n'),
+  )
+const APPROVED_STATE = reviewedState('approved')
+const CLOSED_STATE = laneStateText(
   [
     'stage: a',
-    `tasks: {7: {state: ${task7}, class: design, round: 0, commits: [9f1c2d3e4b5a]}}`,
+    'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
     'dispatches:',
-    `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, ` +
-      `report: ${LANE}/tasks/07/report.md}`,
-    `  012/07/review/1: {state: ended, role: reviewer, model: opus, brief: ${LANE}/scratch/briefs/review.md, ` +
-      `report: ${LANE}/tasks/07/review.md}`,
+    '  012/-/read/1: {state: prepared, role: reader, model: opus, brief: /product/brief.md}',
+    'closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T08:00Z}',
     '',
-  ].join('\n')
-const APPROVED_STATE = reviewedState('approved')
-const CLOSED_STATE = [
-  'stage: a',
-  'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
-  'dispatches:',
-  '  012/-/read/1: {state: prepared, role: reader, model: opus, brief: /product/brief.md}',
-  'closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T08:00Z}',
-  '',
-].join('\n')
-const OPEN_STATE = [
-  'stage: a',
-  'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
-  'dispatches:',
-  `  012/07/other/1: {state: started, role: implementer, model: opus, brief: ${LANE}/scratch/briefs/other.md, ` +
-    'agent: i7}',
-  '',
-].join('\n')
+  ].join('\n'),
+)
+const OPEN_STATE = laneStateText(
+  [
+    'stage: a',
+    'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
+    'dispatches:',
+    `  012/07/other/1: {state: started, role: implementer, model: opus, brief: ${LANE}/scratch/briefs/other.md, ` +
+      'agent: i7}',
+    '',
+  ].join('\n'),
+)
 
 /** Lane 012 with no state file yet, the brief file of a read, and the session bound to lane 11. */
 async function lane012(): Promise<{ world: World; ports: Ports }> {
@@ -113,16 +119,18 @@ test('a done report of an other run of task 7 leaves the row of task 7 as it was
 })
 
 /** The plan of lane012 passed plan_check, and task 7 has a prepared implementer. */
-const PREPARED_7 = [
-  'stage: a',
-  // The SHA-256 of the plan.md of lane012.
-  'plan_checked: 3ba58dd0422693e9a97e44daff555b477c5ce6802e84c7f8e79154baec6c5e8e',
-  'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
-  'dispatches:',
-  `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, ` +
-    'plan_digest: 3ba58dd0422693e9a97e44daff555b477c5ce6802e84c7f8e79154baec6c5e8e}',
-  '',
-].join('\n')
+const PREPARED_7 = laneStateText(
+  [
+    'stage: a',
+    // The SHA-256 of the plan.md of lane012.
+    'plan_checked: 3ba58dd0422693e9a97e44daff555b477c5ce6802e84c7f8e79154baec6c5e8e',
+    'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
+    'dispatches:',
+    `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, ` +
+      'plan_digest: 3ba58dd0422693e9a97e44daff555b477c5ce6802e84c7f8e79154baec6c5e8e}',
+    '',
+  ].join('\n'),
+)
 
 // K-001 is a ruling for task 7. Catches a prepared run of a dropped task that can still start and that blocks the
 // worktree for each other writer.

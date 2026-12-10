@@ -9,6 +9,7 @@ import { World } from './support/fakes'
 import { behindLock } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
+import { laneStateText } from './support/records'
 
 const RECEIVER = { sessionId: 'session-1', cwd: '/product' }
 const SENDER = { sessionId: 'session-2', cwd: '/product' }
@@ -21,7 +22,7 @@ test('inbox_send leaves the journal of the receiving lane to that lane, which re
   world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: a, skill: s}\n  - {id: b, skill: s}\n')
   world.put('/product/pipeline/lanes/011-batch-15-web/lane.yaml', 'lane: 11\nkind: plan\n')
   world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\nworktree: /work/api\n')
-  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: a\n')
+  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', laneStateText('stage: a\n'))
   world.put(JOURNAL, '- {at: 2026-11-16T09:00Z, event: open}\n')
   const ports = world.ports()
   await initProject(ports, RECEIVER, { ...PROFILE, product: '/product' })
@@ -49,7 +50,7 @@ test('a second note of lane 11 to lane 012 that follows the lock of the first ta
   productAt(world)
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\nworktree: /work/api\n')
-  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', 'stage: a\n')
+  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', laneStateText('stage: a\n'))
   const project: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
   await bind(world.ports(), SENDER, project, { lane: 11 })
   const ports = behindLock(world, async () => {

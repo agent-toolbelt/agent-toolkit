@@ -9,6 +9,7 @@ import type { PrepFile, Profile } from '../hooks/core/types'
 import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { productAt } from './support/product'
+import { laneStateText } from './support/records'
 
 const PROJECT: Project = {
   product: '/product',
@@ -116,7 +117,7 @@ test('setPrep keeps R-0001 assigned to lane 12 when it leaves the scope, and ope
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   productAt(world)
   world.put(`${LANE_12}/lane.yaml`, 'lane: 12\nkind: plan\n')
-  world.put(`${LANE_12}/ledger/state.yaml`, 'stage: tasks\ntasks: {}\n')
+  world.put(`${LANE_12}/ledger/state.yaml`, laneStateText('stage: tasks\ntasks: {}\n'))
   const ports = world.ports()
   const item = { kind: 'defect', body: 'The invoice differs.', origin: 'controller' } as const
   await putItem(ports, PROJECT, { ...item, title: 'Totals round twice' }, null)
@@ -137,7 +138,7 @@ test('setPrep refuses scope_remove of R-0001, which lane 12 holds, with lane 012
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   productAt(world)
   world.put(`${LANE_12}/lane.yaml`, 'lane: 12\nkind: plan\n')
-  world.put(`${LANE_12}/ledger/state.yaml`, 'stage: tasks\ntasks: {}\n')
+  world.put(`${LANE_12}/ledger/state.yaml`, laneStateText('stage: tasks\ntasks: {}\n'))
   const ports = world.ports()
   const item = { kind: 'defect', title: 'Totals round twice', body: 'The invoice differs.', origin: 'controller' } as const
   await putItem(ports, PROJECT, item, null)
@@ -155,7 +156,7 @@ test('setPrep opens R-0001 with no target when it leaves the scope and lane 12, 
   productAt(world)
   world.put(`${LANE_12}/lane.yaml`, 'lane: 12\nkind: plan\n')
   const closed = 'closed: {landed: 9f1c2d3e4b5a, at: 2026-11-17T07:00Z}\n'
-  world.put(`${LANE_12}/ledger/state.yaml`, `stage: tasks\ntasks: {}\n${closed}`)
+  world.put(`${LANE_12}/ledger/state.yaml`, laneStateText(`stage: tasks\ntasks: {}\n${closed}`))
   const ports = world.ports()
   const item = {
     kind: 'defect',

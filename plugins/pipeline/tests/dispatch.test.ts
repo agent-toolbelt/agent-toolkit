@@ -21,7 +21,7 @@ import { PLAN_7_AND_8 } from './support/plans'
 import { type PrepLane, putPrep } from './support/preps'
 import { productAt } from './support/product'
 import { PROFILE as BASE } from './support/profile'
-import { laneState, writeLane } from './support/records'
+import { laneState, laneStateText, writeLane } from './support/records'
 
 const API = { name: 'api', path: '/work/shop-api', branch: 'main', worktrees: '/work/shop-api.worktrees', setup: [], resume: [] }
 // The lanes of these tests work on api, whose row the check of the worktree of a lane run reads. The third fix round
@@ -47,7 +47,7 @@ async function laneAt(state: string): Promise<World> {
     `${LANE}/lane.yaml`,
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
   )
-  world.put(`${LANE}/ledger/state.yaml`, state)
+  world.put(`${LANE}/ledger/state.yaml`, laneStateText(state))
   world.put(`${LANE}/plan.md`, '### Task 7: Stable sort key for the order list\n\nSort the orders by a stable key.\n')
   world.put('/plugin/kit/brief-author.md', 'Dispatch {{ref}}.\n')
   world.put('/plugin/kit/brief-fix.md', 'Dispatch {{ref}}.\n')
@@ -711,14 +711,16 @@ async function beside013(worktree: string): Promise<World> {
   )
   world.put(
     `${WEB}/ledger/state.yaml`,
-    [
-      'stage: tasks',
-      'plan_checked: true',
-      'tasks: {2: {state: running, class: design, round: 0, commits: []}}',
-      'dispatches:',
-      `  013/02/implement/1: {state: prepared, role: implementer, model: opus, brief: ${WEB}/tasks/02/brief.md}`,
-      '',
-    ].join('\n'),
+    laneStateText(
+      [
+        'stage: tasks',
+        'plan_checked: true',
+        'tasks: {2: {state: running, class: design, round: 0, commits: []}}',
+        'dispatches:',
+        `  013/02/implement/1: {state: prepared, role: implementer, model: opus, brief: ${WEB}/tasks/02/brief.md}`,
+        '',
+      ].join('\n'),
+    ),
   )
   return world
 }
@@ -1719,7 +1721,7 @@ test('a walk-draft of lane 012 with task 7 is refused and records no dispatch', 
   const world = await laneAt(CHECKED_7)
   world.put(`${PREP}/brief-walk.md`, 'Draft the items of the walk behind the first one.\n')
   await expect(dispatch(world.ports(), PROJECT, CALL, { ...ON_LANE, task: 7 })).rejects.toThrow('takes no task')
-  expect((await laneState(world, LANE)).dispatches).toBeUndefined()
+  expect((await laneState(world, LANE)).dispatches).toEqual({})
 })
 
 // The floor of PROFILE is opus. Catches a walk draft on a model that the staffing rules refuse for each role agent.

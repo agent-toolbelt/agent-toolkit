@@ -8,6 +8,7 @@ import { World } from './support/fakes'
 import { putPrep } from './support/preps'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
+import { laneStateText } from './support/records'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
@@ -22,7 +23,7 @@ async function laneAtTasks(): Promise<World> {
     `${LANE}/lane.yaml`,
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
   )
-  world.put(`${LANE}/ledger/state.yaml`, 'stage: tasks\ntasks: {}\ndispatches: {}\ninbox_seen: []\n')
+  world.put(`${LANE}/ledger/state.yaml`, laneStateText('stage: tasks\ntasks: {}\ndispatches: {}\ninbox_seen: []\n'))
   return world
 }
 
@@ -35,7 +36,10 @@ async function laneAtPointOne(): Promise<World> {
     `${LANE}/lane.yaml`,
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
   )
-  world.put(`${LANE}/ledger/state.yaml`, 'stage: review-point-1\ntasks: {}\ndispatches: {}\ninbox_seen: []\n')
+  world.put(
+    `${LANE}/ledger/state.yaml`,
+    laneStateText('stage: review-point-1\ntasks: {}\ndispatches: {}\ninbox_seen: []\n'),
+  )
   return world
 }
 
@@ -143,8 +147,10 @@ test('a failed run with no stage, followed by a pass at review-point-1, leaves n
   const world = await laneAtPointOne()
   world.put(
     `${LANE}/ledger/state.yaml`,
-    'stage: review-point-1\ntasks: {}\ndispatches: {}\ninbox_seen: []\nchecks:\n' +
-      '  - {at: 2026-11-17T08:00Z, kind: seat, name: regular, result: failed-run}\n',
+    laneStateText(
+      'stage: review-point-1\ntasks: {}\ndispatches: {}\ninbox_seen: []\nchecks:\n' +
+        '  - {at: 2026-11-17T08:00Z, kind: seat, name: regular, result: failed-run}\n',
+    ),
   )
   const ports = world.ports()
   await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'seat', name: 'regular', result: 'pass' })
