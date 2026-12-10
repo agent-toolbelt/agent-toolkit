@@ -136,15 +136,15 @@ function rowLanes(band: PipelineBand | null | undefined): readonly PipelineLane[
 
 /**
  * Writes the row of the band and the detail of the lane that the caller names, or with no such lane the detail of the
- * lane of the open pane, and answers the detail where the process holds that lane. Closes the open pane where its lane
- * has no line in the row.
+ * lane of the open pane. Answers the row that it wrote, null where the process holds no lane, with the detail where the
+ * process holds that lane. Closes the open pane where its lane has no line in the row.
  */
 async function showBand(
   $: EngineInterface,
   ports: Ports,
   named?: number,
   known?: Project,
-): Promise<PipelineDetail | undefined> {
+): Promise<{ row: PipelineBand | null; detail?: PipelineDetail }> {
   let open: PipelinePane | undefined
   try {
     // The engine's record rather than a flag of the module, since it holds over a reload of the module and over a close
@@ -152,13 +152,14 @@ async function showBand(
     const isOpen = (await lanePane($)) !== undefined
     if (isOpen) open = (await $.state.get(PANE)).value
     const band = await bandOf(ports, named ?? open?.lane, known)
-    await $.state.set(BAND, band === undefined ? null : { lanes: band.lanes })
+    const row = band === undefined ? null : { lanes: band.lanes }
+    await $.state.set(BAND, row)
     if (band?.detail !== undefined) {
       await $.state.set(PANE, band.detail)
-      return band.detail
+      return { row, detail: band.detail }
     }
     if (isOpen && !band?.lanes.some(line => line.lane === open?.lane)) await $.ui.close({ id: LANE_PANE })
-    return undefined
+    return { row }
   } catch (error) {
     const fault = `pipeline: no status (${reasonOf(error)})`
     try {
@@ -169,7 +170,7 @@ async function showBand(
       // The row comes after a change that landed, and a tool call that answered as failed would send the controller
       // into a second run of that change.
     }
-    return undefined
+    return { row: { fault } }
   }
 }
 
@@ -195,8 +196,8 @@ function pressLane($: EngineInterface, lane: number): Promise<void> {
       await showBand($, portsOf($))
       return
     }
-    const pane = await showBand($, portsOf($), lane)
-    if (pane !== undefined) await openPane($)
+    const { detail } = await showBand($, portsOf($), lane)
+    if (detail !== undefined) await openPane($)
   })
 }
 
@@ -219,22 +220,18 @@ function runLanes($: EngineInterface): Promise<CommandRunResult> {
   return queued(async () => {
     const ports = portsOf($)
     const { value: pane } = await $.state.get(PANE)
-    let detail = await showBand($, ports, pane?.lane)
-    if (detail === undefined) {
-      const { value: band } = await $.state.get(BAND)
-      const [lowest] = rowLanes(band)
-      if (lowest !== undefined) detail = await showBand($, ports, lowest.lane)
+    let shown = await showBand($, ports, pane?.lane)
+    if (shown.detail === undefined) {
+      const [lowest] = rowLanes(shown.row)
+      if (lowest !== undefined) shown = await showBand($, ports, lowest.lane)
     }
-    if (detail !== undefined) {
+    if (shown.detail !== undefined) {
       await openPane($, { focus: true })
       return {}
     }
-    // The build of the lowest lane reads the files of its detail, so the row can hold a fault that it did not hold
-    // before that build.
-    const { value: band } = await $.state.get(BAND)
     // The answer of a command that runs during a turn keeps its text in the requests, whatever isTextDisplayOnly says,
     // and the line is for the person alone.
-    $.ui.log(band !== undefined && band !== null && 'fault' in band ? band.fault : 'This session holds no lane.')
+    $.ui.log(shown.row !== null && 'fault' in shown.row ? shown.row.fault : 'This session holds no lane.')
     return {}
   })
 }
