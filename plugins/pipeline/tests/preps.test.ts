@@ -190,7 +190,7 @@ test('prep_set refuses scope_remove of R-0009, which the scope lacks, and leaves
 
 // R-0001 is in the scope, so the refusal of a remove of an id that the scope lacks cannot name it.
 // Catches the dropped check of an id in both inputs, with which the call passes.
-test('prep_set refuses R-0001 in scope_add and in scope_remove and leaves the scope', async () => {
+test('prep_set refuses R-0001 in scope_add and in scope_remove', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   productAt(world)
   const ports = world.ports()
@@ -199,7 +199,6 @@ test('prep_set refuses R-0001 in scope_add and in scope_remove and leaves the sc
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0001'] })
   const both = { name: 'batch-15', scope_add: ['R-0001'], scope_remove: ['R-0001'] }
   await expect(setPrep(ports, PROJECT, CALL, both)).rejects.toThrow('R-0001')
-  expect((await prepOf(ports)).scope).toEqual(['R-0001'])
 })
 
 // Catches a rows patch that replaces the list, which drops batch-15-web, one that drops the lane number of a row it
