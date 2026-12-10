@@ -154,13 +154,13 @@ the full gate per task costs more time than the task, a review needs the evidenc
 **The model floor.** Each subagent of a lane, as author, implementer, reader or reviewer, runs on opus or a stronger
 model, and you pass no model to the Agent tool. The module holds each run to the floor of the profile. It refuses a
 staffing option that names a model below the floor. `mcp__pipeline__profile_set` can raise the floor after a dispatch,
-so the spawn denies a dispatch whose model ranks below a floor that rose after it, and a prepared resume whose agent
-ranks below a raised floor, with the step to dispatch the run again with `fresh`. A walk-draft runs on the model of the
-main loop, so its dispatch and its spawn are refused while the main loop runs on a model below the floor. After a raise
-of the floor, the next fix round or author part of an agent below it starts a new agent on the model of the staffing in
-place of a resume, and the new agent reads the work again. Each refusal names its step. A skill that names a cheap or
-fast tier means opus here. The reason: the cheaper models cost more turns and more misses than their price saves, and a
-miss in a review costs a fix round.
+so the spawn denies a dispatch whose model ranks below a floor that rose after it. It also denies a prepared resume
+whose agent ranks below a raised floor, and its step is to dispatch the run again with `fresh`. A walk-draft runs on the
+model of the main loop, so its dispatch and its spawn are refused while the main loop runs on a model below the floor.
+After a raise of the floor, the next fix round or author part of an agent below it starts a new agent on the model of
+the staffing in place of a resume, and the new agent reads the work again. Each refusal names its step. A skill that
+names a cheap or fast tier means opus here. The reason: the cheaper models cost more turns and more misses than their
+price saves, and a miss in a review costs a fix round.
 
 ## The two stages of this skill
 
