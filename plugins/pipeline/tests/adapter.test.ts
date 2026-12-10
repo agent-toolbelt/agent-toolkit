@@ -779,6 +779,36 @@ test('a spawn whose hook is aborted while it waits in the queue leaves its dispa
   expect(starts).toBe(0)
 })
 
+// The decision of the start of implement/1 has passed its check of the signal and reads the state when the engine gives
+// up on the hook, so the decision claims the dispatch after the abort. Catches a hook that passes the start on behind
+// that claim, which starts an agent after the model got its deny, and one that leaves the claim starting.
+test('a spawn whose hook the engine gives up on while its decision reads the state leaves implement/1 prepared and starts no agent', {
+  plugins: [GIVE_UP_START],
+}, async ($, on) => {
+  const world = await laneWith('applied')
+  let starts = 0
+  on('agent.spawn', () => {
+    starts += 1
+    return { model: 'claude-opus-5-5', agentId: 'a1' }
+  })
+  const { isReached, release } = holdState(on, world)
+  beneath(on, world)
+  await $.session.start(START)
+
+  const spawned = $.agent.spawn(IMPLEMENT)
+  await isReached
+  await spawned
+  release()
+  // The hook takes the queue a second time to release its claim once its decision is done. The first call can enter
+  // the queue ahead of that release, and the second comes after it.
+  await $.tool.call({ ...CHECK, name: 'full', command: 'make gate' })
+  await $.tool.call({ ...CHECK, name: 'unit' })
+
+  const state = parse(await world.files.read(STATE)) as State
+  expect(state.dispatches['012/07/implement/1']?.state).toBe('prepared')
+  expect(starts).toBe(0)
+})
+
 test('a call that the engine gave up on while it waited in the queue changes nothing', { plugins: [GIVE_UP] }, async (
   $,
   on,
