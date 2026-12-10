@@ -1,6 +1,15 @@
 import { checkLedger, gitDirOf, withRecords } from './commit'
 import { RUN } from './dispatch'
-import { claimsBack, heldLane, journalClaimsBack, type LaneRef, laneOf, readState, writeState } from './lanes'
+import {
+  claimsBack,
+  heldLane,
+  journalClaimsBack,
+  type LaneRef,
+  laneOf,
+  openRunOf,
+  readState,
+  writeState,
+} from './lanes'
 import { type Locked, LockTooLate, withLock } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { prepOf } from './preps'
@@ -26,7 +35,7 @@ import {
 import { laneFolderOf, numberText } from './records'
 import { reasonOf, Refusal } from './refusal'
 import { isMapping } from './schema'
-import type { Dispatch, Ledger, State } from './types'
+import type { Ledger, State } from './types'
 import { print } from './yaml'
 
 /** The product path that the store key `key` holds, as the run of an agent and the key of a process hold one. */
@@ -305,12 +314,6 @@ function runRefusal(place: string, run: { ref: string; state: string }): Refusal
     `The ${place} holds the run ${run.ref}, which is ${run.state}.`,
     "Let the run end, or end it with its lane's own calls, then call project_use again.",
   )
-}
-
-/** The first run of `dispatches` that has not ended. */
-function openRunOf(dispatches: Record<string, Dispatch> | undefined): { ref: string; state: string } | undefined {
-  const open = Object.entries(dispatches ?? {}).find(([, run]) => run.state !== 'ended')
-  return open === undefined ? undefined : { ref: open[0], state: open[1].state }
 }
 
 // An estimate of the cost of one span of the release, with the lanes of one product, and room to spare: the lock, the

@@ -571,6 +571,19 @@ export function hasStarted(dispatch: Dispatch): boolean {
   return dispatch.state === 'starting' || dispatch.started_at !== undefined || dispatch.report !== undefined
 }
 
+/** Whether a run is prepared, starting or started. */
+export function isOpenRun(dispatch: Dispatch): boolean {
+  return dispatch.state !== 'ended'
+}
+
+/** The first run of `dispatches` that has not ended. */
+export function openRunOf(
+  dispatches: Record<string, Dispatch> | undefined,
+): { ref: string; state: string } | undefined {
+  const open = Object.entries(dispatches ?? {}).find(([, run]) => isOpenRun(run))
+  return open === undefined ? undefined : { ref: open[0], state: open[1].state }
+}
+
 /** The attempt of a dispatch, where a record with no attempt reads as the first. */
 export function attemptOf(dispatch: Dispatch | undefined): number {
   return dispatch?.attempt ?? 1

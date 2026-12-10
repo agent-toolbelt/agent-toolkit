@@ -7,6 +7,7 @@ import {
   laneFileIn,
   laneOf,
   type LaneRef,
+  openRunOf,
   openState,
   pathOf,
   taskIds,
@@ -20,22 +21,19 @@ import { type Project, projectIn } from './project'
 import { branchOf, gitLine, HEADS, numberText, revParse, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { checkInputNames } from './schema'
-import type { Dispatch, LaneFile, Profile, State } from './types'
+import type { LaneFile, Profile, State } from './types'
 import { print } from './yaml'
 
 const INPUTS = ['lane', 'worktree']
-/** The states of a run whose agent works in the folder of its lane, or starts there at its spawn. */
-const IN_FLIGHT: ReadonlyArray<Dispatch['state']> = ['prepared', 'starting', 'started']
 
 /** Refuses while one of the `open` lanes holds a run that is prepared, starting or started. */
 function checkIdle(open: ReadonlyArray<{ lane: LaneRef; state: State }>, what: string): void {
   for (const { lane, state } of open) {
-    const dispatches = state.dispatches ?? {}
-    const [ref, run] = Object.entries(dispatches).find(([, dispatch]) => IN_FLIGHT.includes(dispatch.state)) ?? []
-    if (ref === undefined || run === undefined) continue
+    const run = openRunOf(state.dispatches)
+    if (run === undefined) continue
     throw new Refusal(
-      `The lane ${numberText(lane.number)} holds the run ${ref}, which is ${run.state}, and ${what} would move the ` +
-        'folder under it.',
+      `The lane ${numberText(lane.number)} holds the run ${run.ref}, which is ${run.state}, and ${what} would move ` +
+        'the folder under it.',
       'Let the run end, then call again.',
     )
   }

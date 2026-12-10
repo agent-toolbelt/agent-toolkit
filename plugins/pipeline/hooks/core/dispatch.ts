@@ -16,6 +16,7 @@ import {
   givenBack,
   hasPlanPass,
   hasStarted,
+  isOpenRun,
   isTaskClosed,
   isWorktreeOf,
   isWriterOf,
@@ -582,7 +583,7 @@ function writersEnded(state: State, writers: readonly Writer[]): State {
 
 function writersOf(dispatches: Readonly<Record<string, Dispatch>>): Writer[] {
   return Object.entries(dispatches)
-    .filter(([, dispatch]) => dispatch.role === 'implementer' && dispatch.state !== 'ended')
+    .filter(([, dispatch]) => dispatch.role === 'implementer' && isOpenRun(dispatch))
     .map(([ref, dispatch]) => ({ ref, state: dispatch.state }))
 }
 
