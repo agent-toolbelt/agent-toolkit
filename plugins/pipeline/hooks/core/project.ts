@@ -32,29 +32,17 @@ const SESSION = 'session/'
  */
 const PROCESS_KEY = 'process/'
 
-/** A lane whose lease a process took, by the checkout of the records of its product. */
-type LeaseNote = { product: string; lane: number }
 /**
  * The value of the key of a process: `product` is the checkout of the records that project_use selected, and `leases`
- * the lanes that the process took the lease of, which the end of its session releases.
+ * the checkout of the records of a product with the lanes there that the process took the lease of, which the end of
+ * its session releases. An entry with no noted lane holds no `leases`.
  */
-type ProcessEntry = { at: string; product?: string; leases?: LeaseNote[] }
+type ProcessEntry = { at: string; product?: string; leases?: { product: string; lanes: number[] } }
 
-/** The leases that the value of the key of a process notes, none where it holds no list of them. */
-export function leasesIn(entry: unknown): LeaseNote[] {
-  const leases = isMapping(entry) ? entry['leases'] : undefined
-  if (!Array.isArray(leases)) return []
-  return leases.filter(
-    (note): note is LeaseNote =>
-      isMapping(note) && typeof note['product'] === 'string' && typeof note['lane'] === 'number',
-  )
-}
-
-/** The noted lanes of the value of the key of a process, by the path of their product. */
-export function lanesByProduct(entry: unknown): Map<string, number[]> {
-  const byProduct = new Map<string, number[]>()
-  for (const { product, lane } of leasesIn(entry)) byProduct.set(product, [...(byProduct.get(product) ?? []), lane])
-  return byProduct
+/** The product and the lanes whose leases the value of the key of a process notes, or undefined for none. */
+export function leasesOf(entry: unknown): { product: string; lanes: number[] } | undefined {
+  // The module alone writes the key of a process.
+  return (entry as ProcessEntry | null | undefined)?.leases
 }
 
 export function processKeyOf(ports: Ports): string {

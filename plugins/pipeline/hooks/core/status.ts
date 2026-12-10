@@ -39,7 +39,7 @@ import { limitTokens } from './models'
 import { readOutline } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
-import { bind, boundOf, codePathOf, lanesByProduct, processKeyOf, type Project } from './project'
+import { bind, boundOf, codePathOf, leasesOf, processKeyOf, type Project } from './project'
 import { numberText, readText, revParse, stamp } from './records'
 import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
@@ -93,9 +93,9 @@ export type Band = { lanes: PipelineLane[]; detail?: PipelineDetail }
  * and takes up no inbox note.
  */
 export async function bandOf(ports: Ports, detailOf?: number, known?: Project): Promise<Band | undefined> {
-  const [first] = lanesByProduct(await ports.store.get(processKeyOf(ports)))
-  if (first === undefined) return undefined
-  const [product, noted] = first
+  const leases = leasesOf(await ports.store.get(processKeyOf(ports)))
+  if (leases === undefined) return undefined
+  const { product, lanes: noted } = leases
   const project = known?.product === product ? known : (await readLeniently(ports, product))?.project
   if (project === undefined) return undefined
   const numbers = noted.sort((a, b) => a - b)

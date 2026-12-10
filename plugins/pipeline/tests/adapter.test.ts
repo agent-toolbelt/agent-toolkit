@@ -640,8 +640,8 @@ test('a spawn and a project_use of one message at once keep the selection and th
     note = resolve
   })
   on('store.set', { key: /^process\// }, async (_, e) => {
-    const leases = (e.value as { leases?: unknown[] } | undefined)?.leases ?? []
-    if (leases.length > 0) note()
+    const lanes = (e.value as { leases?: { lanes: number[] } } | undefined)?.leases?.lanes ?? []
+    if (lanes.length > 0) note()
     else await isNoted
     await world.store.set(e.key, e.value)
     return { value: undefined }

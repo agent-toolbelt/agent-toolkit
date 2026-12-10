@@ -1,7 +1,7 @@
 import type { LaneRef } from './lanes'
 import type { Locked } from './lock'
 import type { Call, Ports } from './ports'
-import { leasesIn, mergeProcessEntry, processKeyOf } from './project'
+import { leasesOf, mergeProcessEntry, processKeyOf } from './project'
 import { numberText, stamp } from './records'
 import { Refusal } from './refusal'
 import type { State } from './types'
@@ -77,9 +77,12 @@ async function leaseOf(locked: Locked, call: Call): Promise<Lease> {
  * lease, so the end of the session spends no time on it.
  */
 export async function dropLeaseNote(ports: Ports, product: string, lane: number): Promise<void> {
-  const isOfLane = (note: { product: string; lane: number }): boolean => note.product === product && note.lane === lane
-  if (!leasesIn(await ports.store.get(processKeyOf(ports))).some(isOfLane)) return
-  await mergeProcessEntry(ports, entry => ({ leases: leasesIn(entry).filter(note => !isOfLane(note)) }))
+  const noted = leasesOf(await ports.store.get(processKeyOf(ports)))
+  if (noted?.product !== product || !noted.lanes.includes(lane)) return
+  await mergeProcessEntry(ports, entry => {
+    const lanes = leasesOf(entry)?.lanes.filter(other => other !== lane) ?? []
+    return { leases: lanes.length === 0 ? undefined : { product, lanes } }
+  })
 }
 
 /**
@@ -89,10 +92,10 @@ export async function dropLeaseNote(ports: Ports, product: string, lane: number)
  */
 async function noteLease(locked: Locked, product: string, lane: number): Promise<void> {
   await mergeProcessEntry(locked, entry => {
-    const leases = leasesIn(entry)
-    const other = leases.find(note => note.product !== product)?.product
-    if (other !== undefined) {
-      const numbers = leases.filter(note => note.product === other).map(note => numberText(note.lane))
+    const leases = leasesOf(entry) ?? { product, lanes: [] }
+    const other = leases.product
+    if (other !== product) {
+      const numbers = leases.lanes.map(numberText)
       const lanes = numbers.length === 1 ? `lane ${numbers[0]}` : `lanes ${numbers.join(', ')}`
       throw new Refusal(
         `The process holds ${lanes} of the product ${other}, and a process holds the lanes of one product.`,
@@ -100,7 +103,6 @@ async function noteLease(locked: Locked, product: string, lane: number): Promise
           'notes where that path no longer exists or is in no git repository, then call again.',
       )
     }
-    const isNoted = leases.some(note => note.product === product && note.lane === lane)
-    return { leases: isNoted ? leases : [...leases, { product, lane }] }
+    return { leases: leases.lanes.includes(lane) ? leases : { product, lanes: [...leases.lanes, lane] } }
   })
 }
