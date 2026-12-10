@@ -961,6 +961,14 @@ test('an implement of task 8 is refused while task 7 is open or dropped with no 
   expect(await dispatchIn(await withTask7('dropped', RULING_FOR_8), { purpose: 'implement', task: 8 })).toMatchObject({ ref: '012/08/implement/1' })
 })
 
+// A reason passes a second writer of the worktree and lifts no dependency. Catches a check of the dependencies that
+// runs only for a call with no reason, so that a reason starts task 8 before task 7.
+test('an implement of task 8 with reason is refused while task 7 is open', async () => {
+  const world = await withTask7('open', NO_RULINGS)
+  const reason = 'The implement of task 8 will not wait.'
+  await expect(dispatchIn(world, { purpose: 'implement', task: 8, reason })).rejects.toThrow('depends on tasks 7')
+})
+
 // Task 8 has its implement on record, as after a plan edit that added its dependency on task 7.
 // Catches a fix that starts task 8 past its open dependency.
 test('a fix of task 8 is refused while task 7 is open', async () => {
@@ -1597,6 +1605,15 @@ test('dispatch refuses the call slot worktree, which the records fill, and slots
   await expect(dispatchIn(world, brief)).rejects.toThrow('reads no template and no slots')
 })
 
+// Catches a check of the call slots that takes each string, so that a blank topic fills the template and the agent
+// reads a brief with no topic.
+test('dispatch refuses the slot topic that holds a blank text', async () => {
+  const world = await laneAt('stage: open\ntasks: {}\n')
+  world.put(`${LANE}/read-template.md`, 'Read {{topic}}.\n')
+  const template = { purpose: 'read', template: `${LANE}/read-template.md`, slots: { topic: ' \n ' } }
+  await expect(dispatchIn(world, template)).rejects.toThrow('topic')
+})
+
 // Catches a common brief cut again at each collect, which refuses the second part for want of the common slots or
 // writes over the text that the first part reads, a first collect that writes the common brief before its part brief
 // fails for a missing slot, so the retry keeps the common values of the refused call, and a refused collect that
@@ -1758,6 +1775,14 @@ test('a simplify-angle refuses the angle speed and the chunk src/billing, where 
   expect(await dispatchIn(world, { purpose: 'simplify-angle', brief: `${LANE}/angle.md` })).toMatchObject({
     ref: '012/-/simplify-angle/1',
   })
+})
+
+// The fake world resolves no `..`, so the text of a kit brief stands at the very path that the module asks for. Catches
+// an angle read with no check of its name, which takes kit/brief-author.md for an angle.
+test('a simplify-angle refuses the angle ../brief-author', async () => {
+  const world = await simplifyAt()
+  world.put('/plugin/kit/angles/../brief-author.md', 'Dispatch {{ref}}.\n')
+  await expect(angleOf(world, 'src/orders', '../brief-author')).rejects.toThrow('no angle ../brief-author')
 })
 
 const ON_LANE = { lane: 12, purpose: 'walk-draft', brief: `${PREP}/brief-walk.md` }
