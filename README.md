@@ -61,12 +61,13 @@ On Windows the pipeline runs under WSL, with the clone of this repository and th
 WSL file system. Native Windows and Git Bash are not supported, because the hooks module of `pipeline` takes POSIX paths
 and starts POSIX programs.
 
-Git for Windows sets `core.autocrlf=true` by default, so a checkout that it makes or touches can hold text with CRLF
-line endings. The `.gitattributes` of this repository keeps each checkout of it in LF, since bash stops at the line
-`set -euo pipefail` of a script when that line ends in CR. `mcp__pipeline__project_init` writes
-`pipeline/.gitattributes` with the line `* text=auto eol=lf` into the product repository, so the records keep LF as
-well. `project_init` refuses a product that holds records already, so a product whose records were set up without that
-file gets none from the plugin. Its owner adds the file with that line and commits it on the product branch.
+The installer of Git for Windows offers `core.autocrlf=true` as its default choice, so a checkout that Git for Windows
+makes or touches can hold text with CRLF line endings. The `.gitattributes` of this repository keeps each checkout of it
+in LF, since bash stops at the line `set -euo pipefail` of a script when that line ends in CR.
+`mcp__pipeline__project_init` writes `pipeline/.gitattributes` with the line `* text=auto eol=lf` into the product
+repository, so the records keep LF as well. `project_init` refuses a product that holds records already, so a product
+whose records were set up without that file gets none from the plugin. Its owner adds the file with that line and
+commits it on the product branch.
 
 ## Seat launchers
 
@@ -180,9 +181,10 @@ bash scripts/check-references.sh
 3. `typecheck.sh` runs `tsc` over the hooks module and the tests of `conventions` and of `pipeline` against the type
    file of the engine. It takes `.claude-plugin/types/` of the plugin where an interactive session laid it, and
    otherwise the file that the argument names. The bundled skill `plugin-authoring` of the CLI writes that file as
-   `types/claude-code.d.ts` into its own folder when it loads. With neither the folder nor an argument, the script names
-   the newest of those files under `${TMPDIR:-/tmp}/claude-<user id>/bundled-skills/` for the argument and still fails.
-   The line needs `tsc`.
+   `types/claude-code.d.ts` into its own folder when it loads. The folders of the skill lie below
+   `${TMPDIR:-/tmp}/claude-<user id>/bundled-skills/`, and older ones stay there, so that folder can hold several files
+   `plugin-authoring/types/claude-code.d.ts`. With neither `.claude-plugin/types/` nor an argument, the script names the
+   newest of those files for the argument and still fails. The line needs `tsc`.
 4. `claude plugin test plugins/<plugin>` runs the tests of `conventions` and of `pipeline`. It needs the CLI.
 5. `shellcheck` checks the seat scripts and the scripts in `scripts/`. It needs `shellcheck`.
 6. `check-references.sh` fails on a `<plugin>:<name>` that names no skill and no agent of that plugin, on a bare name
@@ -190,7 +192,8 @@ bash scripts/check-references.sh
    that the root skill does not name in a code span, and on a `kit/<path>` that a skill of `pipeline` names and the
    kit lacks, as a file or as a folder. The path ends at its last letter, digit, underscore or hyphen, so
    `kit/angles/` is checked as the folder `kit/angles`, a period that ends a sentence stays out of the path, and
-   `kit/brief-author.md.bak` is checked whole. It needs `bash`, `find`, `grep` and `sed`.
+   `kit/brief-author.md.bak` is checked whole. It needs `bash`, `find`, `grep` and GNU `sed`, since its `sed` program
+   uses `\r` and `\?`, which GNU `sed` takes and a POSIX `sed` need not.
 
 ## The smoke run
 
