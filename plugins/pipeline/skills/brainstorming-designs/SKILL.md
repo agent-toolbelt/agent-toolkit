@@ -19,7 +19,8 @@ lacks goes in first through `pipeline:recording-owner-requests`, because the sco
 with a parked brainstorm, call `mcp__pipeline__status` with `prep`, which names its next step and binds the session to
 the prep. A session bound to a lane that is still open keeps the lane unless the call adds `bind: true`, so such a
 session adds it to go on with the brainstorm. Then call `mcp__pipeline__prep_set` with the state that the next step
-names.
+names. Such a session comes back to its lane through a `mcp__pipeline__status` or a `mcp__pipeline__dispatch` of the
+lane, which binds it to the lane again.
 
 **The states.** A brainstorm uses the states of a prep in their meaning: `collect` from the start, `walk` from the first
 decision that goes to the owner, `handed-over` at the ruled design, and `parked` while the owner has parked it. So

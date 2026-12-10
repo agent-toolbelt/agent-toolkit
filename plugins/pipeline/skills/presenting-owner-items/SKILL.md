@@ -275,7 +275,8 @@ session asked, or differs from its default. A plain confirmation is recorded and
 `mcp__pipeline__inbox_send`: the lane's number as `to`, the ruling as `text` and the id that `mcp__pipeline__ruling_add`
 answered for the ruling as `ruling`. The note names the lane or the prep that the session is bound to as its sender, so
 a session bound to a lane that walks the questions of a prep first calls `mcp__pipeline__status` with that prep and
-`bind: true`. Landed work takes a follow-up task rather than a rework, and the spec is amended where that is worth it.
+`bind: true`. After the walk, a `mcp__pipeline__status` or a `mcp__pipeline__dispatch` of the lane binds the session to
+the lane again. Landed work takes a follow-up task rather than a rework, and the spec is amended where that is worth it.
 
 ## Common mistakes
 
