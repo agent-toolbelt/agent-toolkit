@@ -16,15 +16,17 @@ Take the tasks in the order of the task table of `mcp__pipeline__plan_check`. Fo
 1. Call `mcp__pipeline__dispatch` with `lane`, `purpose: implement` and `task`. Pass the prompt of the answer to the
    Agent tool with the agent type of the answer and no model, because the module took the model from the applied
    staffing.
-2. Read the implementer's report in the folder of the task. With `done` or `done-with-concerns` go on, and for `blocked`
-   and `needs-ruling` follow the section on stopped tasks.
+2. Read the implementer's report from the file that `mcp__pipeline__report_submit` wrote in the folder of the task,
+   since the agent's answer holds the status, the path of that file and one line. With `done` or `done-with-concerns`
+   go on, and for `blocked` and `needs-ruling` follow the section on stopped tasks.
 3. Call `mcp__pipeline__dispatch` with `purpose: review` and the task, and pass its prompt the same way.
-4. With `approved`, call `mcp__pipeline__task_close` with `outcome: complete`. With `needs-fixes`, start a fix round.
+4. Read the review's report from its file in the folder of the task. With `approved`, call `mcp__pipeline__task_close`
+   with `outcome: complete`. With `needs-fixes`, start a fix round.
 
-When a run of the loop ended with no report in the folder of the task, hand in the report that the agent's answer holds
-with `mcp__pipeline__report_submit`, the `ref` and the `attempt` of its dispatch, or dispatch the run again when the
-answer holds none. An answer that gives the output of a failed check of the worktree in place of a report is the
-exception, and the section on stopped tasks holds what you do.
+When a run of the loop ended with no report on record, its agent's answer holds the whole report where
+`mcp__pipeline__report_submit` refused it. Hand in that report with `mcp__pipeline__report_submit`, the `ref` and the
+`attempt` of its dispatch, or dispatch the run again when the answer holds none. An answer that gives the output of a
+failed check of the worktree in place of a report is the exception, and the section on stopped tasks holds what you do.
 
 `mcp__pipeline__task_close` answers the next task, the lowest open one whose dependencies are complete, and the inbox
 notes that the lane had not seen. A dropped dependency counts as complete with a ruling for the task that depends on it.
@@ -147,9 +149,10 @@ message, and go on with work that does not run in that worktree, such as another
 
 After the last task closed and the lane moved to `minor-pass`, call `mcp__pipeline__dispatch` with `lane` and
 `purpose: minor-pass`, which cuts the open lane items into the brief, and start the implementer. One run takes the minor
-points of each task, because they need no fix round of their own. Its report names each item by its id as fixed or
-declined. Record each one with `mcp__pipeline__item_set`, `lane`, `id` and `state: fixed`, or with `state: declined`
-and the reason as `note`. `mcp__pipeline__lane_close` files each item that is still open as a residual of the register.
+points of each task, because they need no fix round of their own. Read its report from the file that
+`mcp__pipeline__report_submit` wrote in `reviews/` of the lane, which names each item by its id as fixed or declined.
+Record each one with `mcp__pipeline__item_set`, `lane`, `id` and `state: fixed`, or with `state: declined` and the
+reason as `note`. `mcp__pipeline__lane_close` files each item that is still open as a residual of the register.
 
 ## Stops
 
