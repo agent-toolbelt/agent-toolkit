@@ -600,10 +600,10 @@ export function ended(
 /**
  * Ends each prepared run of a task purpose, or with `digest` each one whose brief came from another text of plan.md
  * than the text of that digest, and answers their references. A change of the staffing ends each one, since the digest
- * of a dispatch covers plan.md alone, and such a run would start on the model of the old staffing once plan_check
- * passed the same text again. A pass of plan_check gives the digest of the text that it passes, since the spawn denies
- * a run cut from another text, and a writer run left prepared would hold back the next writer of its task. Each ended
- * writer run gives back what its dispatch took in its task row, through `givenBack`.
+ * of a dispatch covers plan.md alone, and such a run would start on the model of the old staffing. A pass of plan_check
+ * gives the digest of the text that it passes, since the spawn denies a run cut from another text, and a writer run
+ * left prepared would hold back the next writer of its task. Each ended writer run gives back what its dispatch took in
+ * its task row, through `givenBack`.
  */
 export function endPrepared(state: State, digest?: string): { state: State; ended: string[] } {
   const isEnding = (ref: string, dispatch: Dispatch): boolean =>
@@ -664,8 +664,8 @@ export function endedOf(refs: readonly string[]): { ended?: readonly string[] } 
  * the agent of a closed task: the claim goes back to prepared while its task is neither complete nor dropped, and ends
  * otherwise. A change of the staffing or of the profile and a pass of an edited plan.md end prepared task runs alone as
  * well, so a claim of a task run that the pass of plan_check on record does not cover ends and gives back its task row.
- * Back at prepared, it would start on the model of the old staffing once plan_check passed the same text again, or, cut
- * from an older text, hold back the next writer of its task.
+ * Back at prepared, it would start on the model of the old staffing, or, cut from an older text, hold back the next
+ * writer of its task.
  */
 export function releasedClaim(state: State, ref: string, claim: Dispatch): { state: State; isPrepared: boolean } {
   const { task } = parseRef(ref)
