@@ -9,28 +9,29 @@ heading `## Plan of lane` on, and leave out this title and the section "How the 
 ## How the module reads the file
 
 **The outline block.** One fenced `yaml` block with the key `outline`, before the first entry. Under `tasks` it holds
-one row per task with an integer `id`, a `title` and a `class`. Under `options` it holds `recommended`, which is the
-staffing of the profile, and each other option with its `name` and its deviations: by class under `classes`, or by
-task id under `tasks`. A deviation maps the roles `author`, `implementer`, `reader` and `reviewer` to models.
+one row per task with an integer `id`, a `title` and a `class`. The class of a row is a class of `staffing.classes` in
+the profile, or `general` for a task that fits none. Under `options` it holds `product-default`, which holds the
+staffing of the profile and takes no deviation, and each other option with its `name` and its deviations: by class
+under `classes`, or by task id under `tasks`. A deviation maps the roles `author`, `implementer`, `reader` and
+`reviewer` to models.
 
 **The entry.** An entry starts at a heading of the form `### Task <id>: <title>` and runs to the next heading of the
 same or a higher level. A part inside an entry takes a heading of level four, so that the entry keeps it. Each row of
 the outline has one entry, and each entry has one row. Start no other heading with the word "Task".
 
-**The task block.** The first fenced `yaml` block of the entry with the key `task`. It holds seven keys:
+**The task block.** The first fenced `yaml` block of the entry with the key `task`. It holds six keys:
 
 - `checks`: the commands that the implementer runs, each one narrower than the full gate of the profile.
 - `class`: the class of the row in the outline.
 - `delivers`: the register ids that the task closes, each one open or assigned in the register.
 - `depends`: the ids of the tasks that come before it.
-- `detail`: `full` for an opus implementer and `contract` for a Fable-type one, under the applied staffing.
 - `task`: the id of the heading.
 - `touches`: the symbols and the files that the task changes.
 
-**The detail.** An entry at `full` holds the design, the interfaces with their code where the author decided them, and
-the tests with the break that each one catches, all by symbol. An entry at `contract` holds what the task must leave
-behind, and its checks. Neither holds a line list or a command transcript, because the brief is cut at the dispatch
-and the lines move before then. Each test passes the gate of `conventions:writing-tests`.
+**The detail.** Each entry holds the design, the interfaces with their code where the author decided them, and the
+tests with the break that each one catches, all by symbol. No entry holds a line list or a command transcript, because
+the brief is cut at the dispatch and the lines move before then. Each test passes the gate of
+`conventions:writing-tests`.
 
 **The end.** The line `PLAN COMPLETE` stands under a heading of level two of its own after the last entry. An entry
 runs to the next heading of its level or a higher one, so under a lower heading the line would go into its brief.
@@ -46,7 +47,7 @@ outline:
     - {id: 7, title: Stable sort key for the order list, class: design}
     - {id: 8, title: The sort order in the API reference, class: docs}
   options:
-    - {name: recommended}
+    - {name: product-default}
     - {name: fable-on-7, tasks: {7: {implementer: fable}}}
 ```
 
@@ -55,7 +56,6 @@ outline:
 ```yaml
 task: 7
 class: design
-detail: full
 depends: []
 delivers: [R-0412]
 touches: ["orders::sort_key", "orders::list"]
@@ -87,7 +87,6 @@ Declined: a test that `sort_key` returns a pair, because the compiler checks the
 ```yaml
 task: 8
 class: docs
-detail: contract
 depends: [7]
 delivers: []
 touches: ["docs/api/orders.md"]

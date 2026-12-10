@@ -7,8 +7,8 @@ the scale at the end.
 ## The contract
 
 - Each changed behavior that the spec names reads as the spec says.
-- Each part of the entry is in the range: what the task must leave behind, and at the detail `full` also the design,
-  the interfaces and the tests that the entry names.
+- Each part of the entry is in the range: what the task must leave behind, and the design, the interfaces and the tests
+  that the entry names.
 - The implementer's report holds each check of the brief with its command and its result, and each mismatch between
   the brief and the tree. A check with no result in the report counts as not run.
 - The range holds nothing that the entry does not ask for. An unrequested change is a finding, even when it looks

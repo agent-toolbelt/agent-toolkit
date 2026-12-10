@@ -35,14 +35,16 @@ decision that you took yourself into "Decisions of the author" and each question
 into "Questions for the owner". End the file with the line `SPEC COMPLETE`.
 
 **`outline`.** Write the outline block at the head of `{{folder}}/plan.md` in the form of the kit's `plan.md`: one row
-per task with its id, title and class, the option `recommended`, and each other option with its deviations by class or
-by task. Take the classes and the models from `staffing` in the profile `project.yaml` of the project, since a class
-that the profile lacks staffs its task by `runs` and `default` of the profile. Write no entry yet, because the detail of
-an entry follows the staffing that the controller applies after the outline.
+per task with its id, title and class, the option `product-default`, which takes no deviation, and each other option
+with its deviations by class or by task. The classes of the profile, each with what belongs to it:
 
-**`plan`.** Write one entry per row of the outline, under the heading `### Task <id>: <title>` and with its task block.
-Write each entry at the detail that the controller's message gives for its implementer: `full` for an opus
-implementer and `contract` for a Fable-type one. Cite code by symbol, with no line numbers and no command transcript,
+{{classes}}
+
+Use these classes alone: give each task one of them, and a task that fits none the class `general`. Write no entry
+yet, since the job `plan` writes the entries once the owner approved the staffing.
+
+**`plan`.** Write one entry per row of the outline in the form of the kit's `plan.md`, under the heading
+`### Task <id>: <title>` and with its task block. Cite code by symbol, with no line numbers and no command transcript,
 because the module cuts the brief of a task later and a line list is stale by then. End the file with the line
 `PLAN COMPLETE`, under a heading of level two of its own after the last entry.
 

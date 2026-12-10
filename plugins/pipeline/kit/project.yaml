@@ -23,18 +23,21 @@ landing: {merge: ff-only, push: ask}
 # side by side. A second row reads: {name: second, launcher: default, model: "<model>", effort: xhigh}
 seats:
   - {name: default, launcher: default, effort: max}
-# The staffing. default is the model of each run that no other key names. runs names the model of a run by its
-# purpose, where plan stands for outline, plan and fold, and implement for implement and fix. classes names the model
-# of a role in the tasks of a class, which wins over runs. The third fix round of a task runs on escalation.
+# The staffing. floor is the least model of a run: the module refuses a model below it in the staffing and in an
+# option of an outline, and a run that would start below it. default is the model of each run that no other key names.
+# runs names the model of a run by its purpose, where plan stands for outline, plan and fold, and implement for
+# implement and fix. classes names the classes that an outline gives its tasks, each with text, which says in words
+# what belongs to the class, and the model of each role that the class staffs, which wins over runs. classes with one
+# entry reads:
+#   {docs: {text: "Tasks that change texts alone.", implementer: opus}}
+# A task whose class the profile does not name takes runs and default. The third fix round of a task runs on
+# escalation.
 staffing:
   floor: opus
   default: opus
-  runs: {delegated-rulings: fable, final-review: fable, plan: fable, spec: fable}
-  classes: {docs: {implementer: opus}}
+  runs: {delegated-rulings: fable, final-review: fable, spec: fable}
+  classes: {}
   escalation: fable
-  fable_models: ["claude-fable-*"]
-  fable_limit: 0
-  estimates: {author: 1080000, implementer: 420000, reviewer: 270000, fix_rate: 0.8}
 # The product's own definition, in words, of the questions that stay with the owner, which the collectors and the
 # controller of an owner walk read in place of the general one: the owner keeps a question whose answer changes a core
 # decision of the product, or a contract that an outside party acts on. Without the key the general definition holds.
