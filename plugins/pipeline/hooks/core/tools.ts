@@ -331,11 +331,12 @@ export const TOOLS: ToolDef[] = [
       "the newest run of the gate full at that commit needs to pass, or the call names a ruling of the owner's " +
       "words, and such a close gets a journal line for the owner's eye. A run counts only under the command of " +
       'gates.full at the close, or with no command on record. Closes each id in delivers of a complete task that ' +
-      'the register holds as open or assigned, and leaves the others. Files each open lane item as a register ' +
+      'the register holds as open or assigned, and leaves the others. Opens each item assigned to the lane that no ' +
+      'complete task delivered, with no target and a history line. Files each open lane item as a register ' +
       'residual, ends each prepared dispatch, records the close with a journal line, clears the lease and commits ' +
       'the lane with the register files. Answers the landed commit, the filed points with their register ids, each ' +
-      "id of delivers that it left with its state, the rulings and journal lines for the owner's eye under eye and " +
-      'eye_journal, and the token use.' +
+      'id of delivers that it left with its state, the ids that it opened under opened, the rulings and journal ' +
+      "lines for the owner's eye under eye and eye_journal, and the token use." +
       HELD,
     inputSchema: {
       type: 'object',

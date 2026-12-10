@@ -1,17 +1,18 @@
 import { expect, test } from 'claude-code/testing'
-import { closeTask, recordCheck } from '../hooks/core/closes'
+import { closeLane, closeTask, recordCheck } from '../hooks/core/closes'
 import { dispatch } from '../hooks/core/dispatch'
 import { sendInbox } from '../hooks/core/inbox'
 import { moveStage } from '../hooks/core/lanes'
 import { checkPlan } from '../hooks/core/plan'
 import type { Ports } from '../hooks/core/ports'
 import { bind, type Project } from '../hooks/core/project'
+import { splitHead } from '../hooks/core/records'
 import { setLaneItem, submitReport } from '../hooks/core/reports'
 import { addRuling } from '../hooks/core/rulings'
 import { decideSpawn, recordSpawn, releaseStart } from '../hooks/core/spawn'
 import { apply, propose } from '../hooks/core/staffing'
 import type { Check } from '../hooks/core/types'
-import { print } from '../hooks/core/yaml'
+import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { lastJournalLine } from './support/journal'
 import { behindLock } from './support/lock'
@@ -173,4 +174,67 @@ test('closeTask of task 7 before a failed run of the gate unit that follows its 
   await closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'complete' })
   expect((await laneState(world, LANE)).checks).toEqual([fail])
   expect(await lastJournalLine(world, LANE)).toMatchObject(line)
+})
+
+const ITEMS = '/product/pipeline/register/items'
+const R_0002 = [
+  '---',
+  'id: R-0002',
+  'kind: defect',
+  'state: assigned',
+  'title: The order list jumps when it reloads',
+  'origin: {by: controller, at: 2026-11-16T10:12Z, lane: null, words: null}',
+  'target: {prep: null, lane: 12}',
+  'history: []',
+  '---',
+  '',
+  'The list jumps.',
+  '',
+].join('\n')
+const R_0003 = [
+  '---',
+  'id: R-0003',
+  'kind: defect',
+  'state: assigned',
+  'title: The totals round twice',
+  'origin: {by: controller, at: 2026-11-16T10:20Z, lane: null, words: null}',
+  'target: {prep: null, lane: 13}',
+  'history: []',
+  '---',
+  '',
+  'The invoice differs.',
+  '',
+].join('\n')
+
+/** Lane 012 with no task, so that it closes with no gate, R-0002 assigned to lane 12 and R-0003 to lane 13. */
+async function closableWithItems(): Promise<{ world: World; ports: Ports }> {
+  const { world, ports } = await lane012()
+  world.put(STATE, laneStateText('stage: b\ntasks: {}\n'))
+  world.put(`${ITEMS}/R-0002.md`, R_0002)
+  world.put(`${ITEMS}/R-0003.md`, R_0003)
+  return { world, ports }
+}
+
+// Catches a close that leaves an item assigned to the lane that it closes, which then reads as taken by a lane that can
+// take nothing and stays out of the open items that a collection reads.
+test('lane_close of lane 012 opens R-0002, which no task delivered, with no target, and names it under opened', async () => {
+  const { world, ports } = await closableWithItems()
+
+  const answer = parse(await closeLane(ports, PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' }))
+
+  expect(splitHead(await world.files.read(`${ITEMS}/R-0002.md`)).head).toMatchObject({
+    state: 'open',
+    target: { prep: null, lane: null },
+    history: [{ state: 'open', note: expect.stringContaining('lane 012') }],
+  })
+  expect(answer).toMatchObject({ opened: ['R-0002'] })
+})
+
+// Catches a close that opens each assigned item of the register, whatever lane it is assigned to.
+test('lane_close of lane 012 leaves R-0003 of lane 13 assigned', async () => {
+  const { world, ports } = await closableWithItems()
+
+  await closeLane(ports, PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' })
+
+  expect(await world.files.read(`${ITEMS}/R-0003.md`)).toBe(R_0003)
 })

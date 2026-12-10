@@ -23,7 +23,7 @@ import type { Call, Input, Ports } from './ports'
 import { type Project, profileIn } from './project'
 import { firstLineOf, numberText, stamp } from './records'
 import { Refusal } from './refusal'
-import { changeItem, isTakeable, type ItemChange, itemStates, writeIndex } from './registry'
+import { changeItem, isTakeable, type ItemChange, loadHeads, writeIndex } from './registry'
 import { isDone, newestReportHead, newestReview } from './reportform'
 import { fileOpenItems } from './reports'
 import { forTheEye, hasTaskRuling, loadRulings, type Ruling, rulingsFile, unrevised } from './rulings'
@@ -152,12 +152,12 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     const delivers = [...new Set(complete.flatMap(task => blocks?.get(task)?.delivers ?? []))]
 
     const paths = new Set([pathOf(lane)])
+    const heads = new Map((await loadHeads(locked, project)).map(head => [head.id, head]))
     // A drop carries the owner's words and a close by another lane its commit, so the close writes over neither.
-    const held = await itemStates(locked, project)
     const notClosed: Record<string, string> = {}
     let changed = 0
     for (const id of delivers) {
-      const itemState = held.get(id)
+      const itemState = heads.get(id)?.state
       if (!isTakeable(itemState)) {
         notClosed[id] = itemState ?? 'not in the register'
         continue
@@ -167,9 +167,19 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
       for (const path of (await changeItem(locked, project, id, change)).paths) paths.add(path)
       changed += 1
     }
+    // A closed lane can take no item up, so an item that it holds and did not deliver opens, where a collection finds
+    // it among the open items.
+    const opened = [...heads.values()]
+      .filter(head => head.state === 'assigned' && head.target.lane === lane.number && !delivers.includes(head.id))
+      .map(head => head.id)
+    for (const id of opened) {
+      const note = `left open by the close of ${label}, since no task of the lane delivered it`
+      const change: ItemChange = { note, state: 'open', target: { prep: null, lane: null } }
+      for (const path of (await changeItem(locked, project, id, change)).paths) paths.add(path)
+    }
     const { filed, paths: filedPaths } = await fileOpenItems(locked, project, lane)
     for (const path of filedPaths) paths.add(path)
-    if (changed + filed.length > 0) paths.add(await writeIndex(locked, project))
+    if (changed + filed.length + opened.length > 0) paths.add(await writeIndex(locked, project))
     // A prepared run can no longer start once its lane closed, so the close ends it. The lease goes, since the release
     // at the end of the session writes no closed lane and so would leave it after the last commit of the lane.
     const dispatches = ended(state.dispatches, (_, dispatch) => dispatch.state === 'prepared')
@@ -190,7 +200,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     return {
       paths: [...paths],
       subject: `Close lane ${numberText(lane.number)} ${lane.file.name}`,
-      answer: { filed, notClosed, eye, usage: state.usage },
+      answer: { filed, notClosed, opened, eye, usage: state.usage },
     }
   })
 
@@ -201,6 +211,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     landed,
     open_points: closed.filed.map(item => `${item.id} as ${item.register}: ${item.title}`),
     not_closed: closed.notClosed,
+    opened: closed.opened,
     ...closed.eye,
     usage: closed.usage,
   })
