@@ -6,8 +6,8 @@ description: Use when the owner says "record", "file" or "for later" about a poi
 # Recording owner requests
 
 A point that no running task takes up goes into the register of the project, so that a later prep finds it. A point
-recorded outside the register can be lost, so the register is the one place for such a point. The cadence and your
-rules are in `pipeline:running-lanes`.
+recorded outside the register can be lost, so the register is the one place for such a point. The cadence and your rules
+are in `pipeline:running-lanes`.
 
 ## Find the item first
 

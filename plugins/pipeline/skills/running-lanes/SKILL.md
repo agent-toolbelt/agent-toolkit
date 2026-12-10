@@ -114,11 +114,11 @@ that `mcp__pipeline__dispatch` orders, and closes each task with `mcp__pipeline_
 `review-point-1` and review point 2 at `branch-review`, and no other point. A seat is one template, regular or
 adversarial, on one row of the seat matrix, `seats` of `project.yaml`, which holds one row per launcher, model and
 effort. At each point the seats of each row run side by side over the same range, and the lane waits for each of them
-before it moves on. Point 1 runs once over the spec and the plan, when each amendment of the design is in and before
-the first task is dispatched. The amended plan gets no second pass, because point 2 catches what the fold missed.
-Point 2 runs once over the lane's whole change, from its base to the final head. The review of a task at `tasks` is
-another gate and counts as no seat. An amendment, a task boundary, a fix round and the new run of a failed seat start
-no seat, and a review beyond the two points runs only when the owner asks.
+before it moves on. Point 1 runs once over the spec and the plan, when each amendment of the design is in and before the
+first task is dispatched. The amended plan gets no second pass, because point 2 catches what the fold missed. Point 2
+runs once over the lane's whole change, from its base to the final head. The review of a task at `tasks` is another gate
+and counts as no seat. An amendment, a task boundary, a fix round and the new run of a failed seat start no seat, and a
+review beyond the two points runs only when the owner asks.
 
 **A failed seat.** A seat that ends without its verdict, through a usage limit, a crash or a report without its closing
 line, goes to `mcp__pipeline__check_record` with `kind: seat`, its `name` from the answer of

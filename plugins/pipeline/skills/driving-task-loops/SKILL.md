@@ -38,10 +38,10 @@ has no report, because a verdict judges the work of that run. `mcp__pipeline__ta
 unless the newest report of an implement or a fix of the task is done or done-with-concerns, the newest report of a
 review or rereview of the task approves and comes from a run dispatched after the last dispatch of an implement or a fix
 of the task, and the worktree holds each commit of the task below its HEAD. The newest report is the one of the run
-dispatched last among those that handed one in. A ruling for the task stands in for the approving review, and a close
-as `dropped` needs one. Such a call carries the id of the ruling as `ruling`. The journal marks a close by a ruling for
-the owner's eye. It refuses a task that is complete or dropped already, so the first close of a task stands. A close
-ends each prepared run of the task, which then can no longer start.
+dispatched last among those that handed one in. A ruling for the task stands in for the approving review, and a close as
+`dropped` needs one. Such a call carries the id of the ruling as `ruling`. The journal marks a close by a ruling for the
+owner's eye. It refuses a task that is complete or dropped already, so the first close of a task stands. A close ends
+each prepared run of the task, which then can no longer start.
 
 **A plan that changed.** The spawn of a prepared run of a task is refused while `plan.md` has no pass of
 `mcp__pipeline__plan_check` for its current text, as after an edit of the plan. After an edit of the plan, a pass of

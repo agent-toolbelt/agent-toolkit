@@ -5,15 +5,14 @@ description: Use when the user asks for a codex code review, a codex adversarial
 
 # Running codex reviews
 
-A codex review is one run of the seat runner `run-seat.sh` per seat, and `mcp__pipeline__seat_commands` prints the
-call of each run. A seat is one template on one row of the seat matrix, and the seats of a request run side by side.
-The runner starts a headless CLI process through the seat launcher of the row, with the seat's template from the
-folder `seats/templates/` of the plugin as the system prompt. The row names the model, and where it names none the
-launcher sets it. A seat never runs as an in-session subagent, so the run takes no Agent tool dispatch, no model
-override, no effort text in the prompt, no hand-written review prompt, and no `/codex:review` or
-`/codex:adversarial-review` slash command. Those commands run the Codex CLI, a different mechanism, and are not a
-substitute or a cheaper alternative. Nothing in the codex plugin or in `~/.codex/config.toml` affects a seat, so there
-is nothing there to read before a run.
+A codex review is one run of the seat runner `run-seat.sh` per seat, and `mcp__pipeline__seat_commands` prints the call
+of each run. A seat is one template on one row of the seat matrix, and the seats of a request run side by side. The
+runner starts a headless CLI process through the seat launcher of the row, with the seat's template from the folder
+`seats/templates/` of the plugin as the system prompt. The row names the model, and where it names none the launcher
+sets it. A seat never runs as an in-session subagent, so the run takes no Agent tool dispatch, no model override, no
+effort text in the prompt, no hand-written review prompt, and no `/codex:review` or `/codex:adversarial-review` slash
+command. Those commands run the Codex CLI, a different mechanism, and are not a substitute or a cheaper alternative.
+Nothing in the codex plugin or in `~/.codex/config.toml` affects a seat, so there is nothing there to read before a run.
 
 The runner's seat argument picks the template, `adversarial.md` or `regular.md`, and its effort argument sets the
 effort of the run, `max` or `xhigh`.
@@ -103,8 +102,8 @@ Commit log: none
 
 Call `mcp__pipeline__seat_commands` with `repo`, the absolute path of the repository, `base`, the base ref, and `head`,
 the head of the range. For a working tree diff, `head` is `working-tree` and the call takes no `base`. The path is the
-top of the checkout as `git rev-parse --show-toplevel` prints it, because `run-seat.sh` refuses another folder
-with exit 2. Add these inputs where the request calls for them:
+top of the checkout as `git rev-parse --show-toplevel` prints it, because `run-seat.sh` refuses another folder with
+exit 2. Add these inputs where the request calls for them:
 
 - `effort`, when the request names an effort.
 - `focus`, with the focus text, when the request carries one.
