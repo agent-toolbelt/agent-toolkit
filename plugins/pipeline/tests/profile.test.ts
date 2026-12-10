@@ -206,7 +206,7 @@ test('initProject refuses a relative product path and a code path in no git repo
   const ports = world.ports()
   const code = [{ name: 'api', path: 'shop-api', branch: 'main', worktrees: 'shop-api.worktrees', setup: [], resume: [] }]
 
-  await expect(initProject(ports, CALL, { ...INIT, product: 'product' })).rejects.toBeInstanceOf(Refusal)
+  await expect(initProject(ports, CALL, { ...INIT, product: 'product' })).rejects.toThrow('no absolute path')
   await expect(initProject(ports, CALL, { ...INIT, code })).rejects.toThrow(
     'The path /product/shop-api of the code repository api is in no git repository.',
   )

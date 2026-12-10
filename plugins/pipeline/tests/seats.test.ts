@@ -211,7 +211,7 @@ test('seat_commands with the row second answers its one seat and refuses the row
     seats: ['adversarial-second'],
     commands: [`${RUN} proxy adversarial xhigh ${ADVERSARIAL_BLOCK} ${POINT_1}/adversarial-second.md`],
   })
-  await expect(seatCommands(world.ports(), CALL, { ...call, rows: ['third'] })).rejects.toBeInstanceOf(Refusal)
+  await expect(seatCommands(world.ports(), CALL, { ...call, rows: ['third'] })).rejects.toThrow('holds no row third')
 })
 
 // An answer with no command would read as a review point with nothing to wait for.

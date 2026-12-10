@@ -181,7 +181,7 @@ test('withLock leaves a stale lock to the session that holds its takeover guard 
   const world = new World(1_000_000)
   world.folder(LOCK, 879_000)
   world.folder(GUARD, 999_000)
-  await expect(withLock(world.ports(), GIT_DIR, async () => 'ran')).rejects.toBeInstanceOf(Refusal)
+  await expect(withLock(world.ports(), GIT_DIR, async () => 'ran')).rejects.toThrow('stayed taken')
   expect(world.now).toBe(1_006_000)
   expect(world.stat(LOCK)?.kind).toBe('folder')
 })
@@ -255,7 +255,7 @@ test('withLock refuses after 6 seconds while a lock folder of 10 seconds stays, 
 test('withLock refuses after 6 seconds when mkdir fails with no lock folder present', async () => {
   const world = new World(1_000_000)
 
-  await expect(withLock(world.ports(), GIT_DIR, async () => 'ran')).rejects.toBeInstanceOf(Refusal)
+  await expect(withLock(world.ports(), GIT_DIR, async () => 'ran')).rejects.toThrow('could not be made')
 
   expect(world.now).toBe(1_006_000)
 })
