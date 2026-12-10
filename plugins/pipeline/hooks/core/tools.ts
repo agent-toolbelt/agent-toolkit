@@ -220,7 +220,8 @@ export const TOOLS: ToolDef[] = [
       `${joinWith(LANE_KIT_PURPOSES, 'and')}, and of a prep: ${joinWith(PREP_KIT_PURPOSES, 'and')}. A cut fills each ` +
       '{{slot}} from the records and from slots, the values of the call that no record holds, as ' +
       'pipeline:running-lanes describes. A run of a lane with brief or template, or a walk-draft of a lane, gets a ' +
-      'wrapper brief that names the worktree, the instruction files and that brief, and the record and the prompt ' +
+      'wrapper brief that names the guidance of the project, the worktree, the instruction files and that brief, and ' +
+      'the record and the prompt ' +
       'name the wrapper. A run of a prep gets no wrapper. A cut writes the brief into the folder of the task for an ' +
       'implement, into scratch/briefs/ for another run of a lane, and into briefs/ of the prep, which the next ' +
       'prep_set commits. Records the dispatch as prepared ' +
