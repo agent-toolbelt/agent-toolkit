@@ -71,7 +71,15 @@ const PROFILE: ShapeOf<Profile> = {
     floor: 'string',
     default: 'string',
     runs: { [EACH]: 'string' },
-    classes: { [EACH]: { [EACH]: 'string' } },
+    classes: {
+      [EACH]: {
+        text: 'string',
+        'author?': 'string',
+        'implementer?': 'string',
+        'reader?': 'string',
+        'reviewer?': 'string',
+      },
+    },
     escalation: 'string',
   },
   'owner_mark?': 'string',
@@ -154,13 +162,6 @@ export function checkProfile(raw: unknown): Profile {
   if (fault !== undefined) throw new Refusal(fault, FIX)
 
   const profile = raw as Profile
-  // The shape takes any key in a class, so a misspelt role would pass and its deviation would never apply.
-  for (const [name, deviations] of Object.entries(profile.staffing.classes)) {
-    const unknown = Object.keys(deviations).find(role => !ROLES.includes(role as Role))
-    if (unknown !== undefined) {
-      throw new Refusal(`The class ${name} names the role ${unknown}, and a role is one of ${ROLES.join(', ')}.`, FIX)
-    }
-  }
   // A misspelt key, or the purpose of a group in place of its key, would staff its runs at the default with no message.
   const run = Object.keys(profile.staffing.runs).find(key => !RUN_KEYS.includes(key))
   if (run !== undefined) {
@@ -249,8 +250,11 @@ function modelsOf({ staffing }: Profile): Array<[string, string]> {
     ['staffing.escalation', staffing.escalation],
     ['staffing.default', staffing.default],
   ]
-  for (const [name, roles] of Object.entries(staffing.classes)) {
-    for (const [role, model] of Object.entries(roles)) models.push([`staffing.classes.${name}.${role}`, model])
+  for (const [name, entry] of Object.entries(staffing.classes)) {
+    for (const role of ROLES) {
+      const model = entry[role]
+      if (model !== undefined) models.push([`staffing.classes.${name}.${role}`, model])
+    }
   }
   for (const [key, model] of Object.entries(staffing.runs)) models.push([`staffing.runs.${key}`, model])
   return models

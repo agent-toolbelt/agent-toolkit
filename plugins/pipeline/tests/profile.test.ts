@@ -26,13 +26,14 @@ test('checkProfile refuses a floor of no known family', () => {
 })
 
 test('checkProfile refuses a class that names the role reviewr and passes one that names reviewer', () => {
+  const text = 'Tasks that change a design.'
   const withClass = (deviations: Record<string, string>) => ({
     ...PROFILE,
-    staffing: { ...PROFILE.staffing, classes: { design: deviations } },
+    staffing: { ...PROFILE.staffing, classes: { design: { text, ...deviations } } },
   })
 
-  expect(() => checkProfile(withClass({ reviewr: 'opus' }))).toThrow(Refusal)
-  expect(checkProfile(withClass({ reviewer: 'opus' })).staffing.classes).toEqual({ design: { reviewer: 'opus' } })
+  expect(() => checkProfile(withClass({ reviewr: 'opus' }))).toThrow('staffing.classes.design.reviewr')
+  expect(checkProfile(withClass({ reviewer: 'opus' })).staffing.classes).toEqual({ design: { text, reviewer: 'opus' } })
 })
 
 // Catches a misspelt key that passes, a key list built from each purpose, under which walk-draft takes a model that no

@@ -173,8 +173,11 @@ export type Profile = {
     default: string
     /** The model of a run by the key of its purpose, one of `RUN_KEYS` of models.ts. */
     runs: Record<string, string>
-    /** The deviations of a task class, by class and role, which win over `runs`. */
-    classes: Record<string, Partial<Record<Role, string>>>
+    /**
+     * The task classes by name: under `text` what belongs to the class, in words, and beside it the model of each role
+     * that the class staffs, which wins over `runs`.
+     */
+    classes: Record<string, { text: string } & Partial<Record<Role, string>>>
     /** The model of the third fix round. */
     escalation: string
   }

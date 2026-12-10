@@ -169,7 +169,7 @@ test('staffing_propose names the applied option of the owner that it replaced, f
 
 // Catches a lookup in which the entry of the run implement wins over the class.
 test('staffing_apply answers the implementer of task 7 of the class design on fable under classes.design.implementer fable and runs.implement opus', async () => {
-  const classes = { design: { implementer: 'fable' } }
+  const classes = { design: { text: 'Tasks that change a design.', implementer: 'fable' } }
   const staffing = { ...PROFILE.staffing, classes, runs: { implement: 'opus' } }
   const project: Project = { ...PROJECT, profile: { ...PROFILE, staffing } }
 

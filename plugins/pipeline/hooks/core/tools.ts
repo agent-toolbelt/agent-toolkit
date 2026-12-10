@@ -126,6 +126,11 @@ const HELD = ' Refuses a lane that another process holds, as lane_open describes
 /** The end that `releasedClaim` gives a starting run, in dispatch and status. */
 const CLAIM_END = 'where its task closed or the pass of plan_check no longer covers it'
 
+/** The form of an entry of `staffing.classes`, in project_init and profile_set. */
+const CLASS_ENTRY =
+  'An entry of classes holds text, which says in words what belongs to the class, and the model of each role that ' +
+  `the class staffs under the name of the role: ${joinWith(ROLES, 'or')}.`
+
 /** What `givenBack` gives back for a run that `endPrepared` ends, in plan_check and staffing_apply. */
 const GIVEN_BACK =
   'a task whose implement and fix runs never started goes back to open, and a fix round that never started gives ' +
@@ -593,7 +598,7 @@ export const TOOLS: ToolDef[] = [
         staffing: {
           type: 'object',
           description:
-            'The keys of the staffing block that change, in the form of kit/project.yaml of the plugin.',
+            `The keys of the staffing block that change, in the form of kit/project.yaml of the plugin. ${CLASS_ENTRY}`,
         },
         first_lane: { type: 'integer', minimum: 1, description: 'The number of the first lane, as lanes.first.' },
         owner_mark: {
@@ -647,7 +652,10 @@ export const TOOLS: ToolDef[] = [
           description: 'One row per launcher, model and effort.',
           items: { type: 'object', properties: SEAT_ROW, required: rowFields('seats') },
         },
-        staffing: { type: 'object', description: 'The staffing block, in the form of kit/project.yaml of the plugin.' },
+        staffing: {
+          type: 'object',
+          description: `The staffing block, in the form of kit/project.yaml of the plugin. ${CLASS_ENTRY}`,
+        },
         first_lane: {
           type: 'integer',
           minimum: 1,
