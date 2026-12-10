@@ -630,8 +630,7 @@ function isUncoveredTaskRun(ref: string, dispatch: Dispatch, digest: string | un
 
 /**
  * Gives back what the writer runs among `refs`, which end before they started, took in their task rows. A task none of
- * whose implement and fix runs started goes back to open, where plan_check holds its detail to the new implementer and
- * next_task names it again. An ended fix of the round of its task sets that round back by one and the task to fixes,
+ * whose implement and fix runs started goes back to open, where next_task names it again. An ended fix of the round of its task sets that round back by one and the task to fixes,
  * the state that asks for the round, so a round that never started does not count toward the escalation, and a ruling
  * of the task recorded at that round counts for the round it goes back to. A task with a started writer run keeps its
  * other fields.
@@ -670,9 +669,7 @@ export function endedOf(refs: readonly string[]): { ended?: readonly string[] } 
  * otherwise. A change of the staffing or of the profile and a pass of an edited plan.md end prepared task runs alone as
  * well, so a claim of a task run that the pass of plan_check on record does not cover ends and gives back its task row.
  * Back at prepared, it would start on the model of the old staffing once plan_check passed the same text again, or, cut
- * from an older text, hold back the next writer of its task. Where that give-back sets the task back to open, the pass
- * of plan_check goes as well: a pass made while the claim was starting read the task as running, so it did not hold
- * the detail of the task to the implementer, which plan_check does for an open task alone.
+ * from an older text, hold back the next writer of its task.
  */
 export function releasedClaim(state: State, ref: string, claim: Dispatch): { state: State; isPrepared: boolean } {
   const { task } = parseRef(ref)
@@ -681,11 +678,7 @@ export function releasedClaim(state: State, ref: string, claim: Dispatch): { sta
   const isPrepared = isTaskOpen && !isUncovered
   const released: Dispatch = { ...claim, state: isPrepared ? 'prepared' : 'ended' }
   const next = { ...state, dispatches: { ...state.dispatches, [ref]: released } }
-  if (!isUncovered) return { state: next, isPrepared }
-  const back = givenBack(next, [ref])
-  const isReopened = task !== undefined && state.tasks[task]?.state !== 'open' && back.tasks[task]?.state === 'open'
-  if (isReopened) delete back.plan_checked
-  return { state: back, isPrepared }
+  return { state: isUncovered ? givenBack(next, [ref]) : next, isPrepared }
 }
 
 /**

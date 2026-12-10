@@ -152,26 +152,12 @@ async function checkedAfter(staffing: string, option: string): Promise<unknown> 
   return (await laneState(world, LANE)).plan_checked
 }
 
-test('staffing_apply drops plan_checked for another option or deviation and keeps it for the same one', async () => {
+// A pass of plan_check holds no fact of the staffing. Catches a staffing change that takes the pass back.
+test('staffing_apply keeps plan_checked for the same option, another option and another deviation', async () => {
   expect(await checkedAfter('{state: applied, option: recommended}', 'recommended')).toBe(true)
-  expect(await checkedAfter('{state: applied, option: recommended}', 'fable-on-7')).toBeUndefined()
+  expect(await checkedAfter('{state: applied, option: recommended}', 'fable-on-7')).toBe(true)
   const other = '{state: applied, option: fable-on-7, tasks: {7: {reviewer: fable}}}'
-  expect(await checkedAfter(other, 'fable-on-7')).toBeUndefined()
-})
-
-// The key tells the controller to run plan_check again, which the drop of plan_checked alone would leave unsaid.
-test('a staffing write names plan_check in its answer when it takes the pass back and not when it keeps it', async () => {
-  const checked = 'stage: tasks\ntasks: {}\nplan_checked: true\nstaffing: {state: applied, option: recommended}\n'
-  const project = projectWith(2_000_000, 100_000)
-  const ports = (): Ports => portsUnder(worldWithPlan([RECOMMENDED, FABLE_ON_7], checked), project)
-  const keysOf = (answer: string): string[] => Object.keys(parse(answer) as Record<string, unknown>)
-
-  expect(keysOf(await apply(ports(), project, CALL, { lane: 14, option: 'fable-on-7' }))).toContain('plan_check')
-  expect(keysOf(await apply(ports(), project, CALL, { lane: 14, option: 'recommended' }))).not.toContain('plan_check')
-  const other = checked.replace('option: recommended', 'option: fable-on-7, tasks: {7: {implementer: fable}}')
-  const proposedIn = worldWithPlan([RECOMMENDED, FABLE_ON_7], other)
-  const proposed = await propose(portsUnder(proposedIn, project), project, CALL, { lane: 14 })
-  expect(keysOf(proposed)).toContain('plan_check')
+  expect(await checkedAfter(other, 'fable-on-7')).toBe(true)
 })
 
 // Task 7 has a prepared first implement and no started run, and task 8 a started implement and a prepared fix of
@@ -191,9 +177,8 @@ const PREPARED_RUNS = [
 ].join('\n')
 
 // Catches a staffing change that leaves a run prepared under the old staffing to start on its old model once
-// plan_check passes the same text, also where no pass was on record to take back, an ended first implement that leaves
-// task 7 at running, where plan_check no longer holds its detail to the new implementer and next_task passes it over,
-// and an ended fix that uses up round 2 of task 8 on the way to the escalation.
+// plan_check passes the same text, also where no pass is on record, an ended first implement that leaves task 7 at
+// running, where next_task passes it over, and an ended fix that uses up round 2 of task 8 on the way to the escalation.
 test('staffing_apply of fable-on-7 ends the prepared runs of tasks 7 and 8 of lane 014, sets task 7 back to open and task 8 back to round 1', async () => {
   const world = worldWithPlan([RECOMMENDED, FABLE_ON_7], PREPARED_RUNS)
   const project = projectWith(2_000_000, 100_000)

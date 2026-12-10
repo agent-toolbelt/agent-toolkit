@@ -124,9 +124,7 @@ const LANE_OR_PREP = {
 const HELD = ' Refuses a lane that another process holds, as lane_open describes.'
 
 /** The end that `releasedClaim` gives a starting run, in dispatch and status. */
-const CLAIM_END =
-  'where its task closed or the pass of plan_check no longer covers it, and a task that such an end gives back to ' +
-  'open needs plan_check again'
+const CLAIM_END = 'where its task closed or the pass of plan_check no longer covers it'
 
 /** What `givenBack` gives back for a run that `endPrepared` ends, in plan_check and staffing_apply. */
 const GIVEN_BACK =
@@ -468,8 +466,8 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'plan_check',
     description:
-      "Checks plan.md of a lane against the register, the profile, the lane's applied staffing and the tasks of " +
-      'its state, and refuses with the faults by task. Refuses while the staffing is not applied. A check that ' +
+      'Checks plan.md of a lane against the register, the full gate of the profile and the tasks of its state, and ' +
+      'refuses with the faults by task. Refuses while the staffing is not applied. A check that ' +
       'faults takes back an earlier pass. A pass ends each prepared run of a task purpose whose brief was cut from ' +
       `another text of plan.md: ${GIVEN_BACK}. A pass also adds each new task to the state as open, removes each ` +
       'open task with no entry, no dispatch and no ruling in force, records the SHA-256 of the text, adds a journal ' +
@@ -551,8 +549,8 @@ export const TOOLS: ToolDef[] = [
       'on record may fail it, so a call can repair it, and a profile without project takes the folder name of the ' +
       'product repository. A change of the path of a code repository is checked against its open lanes and refused ' +
       'while one holds a run that has not ended. Each open lane of the repository then moves to a worktree of the ' +
-      'new path with lane_set, and dispatch refuses its runs until then. A change under staffing or ' +
-      'of gates.full takes back the pass of plan_check of each open lane. A change under staffing also ends the ' +
+      'new path with lane_set, and dispatch refuses its runs until then. A change of gates.full takes back the pass ' +
+      'of plan_check of each open lane. A change under staffing ends the ' +
       'prepared task runs of each open lane, as staffing_apply describes, and estimates its applied option again: a ' +
       "lane now above staffing.fable_limit goes back to waiting, and a lane applied with the owner's words only " +
       'where the estimate is also above the one that the words approved, and dispatch and the spawn refuse its runs ' +
@@ -926,8 +924,8 @@ export const TOOLS: ToolDef[] = [
       "Applies an option of the outline in plan.md as the lane's staffing: records the option with its deviations, " +
       "its estimated Fable use and the owner's words, with a journal line. An option above the Fable limit needs the " +
       "owner's words, and one at or below it passes without, with a journal line for the owner's eye. " +
-      'A staffing other than the one that a passed plan_check saw takes the pass back, and the journal line and the ' +
-      'answer say so. A staffing other than the one on record ends each prepared run of a task purpose of the lane: ' +
+      'A change of the staffing takes back no pass of plan_check. A staffing other than the one on record ends each ' +
+      'prepared run of a task purpose of the lane: ' +
       `${GIVEN_BACK}. The journal line and the answer name the ended runs under ended. ` +
       'Answers the models of each task by role. Makes no commit.' +
       HELD,
@@ -953,8 +951,7 @@ export const TOOLS: ToolDef[] = [
       "closed lanes or the profile's start values. Writes the recommended option as the staffing: applied, with a " +
       "journal line for the owner's eye, at or below the Fable limit, and waiting above it until staffing_apply gets " +
       "the owner's words. " +
-      'A staffing other than the one on record takes back the pass of plan_check and ends prepared task runs, as ' +
-      'staffing_apply describes. ' +
+      'A staffing other than the one on record ends prepared task runs, as staffing_apply describes. ' +
       'Makes no commit. Answers one row per option with deviations and estimate, the limit and the state, and ' +
       "under replaced the applied staffing that it replaced, with the owner's words." +
       HELD,

@@ -579,7 +579,6 @@ const CHECKED_PLAN = [
   `${FENCE}yaml`,
   'task: 7',
   'class: design',
-  'detail: full',
   'depends: []',
   'delivers: []',
   'touches: ["orders::sort_key"]',
@@ -871,7 +870,7 @@ async function withTask7(state: string, rulings: string, dispatches: readonly st
     [
       'stage: tasks',
       // The SHA-256 of PLAN_7_AND_8.
-      'plan_checked: 5bb45d23855d802f60b2a50c1e37ba9d78f841e694ccad723f54dd0b045f1886',
+      'plan_checked: 56c6a5cb371e0dd371b2063e071268c4e6feba8b9d42aa9a639826abd61f6b01',
       'tasks:',
       `  7: {state: ${state}, class: design, round: 0, commits: []}`,
       '  8: {state: open, class: design, round: 0, commits: []}',
@@ -1192,10 +1191,10 @@ test('a start of implement/1 that the engine denies after staffing_apply of anot
   expect((await laneState(world, LANE)).tasks[7]?.state).toBe('open')
 })
 
-// In the same order of calls, the pass of plan_check after staffing_apply skips the detail of task 7, which reads as
-// running while its claim waits for the engine. Catches a release that gives task 7 back to open with that pass kept,
-// so the next implement starts on a detail that no pass held to the implementer of the new staffing.
-test('after the start of implement/1 is denied behind a staffing change, the next implement of task 7 is refused until plan_check', async () => {
+// In the same order of calls, the release after the engine denied the start ends the claim and gives task 7 back to
+// open. A pass of plan_check holds no fact of the staffing or of a task that runs. Catches a release that takes the
+// pass back there, so that the next implement waits for a plan_check of a text that passed.
+test('after the start of implement/1 is denied behind a staffing change, the next implement of task 7 answers 012/07/implement/2 with no new pass', async () => {
   const world = await laneAt('stage: plan\ntasks: {}\n')
   world.put(`${LANE}/plan.md`, TWO_OPTIONS_PLAN)
   const ports = world.ports()
@@ -1208,8 +1207,6 @@ test('after the start of implement/1 is denied behind a staffing change, the nex
   await apply(ports, PROJECT, CALL, { lane: 12, option: 'opus-review' })
   await checkPlan(ports, PROJECT, CALL, { lane: 12 })
   await releaseStart(ports, '/product', '012/07/implement/1', 1)
-  await expect(dispatchIn(world, { purpose: 'implement', task: 7 })).rejects.toThrow('plan_check')
-  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
   expect(await dispatchIn(world, { purpose: 'implement', task: 7 })).toMatchObject({ ref: '012/07/implement/2' })
 })
 

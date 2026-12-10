@@ -28,7 +28,7 @@ const CODE: Named = { what: 'the code repositories of the profile', input: 'code
 const SEATS: Named = { what: 'the seat matrix of the profile', input: 'seats' }
 const FABLE_MODELS: Named = { what: 'the Fable-type model patterns of the profile', input: 'staffing.fable_models' }
 /** The keys of the profile that plan_check reads, so a change of one takes back a pass that it gave before. */
-const PLAN_CHECK_READS = ['gates.full', 'staffing']
+const PLAN_CHECK_READS = ['gates.full']
 const RECHECK = 'run it again, since the profile changed after it passed'
 const HELD =
   "the profile changed, and the estimate is above the fable_limit and, for a staffing with the owner's words, above " +
@@ -201,13 +201,12 @@ function touches(path: string, key: string): boolean {
 /**
  * Changes the state of each open lane that the change of the profile reaches, with one journal line per lane, and
  * answers the lanes that it wrote. With `isReread` it takes back the pass of plan_check of each lane that holds one,
- * since plan_check held each task to the detail of its implementer under the staffing and checked the tasks against the
- * full gate of the profile that it read. With `isRestaffed` it ends the prepared task runs of each lane and takes the
- * plan digest off each claim that reads as starting, as staffing_apply does for another option. It also estimates the
- * applied option of each lane again under the changed profile, and a lane whose estimate is now above the fable_limit
- * and, for a staffing with the owner's words, also above the estimate that the words approved waits for the owner's
- * words, since the words on record approved the option at that estimate. A change of gates.full reaches no brief and no
- * model, so it ends no run. A change with `isReread` or `isRestaffed` refuses a lane whose state does not read, since a
+ * since plan_check checked the tasks against the full gate of the profile that it read. With `isRestaffed` it ends the
+ * prepared task runs of each lane and takes the plan digest off each claim that reads as starting, as staffing_apply
+ * does for another option. It also estimates the applied option of each lane again under the changed profile, and a
+ * lane whose estimate is now above the fable_limit and, for a staffing with the owner's words, also above the estimate
+ * that the words approved waits for the owner's words, since the words on record approved the option at that estimate.
+ * A change of gates.full reaches no brief and no model, so it ends no run. A change with `isReread` or `isRestaffed` refuses a lane whose state does not read, since a
  * skipped lane would keep the pass and the runs that the change takes back. Under the lock that profile_set holds, no
  * session is opening that lane, so the fault lies in the file.
  */
@@ -223,8 +222,11 @@ async function changeOpenLanes(
   const held: LaneRef[] = []
   const written: LaneRef[] = []
   if (!isReread && !isRestaffed) return { rechecked, ended, held, written }
-  const taken = isRestaffed ? 'the pass of plan_check, the prepared runs and the staffing' : 'the pass of plan_check'
-  const reach = `the change reaches ${taken} of each open lane, so the call changed nothing`
+  const taken = [
+    ...(isReread ? ['the pass of plan_check'] : []),
+    ...(isRestaffed ? ['the prepared runs and the staffing'] : []),
+  ]
+  const reach = `the change reaches ${taken.join(' and ')} of each open lane, so the call changed nothing`
   // The loop and the mean use of the roles that staffingUnder computes share one read of each state. A read can be
   // older than the write of its lane by this loop, but the means count the closed lanes alone, and the loop writes no
   // closed lane.

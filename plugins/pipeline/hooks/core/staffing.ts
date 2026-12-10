@@ -22,8 +22,6 @@ import { textOf } from './schema'
 import type { Dispatch, Profile, Role, State } from './types'
 import { print } from './yaml'
 
-const RECHECK = 'run it again, since the staffing changed after it passed'
-
 type Staffing = NonNullable<State['staffing']>
 
 /** The runs of a lane of the kind `plan` beside its tasks. */
@@ -90,7 +88,7 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
     const line: Record<string, unknown> = { event: 'staffing', state: verdict, option: RECOMMENDED, estimate: ours }
     if (verdict === 'applied') line['eye'] = true
     const staffing = recordOf(recommended, verdict, ours)
-    const { recheck, replaced, ended } = await restaff(locked, lane, state, staffing, line)
+    const { replaced, ended } = await restaff(locked, lane, state, staffing, line)
     return print({
       options: outline.options.map(option => ({
         option: option.name,
@@ -102,7 +100,6 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
       state: verdict,
       // The owner may have applied another option with words, which this write takes the place of.
       replaced: replaced === undefined ? undefined : { option: replaced.option, words: replaced.words },
-      ...(recheck ? { plan_check: RECHECK } : {}),
       ...endedOf(ended),
     })
   })
@@ -136,7 +133,7 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
     // With the owner's words on record the owner chose the option, and without them the owner has yet to see it.
     if (words === undefined) line['eye'] = true
     const staffing = { ...recordOf(option, 'applied', estimate), words }
-    const { recheck, ended } = await restaff(locked, lane, state, staffing, line)
+    const { ended } = await restaff(locked, lane, state, staffing, line)
     const tasks = outline.tasks.map(({ id: task, class: taskClass }) => ({
       task,
       class: taskClass,
@@ -148,7 +145,6 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
       estimate,
       limit,
       tasks,
-      ...(recheck ? { plan_check: RECHECK } : {}),
       ...endedOf(ended),
     })
   })
@@ -188,21 +184,23 @@ function checkFloor(profile: Profile, option: Option): void {
   }
 }
 
-/** The detail of each entry follows the staffing, so a plan checked under another staffing needs the check again. */
+/**
+ * Writes `staffing` into the state of the lane with the journal line `line`. A pass of plan_check holds no fact of the
+ * staffing, so a staffing other than the one on record takes back no pass. It ends the prepared task runs and unpins
+ * the starting claims, which carry the model of the staffing before.
+ */
 async function restaff(
   locked: Locked,
   lane: LaneRef,
   state: State,
   staffing: Staffing,
   line: Record<string, unknown>,
-): Promise<{ recheck: boolean; replaced: Staffing | undefined; ended: string[] }> {
+): Promise<{ replaced: Staffing | undefined; ended: string[] }> {
   const isChanged = !sameStaffing(state.staffing, staffing)
-  const recheck = state.plan_checked !== undefined && isChanged
-  const { state: kept, ended } = restaffedState(state, isChanged, recheck)
+  const { state: kept, ended } = restaffedState(state, isChanged, false)
   await writeState(locked, lane, { ...kept, staffing })
-  const named = { ...line, ...endedOf(ended) }
-  await journal(locked, lane, recheck ? { ...named, plan_check: RECHECK } : named)
-  return { recheck, replaced: isChanged && state.staffing?.state === 'applied' ? state.staffing : undefined, ended }
+  await journal(locked, lane, { ...line, ...endedOf(ended) })
+  return { replaced: isChanged && state.staffing?.state === 'applied' ? state.staffing : undefined, ended }
 }
 
 /**
@@ -211,9 +209,8 @@ async function restaff(
  * `ended` and the claims that lost their digest under `unpinned`, so that a caller writes a lane that either of them
  * changed. The prepared task runs end also where no pass is on record, since a pass that a failed plan_check took back
  * comes back with the next pass of the same text, and the run would then start on the model of the old staffing. A
- * claim cut under the staffing before the change no longer carries the plan check of that staffing, so a release after
- * its start failed ends it, also once plan_check passed the same text again. The claim stays starting, since its agent
- * may work.
+ * claim cut under the staffing before the change carries the model of that staffing, so a release after its start
+ * failed ends it, also once plan_check passed the same text again. The claim stays starting, since its agent may work.
  */
 export function restaffedState(
   state: State,

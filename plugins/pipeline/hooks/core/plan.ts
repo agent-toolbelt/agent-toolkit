@@ -12,7 +12,7 @@ import {
   writeState,
 } from './lanes'
 import type { Locked } from './lock'
-import { isFable, modelFor } from './models'
+import { modelFor } from './models'
 import type { Call, Input, Ports } from './ports'
 import { type Project, profileIn } from './project'
 import { ROLES } from './purposes'
@@ -30,7 +30,6 @@ export type Outline = { tasks: Array<{ id: number; title: string; class: string 
 type TaskBlock = {
   task: number
   class: string
-  detail: 'contract' | 'full'
   depends: number[]
   delivers: string[]
   touches: string[]
@@ -54,7 +53,6 @@ const isTexts = (value: unknown): boolean => Array.isArray(value) && value.every
 const BLOCK: ReadonlyArray<[keyof TaskBlock, string, (value: unknown) => boolean]> = [
   ['task', 'a task id', value => Number.isInteger(value)],
   ['class', 'a text', value => typeof value === 'string'],
-  ['detail', 'contract or full', value => value === 'contract' || value === 'full'],
   ['depends', 'a list of task ids', value => Array.isArray(value) && value.every(item => Number.isInteger(item))],
   ['delivers', 'a list of texts', isTexts],
   ['touches', 'a list of texts', isTexts],
@@ -142,17 +140,17 @@ async function checkPlanLocked(locked: Locked, project: Project, call: Call, lan
   const { staffing } = state
   if (staffing?.state !== 'applied') {
     throw new Refusal(
-      `The staffing of ${label} is ${staffing?.state ?? 'not proposed'}, and the detail of an entry follows the ` +
-        'applied staffing.',
-      "Call staffing_propose, and staffing_apply with the owner's words when the proposal waits, then call again.",
+      `The staffing of ${label} is ${staffing?.state ?? 'not proposed'}, and the owner approves the staffing of a ` +
+        'lane before its tasks run.',
+      "Call staffing_propose, show the owner its table, and call staffing_apply with the owner's words, then call " +
+        'again.',
     )
   }
   const option = optionOfStaffing(staffing)
   const text = await planTextOf(locked, lane)
   const digest = await digestOf(text)
   // A pass ends each prepared task run cut from another text, which the spawn would deny and which, as a writer run,
-  // would hold back the next writer of its task. The checks read the tasks as the ending gives them back, so a task
-  // back at open meets the detail check.
+  // would hold back the next writer of its task.
   const { state: given, ended } = endPrepared(state, digest)
   const plan = readPlan(text)
   const known = new Set([...plan.entries.keys(), ...(plan.outline?.tasks.map(row => row.id) ?? [])])
@@ -176,14 +174,6 @@ async function checkPlanLocked(locked: Locked, project: Project, call: Call, lan
     if (block.depends.includes(block.task)) faults.push(`${at} it depends on itself.`)
     const cycle = cycleOf(plan.blocks, block.task)
     if (cycle !== undefined) faults.push(`${at} its dependencies lead back to it through ${cycle.join(' -> ')}.`)
-    // A task past open already ran on its brief, so a later staffing cannot change the detail that it ran on.
-    if ((given.tasks[block.task]?.state ?? 'open') === 'open') {
-      const model = implementerOf(profile, option, block.task, block.class)
-      const detail = isFable(model, profile) ? 'contract' : 'full'
-      if (block.detail !== detail) {
-        faults.push(`${at} the detail is ${block.detail}, and its implementer ${model} needs ${detail}.`)
-      }
-    }
     for (const check of block.checks) {
       if (check.trim() === profile.gates.full.trim()) faults.push(`${at} the check ${check} is the full gate.`)
     }
@@ -233,14 +223,13 @@ async function checkPlanLocked(locked: Locked, project: Project, call: Call, lan
     if (existing === undefined) added.push(block.task)
     let task: State['tasks'][number] = existing ?? { state: 'open', class: block.class, round: 0, commits: [] }
     // A dispatch staffs a task by the class in the state, so a task that has not started follows the plan in its
-    // class as in its detail.
+    // class.
     if (task.state === 'open') task = { ...task, class: block.class }
     tasks[block.task] = task
     return {
       task: block.task,
       title: titles.get(block.task) ?? '',
       class: block.class,
-      detail: block.detail,
       depends: block.depends,
       implementer: implementerOf(profile, option, block.task, block.class),
       state: task.state,

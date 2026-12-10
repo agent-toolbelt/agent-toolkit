@@ -264,7 +264,7 @@ async function laneDispatch(
   const text = isTaskPurpose ? await readText(locked, `${lane.folder}/${PLAN}`) : undefined
   if (isTaskPurpose && !(await hasPlanPass(state, text))) {
     throw new Refusal(
-      `The plan of ${label} has not passed plan_check, or it or its staffing changed after the pass.`,
+      `The plan of ${label} has not passed plan_check, or it changed after the pass.`,
       'Call plan_check, then call again.',
     )
   }

@@ -372,10 +372,10 @@ test('profile_set refuses the path /moved/shop-api of api while lane 012 holds t
   await expect(setProfile(world.ports(), CALL, MOVE_API)).rejects.toThrow('012/-/read/1')
 })
 
-// Catches a staffing change that leaves the pass under which plan_check held each entry to the detail of its
-// implementer, a take-back in a closed lane, one for a key that plan_check does not read, and a commit of project.yaml
+// Catches a staffing change that takes back the pass, which holds no fact of the staffing, a change of gates.full that
+// leaves it, a take-back in a closed lane, one for a key that plan_check does not read, and a commit of project.yaml
 // alone, whose checkout holds the pass that the profile in it took back.
-test('profile_set takes back the pass of open lane 012 for a new implementer model and commits its folder, keeps that of lane 011, and keeps both for landing.push', async () => {
+test('profile_set keeps the pass of open lane 012 for landing.push and a new implementer model, takes it back for gates.full and commits its folder, and keeps that of lane 011', async () => {
   const world = await setUp({ ...SET_UP, code: [API, WEB] })
   withLanes(world)
   const committed: string[][] = []
@@ -386,12 +386,18 @@ test('profile_set takes back the pass of open lane 012 for a new implementer mod
   const passOf = async (folder: string): Promise<string | undefined> =>
     (parse(await world.files.read(`${LANES}/${folder}/ledger/state.yaml`)) as State).plan_checked
   expect(parse(await setProfile(world.ports(), CALL, { landing: { push: 'never' } }))).toEqual({ changed: ['landing.push'] })
+  const restaffed = parse(await setProfile(world.ports(), CALL, { staffing: { runs: { implement: 'claude-fable-5-2' } } }))
+  expect(restaffed).toEqual({ changed: ['staffing.runs.implement'] })
   expect(await passOf('012-batch-15-api')).toBe(SHA)
-  const answer = parse(await setProfile(world.ports(), CALL, { staffing: { runs: { implement: 'claude-fable-5-2' } } }))
-  expect(answer).toEqual({ changed: ['staffing.runs.implement'], plan_check: [12] })
+  const answer = parse(await setProfile(world.ports(), CALL, { gates: { full: 'make gate-all' } }))
+  expect(answer).toEqual({ changed: ['gates.full'], plan_check: [12] })
   expect(await passOf('012-batch-15-api')).toBeUndefined()
   expect(await passOf('011-batch-15-web')).toBe(SHA)
-  expect(committed).toEqual([['pipeline/project.yaml'], ['pipeline/project.yaml', 'pipeline/lanes/012-batch-15-api']])
+  expect(committed).toEqual([
+    ['pipeline/project.yaml'],
+    ['pipeline/project.yaml'],
+    ['pipeline/project.yaml', 'pipeline/lanes/012-batch-15-api'],
+  ])
 })
 
 const FENCE = '`'.repeat(3)
