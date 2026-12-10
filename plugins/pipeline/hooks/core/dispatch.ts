@@ -37,7 +37,7 @@ import {
 } from './lanes'
 import { checkHolder } from './lease'
 import type { Locked } from './lock'
-import { ESCALATION, INHERIT, isSameModel, modelFor, type Need, startFloorFault } from './models'
+import { ESCALATION, effortFor, INHERIT, isSameModel, modelFor, type Need, startFloorFault } from './models'
 import { type Option, optionOfStaffing, type Plan, RECOMMENDED, readPlan, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { changePrepWith, checkPrepName, loadPrep, prepPath } from './preps'
@@ -48,7 +48,7 @@ import { Refusal } from './refusal'
 import { newestDispatch, numberedName, TASK_PURPOSES } from './reportform'
 import { hasTaskRuling, loadRulings, type Ruling, rulingsFile } from './rulings'
 import { isText, laneOrPrep, textOf } from './schema'
-import type { Dispatch, PrepFile, Profile, Role, State } from './types'
+import type { Dispatch, Effort, PrepFile, Profile, Role, State } from './types'
 import { print } from './yaml'
 
 // A resumed author carries the context of each part before it into each later run, so each part has an author of its
@@ -99,8 +99,11 @@ const PREP_BRIEFS = 'briefs'
 // One key per agent, since a write of a shared map could drop the entry that another session wrote at the same time.
 export const RUN = 'run/'
 
-/** The newest dispatch of an agent: the product repository of its project, the reference and the attempt. */
-type Run = { product: string; ref: string; attempt: number }
+/**
+ * The newest dispatch of an agent: the product repository of its project, the reference, the attempt and the effort,
+ * which the step hook reads after a reload of the module.
+ */
+type Run = { product: string; ref: string; attempt: number; effort?: Effort }
 type Task = State['tasks'][number]
 /** The template that a cut fills: the template file of the call, or else the kit's template of the purpose. */
 type Template = { template: string; isKit: boolean }
@@ -118,7 +121,7 @@ type Request = {
   reason?: string
 }
 /** `agent` names the agent that a resume continues. */
-type Prepared = { ref: string; model: string; agent?: string; round?: number }
+type Prepared = { ref: string; model: string; effort?: Effort; agent?: string; round?: number }
 /** A run of the role implementer that reads as prepared or started. */
 type Writer = { ref: string; state: Dispatch['state'] }
 /** A lane of the worktree with the state that the dispatch read and the writer runs in it. */
@@ -380,6 +383,7 @@ async function laneDispatch(
     ref: run.ref,
     action: actionOf(run),
     model: run.model,
+    effort: run.effort,
     ...agentOf(run),
     ...(first === undefined && !isRereviewByReason ? {} : { reason: request.reason, eye: true }),
   }
@@ -612,9 +616,9 @@ async function prepDispatch(ports: Ports, called: Project, name: string, request
 }
 
 /**
- * `asked` holds the inputs fresh and reason of the call. `isShared` tells, for a spec or an outline, that the lane's
- * prep lists more than one row in `lanes`, and `prepLanes` holds the dispatches of the prep's lanes for a spec of such
- * a lane.
+ * The run of `preparedRun` with the effort of the staffing, which a resume and a fix round take as well, since the step
+ * hook sets it on each request. A walk-draft runs on the model of the main loop, so it goes at the effort of the
+ * session.
  */
 function prepare(
   profile: Profile,
@@ -626,6 +630,27 @@ function prepare(
   asked: Pick<Request, 'isFresh' | 'reason'>,
   isShared = false,
   prepLanes: ReadonlyArray<Readonly<Record<string, Dispatch>>> = [],
+): Prepared {
+  const run = preparedRun(profile, option, dispatches, scope, need, row, asked, isShared, prepLanes)
+  const effort = need.purpose === WALK_DRAFT ? undefined : effortFor(profile, option, need)
+  return effort === undefined ? run : { ...run, effort }
+}
+
+/**
+ * `asked` holds the inputs fresh and reason of the call. `isShared` tells, for a spec or an outline, that the lane's
+ * prep lists more than one row in `lanes`, and `prepLanes` holds the dispatches of the prep's lanes for a spec of such
+ * a lane.
+ */
+function preparedRun(
+  profile: Profile,
+  option: Option,
+  dispatches: Readonly<Record<string, Dispatch>>,
+  scope: string,
+  need: Need,
+  row: Task | undefined,
+  asked: Pick<Request, 'isFresh' | 'reason'>,
+  isShared: boolean,
+  prepLanes: ReadonlyArray<Readonly<Record<string, Dispatch>>>,
 ): Prepared {
   const { purpose, task } = need
   const { isFresh } = asked
@@ -799,6 +824,7 @@ function added(
     attempt,
     role,
     model: run.model,
+    ...(run.effort === undefined ? {} : { effort: run.effort }),
     brief: toRecord(product, path),
     checkout: product,
     ...agentOf(run),
@@ -824,6 +850,15 @@ export async function runOf(
 
 export async function rememberRun(ports: Ports, agentId: string, run: Run): Promise<void> {
   await ports.store.set(`${RUN}${agentId}`, run)
+}
+
+/**
+ * The effort of the newest run of the agent on record in its store key, or undefined for none. It reads no product,
+ * since an agent id names one agent.
+ */
+export async function effortOfRun(ports: Ports, agentId: string): Promise<Effort | undefined> {
+  const run = (await ports.store.get(`${RUN}${agentId}`)) as Partial<Run> | undefined
+  return run?.effort
 }
 
 /** Deletes the store key of `agent` when it still names the dispatch `ref` of the project. */
@@ -868,6 +903,7 @@ function answerOf(run: Prepared, record: Dispatch, product: string, common?: str
     action: actionOf(run),
     agent_type: agentTypeOf(record.role),
     model: run.model,
+    effort: run.effort,
     prompt: promptOf(product, run.ref, record),
     agent: run.agent,
     common,

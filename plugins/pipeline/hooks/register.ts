@@ -11,6 +11,7 @@ import type {
 import type { PipelineBand, PipelineDetail, PipelineLane, PipelinePane } from '../types'
 import { paneOf, rowOf } from './band'
 import { withRecords } from './core/commit'
+import { effortOfRun } from './core/dispatch'
 import { journal, readState } from './core/lanes'
 import { isSameModel } from './core/models'
 import type { Call, Input, Ports } from './core/ports'
@@ -22,6 +23,7 @@ import { projectFor, releaseLeases } from './core/selection'
 import { decideSpawn, isPipelineAgent, type Recorded, recordSpawn, refOf, releaseStart } from './core/spawn'
 import { bandOf } from './core/status'
 import { TOOLS, type ToolDef } from './core/tools'
+import type { Effort } from './core/types'
 import { recordTurn, type Turn } from './core/usage'
 
 // The token holds the lease of each lane that the process controls, and $.state keeps it over a reload of the module. A
@@ -74,6 +76,13 @@ function inQueue<T>(id: string, signal: AbortSignal, work: () => Promise<T>): Pr
 // this set gives it a deny that names the start in progress.
 const starting = new Set<string>()
 
+/**
+ * The effort of the newest spawn decision by agent, null for none, which the step hook reads before the store key. The
+ * record of a start, which writes the store key, can wait in the queue behind the other starts of one message while
+ * the agent makes its first requests.
+ */
+const stepEfforts = new Map<string, Effort | null>()
+
 function portsOf($: EngineInterface): Ports {
   return {
     clock: {
@@ -115,6 +124,15 @@ async function callOf($: EngineInterface, agentId?: string): Promise<Call> {
   const call: Call = { sessionId: await $.session.id(), cwd: await $.session.cwd() }
   if (agentId !== undefined) call.agentId = agentId
   return call
+}
+
+/**
+ * The effort of the run of `agentId`: the map where it holds the agent, and else the store key of the agent, which
+ * serves after a reload of the module emptied the map.
+ */
+async function stepEffortOf($: EngineInterface, agentId: string): Promise<Effort | undefined> {
+  if (stepEfforts.has(agentId)) return stepEfforts.get(agentId) ?? undefined
+  return effortOfRun(portsOf($), agentId)
 }
 
 function denial(reason: string, nextStep: string): { deny: string } {
@@ -497,11 +515,13 @@ export const register: Register = on => {
       if ('deny' in decision) return { deny: decision.deny }
 
       // A resume keeps the model and the folder of its agent's first start, and the engine ignores a rewrite of either.
-      const { ref, attempt, product, start } = decision
+      const { ref, attempt, product, start, effort } = decision
       if (next.signal.aborted) {
         await release($, ports, product, ref, attempt)
         return denial('The engine gave up on the start.', 'Spawn the dispatch again.')
       }
+      // The store key of a resumed agent names its run before this one up to the record of this start.
+      if (e.resume !== undefined) stepEfforts.set(e.resume.agentId, effort ?? null)
       const spawned = start === undefined ? e : { ...e, ...start }
       const started = await next(spawned).catch(async (error: unknown) => {
         await release($, ports, product, ref, attempt)
@@ -512,6 +532,7 @@ export const register: Register = on => {
         return started
       }
       const isResume = e.resume !== undefined
+      if (!isResume && started.agentId !== undefined) stepEfforts.set(started.agentId, effort ?? null)
       let recorded: Recorded | undefined
       try {
         recorded = await queued(() => recordSpawn(ports, product, ref, attempt, started.agentId, started.model))
@@ -545,6 +566,13 @@ export const register: Register = on => {
           'Report the fault.',
         ),
   )
+
+  // Outside the queue and with no read of a lane, since it runs before each model request. A request of the main loop
+  // and one of an agent with no run on record, as an agent of another plugin, go down as they came.
+  on('turn.step', async function* ($, e, next) {
+    const effort = e.agentId === undefined ? undefined : await stepEffortOf($, e.agentId)
+    return yield* next(effort === undefined ? e : { ...e, effort })
+  })
 
   // The process goes on after a /clear and keeps its lanes. After a resume it goes on with another session, which keeps
   // the selection of project_use and takes the lanes anew, except a lane whose start may be under way. The engine gives

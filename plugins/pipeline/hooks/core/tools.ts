@@ -139,7 +139,7 @@ const GIVEN_BACK =
 /** The table of the tasks under an option, in staffing_propose and staffing_apply. */
 const TASK_TABLE =
   'one row per task of the outline, in its order, with the task, its title, its class and the models of its ' +
-  'implementer and its reviewer'
+  'implementer and its reviewer, and under efforts the effort of each of the two where the staffing names one'
 
 export const TOOLS: ToolDef[] = [
   {
@@ -223,10 +223,11 @@ export const TOOLS: ToolDef[] = [
       'name the wrapper. A run of a prep gets no wrapper. A cut writes the brief into the folder of the task for an ' +
       'implement, into scratch/briefs/ for another run of a lane, and into briefs/ of the prep, which the next ' +
       'prep_set commits. Records the dispatch as prepared ' +
-      'with its attempt, role, model, brief and the checkout of the records, sets the task of an implement or a fix ' +
-      'to running, adds a journal line for a lane and binds the session to the lane or the prep. It makes no commit, ' +
-      'and the next commit of the folder takes the records. A run is prepared after the dispatch, starting while ' +
-      'its spawn runs, started once the spawn recorded its agent, and ended after its report or an end. A ' +
+      'with its attempt, role, model, effort, brief and the checkout of the records, sets the task of an ' +
+      'implement or a fix to running, adds a journal line for a lane and binds the session to the lane or the prep. ' +
+      'It makes no commit, and the next commit of the folder takes the records. A run is prepared after the ' +
+      'dispatch, starting while its spawn runs, started once the spawn recorded its agent, and ended after its ' +
+      'report or an end. A ' +
       `start that the engine denies goes back to prepared, or ends ${CLAIM_END}. Refuses a run of ` +
       "a lane while its staffing waits for the owner's words, and a task purpose before a pass of plan_check for the " +
       'current text of plan.md. Refuses a writer run, a run of the role implementer, while another writer run in ' +
@@ -235,7 +236,8 @@ export const TOOLS: ToolDef[] = [
       'dependencies of its task, a fix for an implement on record that started or waits to start, and a review or a ' +
       'rereview for the report of the newest implement or fix of its task, where one is on record. Answers the ' +
       'reference, the attempt, the ' +
-      'action (resume or start), the agent type, the model, the one-line prompt, for a resume the agent, and for a ' +
+      'action (resume or start), the agent type, the model, the effort where the staffing names one, which the ' +
+      'pipeline sets on each request of the agent, the one-line prompt, for a resume the agent, and for a ' +
       'collect that wrote collector-common.md its path as common. Pass the prompt to the Agent tool with the agent ' +
       'type and no model, or for a resume to that agent with SendMessage. Lines that a caller adds go under the ' +
       'first line, since the spawn checks that line against the dispatch on record. The spawn starts a run of a lane ' +
@@ -931,7 +933,8 @@ export const TOOLS: ToolDef[] = [
     name: 'staffing_apply',
     description:
       "Applies an option of the outline in plan.md as the lane's staffing on the owner's words: checks the option " +
-      'against the floor of the profile and records it with its deviations and the words, with a journal line. The ' +
+      'against the floor of the profile and records it with its deviations, its efforts and the words, with a ' +
+      'journal line. The ' +
       "words are the owner's choice of the option, or the owner's order to skip the approval, which applies " +
       'product-default alone. A change of the staffing takes back no pass of plan_check. A staffing other than the ' +
       `one on record ends each prepared run of a task purpose of the lane: ${GIVEN_BACK}. The journal line and the ` +
@@ -962,7 +965,8 @@ export const TOOLS: ToolDef[] = [
       'option, also over an applied staffing, so dispatch and the spawn refuse the runs of the lane until ' +
       "staffing_apply gets the owner's words. A staffing other than the one on record ends prepared task runs, as " +
       `staffing_apply describes. Makes no commit. Answers under tasks ${TASK_TABLE} under product-default, each ` +
-      'option with its deviations under options, the state waiting, under replaced the applied staffing that it ' +
+      'option with its deviations and its efforts under options, the state waiting, under replaced the applied ' +
+      'staffing that it ' +
       "replaced with the owner's words, and the ended runs under ended." +
       HELD,
     inputSchema: {

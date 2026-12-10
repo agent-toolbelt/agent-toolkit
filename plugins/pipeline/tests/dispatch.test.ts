@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { fill } from '../hooks/core/brief'
-import { dispatch } from '../hooks/core/dispatch'
+import { dispatch, effortOfRun } from '../hooks/core/dispatch'
 import { checkPlan } from '../hooks/core/plan'
 import type { Ports } from '../hooks/core/ports'
 import { setProfile } from '../hooks/core/profile'
@@ -1772,4 +1772,67 @@ test('a walk-draft of lane 012 records a wrapper brief under scratch/wrappers', 
   const wrapper = `${LANE}/scratch/wrappers/walk-draft-1.md`
   expect(prompt).toBe(`Dispatch 012/-/walk-draft/1. Read your brief at ${wrapper} and follow it.`)
   expect(await world.files.read(wrapper)).toBe(`/work/shop-api\n${LANE}/scratch/briefs/012---walk-draft-1.md\n`)
+})
+
+/** PLAN_7_AND_8 with the option low-7, which runs the implementer of task 7 at the effort low. */
+const LOW_7_PLAN = PLAN_7_AND_8.replace(
+  '    - {name: product-default}',
+  '    - {name: product-default}\n    - {name: low-7, efforts: {tasks: {7: {implementer: low}}}}',
+)
+
+/**
+ * Lane 012 under the applied option low-7 of LOW_7_PLAN and a profile that runs each implement at high, with task 7 at
+ * `task7` and task 8 open.
+ */
+async function lowSevenAt(task7: string): Promise<World> {
+  const world = await laneAt(`stage: plan\ntasks: {7: {state: ${task7}, class: design, round: 0, commits: []}}\n`)
+  const efforts = { runs: { implement: 'high' } }
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, staffing: { ...PROFILE.staffing, efforts } }))
+  world.put(`${LANE}/plan.md`, LOW_7_PLAN)
+  const ports = world.ports()
+  await propose(ports, PROJECT, CALL, { lane: 12 })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'low-7', words: 'go' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  return world
+}
+
+// Task 8 depends on task 7, so its implement runs in a lane where task 7 is complete. Catches a lookup that reads the
+// profile before the option, and a staffing that drops the efforts of the option on its way to the dispatch.
+test('the implements of tasks 7 and 8 record low and high under an option with efforts.tasks.7.implementer low and a profile with efforts.runs.implement high', async () => {
+  const open = await lowSevenAt('open')
+  const complete = await lowSevenAt('complete')
+
+  await dispatchIn(open, { purpose: 'implement', task: 7 })
+  await dispatchIn(complete, { purpose: 'implement', task: 8 })
+
+  expect((await laneState(open, LANE)).dispatches['012/07/implement/1']?.effort).toBe('low')
+  expect((await laneState(complete, LANE)).dispatches['012/08/implement/1']?.effort).toBe('high')
+})
+
+// A reload of the module empties the effort that the spawn hook holds in memory, and the step hook then reads the store
+// key of the agent. Catches a record of the start that leaves the effort out of the store key, so that after a reload
+// each request of a8 goes at the effort of the session.
+test('effortOfRun answers high for a8 once the start of implement/1 of task 8 at high is on record', async () => {
+  const world = await lowSevenAt('complete')
+  const answer = await dispatchIn(world, { purpose: 'implement', task: 8 })
+
+  await started(world, answer, 'a8')
+
+  expect(await effortOfRun(world.ports(), 'a8')).toBe('high')
+})
+
+// The read is a run of the reader beside the walk-draft under the same profile. Catches a prepare that gives a
+// walk-draft the effort of the staffing, which would set the effort of a run on the model of the main loop, and a
+// lookup that skips efforts.default.
+test('a walk-draft records no effort and a read records high under efforts.default high', async () => {
+  const world = await walkAt()
+  const efforts = { default: 'high' }
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, staffing: { ...PROFILE.staffing, efforts } }))
+
+  await dispatch(world.ports(), PROJECT, CALL, ON_LANE)
+  await dispatchIn(world, { purpose: 'read', brief: `${PREP}/brief-walk.md` })
+
+  const { dispatches } = await laneState(world, LANE)
+  expect(dispatches['012/-/walk-draft/1']).not.toHaveProperty('effort')
+  expect(dispatches['012/-/read/1']?.effort).toBe('high')
 })

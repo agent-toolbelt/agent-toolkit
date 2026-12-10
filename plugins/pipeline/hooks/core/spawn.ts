@@ -25,16 +25,17 @@ import { branchOf, digestOf, fromRecord, numberText, readText, stampToSecond } f
 import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
 import { projectOfCall } from './selection'
-import type { Dispatch, Profile } from './types'
+import type { Dispatch, Effort, Profile } from './types'
 
 /**
  * `product` is the checkout of the records in which the decision claimed the dispatch. The record and the release of
  * the start go there, since a project_use of the session can run while the engine starts the agent. `start.cwd` is the
- * folder that the start of the agent runs in, the worktree of its lane.
+ * folder that the start of the agent runs in, the worktree of its lane. `effort` is the effort of the run, which the
+ * step hook sets on each request of its agent, for a start and for a resume alike.
  */
 type SpawnDecision =
   | { deny: string }
-  | { ref: string; attempt: number; product: string; start?: { model: string; cwd?: string } }
+  | { ref: string; attempt: number; product: string; effort?: Effort; start?: { model: string; cwd?: string } }
 
 /**
  * The project of a start, and its lane where the lane was open and took the record. `recordSpawn` answers undefined
@@ -272,7 +273,7 @@ function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined,
     )
   }
   const claimed: Dispatch = { ...record, state: 'starting' }
-  const decision = { ref, attempt, product: project.product }
+  const decision = { ref, attempt, product: project.product, effort: record.effort }
   // The engine keeps the folder of the first start for a resume.
   if (record.agent !== undefined) return { record: claimed, decision }
   const folder = facts.cwd === undefined ? {} : { cwd: facts.cwd }
@@ -385,6 +386,8 @@ export async function recordSpawn(
   if (record === undefined) return undefined
 
   // After the record, so that the key names no dispatch whose start the records lack.
-  if (record.agent !== undefined) await rememberRun(ports, record.agent, { product: project.product, ref, attempt })
+  if (record.agent !== undefined) {
+    await rememberRun(ports, record.agent, { product: project.product, ref, attempt, effort: record.effort })
+  }
   return 'lane' in holder ? { project, lane: holder.lane } : { project }
 }

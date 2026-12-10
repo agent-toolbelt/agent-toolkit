@@ -1,19 +1,29 @@
 import { withRecords } from './commit'
 import { endedOf, endPrepared, journal, type LaneRef, laneOf, openLeased, writeState } from './lanes'
 import type { Locked } from './lock'
-import { floorFault, modelFor } from './models'
+import { effortFor, floorFault, modelFor, type Need } from './models'
 import { implementerOf, type Option, type Outline, planOf, RECOMMENDED } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { type Project, projectIn } from './project'
 import { bullets, numberText } from './records'
 import { Refusal } from './refusal'
 import { neededText } from './schema'
-import type { Dispatch, Profile, State } from './types'
+import type { Dispatch, Effort, Profile, State } from './types'
 import { print } from './yaml'
 
 type Staffing = NonNullable<State['staffing']>
-/** A task of the outline with its class and the models of its implementer and its reviewer under an option. */
-type TaskRow = { task: number; title: string; class: string; implementer: string; reviewer: string }
+/**
+ * A task of the outline with its class and the models of its implementer and its reviewer under an option, and their
+ * efforts where the staffing names one.
+ */
+type TaskRow = {
+  task: number
+  title: string
+  class: string
+  implementer: string
+  reviewer: string
+  efforts?: { implementer?: Effort; reviewer?: Effort }
+}
 
 export async function propose(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
@@ -32,7 +42,12 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
     const { replaced, ended } = await restaff(locked, lane, state, recordOf(recommended, 'waiting'), line)
     return print({
       tasks: tableOf(current.profile, outline, recommended),
-      options: outline.options.map(option => ({ option: option.name, classes: option.classes, tasks: option.tasks })),
+      options: outline.options.map(option => ({
+        option: option.name,
+        classes: option.classes,
+        tasks: option.tasks,
+        efforts: option.efforts,
+      })),
       state: 'waiting',
       // The owner may have applied an option with words, which this write takes the place of.
       replaced: replaced === undefined ? undefined : { option: replaced.option, words: replaced.words },
@@ -62,13 +77,22 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
 }
 
 function tableOf(profile: Profile, outline: Outline, option: Option): TaskRow[] {
-  return outline.tasks.map(({ id: task, title, class: taskClass }) => ({
-    task,
-    title,
-    class: taskClass,
-    implementer: implementerOf(profile, option, task, taskClass),
-    reviewer: modelFor(profile, option, { role: 'reviewer', purpose: 'review', taskClass, task }),
-  }))
+  return outline.tasks.map(({ id: task, title, class: taskClass }) => {
+    const implementer: Need = { role: 'implementer', purpose: 'implement', taskClass, task }
+    const reviewer: Need = { role: 'reviewer', purpose: 'review', taskClass, task }
+    const efforts = {
+      implementer: effortFor(profile, option, implementer),
+      reviewer: effortFor(profile, option, reviewer),
+    }
+    return {
+      task,
+      title,
+      class: taskClass,
+      implementer: implementerOf(profile, option, task, taskClass),
+      reviewer: modelFor(profile, option, reviewer),
+      ...(efforts.implementer === undefined && efforts.reviewer === undefined ? {} : { efforts }),
+    }
+  })
 }
 
 async function withStaffingLane<T>(
@@ -108,7 +132,7 @@ function checkFloor(profile: Profile, option: Option): void {
 /**
  * Writes `staffing` into the state of the lane with the journal line `line`. A pass of plan_check holds no fact of the
  * staffing, so a staffing other than the one on record takes back no pass. It ends the prepared task runs and unpins
- * the starting claims, which carry the model of the staffing before.
+ * the starting claims, which carry the model and the effort of the staffing before.
  */
 async function restaff(
   locked: Locked,
@@ -152,14 +176,16 @@ export function restaffedState(
   return { state: next, ended, unpinned: claims.map(([ref]) => ref) }
 }
 
-// The words leave the model of each run as it was, so they count for no change.
+// The words leave the model and the effort of each run as they were, so they count for no change. A dispatch records
+// the effort of its run, so a change of the efforts counts as one.
 function sameStaffing(before: State['staffing'], after: Staffing): boolean {
   return (
     before !== undefined &&
     before.state === after.state &&
     before.option === after.option &&
     canonical(before.classes ?? {}) === canonical(after.classes ?? {}) &&
-    canonical(before.tasks ?? {}) === canonical(after.tasks ?? {})
+    canonical(before.tasks ?? {}) === canonical(after.tasks ?? {}) &&
+    canonical(before.efforts ?? {}) === canonical(after.efforts ?? {})
   )
 }
 
@@ -184,5 +210,5 @@ async function outlineOf(ports: Ports, lane: LaneRef): Promise<Outline> {
 
 // The printer leaves a key with an undefined value out, so an option with no deviations records none.
 function recordOf(option: Option, state: 'applied' | 'waiting'): Staffing {
-  return { state, option: option.name, classes: option.classes, tasks: option.tasks }
+  return { state, option: option.name, classes: option.classes, tasks: option.tasks, efforts: option.efforts }
 }

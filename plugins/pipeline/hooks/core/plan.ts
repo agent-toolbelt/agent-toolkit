@@ -12,7 +12,7 @@ import {
   writeState,
 } from './lanes'
 import type { Locked } from './lock'
-import { modelFor } from './models'
+import { EFFORT_LEVELS, modelFor } from './models'
 import type { Call, Input, Ports } from './ports'
 import { type Project, profileIn } from './project'
 import { ROLES } from './purposes'
@@ -21,11 +21,17 @@ import { Refusal } from './refusal'
 import { isTakeable, itemStates } from './registry'
 import { loadRulings, rulingsFile, taskRuling } from './rulings'
 import { isMapping } from './schema'
-import type { Profile, Role, State } from './types'
+import type { Effort, Profile, Role, State } from './types'
 import { parse, print } from './yaml'
 
 type Deviations = Partial<Record<Role, string>>
-export type Option = { name: string; classes?: Record<string, Deviations>; tasks?: Record<number, Deviations> }
+type Efforts = Partial<Record<Role, Effort>>
+export type Option = {
+  name: string
+  classes?: Record<string, Deviations>
+  tasks?: Record<number, Deviations>
+  efforts?: { classes?: Record<string, Efforts>; tasks?: Record<number, Efforts> }
+}
 export type Outline = { tasks: Array<{ id: number; title: string; class: string }>; options: Option[] }
 type TaskBlock = {
   task: number
@@ -124,7 +130,7 @@ async function planTextOf(ports: Ports, lane: LaneRef): Promise<string> {
 }
 
 export function optionOfStaffing(staffing: NonNullable<State['staffing']>): Option {
-  return { name: staffing.option, classes: staffing.classes, tasks: staffing.tasks }
+  return { name: staffing.option, classes: staffing.classes, tasks: staffing.tasks, efforts: staffing.efforts }
 }
 
 export async function checkPlan(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
@@ -387,12 +393,19 @@ function outlineIn(
     if (option === undefined) {
       faults.push(
         `The outline: option ${index + 1} needs a name, and each of its deviations maps the roles ` +
-          `${ROLES.join(', ')} to models, by class or by task id.`,
+          `${ROLES.join(', ')} to models, by class or by task id, as each of its efforts maps them to the levels ` +
+          `${EFFORT_LEVELS.join(', ')}.`,
       )
-    } else if (option.name === RECOMMENDED && (option.classes !== undefined || option.tasks !== undefined)) {
+    } else if (
+      option.name === RECOMMENDED &&
+      (option.classes !== undefined || option.tasks !== undefined || option.efforts !== undefined)
+    ) {
       // An order of the owner to skip the approval applies this option alone, so a deviation under it would run a
-      // model that the profile does not name with no word of the owner on that model.
-      faults.push(`The outline: the option ${RECOMMENDED} holds the staffing of the profile and takes no deviation.`)
+      // model or an effort that the profile does not name with no word of the owner on it.
+      faults.push(
+        `The outline: the option ${RECOMMENDED} holds the staffing of the profile and takes no deviation and no ` +
+          'effort.',
+      )
     } else {
       options.push(option)
     }
@@ -403,27 +416,32 @@ function outlineIn(
 function optionOf(value: unknown): Option | undefined {
   if (!isMapping(value) || typeof value['name'] !== 'string') return undefined
   const option: Option = { name: value['name'] }
-  const { classes, tasks } = value
-  if (classes !== undefined) {
-    if (!isMapping(classes) || !Object.values(classes).every(isDeviations)) return undefined
-    option.classes = classes as Record<string, Deviations>
-  }
-  if (tasks !== undefined) {
-    const isTasks =
-      isMapping(tasks) &&
-      Object.keys(tasks).every(key => /^\d+$/.test(key)) &&
-      Object.values(tasks).every(isDeviations)
-    if (!isTasks) return undefined
-    option.tasks = tasks as Record<number, Deviations>
+  const { classes, tasks, efforts } = value
+  if (!areRules(classes, tasks, isModel)) return undefined
+  if (classes !== undefined) option.classes = classes as Record<string, Deviations>
+  if (tasks !== undefined) option.tasks = tasks as Record<number, Deviations>
+  if (efforts !== undefined) {
+    if (!isMapping(efforts) || !areRules(efforts['classes'], efforts['tasks'], isEffort)) return undefined
+    option.efforts = efforts as NonNullable<Option['efforts']>
   }
   return option
 }
 
-function isDeviations(value: unknown): boolean {
-  return (
-    isMapping(value) &&
-    Object.entries(value).every(([role, model]) => ROLES.includes(role as Role) && typeof model === 'string')
-  )
+const isModel = (value: unknown): boolean => typeof value === 'string'
+const isEffort = (value: unknown): boolean => EFFORT_LEVELS.some(level => level === value)
+
+/**
+ * Whether `classes` and `tasks`, each where it is given, map a class or a task id to a mapping of roles whose values
+ * `isValue` takes.
+ */
+function areRules(classes: unknown, tasks: unknown, isValue: (value: unknown) => boolean): boolean {
+  const isByRole = (entry: unknown): boolean =>
+    isMapping(entry) && Object.entries(entry).every(([role, item]) => ROLES.includes(role as Role) && isValue(item))
+  const isClasses = classes === undefined || (isMapping(classes) && Object.values(classes).every(isByRole))
+  const isTasks =
+    tasks === undefined ||
+    (isMapping(tasks) && Object.keys(tasks).every(key => /^\d+$/.test(key)) && Object.values(tasks).every(isByRole))
+  return isClasses && isTasks
 }
 
 function blockIn(

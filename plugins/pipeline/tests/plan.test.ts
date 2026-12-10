@@ -118,6 +118,20 @@ test('readPlan gives the fault of the outline for an option product-default with
   expect(readPlan(outlineOf([7]) + entryOf(7, 7)).faults).toEqual([])
 })
 
+/** The outline of task 7 with `option` as its second option, and the entry of task 7. */
+const planWith = (option: string): string =>
+  outlineOf([7]).replace('    - {name: product-default}', `    - {name: product-default}\n    - ${option}`) +
+  entryOf(7, 7)
+
+// Catches a check of an option that takes each text as a level, which would go out with each request of the run, or
+// each key as a role, which would apply no effort.
+test('readPlan gives the fault of the outline for an option with efforts.tasks.7.implementer hi and for one with the role reviewr', () => {
+  const fault = [expect.stringContaining('The outline: option 2 needs a name')]
+  expect(readPlan(planWith('{name: hi-7, efforts: {tasks: {7: {implementer: hi}}}}')).faults).toEqual(fault)
+  expect(readPlan(planWith('{name: role-7, efforts: {tasks: {7: {reviewr: low}}}}')).faults).toEqual(fault)
+  expect(readPlan(planWith('{name: low-7, efforts: {tasks: {7: {implementer: low}}}}')).faults).toEqual([])
+})
+
 // A dispatch of task 7 would take a block that another task wrote, and task 9 would reach no entry until its dispatch.
 test('checkPlan refuses a block of task 7 that names task 8 and a row of task 9 with no entry', async () => {
   const broken = worldWith({ delivers: '[]' })

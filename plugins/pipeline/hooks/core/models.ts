@@ -3,9 +3,11 @@ import { PURPOSES, ROLES, WALK_DRAFT } from './purposes'
 import { leavesRepository } from './records'
 import { Refusal } from './refusal'
 import { isMapping, NAME, TYPES } from './schema'
-import type { Profile, Role, SeatRow } from './types'
+import type { Effort, Profile, Role, SeatRow } from './types'
 
 export const EFFORTS = ['max', 'xhigh'] as const
+/** The efforts of a run, which the engine takes on a request. */
+export const EFFORT_LEVELS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
 /** The templates of seats/templates/, each the system prompt of one kind of seat. */
 export const TEMPLATES = ['adversarial', 'regular'] as const
 /** The name of a seat launcher as find-launcher.sh takes it: a plain file name, which stays inside one folder. */
@@ -34,14 +36,18 @@ const EACH = '*'
 /** The end of a key of a shape that a mapping can leave out. */
 const MAYBE = '?'
 
-/** The shape of a value of the type `T`, so that the type checker refuses a key that the shape or the type lacks. */
+/**
+ * The shape of a value of the type `T`, so that the type checker refuses a key that the shape or the type lacks. A type
+ * keyed by each string is a dictionary, while a type whose keys are all optional, as the block of efforts, keeps its
+ * keys.
+ */
 type ShapeOf<T> = T extends string
   ? 'string'
   : T extends number
     ? 'integer' | 'number'
     : T extends ReadonlyArray<infer Item>
       ? [ShapeOf<Item>]
-      : {} extends T
+      : string extends keyof T
         ? { [EACH]: ShapeOf<NonNullable<T[keyof T]>> }
         : {
             [Key in keyof T as {} extends Pick<T, Key> ? `${Key & string}${typeof MAYBE}` : Key]-?: ShapeOf<
@@ -81,6 +87,13 @@ const PROFILE: ShapeOf<Profile> = {
       },
     },
     escalation: 'string',
+    'efforts?': {
+      'default?': 'string',
+      'runs?': { [EACH]: 'string' },
+      'classes?': {
+        [EACH]: { 'author?': 'string', 'implementer?': 'string', 'reader?': 'string', 'reviewer?': 'string' },
+      },
+    },
   },
   'owner_mark?': 'string',
 }
@@ -133,6 +146,19 @@ export function modelFor(profile: Profile, option: Option, need: Need): string {
   )
 }
 
+/** The effort of a run under an option of the plan, or undefined where no rule names one. */
+export function effortFor(profile: Profile, option: Option, need: Need): Effort | undefined {
+  const { efforts } = profile.staffing
+  const { role, purpose, taskClass, task } = need
+  return (
+    (task === undefined ? undefined : option.efforts?.tasks?.[task]?.[role]) ??
+    (taskClass === undefined ? undefined : option.efforts?.classes?.[taskClass]?.[role]) ??
+    (taskClass === undefined ? undefined : efforts?.classes?.[taskClass]?.[role]) ??
+    efforts?.runs?.[GROUP_OF[purpose] ?? purpose] ??
+    efforts?.default
+  )
+}
+
 /**
  * What keeps the floor of the profile from admitting `model`, as the end of a sentence about the model, or undefined
  * when the floor admits it.
@@ -162,15 +188,8 @@ export function checkProfile(raw: unknown): Profile {
   if (fault !== undefined) throw new Refusal(fault, FIX)
 
   const profile = raw as Profile
-  // A misspelt key, or the purpose of a group in place of its key, would staff its runs at the default with no message.
-  const run = Object.keys(profile.staffing.runs).find(key => !RUN_KEYS.includes(key))
-  if (run !== undefined) {
-    throw new Refusal(
-      `The profile staffs the run ${run}, and a key of staffing.runs is one of ${RUN_KEYS.join(', ')}, where plan ` +
-        'staffs outline, plan and fold and implement staffs implement and fix.',
-      FIX,
-    )
-  }
+  checkRunKeys(profile.staffing.runs, 'staffing.runs')
+  checkEfforts(profile.staffing)
   // A floor of no known family admits no model, so the first model of the profile names it.
   for (const [key, model] of modelsOf(profile)) {
     const below = floorFault(model, profile)
@@ -201,6 +220,42 @@ export function checkProfile(raw: unknown): Profile {
   }
   if (profile.lanes.first < 1) throw new Refusal(`The first lane ${profile.lanes.first} is below 1.`, FIX)
   return profile
+}
+
+// A misspelt key, or the purpose of a group in place of its key, would staff its runs at the default with no message.
+function checkRunKeys(runs: Readonly<Record<string, string>>, at: string): void {
+  const run = Object.keys(runs).find(key => !RUN_KEYS.includes(key))
+  if (run === undefined) return
+  throw new Refusal(
+    `The profile staffs the run ${run} under ${at}, and a key of ${at} is one of ${RUN_KEYS.join(', ')}, where plan ` +
+      'staffs outline, plan and fold and implement staffs implement and fix.',
+    FIX,
+  )
+}
+
+// A level that the engine does not know would go out with each request of the run, with no check before the request,
+// and a misspelt class would apply no effort and say nothing.
+function checkEfforts({ classes, efforts }: Profile['staffing']): void {
+  if (efforts === undefined) return
+  checkRunKeys(efforts.runs ?? {}, 'staffing.efforts.runs')
+  const levels: Array<[string, string]> = []
+  if (efforts.default !== undefined) levels.push(['staffing.efforts.default', efforts.default])
+  for (const [key, level] of Object.entries(efforts.runs ?? {})) levels.push([`staffing.efforts.runs.${key}`, level])
+  for (const [name, entry] of Object.entries(efforts.classes ?? {})) {
+    if (!Object.hasOwn(classes, name)) {
+      throw new Refusal(
+        `The profile names an effort for the class ${name} under staffing.efforts.classes, and staffing.classes ` +
+          `holds no class ${name}.`,
+        FIX,
+      )
+    }
+    for (const role of ROLES) {
+      const level = entry[role]
+      if (level !== undefined) levels.push([`staffing.efforts.classes.${name}.${role}`, level])
+    }
+  }
+  const [key, level] = levels.find(([, given]) => !EFFORT_LEVELS.some(known => known === given)) ?? []
+  if (key !== undefined) throw new Refusal(`The effort ${level} of ${key} is none of ${EFFORT_LEVELS.join(', ')}.`, FIX)
 }
 
 // The values of a row go into the command of each of its seats, and run-seat.sh fails on a wrong one hours later.

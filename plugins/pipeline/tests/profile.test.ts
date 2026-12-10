@@ -36,6 +36,26 @@ test('checkProfile refuses a class that names the role reviewr and passes one th
   expect(checkProfile(withClass({ reviewer: 'opus' })).staffing.classes).toEqual({ design: { text, reviewer: 'opus' } })
 })
 
+// The profile names the class docs. Catches a check that takes each text as a level, which would go out with each
+// request of the run, and a dropped check of the run key, the class or the role, which would apply no effort and say
+// nothing.
+test('checkProfile refuses the effort hi, the run key reveiw, the class web that the profile lacks and the role reviewr in efforts, and passes high under runs.implement and low under classes.docs.implementer', () => {
+  const classes = { docs: { text: 'Tasks that change the documentation alone.' } }
+  const withEfforts = (efforts: Record<string, unknown>) => ({
+    ...PROFILE,
+    staffing: { ...PROFILE.staffing, classes, efforts },
+  })
+
+  expect(() => checkProfile(withEfforts({ default: 'hi' }))).toThrow('The effort hi of staffing.efforts.default')
+  expect(() => checkProfile(withEfforts({ runs: { reveiw: 'high' } }))).toThrow('the run reveiw')
+  expect(() => checkProfile(withEfforts({ classes: { web: { implementer: 'low' } } }))).toThrow('the class web')
+  expect(() => checkProfile(withEfforts({ classes: { docs: { reviewr: 'low' } } }))).toThrow(
+    'staffing.efforts.classes.docs.reviewr',
+  )
+  const efforts = { runs: { implement: 'high' }, classes: { docs: { implementer: 'low' } } }
+  expect(checkProfile(withEfforts(efforts)).staffing.efforts).toEqual(efforts)
+})
+
 // Catches a misspelt key that passes, a key list built from each purpose, under which walk-draft takes a model that no
 // dispatch applies, and a purpose of a group taken as a key in place of the key of its group.
 test('checkProfile refuses final-reveiw, walk-draft and outline under runs and passes plan', () => {

@@ -1,7 +1,7 @@
-import type { AgentSpawnInput, On, TurnCompleteInput } from 'claude-code'
+import type { AgentSpawnInput, On, TurnCompleteInput, TurnStepInput } from 'claude-code'
 import { type Engine, expect, mock, type Plugin, test } from 'claude-code/testing'
 import { TOOLS } from '../hooks/core/tools'
-import type { State } from '../hooks/core/types'
+import type { Effort, State } from '../hooks/core/types'
 import { parse, print } from '../hooks/core/yaml'
 import { beneath, ROW_PROPS } from './support/engine'
 import { World } from './support/fakes'
@@ -20,9 +20,9 @@ const API = { name: 'api', path: '/work/shop-api', branch: 'main', worktrees: '/
 
 /**
  * Project shop with lane 012, whose staffing is at `staffing`, whose plan.md passed plan_check, and whose dispatches
- * 012/07/implement/1 and 012/07/review/1 are prepared on opus.
+ * 012/07/implement/1 and 012/07/review/1 are prepared on opus, implement/1 at `effort` where it is given.
  */
-async function laneWith(staffing: 'applied' | 'waiting'): Promise<World> {
+async function laneWith(staffing: 'applied' | 'waiting', effort?: Effort): Promise<World> {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   world.cwd = '/product'
   productAt(world)
@@ -42,7 +42,7 @@ async function laneWith(staffing: 'applied' | 'waiting'): Promise<World> {
         'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
         'dispatches:',
         `  012/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, ` +
-          `plan_digest: ${PLAN_SHA}}`,
+          `plan_digest: ${PLAN_SHA}${effort === undefined ? '' : `, effort: ${effort}`}}`,
         `  012/07/review/1: {state: prepared, role: reviewer, model: opus, brief: ${LANE}/scratch/briefs/review-1.md, ` +
           `plan_digest: ${PLAN_SHA}}`,
         '',
@@ -706,8 +706,15 @@ const GIVE_UP: Plugin = {
   },
 }
 
-/** Holds each read of the state until the test releases it, so the first call that reads it holds the queue. */
-function holdState(on: On, world: World): { isReached: Promise<void>; release: () => void } {
+/**
+ * Holds each read of the state that comes while `isHeld` answers true, up to the release by the test, so the first call
+ * that reads it then holds the queue.
+ */
+function holdState(
+  on: On,
+  world: World,
+  isHeld: () => boolean = () => true,
+): { isReached: Promise<void>; release: () => void } {
   let reachState: () => void = () => undefined
   const isReached = new Promise<void>(resolve => {
     reachState = resolve
@@ -717,8 +724,10 @@ function holdState(on: On, world: World): { isReached: Promise<void>; release: (
     release = resolve
   })
   on('fs.read', { path: STATE }, async (_, e) => {
-    reachState()
-    await isReleased
+    if (isHeld()) {
+      reachState()
+      await isReleased
+    }
     return { value: await world.files.read(e.path) }
   })
   return { isReached, release }
@@ -860,4 +869,79 @@ test('a turn whose hook the engine gave up on while its record waited is counted
 
   const state = parse(await world.files.read(STATE)) as State
   expect(state.usage).toEqual({ implementer: { runs: 1, in: 4, cache_write: 23_865, cache_read: 37_679, out: 563 } })
+})
+
+const STEP_OF_A1: TurnStepInput = {
+  turnId: 'turn-1',
+  index: 0,
+  model: 'claude-opus-5-5',
+  effort: 'medium',
+  messageCount: 3,
+  agentId: 'a1',
+}
+
+/** The engine beneath the pipeline, which notes the effort of each request that reaches it and answers no text. */
+function stepsBeneath(on: On): Array<TurnStepInput['effort']> {
+  const efforts: Array<TurnStepInput['effort']> = []
+  on('turn.step', async function* (_, e) {
+    efforts.push(e.effort)
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: null }
+  })
+  return efforts
+}
+
+/** Sends a step of a1 at medium down the hooks. The engine beneath yields no chunk, so one read ends the stream. */
+async function stepOfA1($: Engine): Promise<void> {
+  await $.turn.step(STEP_OF_A1).next()
+}
+
+// Catches a step hook that passes each request of a role agent as it came, so the run goes at the effort of the
+// session.
+test('a step of a1 at medium goes down at high where implement/1 records the effort high', async ($, on) => {
+  const world = await laneWith('applied', 'high')
+  on('agent.spawn', () => ({ model: 'claude-opus-5-5', agentId: 'a1' }))
+  const efforts = stepsBeneath(on)
+  beneath(on, world)
+
+  await $.agent.spawn(IMPLEMENT)
+  await stepOfA1($)
+
+  expect(efforts).toEqual(['high'])
+})
+
+// Catches a step hook that rewrites the request of a run with no effort to no effort, which strips the effort of the
+// session.
+test('a step of a1 at medium goes down at medium where implement/1 records no effort', async ($, on) => {
+  const world = await laneWith('applied')
+  on('agent.spawn', () => ({ model: 'claude-opus-5-5', agentId: 'a1' }))
+  const efforts = stepsBeneath(on)
+  beneath(on, world)
+
+  await $.agent.spawn(IMPLEMENT)
+  await stepOfA1($)
+
+  expect(efforts).toEqual(['medium'])
+})
+
+// The record of the start of a1 waits behind its held read of the state, as it waits behind the other starts of one
+// message, while a1 makes its first request. Catches a step hook that reads the store key alone, which the record
+// writes, so the first requests of a1 go at the effort of the session.
+test('a step of a1 while the record of its start waits in the queue goes down at high', async ($, on) => {
+  const world = await laneWith('applied', 'high')
+  let isStarted = false
+  on('agent.spawn', () => {
+    isStarted = true
+    return { model: 'claude-opus-5-5', agentId: 'a1' }
+  })
+  const { isReached, release } = holdState(on, world, () => isStarted)
+  const efforts = stepsBeneath(on)
+  beneath(on, world)
+
+  const spawned = $.agent.spawn(IMPLEMENT)
+  await isReached
+  await stepOfA1($)
+  release()
+  await spawned
+
+  expect(efforts).toEqual(['high'])
 })

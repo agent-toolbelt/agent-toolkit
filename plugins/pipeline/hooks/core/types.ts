@@ -1,5 +1,8 @@
 export type Role = 'author' | 'implementer' | 'reader' | 'reviewer'
 
+/** How hard a run asks its model to think: the levels of `ModelEffort` of the engine. */
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+
 /** An entry of `checks` in the state of a lane: one run of a gate, a scan, a seat or the setup of a worktree. */
 export type Check = {
   at: string
@@ -29,6 +32,11 @@ export type Dispatch = {
   attempt?: number
   role: Role
   model: string
+  /**
+   * The effort that the step hook sets on each request of the agent. A run with none goes at the effort of the
+   * session.
+   */
+  effort?: Effort
   /**
    * The path of the brief that the prompt of the run names: relative to the product repository for a file inside it,
    * and absolute for a file outside it.
@@ -180,6 +188,15 @@ export type Profile = {
     classes: Record<string, { text: string } & Partial<Record<Role, string>>>
     /** The model of the third fix round. */
     escalation: string
+    /**
+     * The effort of a run by the keys of the model map, where a class wins over `runs` and `runs` over `default`. A run
+     * that no key names goes at the effort of the session.
+     */
+    efforts?: {
+      default?: Effort
+      runs?: Record<string, Effort>
+      classes?: Record<string, Partial<Record<Role, Effort>>>
+    }
   }
   /**
    * The product's own definition, in words, of the questions that stay with the owner. The collectors and the
@@ -212,6 +229,10 @@ export type State = {
     option: string
     classes?: Record<string, Partial<Record<Role, string>>>
     tasks?: Record<number, Partial<Record<Role, string>>>
+    efforts?: {
+      classes?: Record<string, Partial<Record<Role, Effort>>>
+      tasks?: Record<number, Partial<Record<Role, Effort>>>
+    }
     /** The owner's words that applied the option. */
     words?: string
   }
