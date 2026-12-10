@@ -97,6 +97,12 @@ test('checkProfile refuses the blank path of the code repository api', () => {
   expect(() => checkProfile({ ...PROFILE, code: [{ ...API, path: ' ' }] })).toThrow('blank path')
 })
 
+// The kit template holds a blank gates.full. Catches a profile that takes it, under which no run of the gate full goes
+// on record, so that each lane with a complete task stops at its close until the owner rules.
+test('checkProfile refuses the blank gates.full', () => {
+  expect(() => checkProfile({ ...PROFILE, gates: { full: ' ' } })).toThrow('gates.full')
+})
+
 // The kit template holds a blank folder, which resolves to the product repository. Catches a blank folder that passes
 // the type check and puts each worktree into the product repository.
 test('checkProfile refuses the blank worktrees folder of the code repository api', () => {

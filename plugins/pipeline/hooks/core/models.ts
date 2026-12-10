@@ -244,6 +244,11 @@ export function checkProfile(raw: unknown): Profile {
       )
     }
   }
+  // check_record takes no blank command for a run of the gate full, so under a blank gate no lane with a complete task
+  // could close without a ruling of the owner. The kit template holds one.
+  if (profile.gates.full.trim() === '') {
+    throw new Refusal('The command gates.full is blank, so no run of the gate full can go on record.', FIX)
+  }
   if (profile.lanes.first < 1) throw new Refusal(`The first lane ${profile.lanes.first} is below 1.`, FIX)
   return profile
 }
