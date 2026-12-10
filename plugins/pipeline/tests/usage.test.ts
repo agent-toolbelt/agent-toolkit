@@ -149,6 +149,18 @@ test('the next turn of the main loop of session-1 counts nowhere in lane 012', a
   expect((await laneState(world, LANE)).usage.controller?.runs).toBe(1)
 })
 
+// A turn of the agent a1 ends after the close and before the closing turn of the main loop. The close forgot the run
+// key of a1, so its turn finds lane 012 through the binding of session-1. Catches a count that takes the first turn of
+// any loop as the closing turn, which counts the turn of a1 and clears the lease, so the turn of the main loop counts
+// nowhere.
+test('a turn of a1 after lane_close of lane 012 counts nowhere, and the next turn of the main loop counts in usage.controller', async () => {
+  const { world } = await closedLane()
+  await recordTurn(world.ports(), PROJECT, CALL, { agentId: 'a1', durationMs: 4000, reason: 'answer', usage: USAGE })
+  await recordTurn(world.ports(), PROJECT, CALL, { durationMs: 1000, reason: 'answer', usage: USAGE })
+  const controller = { runs: 1, in: 4, cache_write: 0, cache_read: 0, out: 563 }
+  expect((await laneState(world, LANE)).usage).toEqual({ controller })
+})
+
 // Catches a Turn or a lineOf that leaves the lifetimes of the cache writes out of the line.
 test('a turn of a1 with ephemeral_1h_input_tokens 700 writes cache_write_1h 700 into its line run', async () => {
   const world = await laneWithRun()
