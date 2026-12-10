@@ -203,9 +203,10 @@ else
   fault "$stages" 1 "no stage found in the list under stages:"
 fi
 
-# A path character before kit/ makes the token part of a longer path, such as toolkit/notes.md. The token ends at a
-# letter, a digit, an underscore or a hyphen, so the period that ends a sentence and the slash of a folder stay out of
-# it, while kit/brief-author.md.bak is checked whole.
+# A letter, a digit, an underscore, a period or a hyphen before kit/ makes the token part of a longer name, such as
+# toolkit/notes.md. That class leaves / out, so a path such as plugins/pipeline/kit/stages.yaml is checked as
+# kit/stages.yaml. The token ends at a letter, a digit, an underscore or a hyphen, so the period that ends a sentence
+# and the slash of a folder stay out of it, while kit/brief-author.md.bak is checked whole.
 kit_token='(^|[^A-Za-z0-9_.-])kit/[A-Za-z0-9._/-]*[A-Za-z0-9_-]'
 while IFS= read -r hit; do
   file=${hit%%:*}
