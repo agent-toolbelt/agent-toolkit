@@ -104,9 +104,9 @@ The call slots of `kit/brief-delegated-rulings.md`:
   brief.
 - `left_out`: the questions without the owner mark that are not in the list, and why, or `none`: the questions of a
   theme that the owner cut into a session of its own, named so that the agent does not go looking for them.
-- `moved`: for each checkout whose head moved since the parts measured, the head that the parts measured, the count of
-  commits that landed since and the command that lists their files, or `none`. The module fills `code` with each head
-  at the dispatch.
+- `moved`: for each checkout whose head moved since the parts measured, the head that the parts measured, the commits
+  that landed since and the command that lists their files, or `none`. The module fills `code` with each head at the
+  dispatch.
 - `owner_rows`: the rows of the index's section 5 that hold the questions with the owner mark, as
   `rows <first> to <last> of section 5`.
 - `questions`: one `- ` line per theme, `<the theme> (<the lane or lanes>): <the question ids>`, in the order of the
@@ -153,8 +153,8 @@ letter for a candidate task. No two parts collide that way, and the index keeps 
 A part reads its records and then checks every row against the tree at a head it names. It lists an item only where the
 tree still shows it and no ruling closed it. Every other row takes one line under "Closed, assigned or out", with the
 commit, the ruling's place or the part that owns it. Call `mcp__pipeline__dispatch` once per part, the first call with
-the slots of both templates and each other call after its answer. Then start every collector in one message, and wait
-for the last line REPORT COMPLETE in every part file before the index starts.
+the slots of both templates and each other call after the answer of the first. Then start every collector in one
+message, and wait for the last line REPORT COMPLETE in every part file before the index starts.
 
 Before you write `sources`, read the size and the sections of each source yourself, so the brief can say which sections
 hold questions, which a standing ruling settles, which the work's own later steps took and which belong to another part.
