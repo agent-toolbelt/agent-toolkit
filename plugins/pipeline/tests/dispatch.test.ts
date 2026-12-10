@@ -669,7 +669,7 @@ const afterFix1 = (state: string, report?: string): string =>
     '',
   ].join('\n')
 
-test('a fresh fix takes its round again while the resume of the round has not started, and else the next', async () => {
+test('a fresh fix takes its round again while the resume of the round is prepared, and else the next', async () => {
   const fresh = { purpose: 'fix', task: 7, fresh: true }
 
   expect(await dispatchIn(await laneAt(afterFix1('prepared')), fresh)).toMatchObject({
