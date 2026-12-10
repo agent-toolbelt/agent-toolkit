@@ -272,6 +272,17 @@ function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined,
       'Follow the action of the answer of dispatch, or call dispatch again with fresh.',
     )
   }
+  // The floor can rise between the dispatch and the spawn. The record of a resume holds the model of its agent, and a
+  // record on INHERIT has no rank, so it passes here and meets the floor through the model of the main loop.
+  if (startFloorFault(record.model, project.profile) !== undefined) {
+    throw new Refusal(
+      `The dispatch ${ref} runs on ${record.model}, which ranks below the floor ${project.profile.staffing.floor} of ` +
+        'the profile.',
+      record.agent === undefined
+        ? 'Dispatch the run again, and where the staffing of its lane names that model, propose the staffing again.'
+        : 'Dispatch the run again with fresh, which starts a new agent on the model of the staffing.',
+    )
+  }
   const claimed: Dispatch = { ...record, state: 'starting' }
   const decision = { ref, attempt, product: project.product, effort: record.effort }
   // The engine keeps the folder of the first start for a resume.
@@ -282,14 +293,6 @@ function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined,
       record: claimed,
       decision: { ...decision, start: { model: heldToFloor(parentModel, project.profile, ref), ...folder } },
     }
-  }
-  // The floor can rise between the dispatch and the spawn.
-  if (startFloorFault(record.model, project.profile) !== undefined) {
-    throw new Refusal(
-      `The dispatch ${ref} runs on ${record.model}, which ranks below the floor ${project.profile.staffing.floor} of ` +
-        'the profile.',
-      'Dispatch the run again, and where the staffing of its lane names that model, propose the staffing again.',
-    )
   }
   return { record: claimed, decision: { ...decision, start: { model: record.model, ...folder } } }
 }

@@ -757,9 +757,10 @@ function fixRound(
 }
 
 /**
- * A fresh run takes the model of `last`, or `model`, the model of the staffing, where the model of `last` ranks below
- * the floor, as after the floor rose. The spawn would refuse the model of `last`, and each fresh dispatch would record
- * it again.
+ * The floor holds on each path that starts or resumes an agent. A run resumes the agent of `last`, or a fresh run starts
+ * on the model of `last`, only where that model passes the floor. Where it ranks below the floor, as after the floor
+ * rose, the run starts a new agent on `model`, the model of the staffing, since the spawn would refuse the model of
+ * `last`, and each dispatch would record it again.
  */
 function continuing(
   profile: Profile,
@@ -768,9 +769,9 @@ function continuing(
   isFresh: boolean,
   model: string,
 ): Prepared {
-  if (last === undefined) return { ref, model }
+  if (last === undefined || startFloorFault(last.model, profile) !== undefined) return { ref, model }
   if (!isFresh) return { ref, model: last.model, agent: last.agent }
-  return { ref, model: startFloorFault(last.model, profile) === undefined ? last.model : model }
+  return { ref, model: last.model }
 }
 
 function isStarted(dispatch: Dispatch): boolean {

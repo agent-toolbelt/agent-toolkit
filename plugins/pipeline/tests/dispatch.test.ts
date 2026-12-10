@@ -738,6 +738,14 @@ test('a fresh fix of task 7 whose implementer ran on claude-sonnet-5 below the f
   })
 })
 
+// The floor of PROFILE is opus, and a1 started before the floor rose above its model. Catches a continuing that resumes
+// a1 below the floor, so the agent that the floor now refuses does the work of the round.
+test('a fix of task 7 that is not fresh starts a new agent on opus where its implementer ran on claude-sonnet-5 below the floor opus', async () => {
+  const answer = await dispatchIn(await laneAt(SONNET_FIX_1), { purpose: 'fix', task: 7 })
+  expect(answer).toMatchObject({ ref: '012/07/fix/2', action: 'start', model: 'opus' })
+  expect(answer).not.toHaveProperty('agent')
+})
+
 const WEB = '/product/pipeline/lanes/013-batch-15-web'
 
 /**
@@ -895,6 +903,20 @@ test('the spawn of read/1 of lane 012 behind a profile_set that raises the floor
   const prompt = `Dispatch 012/-/read/1. Read your brief at ${LANE}/read.md and follow it.`
   const spawn = { subagentType: 'pipeline:reader', prompt, parentModel: 'claude-opus-5-5' }
   expect(await decideSpawn(ports, CALL, spawn)).toEqual({ deny: expect.stringContaining('floor opus') })
+})
+
+// fix/2 of task 7 resumes a1 on claude-sonnet-5 under the floor claude-sonnet-5, and profile_set of another session
+// raises the floor to opus while its spawn waits for the lock. Catches a spawn that returns a resume ahead of the floor
+// check, so a1 works on below the floor that holds at the spawn.
+test('the spawn of a resume of a1 prepared on claude-sonnet-5 is denied behind a profile_set that raises the floor to opus', async () => {
+  const world = await laneAt(SONNET_FIX_1)
+  world.put('/product/pipeline/project.yaml', LOW_FLOOR)
+  const answer = await dispatchIn(world, { purpose: 'fix', task: 7 })
+  expect(answer).toMatchObject({ action: 'resume', agent: 'a1', model: 'claude-sonnet-5' })
+  const ports = whileWaiting(world, () => world.put('/product/pipeline/project.yaml', print(PROFILE)))
+  const prompt = String(answer['prompt'])
+  const spawn = { subagentType: 'pipeline:implementer', prompt, resumeAgentId: 'a1', parentModel: 'claude-opus-5-5' }
+  expect(await decideSpawn(ports, CALL, spawn)).toEqual({ deny: expect.stringContaining('fresh') })
 })
 
 // Lane 013 works in /work/shop-web, and its implementer 013/02/implement/1 is prepared.
