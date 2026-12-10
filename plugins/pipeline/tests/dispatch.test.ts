@@ -25,7 +25,7 @@ import { laneState, laneStateText, writeLane } from './support/records'
 
 const API = { name: 'api', path: '/work/shop-api', branch: 'main', worktrees: '/work/shop-api.worktrees', setup: [], resume: [] }
 // The lanes of these tests work on api, whose row the check of the worktree of a lane run reads. The third fix round
-// runs on a Fable-type model.
+// runs on claude-fable-5-2.
 const PROFILE: Profile = { ...BASE, code: [API], staffing: { ...BASE.staffing, escalation: 'claude-fable-5-2' } }
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }

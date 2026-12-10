@@ -263,7 +263,7 @@ test('a spawn whose hook cannot read the state file is denied and starts no agen
 })
 
 // The engine answers the staffed opus as an id of the same family for the implementer, and a session that forces
-// another model answers a Fable-type model for the reviewer.
+// another model answers claude-fable-5-2 for the reviewer.
 test("a start on a model of another rank than the staffed one is marked for the owner's eye", async ($, on) => {
   const world = await laneWith('applied')
   on('agent.spawn', (_, e) =>
@@ -325,8 +325,9 @@ test('a start whose mark of another model fails keeps the started agent and tell
   ])
 })
 
-// Another session closes lane 012 once the start of a2 is on record, before the mark of its Fable-type model reads the
-// lane. Catches a mark that writes into the journal of a lane that closed, or that fails on it and tells the controller.
+// Another session closes lane 012 once the start of a2 is on record, before the mark of its model claude-fable-5-2
+// reads the lane. Catches a mark that writes into the journal of a lane that closed, or that fails on it and tells the
+// controller.
 test('a start on another model whose lane closed after the record of the start gets no mark and no note', async ($, on) => {
   const world = await laneWith('applied')
   on('agent.spawn', () => ({ model: 'claude-fable-5-2', agentId: 'a2' }))
