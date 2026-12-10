@@ -12,9 +12,9 @@ The code checkouts, read-only. Name the head that you measure:
 
 {{code}}
 
-Run git as `git -C <the checkout's path>`, one read-only command per call. Never `cd`: a changed directory moves where
-every later command runs. Start no worktree tool, no build, no test, no process and no network call. A code graph, an
-LSP server or a similar code intelligence tool of the session, or grep, finds a symbol's source and its callers.
+Run git as `git -C <the checkout's path>`, one read-only command per call. Start no worktree tool, no build, no test,
+no process and no network call. A code graph, an LSP server or a similar code intelligence tool of the session, or grep,
+finds a symbol's source and its callers.
 
 The other checkouts, worktrees and branches that a part may read, each with its head and who works in it, read-only.
 Name the head where you cite one:

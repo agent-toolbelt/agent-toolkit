@@ -6,9 +6,9 @@ You merge and count, and rule nothing. The collectors wrote these part files, wi
 
 Each part file holds the sections 1 The items, 2 Closed, assigned or out, 3 Candidate tasks, 4 Questions and 5 The
 inventory. Read `{{common}}` first for the batch, the lanes, the ids and the marks of a question. Then read the part
-files whole, one after the other. Read-only everywhere but your one output file, `{{notes}}/requirements.md`. Never
-`cd`, run no build, test, process or network call, and start no subagent. You need no read of the code: the index
-restates what the parts measured.
+files whole, one after the other. Read-only everywhere but your one output file, `{{notes}}/requirements.md`. Run no
+build, test, process or network call, and start no subagent. You need no read of the code: the index restates what the
+parts measured.
 
 The owner plans the batch's scope from this index, so it must let a reader see the whole batch on a few screens and find
 each row's source in one step.

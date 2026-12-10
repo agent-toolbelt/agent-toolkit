@@ -23,9 +23,9 @@ The code, read-only. The notes of a draft name the head that you read:
 
 {{code}}
 
-Run git as `git -C <path>` with the path of the checkout or the worktree above, one command per call. Never `cd`: a
-changed directory moves where every later command runs. Start no build, no test and no subagent. A code graph, an LSP
-server or a similar code intelligence tool of the session, or grep, finds a symbol's source and its callers.
+Run git as `git -C <path>` with the path of the checkout or the worktree above, one command per call. Start no build,
+no test and no subagent. A code graph, an LSP server or a similar code intelligence tool of the session, or grep, finds
+a symbol's source and its callers.
 
 ## The drafts
 

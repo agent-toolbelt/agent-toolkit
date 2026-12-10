@@ -306,7 +306,6 @@ and then the authors of each lane write its plan.
 
 | What goes wrong | The rule that prevents it |
 |---|---|
-| A collector runs a command after a `cd`, against its brief | The common brief gives the one command form with its reason, and `notes/status.md` names a breach when a part's report shows one. |
 | The delegated read is split over several agents, by theme or by count | One agent takes every question in the brief's one order. Each further agent pays again for the brief, the index, the parts and the code. |
 | The delegated read runs on another model than the profile staffs for it | The dispatch of the purpose `delegated-rulings` takes the model that `runs.delegated-rulings` of the profile staffs, which the answer of the dispatch names, and the Agent tool gets no model. |
 | Findings are filed after the briefs were written | A part reads the tail of each source that grows again before it finishes. |
