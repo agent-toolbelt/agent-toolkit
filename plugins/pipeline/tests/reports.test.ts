@@ -373,7 +373,8 @@ test('the close-out lines of lane_close name the close of task 7 by a ruling', a
   })
 })
 
-// One full gate passed at an earlier head, and the one at the landed head failed. K-001 is the controller's ruling.
+// One full gate passed at an earlier head, and the one at the landed head failed. K-001 is the controller's ruling,
+// which carries words. Catches a close that takes a ruling with words as the owner's, whoever recorded it.
 test("closeLane refuses landed with no full gate passed there, and passes with the owner's ruling", async () => {
   const world = laneAt(
     [
@@ -389,7 +390,14 @@ test("closeLane refuses landed with no full gate passed there, and passes with t
   world.put(
     `${LANE}/ledger/rulings.yaml`,
     print([
-      { id: 'K-001', at: '2026-11-17T08:40Z', by: 'controller', text: 'Land without the gate', reason: 'CI ran it' },
+      {
+        id: 'K-001',
+        at: '2026-11-17T08:40Z',
+        by: 'controller',
+        text: 'Land without the gate',
+        reason: 'CI ran it',
+        words: 'land it',
+      },
       { id: 'K-002', at: '2026-11-17T08:50Z', by: 'owner', text: 'Land without the gate', words: 'land it' },
     ]),
   )
