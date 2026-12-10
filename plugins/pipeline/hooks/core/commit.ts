@@ -5,7 +5,7 @@ import { errorText, Refusal } from './refusal'
 import type { Ledger } from './types'
 
 /** What the work of `writeAndCommit` answers: the paths to commit, relative to the repository, and the subject. */
-export type Written<T> = { paths: readonly string[]; subject: string; answer: T }
+type Written<T> = { paths: readonly string[]; subject: string; answer: T }
 
 /** The git directory that a worktree shares with its repository. */
 export async function gitDirOf(ports: Ports, path: string): Promise<string | undefined> {

@@ -131,15 +131,9 @@ export async function setPrep(ports: Ports, project: Project, call: Call, input:
     return {
       paths: [...new Set(paths)],
       subject: earlier === undefined ? `Start prep ${name}` : `Change prep ${name}`,
-      answer: print({ prep: name, changed: changedPaths(withoutRuns(earlier ?? {}), withoutRuns(prep)) }),
+      answer: print({ prep: name, changed: changedPaths(earlier ?? {}, prep) }),
     }
   })
-}
-
-// The dispatches and the usage grow with each run of the prep, so the answer leaves them out.
-function withoutRuns(file: Partial<PrepFile>): Partial<PrepFile> {
-  const { dispatches, usage, ...rest } = file
-  return rest
 }
 
 /**

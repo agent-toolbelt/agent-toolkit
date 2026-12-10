@@ -4,8 +4,8 @@ import { Refusal } from './refusal'
 /** The age past which a lock folder counts as left behind by a call that ended without its release. */
 export const STALE_MS = 120_000
 /** A call that waits in the queue behind this wait still ends inside the ten seconds of its own hook. */
-export const WAIT_MS = 6_000
-export const POLL_MS = 250
+const WAIT_MS = 6_000
+const POLL_MS = 250
 
 /** The lock folder that a call holds, and the id of the call, which names its owner file `owner.<id>` there. */
 type Hold = { path: string; id: string }

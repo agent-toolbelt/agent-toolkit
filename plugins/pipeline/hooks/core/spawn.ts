@@ -32,7 +32,7 @@ import type { Dispatch, Profile } from './types'
  * the start go there, since a project_use of the session can run while the engine starts the agent. `start.cwd` is the
  * folder that the start of the agent runs in, the worktree of its lane.
  */
-export type SpawnDecision =
+type SpawnDecision =
   | { deny: string }
   | { ref: string; attempt: number; product: string; start?: { model: string; cwd?: string } }
 

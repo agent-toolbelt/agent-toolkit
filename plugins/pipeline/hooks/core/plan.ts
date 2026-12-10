@@ -24,10 +24,10 @@ import { isMapping } from './schema'
 import type { Profile, Role, State } from './types'
 import { parse, print } from './yaml'
 
-export type Deviations = Partial<Record<Role, string>>
+type Deviations = Partial<Record<Role, string>>
 export type Option = { name: string; classes?: Record<string, Deviations>; tasks?: Record<number, Deviations> }
 export type Outline = { tasks: Array<{ id: number; title: string; class: string }>; options: Option[] }
-export type TaskBlock = {
+type TaskBlock = {
   task: number
   class: string
   detail: 'contract' | 'full'

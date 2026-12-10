@@ -62,9 +62,7 @@ export function faultOf(schema: Record<string, unknown>, input: Input): string |
     }
 
     const allowed = property['enum']
-    // A null that the types admit clears the key, so it needs no place among the values of the enum.
-    const isClearing = value === null && types.includes('null')
-    if (Array.isArray(allowed) && !isClearing && !allowed.includes(value)) {
+    if (Array.isArray(allowed) && !allowed.includes(value)) {
       return `The field ${name} is none of ${allowed.map(String).join(', ')}.`
     }
   }

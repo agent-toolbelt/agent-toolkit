@@ -83,7 +83,7 @@ export async function statusText(ports: Ports, project: Project, call: Call, inp
  * What the band shows for a process: each held lane in the order of the lane numbers, and the detail of the lane that
  * the caller named, where the process holds that lane.
  */
-export type Band = { lanes: PipelineLane[]; detail?: PipelineDetail }
+type Band = { lanes: PipelineLane[]; detail?: PipelineDetail }
 
 /**
  * The band of the process of `ports`, or undefined where the process holds no lane. `detailOf` names the lane whose
