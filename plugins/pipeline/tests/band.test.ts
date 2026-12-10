@@ -87,12 +87,13 @@ test('the runs of lane 012 hold its started fix of task 4 and its prepared imple
     {
       purpose: 'fix',
       task: 4,
+      n: 1,
       role: 'implementer',
       model: 'claude-opus-5-5',
       state: 'started',
       since: '2026-11-17T08:58:02Z',
     },
-    { purpose: 'implement', task: 5, role: 'implementer', model: 'opus', state: 'prepared' },
+    { purpose: 'implement', task: 5, n: 1, role: 'implementer', model: 'opus', state: 'prepared' },
   ])
 })
 

@@ -8,6 +8,8 @@ export type PipelineWait =
 export type PipelineRun = {
   purpose: string
   task?: number
+  /** The number that ends the reference of the run, as 2 of `012/-/simplify-angle/2`. */
+  n: number
   role: string
   model: string
   state: 'prepared' | 'starting' | 'started'

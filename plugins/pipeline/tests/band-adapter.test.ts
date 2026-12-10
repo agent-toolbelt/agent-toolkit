@@ -564,9 +564,9 @@ test('the lines of lanes 012 and 013 stand in columns and leave the same cells o
   }
 })
 
-// No lane has a task, so the condition column follows the stage. The condition of lane 012 is 23 characters wide with
-// the gap between its two chips, and ▸ outline is 9. Catches a width of the condition column that leaves out the gap
-// between two chips, 20 in place of 23, and a condition with no spaces behind it, which puts 3 spaces before the note
+// No lane has a task, so the condition column follows the stage. The condition of lane 012 is 25 characters wide with
+// the gap between its two chips, and ▸ outline 1 is 11. Catches a width of the condition column that leaves out the gap
+// between two chips, 22 in place of 25, and a condition with no spaces behind it, which puts 3 spaces before the note
 // of lane 013.
 test('the note of lane 013 starts behind a condition column as wide as the two chips of lane 012 with their gap', async (
   $,
@@ -582,8 +582,8 @@ test('the note of lane 013 starts behind a condition column as wide as the two c
   await $.tool.call({ tool: 'mcp__pipeline__status' })
   for (const surface of SURFACES) {
     expect(await lineTexts($, surface)).toEqual([
-      '  012 batch-15-api   a   ✗ setup failed   ▸ plan',
-      '  013 batch-15-web   a   ▸ outline                 1 new note',
+      '  012 batch-15-api   a   ✗ setup failed   ▸ plan 1',
+      '  013 batch-15-web   a   ▸ outline 1                 1 new note',
     ])
   }
 })
@@ -608,6 +608,27 @@ test('the pane of lane 012 draws the fix of task 4, started the day before, sinc
     expect(await paneTexts($, surface)).toEqual(
       expect.arrayContaining(['implementer · opus-5-5 · since 11-16 23:50Z', 'implementer · opus-5-5 · since 08:58Z']),
     )
+  }
+})
+
+// The two runs read alike in role, model and minute, so the number of the reference alone tells them apart. Catches a
+// runsOf that drops the number, which draws simplify-angle twice.
+test('the pane of lane 012 with the started runs simplify-angle 1 and 2 of one minute draws simplify-angle 1 and simplify-angle 2', async (
+  $,
+  on,
+) => {
+  const world = shopWorld(on)
+  const dispatches = [
+    'dispatches:',
+    '  012/-/simplify-angle/1: {state: started, role: reviewer, model: claude-opus-5-5, started_at: 2026-11-17T08:58:02Z}',
+    '  012/-/simplify-angle/2: {state: started, role: reviewer, model: claude-opus-5-5, started_at: 2026-11-17T08:58:40Z}',
+  ].join('\n')
+  await takeBoth($, world, AT_A.replace('dispatches: {}', dispatches), AT_A)
+  const row = await mountRow($, 'terminal')
+  await row.press({ key: 'lane-12' })
+  await row.unmount()
+  for (const surface of SURFACES) {
+    expect(await paneTexts($, surface)).toEqual(expect.arrayContaining(['simplify-angle 1', 'simplify-angle 2']))
   }
 })
 

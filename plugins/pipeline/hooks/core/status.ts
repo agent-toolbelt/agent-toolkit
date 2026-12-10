@@ -408,11 +408,12 @@ function waitingOf(state: State): string[] {
 function runsOf(state: State): PipelineRun[] {
   return Object.entries(state.dispatches).flatMap(([ref, run]) => {
     if (run.state === 'ended') return []
-    const { purpose, task } = parseRef(ref)
+    const { purpose, task, n } = parseRef(ref)
     return [
       {
         purpose,
         ...(task === undefined ? {} : { task }),
+        n,
         role: run.role,
         model: run.model,
         state: run.state,

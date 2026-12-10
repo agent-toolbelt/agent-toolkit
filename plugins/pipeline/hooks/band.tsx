@@ -64,7 +64,7 @@ function countOf(lane: PipelineLane): string {
 }
 
 function runOf(run: PipelineRun): string {
-  return run.task === undefined ? run.purpose : `${run.purpose} ${run.task}`
+  return `${run.purpose} ${run.task ?? run.n}`
 }
 
 /** The runs in the state `starting` or `started`, which the chip of the row and the aside of Runs count. */
