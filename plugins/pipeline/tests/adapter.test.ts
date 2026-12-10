@@ -995,3 +995,27 @@ test('a step of a1 while the record of its start waits in the queue goes down at
 
   expect(efforts).toEqual(['high'])
 })
+
+// a1 started for implement/1 at high, and fix/1 resumes it at low. Catches a resume that leaves the effort of the start
+// before it in the map of the step hook, so a1 goes at high for its whole fix run.
+test('a step of a1 resumed for fix/1, which records the effort low, goes down at low after its start at high', async (
+  $,
+  on,
+) => {
+  const world = await laneWith('applied', 'high')
+  on('agent.spawn', () => ({ model: 'claude-opus-5-5', agentId: 'a1' }))
+  const efforts = stepsBeneath(on)
+  beneath(on, world)
+  await $.agent.spawn(IMPLEMENT)
+  const state = parse(await world.files.read(STATE)) as State
+  const brief = `${LANE}/tasks/07/fix-1.md`
+  const fix = { state: 'prepared', role: 'implementer', model: 'claude-opus-5-5', agent: 'a1', effort: 'low', brief }
+  const dispatches = { ...state.dispatches, '012/07/fix/1': { ...fix, plan_digest: PLAN_SHA } }
+  world.put(STATE, print({ ...state, dispatches }))
+
+  const prompt = `Dispatch 012/07/fix/1. Read your brief at ${brief} and follow it.`
+  await $.agent.spawn({ ...IMPLEMENT, prompt, resume: { agentId: 'a1' } })
+  await stepOfA1($)
+
+  expect(efforts).toEqual(['low'])
+})
