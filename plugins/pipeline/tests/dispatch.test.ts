@@ -249,6 +249,15 @@ test('a read of lane 012 cut from the template /product-briefs/read.md answers a
   expect(await world.files.read(wrapper)).toBe(`${LANE}/scratch/briefs/012---read-1.md\n`)
 })
 
+// Catches a cut that leaves the slot guidance out of the wrapper, after which fill refuses each dispatch with a brief.
+test('a dispatch with a brief file cuts a wrapper that names pipeline/guidance.md of the product', async () => {
+  const world = await laneAt('stage: open\ntasks: {}\n')
+  world.put('/product-briefs/read.md', 'Read the order list.\n')
+  world.put('/plugin/kit/brief-wrapper.md', '{{guidance}}\n')
+  await dispatchIn(world, { purpose: 'read', brief: '/product-briefs/read.md' })
+  expect(await world.files.read(`${LANE}/scratch/wrappers/read-1.md`)).toBe('/product/pipeline/guidance.md\n')
+})
+
 // The first half catches a slot with no check of the kind of the lane, and the second a check that gives none to each
 // lane.
 test('the implement brief of a hotfix lane holds none for the spec, and the one of a plan lane holds the path of its spec.md', async () => {

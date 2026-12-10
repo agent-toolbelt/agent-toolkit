@@ -41,7 +41,7 @@ import { ESCALATION, effortFor, INHERIT, isSameModel, modelFor, type Need, start
 import { type Option, optionOfStaffing, type Plan, RECOMMENDED, readPlan, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { changePrepWith, checkPrepName, loadPrep, prepPath } from './preps'
-import { bind, type Project, projectIn } from './project'
+import { bind, GUIDANCE, type Project, projectIn } from './project'
 import { agentTypeOf, OTHER, ROLE_OF, ROLES, WALK_DRAFT } from './purposes'
 import { fromRecord, kitOf, numberText, readText, toRecord, writeText } from './records'
 import { Refusal } from './refusal'
@@ -422,9 +422,10 @@ async function cutBrief(
 
 /**
  * Cuts the wrapper brief of a run of the lane into `scratch/wrappers/` of the lane and answers its path. The wrapper
- * names the worktree of the lane, the instruction files of its code repository and `brief`, the absolute path of the
- * brief of the controller. The name holds the purpose, the task in two digits for a run of a task, and the number of
- * the reference, so a dispatch that takes the reference again cuts the same file anew.
+ * names the worktree of the lane, the instruction files of its code repository, `guidance`, the file
+ * `pipeline/guidance.md` of the product as `slotsFor` names it, and `brief`, the absolute path of the brief of the
+ * controller. The name holds the purpose, the task in two digits for a run of a task, and the number of the reference,
+ * so a dispatch that takes the reference again cuts the same file anew.
  */
 async function cutWrapper(
   locked: Locked,
@@ -440,7 +441,14 @@ async function cutWrapper(
   const kit = role === 'implementer' ? IMPLEMENTER_WRAPPER : WRAPPER
   const template = await readTemplate(locked, `${kitOf(locked)}/${kit}`)
   const instructions = await instructionsOf(locked, project, lane)
-  await writeText(locked, path, fill(template, { ref: run.ref, worktree: lane.file.worktree, instructions, brief }))
+  const slots = {
+    ref: run.ref,
+    worktree: lane.file.worktree,
+    instructions,
+    guidance: `${project.product}/${GUIDANCE}`,
+    brief,
+  }
+  await writeText(locked, path, fill(template, slots))
   return path
 }
 

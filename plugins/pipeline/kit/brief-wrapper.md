@@ -1,5 +1,9 @@
 # Brief {{ref}}
 
+## Read
+
+The guidance of the project, its rules and notes for its role agents: {{guidance}}
+
 ## The worktree
 
 The worktree {{worktree}} is a git checkout, whatever the environment section of your context says about a git
