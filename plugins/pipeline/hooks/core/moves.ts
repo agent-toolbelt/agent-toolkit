@@ -151,7 +151,7 @@ export async function setLane(ports: Ports, project: Project, call: Call, input:
     const lane = await laneFileIn(locked, given)
     const read = await openState(locked, lane)
     const from = lane.file.worktree
-    // Before the lease and each check, so a repeated call journals no move and meets no run of the lane.
+    // After the read of the lane and before the lease, so a repeated call journals no move and meets no run of the lane.
     if (worktree === from) return { paths: [], subject, answer: print({ changed: [] }) }
     const state = await leased(locked, project.product, call, lane, read)
     // From the profile under the lock, since a profile_set can move the code repository while the call waits for it.

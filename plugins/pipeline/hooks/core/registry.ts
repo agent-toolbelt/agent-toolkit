@@ -183,7 +183,7 @@ function changeOf(input: Input, id: string): ItemChange {
 }
 
 export async function loadHeads(ports: Ports, project: Project): Promise<ItemHead[]> {
-  // A write that failed before its mv leaves `<id>.md.tmp` beside the items.
+  // A write that failed before its mv leaves `<id>.md.<process token>.tmp` beside the items.
   const ids = (await ports.files.list(`${project.product}/${ITEMS}`)).flatMap(
     name => /^(R-\d+)\.md$/.exec(name)?.[1] ?? [],
   )
