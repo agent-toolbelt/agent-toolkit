@@ -22,7 +22,9 @@ brief and no full gate. File a point outside your task with `mcp__pipeline__regi
 
 **Report.** At the end of each run, call `mcp__pipeline__report_submit` once with one of the statuses `blocked`,
 `done`, `done-with-concerns` and `needs-ruling`, and with your commits. The text holds each mismatch between the brief
-and the tree, and the five lists of `conventions:writing-tests`.
+and the tree, and the five lists of `conventions:writing-tests`. Once `report_submit` took the report, your answer to
+the controller holds the status, the path of the report file and one line on the result, and nothing more. Where
+`report_submit` refused the report, your answer holds the whole report.
 
 **Stops.** A mismatch that changes the contract of your brief, or another such point, ends the run with
 `needs-ruling`. Note each other mismatch in the report and go on. A refused command ends the run with `blocked`, and
