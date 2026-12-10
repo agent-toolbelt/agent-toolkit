@@ -174,11 +174,11 @@ test('a turn of a1 with ephemeral_1h_input_tokens 700 writes cache_write_1h 700 
   expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'run', cache_write_5m: 0, cache_write_1h: 700 })
 })
 
-// The status takes the free lane for session-1, so the turn of the main loop counts in it. The turns of a1 come first in
-// the journal and name no lifetime, as a line from before the lifetimes, and the spawn line of a2, started on another
-// model than its staffing, names claude-opus-5-5 too. Catches a sum that drops the model, as one row of the three turns
-// or a row per role, rows in the order of the journal, a missing lifetime that sums to NaN, and a sum that counts a line
-// of another event.
+// The status takes the free lane for session-1, so the turn of the main loop counts in it. The turns of a1 come before
+// the turn of the main loop in the journal and name no lifetime, as a line from before the lifetimes, and the spawn line
+// of a2, started on another model than its staffing, names claude-opus-5-5 too. Catches a sum that drops the model, as
+// one row of the three turns or a row per role, rows in the order of the journal, a missing lifetime that sums to NaN,
+// and a sum that counts a line of another event.
 test('two turns of a1 on claude-opus-5-5 and one of the main loop on claude-fable-5-2 give two rows under use.models of status', async () => {
   const world = await laneWithRun()
   world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: tasks, skill: "pipeline:driving-task-loops"}\n')
