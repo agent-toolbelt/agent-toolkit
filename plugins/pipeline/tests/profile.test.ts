@@ -411,7 +411,7 @@ test('profile_set holds the applied staffing of open lane 012 for the run review
   const lane = `${LANES}/012-batch-15-api`
   world.put(
     `${lane}/ledger/state.yaml`,
-    laneStateText('stage: tasks\ntasks: {}\nstaffing: {state: applied, option: recommended, estimate: 0}\n'),
+    laneStateText('stage: tasks\ntasks: {}\nstaffing: {state: applied, option: product-default, estimate: 0}\n'),
   )
   world.put(
     `${lane}/plan.md`,
@@ -421,7 +421,7 @@ test('profile_set holds the applied staffing of open lane 012 for the run review
       '  tasks:',
       '    - {id: 7, title: Stable sort key for the order list, class: design}',
       '  options:',
-      '    - {name: recommended}',
+      '    - {name: product-default}',
       FENCE,
       '',
     ].join('\n'),
@@ -432,7 +432,7 @@ test('profile_set holds the applied staffing of open lane 012 for the run review
   expect(await staffingOf()).toMatchObject({ state: 'applied', estimate: 0 })
   const answer = parse(await setProfile(world.ports(), CALL, { staffing: { runs: { review: 'claude-fable-5-2' } } }))
   expect(answer).toMatchObject({ staffing: [12] })
-  expect(await staffingOf()).toMatchObject({ state: 'waiting', option: 'recommended', estimate: 1 })
+  expect(await staffingOf()).toMatchObject({ state: 'waiting', option: 'product-default', estimate: 1 })
 })
 
 /**
@@ -451,7 +451,7 @@ function withStaffedLane(world: World, staffing: string): () => Promise<State['s
       '  tasks:',
       '    - {id: 7, title: Stable sort key for the order list, class: design}',
       '  options:',
-      '    - {name: recommended}',
+      '    - {name: product-default}',
       FENCE,
       '',
     ].join('\n'),
@@ -462,30 +462,30 @@ function withStaffedLane(world: World, staffing: string): () => Promise<State['s
 // Catches a comparison against the limit alone, which holds the lane at 1, and an off-by-one at the approved figure.
 test("profile_set keeps the applied staffing of lane 012 with the owner's words at the approved estimate 1 and holds it without them at 2", async () => {
   const world = await setUp({ ...SET_UP, code: [API, WEB] })
-  const staffingOf = withStaffedLane(world, 'state: applied, option: recommended, estimate: 1, words: go')
+  const staffingOf = withStaffedLane(world, 'state: applied, option: product-default, estimate: 1, words: go')
   await setProfile(world.ports(), CALL, { staffing: { runs: { review: 'claude-fable-5-2' } } })
-  expect(await staffingOf()).toEqual({ state: 'applied', option: 'recommended', estimate: 1, words: 'go' })
+  expect(await staffingOf()).toEqual({ state: 'applied', option: 'product-default', estimate: 1, words: 'go' })
   await setProfile(world.ports(), CALL, { staffing: { estimates: { reviewer: 2 } } })
-  expect(await staffingOf()).toEqual({ state: 'waiting', option: 'recommended', estimate: 2 })
+  expect(await staffingOf()).toEqual({ state: 'waiting', option: 'product-default', estimate: 2 })
 })
 
 // Catches a rule that drops the condition of the words, which compares 1 with 3 and keeps the lane applied.
 test('profile_set holds the applied staffing of lane 012 without words at the estimate 1 above the limit 0, though its record holds 3', async () => {
   const world = await setUp({ ...SET_UP, code: [API, WEB], staffing: { ...SET_UP.staffing, fable_limit: 5 } })
-  const staffingOf = withStaffedLane(world, 'state: applied, option: recommended, estimate: 3')
+  const staffingOf = withStaffedLane(world, 'state: applied, option: product-default, estimate: 3')
   const change = { fable_limit: 0, runs: { review: 'claude-fable-5-2' } }
   await setProfile(world.ports(), CALL, { staffing: change })
-  expect(await staffingOf()).toEqual({ state: 'waiting', option: 'recommended', estimate: 1 })
+  expect(await staffingOf()).toEqual({ state: 'waiting', option: 'product-default', estimate: 1 })
 })
 
 // Catches a hold at an estimate that the limit lets pass, which the next staffing_propose would lift without the
 // owner's words.
 test("profile_set keeps the applied staffing of lane 012 with the owner's words at the estimate 2 under the limit 5, though the words approved 1", async () => {
   const world = await setUp({ ...SET_UP, code: [API, WEB], staffing: { ...SET_UP.staffing, fable_limit: 5 } })
-  const staffingOf = withStaffedLane(world, 'state: applied, option: recommended, estimate: 1, words: go')
+  const staffingOf = withStaffedLane(world, 'state: applied, option: product-default, estimate: 1, words: go')
   const change = { runs: { review: 'claude-fable-5-2' }, estimates: { reviewer: 2 } }
   await setProfile(world.ports(), CALL, { staffing: change })
-  expect(await staffingOf()).toEqual({ state: 'applied', option: 'recommended', estimate: 1, words: 'go' })
+  expect(await staffingOf()).toEqual({ state: 'applied', option: 'product-default', estimate: 1, words: 'go' })
 })
 
 // The flow mapping of task 7 in the outline of lane 012 never closes. Catches a hold of the lane, which dispatch then
@@ -497,7 +497,7 @@ test('profile_set refuses a staffing change while the outline of open lane 012 d
   const lane = `${LANES}/012-batch-15-api`
   world.put(
     `${lane}/ledger/state.yaml`,
-    laneStateText('stage: tasks\ntasks: {}\nstaffing: {state: applied, option: recommended, estimate: 0}\n'),
+    laneStateText('stage: tasks\ntasks: {}\nstaffing: {state: applied, option: product-default, estimate: 0}\n'),
   )
   world.put(
     `${lane}/plan.md`,

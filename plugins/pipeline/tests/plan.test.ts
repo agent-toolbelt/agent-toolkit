@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { checkPlan } from '../hooks/core/plan'
+import { checkPlan, readPlan } from '../hooks/core/plan'
 import type { Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
 import { print } from '../hooks/core/yaml'
@@ -26,7 +26,7 @@ type Fixture = {
 const taskAt = (state: string): string => `{7: {state: ${state}, class: design, round: 0, commits: []}}`
 
 /**
- * Lane 012 under the applied option recommended, with R-0001 closed, R-0002 open, a plan of task 7 and the profile
+ * Lane 012 under the applied option product-default, with R-0001 closed, R-0002 open, a plan of task 7 and the profile
  * `PROFILE` that a check reads.
  */
 function worldWith(fixture: Fixture): World {
@@ -37,7 +37,7 @@ function worldWith(fixture: Fixture): World {
   world.put(`${LANE}/lane.yaml`, 'lane: 12\nkind: plan\n')
   world.put(
     `${LANE}/ledger/state.yaml`,
-    laneStateText(`stage: plan\ntasks: ${tasks}\nstaffing: {state: applied, option: recommended}\ndispatches: ${dispatches}\n`),
+    laneStateText(`stage: plan\ntasks: ${tasks}\nstaffing: {state: applied, option: product-default}\ndispatches: ${dispatches}\n`),
   )
   world.put('/product/pipeline/register/items/R-0001.md', '---\nid: R-0001\nstate: closed\n---\n')
   world.put('/product/pipeline/register/items/R-0002.md', '---\nid: R-0002\nstate: open\n---\n')
@@ -51,7 +51,7 @@ function worldWith(fixture: Fixture): World {
       '  tasks:',
       `    - {id: 7, title: Stable sort key for the order list, class: ${rowClass}}`,
       '  options:',
-      '    - {name: recommended}',
+      '    - {name: product-default}',
       FENCE,
       '',
       '### Task 7: Stable sort key for the order list',
@@ -78,7 +78,7 @@ const outlineOf = (ids: readonly number[]): string =>
     '  tasks:',
     ...ids.map(id => `    - {id: ${id}, title: Sort, class: design}`),
     '  options:',
-    '    - {name: recommended}',
+    '    - {name: product-default}',
     FENCE,
     '',
   ].join('\n')
@@ -98,6 +98,25 @@ const entryOf = (id: number, task: number, depends: readonly number[] = []): str
     FENCE,
     '',
   ].join('\n')
+
+/** An outline of task 7 whose option product-default staffs the reviewer of task 7 on fable. */
+const DEVIATING_OUTLINE = [
+  `${FENCE}yaml`,
+  'outline:',
+  '  tasks:',
+  '    - {id: 7, title: Sort, class: design}',
+  '  options:',
+  '    - {name: product-default, tasks: {7: {reviewer: fable}}}',
+  FENCE,
+  '',
+].join('\n')
+
+// An order of the owner to skip the approval applies product-default alone. Catches a reader that takes a deviation on
+// that option, which then runs a model that the profile does not name.
+test('readPlan gives the fault of the outline for an option product-default with tasks.7.reviewer fable', () => {
+  expect(readPlan(DEVIATING_OUTLINE + entryOf(7, 7)).faults).toEqual([expect.stringContaining('takes no deviation')])
+  expect(readPlan(outlineOf([7]) + entryOf(7, 7)).faults).toEqual([])
+})
 
 // A dispatch of task 7 would take a block that another task wrote, and task 9 would reach no entry until its dispatch.
 test('checkPlan refuses a block of task 7 that names task 8 and a row of task 9 with no entry', async () => {

@@ -948,9 +948,9 @@ export const TOOLS: ToolDef[] = [
     name: 'staffing_propose',
     description:
       'Estimates the Fable use of each option of the outline in plan.md from the mean use of a run per role in the ' +
-      "closed lanes or the profile's start values. Writes the recommended option as the staffing: applied, with a " +
-      "journal line for the owner's eye, at or below the Fable limit, and waiting above it until staffing_apply gets " +
-      "the owner's words. " +
+      "closed lanes or the profile's start values. Writes the option product-default as the staffing: applied, " +
+      "with a journal line for the owner's eye, at or below the Fable limit, and waiting above it until " +
+      "staffing_apply gets the owner's words. " +
       'A staffing other than the one on record ends prepared task runs, as staffing_apply describes. ' +
       'Makes no commit. Answers one row per option with deviations and estimate, the limit and the state, and ' +
       "under replaced the applied staffing that it replaced, with the owner's words." +

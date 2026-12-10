@@ -25,7 +25,7 @@ const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANES = '/product/pipeline/lanes'
 const LANE = `${LANES}/014-batch-15-api`
 const FENCE = '```'
-const RECOMMENDED = '{name: recommended}'
+const RECOMMENDED = '{name: product-default}'
 const FABLE_ON_7 = '{name: fable-on-7, tasks: {7: {implementer: fable}}}'
 const HAIKU_ON_7 = '{name: haiku-on-7, tasks: {7: {implementer: claude-haiku-4-5}}}'
 
@@ -72,12 +72,12 @@ async function staffingOf(world: World, project: Project): Promise<State['staffi
 test('staffing_propose applies an estimate equal to the limit and holds one a token above it', async () => {
   expect(await staffingOf(worldWithPlan(), projectWith(150_000, 100_000))).toEqual({
     state: 'applied',
-    option: 'recommended',
+    option: 'product-default',
     estimate: 150_000,
   })
   expect(await staffingOf(worldWithPlan(), projectWith(149_999, 100_000))).toEqual({
     state: 'waiting',
-    option: 'recommended',
+    option: 'product-default',
     estimate: 150_000,
   })
 })
@@ -154,8 +154,8 @@ async function checkedAfter(staffing: string, option: string): Promise<unknown> 
 
 // A pass of plan_check holds no fact of the staffing. Catches a staffing change that takes the pass back.
 test('staffing_apply keeps plan_checked for the same option, another option and another deviation', async () => {
-  expect(await checkedAfter('{state: applied, option: recommended}', 'recommended')).toBe(true)
-  expect(await checkedAfter('{state: applied, option: recommended}', 'fable-on-7')).toBe(true)
+  expect(await checkedAfter('{state: applied, option: product-default}', 'product-default')).toBe(true)
+  expect(await checkedAfter('{state: applied, option: product-default}', 'fable-on-7')).toBe(true)
   const other = '{state: applied, option: fable-on-7, tasks: {7: {reviewer: fable}}}'
   expect(await checkedAfter(other, 'fable-on-7')).toBe(true)
 })
@@ -167,7 +167,7 @@ const PREPARED_RUNS = [
   'tasks:',
   '  7: {state: running, class: design, round: 0, commits: []}',
   '  8: {state: running, class: design, round: 2, commits: []}',
-  'staffing: {state: applied, option: recommended}',
+  'staffing: {state: applied, option: product-default}',
   'dispatches:',
   `  014/07/implement/1: {state: prepared, role: implementer, model: opus, brief: ${LANES}/014-batch-15-api/b7.md}`,
   `  014/08/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANES}/014-batch-15-api/b8.md, ` +
@@ -196,7 +196,7 @@ const REPORTED_UNRECORDED = [
   'stage: tasks',
   'tasks:',
   '  7: {state: running, class: design, round: 1, commits: []}',
-  'staffing: {state: applied, option: recommended}',
+  'staffing: {state: applied, option: product-default}',
   'dispatches:',
   `  014/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANES}/014-batch-15-api/b7.md, ` +
     `report: ${LANES}/014-batch-15-api/tasks/07/report.md}`,
@@ -234,39 +234,39 @@ test('staffing_apply refuses an option on a model below the floor', async () => 
   await expect(applied).rejects.toThrow('tasks.7.implementer')
 })
 
-// The option recommended takes 150,000 tokens on Fable-type models, and profile_set of another session lowers the
+// The option product-default takes 150,000 tokens on Fable-type models, and profile_set of another session lowers the
 // Fable limit from 2,000,000 to 0 while the apply waits for the lock. Catches an apply that weighs the estimate against
 // the limit of the profile that it read before the lock, which applies the option with no word of the owner.
-test("staffing_apply of recommended without the owner's words is refused behind a profile_set that lowers the Fable limit to 0", async () => {
+test("staffing_apply of product-default without the owner's words is refused behind a profile_set that lowers the Fable limit to 0", async () => {
   const world = worldWithPlan()
   const project = projectWith(2_000_000, 100_000)
   portsUnder(world, project)
   const ports = whileWaiting(world, () => world.put('/product/pipeline/project.yaml', print(projectWith(0, 100_000).profile)))
-  await expect(apply(ports, project, CALL, { lane: 14, option: 'recommended' })).rejects.toThrow('above the limit 0')
+  await expect(apply(ports, project, CALL, { lane: 14, option: 'product-default' })).rejects.toThrow('above the limit 0')
 })
 
-// The option recommended takes 150,000 tokens on Fable-type models, one token above the limit of 149,999.
+// The option product-default takes 150,000 tokens on Fable-type models, one token above the limit of 149,999.
 test("staffing_apply holds an option above the limit for the owner's words and records them", async () => {
   const world = worldWithPlan()
   const project = projectWith(149_999, 100_000)
   const words = 'go ahead with the fable reviews'
 
   const ports = portsUnder(world, project)
-  await expect(apply(ports, project, CALL, { lane: 14, option: 'recommended' })).rejects.toBeInstanceOf(Refusal)
-  await apply(ports, project, CALL, { lane: 14, option: 'recommended', words })
+  await expect(apply(ports, project, CALL, { lane: 14, option: 'product-default' })).rejects.toBeInstanceOf(Refusal)
+  await apply(ports, project, CALL, { lane: 14, option: 'product-default', words })
 
   expect((await laneState(world, LANE)).staffing).toEqual({
     state: 'applied',
-    option: 'recommended',
+    option: 'product-default',
     estimate: 150_000,
     words,
   })
   const journal = parse(await world.files.read(`${LANES}/014-batch-15-api/ledger/journal.yaml`)) as unknown[]
-  expect(journal[journal.length - 1]).toMatchObject({ event: 'staffing', option: 'recommended', words })
+  expect(journal[journal.length - 1]).toMatchObject({ event: 'staffing', option: 'product-default', words })
 })
 
 // The owner applied fable-on-7 with words, and the author ran outline again, after which the controller proposes anew.
-test('staffing_propose names the option of the owner that it replaced, and none when recommended was applied', async () => {
+test('staffing_propose names the option of the owner that it replaced, and none when product-default was applied', async () => {
   const project = projectWith(2_000_000, 100_000)
   const applied = (option: string): string =>
     `stage: outline\ntasks: {}\nstaffing: {state: applied, option: ${option}, estimate: 150000, words: take fable}\n`
@@ -276,7 +276,7 @@ test('staffing_propose names the option of the owner that it replaced, and none 
   }
 
   expect(await proposal('fable-on-7')).toMatchObject({ replaced: { option: 'fable-on-7', words: 'take fable' } })
-  expect(await proposal('recommended')).not.toHaveProperty('replaced')
+  expect(await proposal('product-default')).not.toHaveProperty('replaced')
 })
 
 // The estimate of 300,000 + 0.5 x 300,000 = 450,000 for the Fable-type implementer of task 7 stays under the limit, so
@@ -287,6 +287,6 @@ test('staffing_apply answers the implementer of task 7 of the class design on fa
   const staffing = { ...base.profile.staffing, classes, runs: { implement: 'opus' } }
   const project: Project = { ...base, profile: { ...base.profile, staffing } }
 
-  const answer = await apply(portsUnder(worldWithPlan(), project), project, CALL, { lane: 14, option: 'recommended' })
+  const answer = await apply(portsUnder(worldWithPlan(), project), project, CALL, { lane: 14, option: 'product-default' })
   expect(parse(answer)).toMatchObject({ tasks: [{ task: 7, implementer: 'fable' }] })
 })

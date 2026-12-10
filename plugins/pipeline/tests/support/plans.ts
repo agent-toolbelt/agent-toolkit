@@ -8,7 +8,7 @@ export const PLAN_7_AND_8 = [
   '    - {id: 7, title: Stable sort key for the order list, class: design}',
   '    - {id: 8, title: Export the order list as CSV, class: design}',
   '  options:',
-  '    - {name: recommended}',
+  '    - {name: product-default}',
   FENCE,
   '',
   '### Task 7: Stable sort key for the order list',

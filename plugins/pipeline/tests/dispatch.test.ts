@@ -571,7 +571,7 @@ const CHECKED_PLAN = [
   '  tasks:',
   '    - {id: 7, title: Stable sort key for the order list, class: design}',
   '  options:',
-  '    - {name: recommended}',
+  '    - {name: product-default}',
   FENCE,
   '',
   '### Task 7: Stable sort key for the order list',
@@ -600,7 +600,7 @@ test('the staffing, the plan check, a ruling, a dispatch and a spawn of a lane m
   const ports = world.ports()
 
   await propose(ports, PROJECT, CALL, { lane: 12 })
-  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'product-default' })
   await checkPlan(ports, PROJECT, CALL, { lane: 12 })
   await addRuling(ports, PROJECT, CALL, { lane: 12, by: 'controller', task: 7, text: 'Sort by date', reason: 'r' })
   const { prompt } = parse(await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })) as { prompt: string }
@@ -870,7 +870,7 @@ async function withTask7(state: string, rulings: string, dispatches: readonly st
     [
       'stage: tasks',
       // The SHA-256 of PLAN_7_AND_8.
-      'plan_checked: 56c6a5cb371e0dd371b2063e071268c4e6feba8b9d42aa9a639826abd61f6b01',
+      'plan_checked: 15022915e05d6af4a70dabb078989fe6ca0ba24c6325c4223ef870a43a436889',
       'tasks:',
       `  7: {state: ${state}, class: design, round: 0, commits: []}`,
       '  8: {state: open, class: design, round: 0, commits: []}',
@@ -911,8 +911,8 @@ test('a fix of task 7 with no implement of the task on record is refused', async
 
 /** CHECKED_PLAN with a second option, whose deviation for task 7 makes staffing_apply of it a change of the staffing. */
 const TWO_OPTIONS_PLAN = CHECKED_PLAN.replace(
-  '    - {name: recommended}',
-  '    - {name: recommended}\n    - {name: opus-review, tasks: {7: {reviewer: opus}}}',
+  '    - {name: product-default}',
+  '    - {name: product-default}\n    - {name: opus-review, tasks: {7: {reviewer: opus}}}',
 )
 
 // Catches a fix guard that counts the implement/1 that staffing_apply ended before it started, so that the fix starts
@@ -932,7 +932,7 @@ test('a fix of task 7 is refused after staffing_apply ended its prepared impleme
 /** Task 7 at round 3 with a ruling after round 3, and implement/1 of the agent a1 started with its report on record. */
 const RULED_ROUND_3 = [
   'stage: tasks',
-  'staffing: {state: applied, option: recommended}',
+  'staffing: {state: applied, option: product-default}',
   'tasks: {7: {state: fixes, class: design, round: 3, ruled_round: 3, commits: []}}',
   'dispatches:',
   `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1, ` +
@@ -1114,7 +1114,7 @@ test('the spawn of an implement of task 7 dispatched under one pass is denied af
   world.put(`${LANE}/plan.md`, CHECKED_PLAN)
   const ports = world.ports()
   await propose(ports, PROJECT, CALL, { lane: 12 })
-  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'product-default' })
   await checkPlan(ports, PROJECT, CALL, { lane: 12 })
   await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
   world.put(`${LANE}/plan.md`, EDITED_PLAN)
@@ -1133,7 +1133,7 @@ test('the spawn of implement/1 of task 7 behind a profile_set of gates.full name
   world.put(`${LANE}/plan.md`, CHECKED_PLAN)
   const ports = world.ports()
   await propose(ports, PROJECT, CALL, { lane: 12 })
-  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'product-default' })
   await checkPlan(ports, PROJECT, CALL, { lane: 12 })
   await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
   await setProfile(ports, CALL, { gates: { full: 'make gate-all' } })
@@ -1157,7 +1157,7 @@ test('implement/1 of task 7 stays the started run of a running task when a pass 
   world.put(`${LANE}/plan.md`, CHECKED_PLAN)
   const ports = world.ports()
   await propose(ports, PROJECT, CALL, { lane: 12 })
-  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'product-default' })
   await checkPlan(ports, PROJECT, CALL, { lane: 12 })
   await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
   const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
@@ -1179,7 +1179,7 @@ test('a start of implement/1 that the engine denies after staffing_apply of anot
   world.put(`${LANE}/plan.md`, TWO_OPTIONS_PLAN)
   const ports = world.ports()
   await propose(ports, PROJECT, CALL, { lane: 12 })
-  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'product-default' })
   await checkPlan(ports, PROJECT, CALL, { lane: 12 })
   await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
   const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
@@ -1199,7 +1199,7 @@ test('after the start of implement/1 is denied behind a staffing change, the nex
   world.put(`${LANE}/plan.md`, TWO_OPTIONS_PLAN)
   const ports = world.ports()
   await propose(ports, PROJECT, CALL, { lane: 12 })
-  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'product-default' })
   await checkPlan(ports, PROJECT, CALL, { lane: 12 })
   await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
   const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
@@ -1219,7 +1219,7 @@ test('a start of implement/1 that the engine denies after profile_set of gates.f
   world.put(`${LANE}/plan.md`, CHECKED_PLAN)
   const ports = world.ports()
   await propose(ports, PROJECT, CALL, { lane: 12 })
-  await apply(ports, PROJECT, CALL, { lane: 12, option: 'recommended' })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'product-default' })
   await checkPlan(ports, PROJECT, CALL, { lane: 12 })
   await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
   const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
@@ -1272,7 +1272,7 @@ test('after the refused spawn of implement/1 cut at /product, a dispatch of task
 /** Task 7 waits for its first fix round after implement/1 of the agent a1 started and ended. */
 const FIXES_7 = [
   'stage: tasks',
-  'staffing: {state: applied, option: recommended}',
+  'staffing: {state: applied, option: product-default}',
   'tasks: {7: {state: fixes, class: design, round: 0, commits: []}}',
   'dispatches:',
   `  012/07/implement/1: {state: ended, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md, agent: a1, ` +

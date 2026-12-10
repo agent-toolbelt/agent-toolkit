@@ -42,7 +42,7 @@ type TaskBlock = {
  */
 export type Plan = { outline?: Outline; blocks: Map<number, TaskBlock>; entries: Map<number, string>; faults: string[] }
 
-export const RECOMMENDED = 'recommended'
+export const RECOMMENDED = 'product-default'
 const ENTRY = /^Task (\d+)\b/
 
 type Heading = { line: number; level: number; text: string }
@@ -383,12 +383,17 @@ function outlineIn(
   const options: Option[] = []
   for (const [index, choice] of choices.entries()) {
     const option = optionOf(choice)
-    if (option !== undefined) options.push(option)
-    else {
+    if (option === undefined) {
       faults.push(
         `The outline: option ${index + 1} needs a name, and each of its deviations maps the roles ` +
           `${ROLES.join(', ')} to models, by class or by task id.`,
       )
+    } else if (option.name === RECOMMENDED && (option.classes !== undefined || option.tasks !== undefined)) {
+      // An order of the owner to skip the approval applies this option alone, so a deviation under it would run a
+      // model that the profile does not name with no word of the owner on that model.
+      faults.push(`The outline: the option ${RECOMMENDED} holds the staffing of the profile and takes no deviation.`)
+    } else {
+      options.push(option)
     }
   }
   return faults.length === before ? { tasks, options } : undefined

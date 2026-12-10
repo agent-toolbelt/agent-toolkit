@@ -37,7 +37,7 @@ async function laneWith(staffing: 'applied' | 'waiting'): Promise<World> {
     laneStateText(
       [
         'stage: tasks',
-        `staffing: {state: ${staffing}, option: recommended, estimate: 0}`,
+        `staffing: {state: ${staffing}, option: product-default, estimate: 0}`,
         `plan_checked: ${PLAN_SHA}`,
         'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
         'dispatches:',
