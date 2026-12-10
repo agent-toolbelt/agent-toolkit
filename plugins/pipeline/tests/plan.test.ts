@@ -131,12 +131,14 @@ const planWith = (option: string): string =>
   outlineOf([7]).replace('    - {name: product-default}', `    - {name: product-default}\n    - ${option}`) +
   entryOf(7, 7)
 
-// Catches a check of an option that takes each text as a level, which would go out with each request of the run, or
-// each key as a role, which would apply no effort.
-test('readPlan gives the fault of the outline for an option with efforts.tasks.7.implementer hi and for one with the role reviewr', () => {
+// Catches a check of an option that takes each text as a level, which would go out with each request of the run, each
+// key as a role, which would apply no effort, or a key of the efforts that no run reads, such as default of the profile
+// block, which shows the owner an effort that no run takes.
+test('readPlan gives the fault of the outline for an option with efforts.tasks.7.implementer hi, for one with the role reviewr and for one with efforts.default low', () => {
   const fault = [expect.stringContaining('The outline: option 2 needs a name')]
   expect(readPlan(planWith('{name: hi-7, efforts: {tasks: {7: {implementer: hi}}}}')).faults).toEqual(fault)
   expect(readPlan(planWith('{name: role-7, efforts: {tasks: {7: {reviewr: low}}}}')).faults).toEqual(fault)
+  expect(readPlan(planWith('{name: low-all, efforts: {default: low}}')).faults).toEqual(fault)
   expect(readPlan(planWith('{name: low-7, efforts: {tasks: {7: {implementer: low}}}}')).faults).toEqual([])
 })
 

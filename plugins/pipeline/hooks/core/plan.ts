@@ -394,7 +394,7 @@ function outlineIn(
       faults.push(
         `The outline: option ${index + 1} needs a name, and each of its deviations maps the roles ` +
           `${ROLES.join(', ')} to models, by class or by task id, as each of its efforts maps them to the levels ` +
-          `${EFFORT_LEVELS.join(', ')}.`,
+          `${EFFORT_LEVELS.join(', ')}. The efforts of an option take the keys classes and tasks alone.`,
       )
     } else if (
       option.name === RECOMMENDED &&
@@ -422,6 +422,9 @@ function optionOf(value: unknown): Option | undefined {
   if (tasks !== undefined) option.tasks = tasks as NonNullable<Option['tasks']>
   if (efforts !== undefined) {
     if (!isMapping(efforts) || !areRules(efforts['classes'], efforts['tasks'], isEffort)) return undefined
+    // The proposal prints the block as written and a run reads these two keys alone, so another key would show the
+    // owner an effort that no run takes.
+    if (Object.keys(efforts).some(key => key !== 'classes' && key !== 'tasks')) return undefined
     option.efforts = efforts as NonNullable<Option['efforts']>
   }
   return option
