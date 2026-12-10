@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs one review seat as a headless claude CLI and writes its report to a file.
+# Runs one review seat as a headless CLI process that it starts through a seat launcher. The report goes to a file.
 # Usage: run-seat.sh <launcher> <regular|adversarial> <max|xhigh> <dispatch-block-file> <report-output-file> [<model>]
 # The launcher is the name of an executable file in ~/.claude/seat-launchers/, which starts the CLI with its own
 # credentials and routing and hands its arguments on. find-launcher.sh beside this script finds it. With a model, the
