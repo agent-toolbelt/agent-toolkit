@@ -35,8 +35,9 @@ decision that you took yourself into "Decisions of the author" and each question
 into "Questions for the owner". End the file with the line `SPEC COMPLETE`.
 
 **`outline`.** Write the outline block at the head of `{{folder}}/plan.md` in the form of the kit's `plan.md`: one row
-per task with its id, title and class, the option `product-default`, which takes no deviation, and each other option
-with its deviations by class or by task. The classes of the profile, each with what belongs to it:
+per task with its id, title and class, the option `product-default`, which takes no deviation and no effort, and each
+other option with its deviations and its `efforts`, by class or by task. The classes of the profile, each with what
+belongs to it:
 
 {{classes}}
 

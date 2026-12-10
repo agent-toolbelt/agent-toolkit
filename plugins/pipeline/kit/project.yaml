@@ -38,6 +38,12 @@ staffing:
   runs: {delegated-rulings: fable, final-review: fable, spec: fable}
   classes: {}
   escalation: fable
+  # efforts, which the template leaves out, names the effort of a run, one of low, medium, high, xhigh and max, by the
+  # keys of the models: default, runs by the keys of runs above, and classes by a class that classes names and by role.
+  # A class wins over runs and runs over default, and an option of the outline of a lane, by class or by task, wins over
+  # the block. A run that no rule gives an effort goes at the effort of the session, so a product that names no effort
+  # writes no block. A block reads:
+  #   efforts: {default: high, runs: {review: xhigh}, classes: {docs: {implementer: low}}}
 # The product's own definition, in words, of the questions that stay with the owner, which the collectors and the
 # controller of an owner walk read in place of the general one: the owner keeps a question whose answer changes a core
 # decision of the product, or a contract that an outside party acts on. Without the key the general definition holds.

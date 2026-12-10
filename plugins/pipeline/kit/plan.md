@@ -11,9 +11,11 @@ heading `## Plan of lane` on, and leave out this title and the section "How the 
 **The outline block.** One fenced `yaml` block with the key `outline`, before the first entry. Under `tasks` it holds
 one row per task with an integer `id`, a `title` and a `class`. The class of a row is a class of `staffing.classes` in
 the profile, or `general` for a task that fits none. Under `options` it holds `product-default`, which holds the
-staffing of the profile and takes no deviation, and each other option with its `name` and its deviations: by class
-under `classes`, or by task id under `tasks`. A deviation maps the roles `author`, `implementer`, `reader` and
-`reviewer` to models.
+staffing of the profile and takes no deviation and no effort, and each other option with its `name` and its deviations:
+by class under `classes`, or by task id under `tasks`. A deviation maps the roles `author`, `implementer`, `reader` and
+`reviewer` to models. Beside its deviations an option can hold `efforts`, which maps the same roles to an effort of
+`low`, `medium`, `high`, `xhigh` or `max`, by class under `classes` or by task id under `tasks`, as in
+`{name: low-on-8, efforts: {tasks: {8: {implementer: low}}}}`.
 
 **The entry.** An entry starts at a heading of the form `### Task <id>: <title>` and runs to the next heading of the
 same or a higher level. A part inside an entry takes a heading of level four, so that the entry keeps it. Each row of

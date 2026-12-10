@@ -99,6 +99,12 @@ holds, add that option in the owner's terms to `options` of the outline block of
 `mcp__pipeline__staffing_propose` again, because `mcp__pipeline__dispatch` refuses the outline author while the
 staffing waits. Then apply the new option with the owner's words.
 
+**The form of an option.** An option holds its `name` and its deviations, which map the roles to models by class under
+`classes` or by task id under `tasks`. An effort that the owner names goes under `efforts` of the option, by class under
+`classes` or by task id under `tasks`, each mapping a role to `low`, `medium`, `high`, `xhigh` or `max`:
+`{name: low-on-8, efforts: {tasks: {8: {implementer: low}}}}` runs the implementer of task 8 at the effort `low`. The
+option `product-default` takes no deviation and no effort, as the kit's `plan.md` describes.
+
 Send each refusal of the proposal back to the author as a line under the first line of the prompt of a new dispatch
 of `outline`: an option with a model below the floor or of no known family, an outline with no option
 `product-default`, or an outline that does not parse. Once the staffing is applied, call `mcp__pipeline__lane_stage`

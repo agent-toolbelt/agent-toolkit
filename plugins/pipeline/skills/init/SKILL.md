@@ -58,6 +58,11 @@ a folder beside the checkout, which the owner can change in the confirmation, an
 the path `.` gets `../<the name of the product folder>.worktrees`, because the path with the suffix would give
 `..worktrees` inside the checkout.
 
+**The effort of a run.** The block `efforts` of `staffing` names the effort of the runs of the role agents, one of
+`low`, `medium`, `high`, `xhigh` and `max`, by `default`, by the keys of `runs` and by class and role under `classes`,
+as the comment in `kit/project.yaml` shows. Put it into the YAML only where the owner names an effort. A product with no
+named effort writes no block, and a run that no rule gives an effort goes at the effort of the session.
+
 **The owner mark.** In the same message, ask for the optional key `owner_mark`: the product's own definition, in words,
 of the questions that stay with the owner. The collectors of open items and the controller of an owner walk read it in
 place of the general definition, by which the owner keeps a question whose answer changes a core decision of the
