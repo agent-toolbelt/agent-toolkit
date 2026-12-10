@@ -317,8 +317,9 @@ export const TOOLS: ToolDef[] = [
     description:
       'Adds a lane item to ledger/open-items.yaml of a lane, or changes the item that id names. A new item needs ' +
       'title and site, takes the next M- id and is open unless state says otherwise. A change sets the fields that ' +
-      'the call gives and keeps the others, and null in task or note clears it. Adds a journal line and answers the ' +
-      'id and the state of the item. Makes no commit, and the next commit of the lane takes the records along.' +
+      'the call gives and keeps the others. Null in task clears the task, and null or a blank text in note clears ' +
+      'the note. Adds a journal line and answers the id and the state of the item. Makes no commit, and the next ' +
+      'commit of the lane takes the records along.' +
       HELD,
     inputSchema: {
       type: 'object',

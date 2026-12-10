@@ -647,3 +647,18 @@ test('item_set with id and state fixed keeps the task and the note of M-01', asy
     },
   ])
 })
+
+// Catches a note read as a text that a blank leaves absent, which keeps the note that the description of item_set
+// says a blank clears.
+test('item_set with a blank note clears the note of M-01', async () => {
+  const world = laneAt('stage: tasks\ntasks: {}\n')
+  world.put(
+    `${LANE}/ledger/open-items.yaml`,
+    '- {id: M-01, task: 7, source: controller, title: Name the sort key, site: orders::sort_key, state: open, ' +
+      'note: Ask the owner}\n',
+  )
+  await setLaneItem(world.ports(), PROJECT, CALL, { lane: 12, id: 'M-01', note: ' ' })
+  expect(parse(await world.files.read(`${LANE}/ledger/open-items.yaml`))).toEqual([
+    { id: 'M-01', task: 7, source: 'controller', title: 'Name the sort key', site: 'orders::sort_key', state: 'open' },
+  ])
+})

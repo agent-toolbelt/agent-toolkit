@@ -25,7 +25,7 @@ import { fromRecord, NOTES, nextId, numberText, stamp, toRecord, writeText } fro
 import { Refusal } from './refusal'
 import { type NewItem, putItem } from './registry'
 import { isBlocking, isDone, reportName, reportText, statusesOf, TASK_PURPOSES } from './reportform'
-import { isMapping, isText, neededText, textOf, textsOf } from './schema'
+import { clearableTextOf, isMapping, isText, neededText, textOf, textsOf } from './schema'
 import type { Dispatch, Finding, LaneItem, ReportHead, Role, State } from './types'
 import { print } from './yaml'
 
@@ -99,8 +99,7 @@ export async function setLaneItem(ports: Ports, project: Project, call: Call, in
     title: textOf(input, 'title'),
     site: textOf(input, 'site'),
     state,
-    // textOf answers undefined for null, which would keep the note that the null clears.
-    note: input['note'] === null ? null : textOf(input, 'note'),
+    note: clearableTextOf(input, 'note'),
   }
   return withRecords(ports, project, async locked => {
     const read = await openState(locked, lane)
