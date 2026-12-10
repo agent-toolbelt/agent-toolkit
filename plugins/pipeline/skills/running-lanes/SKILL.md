@@ -22,14 +22,13 @@ next step of the lane, because a command such as the update of a code index need
 a session that the status shows as no holder (`yours: false`) only reads the lane. When a tool answers that another
 session holds the lane, name that session and the time of its last turn or call to the owner. That session may still run
 the lane, so call `mcp__pipeline__status` with `lane` and `take: true` only on the owner's word, as after a session that
-ended without a release or a reload of the plugin. Then spawn each run under `released` again with the `prompt` that the
-status names for it, and dispatch each run under `ended` again. A `fix`, an `implement`, a `rereview` or a `review`
-whose task closed in the meantime needs no new dispatch, since `mcp__pipeline__dispatch` refuses these purposes for a
-task that is complete or dropped. Dispatch a `read` of such a task again where its report is still needed. A run whose
-task the take set back to `open` waits for a new pass of `mcp__pipeline__plan_check` before its dispatch, since the pass
-made during its start read the task as running. A process holds lanes of one product at a time. A tool that refuses a
-lane of a second product names `mcp__pipeline__project_use`, and that call releases the lanes that the process holds in
-the first product.
+ended without a release. Then spawn each run under `released` again with the `prompt` that the status names for it, and
+dispatch each run under `ended` again. A `fix`, an `implement`, a `rereview` or a `review` whose task closed in the
+meantime needs no new dispatch, since `mcp__pipeline__dispatch` refuses these purposes for a task that is complete or
+dropped. Dispatch a `read` of such a task again where its report is still needed. A run whose task the take set back to
+`open` waits for a new pass of `mcp__pipeline__plan_check` before its dispatch, since the pass made during its start
+read the task as running. A process holds lanes of one product at a time. A tool that refuses a lane of a second product
+names `mcp__pipeline__project_use`, and that call releases the lanes that the process holds in the first product.
 
 **No product.** When a tool answers that the session has no product, call `mcp__pipeline__project_use` with the path
 of the product repository, or follow `pipeline:init` where none is set up, then call the tool again.

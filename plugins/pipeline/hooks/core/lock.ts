@@ -12,7 +12,11 @@ type Hold = { path: string; id: string }
 /** The ports of a call that holds the product lock. Only `withLock` makes one. */
 export type Locked = Ports & { readonly lock: Hold }
 
-// The token alone is the same for each call of a process, so the count tells two locks of one process apart.
+/** A part of the id of a lock that each load of the module makes, since a reload keeps the token of the process. */
+const LOAD = crypto.randomUUID()
+
+// Each call of a process carries the same token, so the count tells two locks of one load apart. A reload starts the
+// count again, so LOAD tells the locks of two loads apart.
 let taken = 0
 
 /** The fault of a call whose limit for the lock passed before it made the lock, so it ran no work. */
@@ -64,7 +68,7 @@ export async function withLock<T>(
     await ports.clock.sleep(POLL_MS)
   }
 
-  const locked: Locked = { ...ports, lock: { path: lock, id: `${ports.process}.${++taken}` } }
+  const locked: Locked = { ...ports, lock: { path: lock, id: `${ports.process}.${LOAD}.${++taken}` } }
   try {
     await ports.files.write(ownerFileOf(locked.lock), locked.lock.id)
   } catch (error) {

@@ -27,8 +27,8 @@ export type Scope = { lane: number } | { prep: string }
 
 const SESSION = 'session/'
 /**
- * The store key of a process, by its token, which holds a `ProcessEntry`. A /clear keeps the process and so the
- * selection and the leases.
+ * The store key of a process, by its token, which holds a `ProcessEntry`. A /clear and a reload of the module keep the
+ * token and so the selection and the leases.
  */
 const PROCESS_KEY = 'process/'
 

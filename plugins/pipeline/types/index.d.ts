@@ -58,6 +58,6 @@ export type PipelinePane = PipelineDetail | { lane: number; fault: string }
 
 declare module 'claude-code' {
   interface PluginState {
-    pipeline: { band: PipelineBand | null; pane: PipelinePane }
+    pipeline: { band: PipelineBand | null; pane: PipelinePane; process: string }
   }
 }

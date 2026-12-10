@@ -24,10 +24,12 @@ import { bandOf } from './core/status'
 import { TOOLS, type ToolDef } from './core/tools'
 import { recordTurn, type Turn } from './core/usage'
 
-// Each load of the module makes a token, and the token holds the lease of each lane that the process controls. A /clear
-// keeps it. A new process, a reload or an enable of the plugin and a respawn of its worker load the module again and
-// make another, after which the lanes of the old token need take.
-const PROCESS = crypto.randomUUID()
+// The token holds the lease of each lane that the process controls, and $.state keeps it over a reload of the module. A
+// /clear and a /resume empty the state, so the handler of session.load writes the token again. A load that finds none,
+// as a new process does, writes its own token, after which the lanes of the old token need take.
+const TOKEN = { plugin: 'pipeline', key: 'process' } as const
+/** The token of the process, which the handler of session.start takes from $.state before any other work. */
+let processToken = crypto.randomUUID()
 
 const RESERVED = new Set(['agentId', 'consent', 'requestMeta', 'tool', 'tool_use_id'])
 
@@ -97,7 +99,7 @@ function portsOf($: EngineInterface): Ports {
         return { exitCode: ran.exitCode, stdout: ran.stdout, stderr: ran.stderr }
       },
     },
-    process: PROCESS,
+    process: processToken,
     session: { model: () => $.session.model() },
     store: {
       get: key => $.store.get(key),
@@ -389,6 +391,9 @@ async function tellUncounted($: EngineInterface, error: unknown): Promise<void> 
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    const { value: kept } = await $.state.get(TOKEN)
+    if (kept === undefined) await $.state.set(TOKEN, processToken)
+    else processToken = kept
     for (const tool of TOOLS) {
       await $.tool.register({
         name: tool.name,
@@ -405,10 +410,17 @@ export const register: Register = on => {
       description: 'Show the lanes that this session holds in the pipeline pane',
       immediate: true,
     })
-    // The values in $.state stay over a reload of the plugin, whose token holds no lane, so the row of the token before
-    // goes at once rather than at the end of the first turn.
+    // A reload keeps the row in $.state as the code before it built the row, and a token that this load wrote holds no
+    // lane yet, so the row is built at once rather than at the end of the first turn.
     await queued(() => showBand($, portsOf($)))
     return next(e)
+  })
+
+  // The write stands only behind next, once the swap of the conversation emptied $.state.
+  on('session.load', async ($, e, next) => {
+    const loaded = await next(e)
+    await $.state.set(TOKEN, processToken)
+    return loaded
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
