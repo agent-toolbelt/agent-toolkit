@@ -92,15 +92,15 @@ test('status of a1 takes no inbox note and binds no session, and status of the m
   const ofAgent = parse(await statusText(ports, PROJECT, { ...CALL, agentId: 'a1' }, { lane: 12 })) as {
     inbox?: unknown
   }
-  const sessionAfterAgent = await world.store.get('session/session-1')
+  const boundAfterAgent = await boundOf(ports, CALL, PROJECT)
   const ofMainLoop = parse(await statusText(ports, PROJECT, CALL, { lane: 12 })) as { inbox?: unknown }
 
   expect(ofAgent.inbox).toBe(undefined)
-  expect(sessionAfterAgent).toBe(undefined)
+  expect(boundAfterAgent).toBe(undefined)
   expect(ofMainLoop.inbox).toEqual([
     { at: '2026-11-17T08:50Z', from: { lane: 11 }, text: 'Rebase before your final gate.' },
   ])
-  expect(await world.store.get('session/session-1')).toMatchObject({ product: '/product', lane: 12 })
+  expect(await boundOf(ports, CALL, PROJECT)).toEqual({ lane: 12 })
 })
 
 // The lane goes on once each seat of a review point passed and their findings are folded, so one seat moves no stage.
@@ -208,9 +208,10 @@ test('status of the prep batch-15 keeps the lane binding of session-1 and binds 
   const ports = world.ports()
   await bind(ports, CALL, PROJECT, { lane: 12 })
   await statusText(ports, PROJECT, CALL, { prep: 'batch-15' })
-  await statusText(ports, PROJECT, { ...CALL, sessionId: 'session-2' }, { prep: 'batch-15' })
-  expect(await world.store.get('session/session-1')).toMatchObject({ lane: 12 })
-  expect(await world.store.get('session/session-2')).toMatchObject({ prep: 'batch-15' })
+  const session2 = { ...CALL, sessionId: 'session-2' }
+  await statusText(ports, PROJECT, session2, { prep: 'batch-15' })
+  expect(await boundOf(ports, CALL, PROJECT)).toEqual({ lane: 12 })
+  expect(await boundOf(ports, session2, PROJECT)).toEqual({ prep: 'batch-15' })
 })
 
 // Catches a session whose lane closed, which leaves it no controller work there, kept off the prep that it reads.
@@ -219,7 +220,7 @@ test('status of the prep batch-15 binds session-1, bound to lane 13, which close
   const ports = world.ports()
   await bind(ports, CALL, PROJECT, { lane: 13 })
   await statusText(ports, PROJECT, CALL, { prep: 'batch-15' })
-  expect(await world.store.get('session/session-1')).toMatchObject({ prep: 'batch-15' })
+  expect(await boundOf(ports, CALL, PROJECT)).toEqual({ prep: 'batch-15' })
 })
 
 // Catches a session bound to open lane 12 that cannot move to the prep whose work it takes up, and a binding that adds
