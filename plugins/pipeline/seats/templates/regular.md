@@ -70,9 +70,11 @@ SHA and a head SHA, or says "uncommitted". Agent Bash calls do not keep a workin
 as `git -C <repository path> ...`, or as `git -C <product path> ...` for a document read, with the path unquoted as the
 dispatch gives it, because the allow rules match the path as written.
 
+In this environment the project instruction files named above are `CLAUDE.md` files, and an `AGENTS.md`, where
+present, is a symlink to the same content.
+
 For a branch or a working tree target, inspect `git diff <merge-base> <head>` (or the staged, unstaged and untracked
-changes) plus enough surrounding code to judge each changed path. In this environment the project instruction files
-named above are `CLAUDE.md` files; `AGENTS.md` where present is a symlink to the same content.
+changes) plus enough surrounding code to judge each changed path.
 
 For a document target the dispatch names a product repository, a commit and the paths of documents. Read each document
 with `git -C <product path> show <commit>:<path>`, review the documents as the change, and read the repository path as
