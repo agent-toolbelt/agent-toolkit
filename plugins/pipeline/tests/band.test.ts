@@ -58,7 +58,6 @@ test('the band of process-1, which took lane 013 and then lane 012, lists 012 wi
         waiting: [],
         runs: [],
         notes: 1,
-        fable: 0,
       },
       {
         lane: 13,
@@ -69,7 +68,6 @@ test('the band of process-1, which took lane 013 and then lane 012, lists 012 wi
         waiting: [],
         runs: [],
         notes: 0,
-        fable: 0,
       },
     ],
   })
@@ -156,7 +154,6 @@ test('the detail of lane 012 holds the fields of its line, each task with its st
     ],
     runs: [],
     notes: 0,
-    fable: 0,
     kind: 'plan',
     code: 'api',
     project: 'shop',
@@ -170,7 +167,7 @@ test('the detail of lane 012 holds the fields of its line, each task with its st
     ],
     inbox: [],
     items: [{ id: 'M-01', title: 'Name the sort key' }],
-    use: { limit: 0, agents: 0, controller: 0 },
+    use: { agents: 0, controller: 0 },
     eye: [
       { label: 'K-001', text: 'Keep the CSV export' },
       { label: 'spawn', text: 'ref 012/07/review/1', at: '2026-11-17T08:50Z' },

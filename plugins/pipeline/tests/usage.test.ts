@@ -39,29 +39,6 @@ async function laneWithRun(): Promise<World> {
   return world
 }
 
-async function fableUseAfterTurnOn(model: string): Promise<unknown> {
-  const world = await laneWithRun()
-  const ports = world.ports()
-  await recordTurn(
-    ports,
-    await projectFor(ports, CALL),
-    CALL,
-    {
-      agentId: 'a1',
-      durationMs: 61000,
-      reason: 'answer',
-      usage: {
-        input_tokens: 4,
-        output_tokens: 563,
-        cache_read_input_tokens: 37679,
-        cache_creation_input_tokens: 23865,
-        model,
-      },
-    },
-  )
-  return (parse(await world.files.read(`${LANE}/ledger/state.yaml`)) as { fable_use?: unknown }).fable_use
-}
-
 // An interrupt ends the turn with no report and no usage.
 test('a turn end of a1 with no report ends its started dispatch', async () => {
   const world = await laneWithRun()
@@ -72,11 +49,6 @@ test('a turn end of a1 with no report ends its started dispatch', async () => {
 
   const state = parse(await world.files.read(`${LANE}/ledger/state.yaml`)) as State
   expect(state.dispatches['012/07/implement/1']?.state).toBe('ended')
-})
-
-test('a turn of a1 adds cache writes, input and output to fable_use on a Fable-type model, and nothing on opus', async () => {
-  expect(await fableUseAfterTurnOn('claude-fable-5-2')).toBe(24432)
-  expect(await fableUseAfterTurnOn('claude-opus-5-5')).toBe(0)
 })
 
 // profile_set of another session takes back the pass of plan_check of lane 012 right after the turn of a1 releases the

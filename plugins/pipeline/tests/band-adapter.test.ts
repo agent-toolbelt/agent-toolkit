@@ -100,8 +100,7 @@ async function takeBoth($: Engine, world: World, state12: string, state13: strin
 
 /**
  * Takes the lanes 012 and 013 of shopWorld at the stage a, with lane 013 named batch-15-web-export: lane 012 with task
- * 1 complete, task 2 open, a Fable use of 1,200,000 and one new note, and lane 013 with no task and a Fable use of
- * 12,000,000.
+ * 1 complete, task 2 open and one new note, and lane 013 with no task and two new notes.
  */
 async function rowLanes($: Engine, on: On): Promise<void> {
   const world = shopWorld(on)
@@ -112,13 +111,16 @@ async function rowLanes($: Engine, on: On): Promise<void> {
   const tasks =
     'tasks:\n  1: {state: complete, class: design, round: 0, commits: []}\n' +
     '  2: {state: open, class: design, round: 0, commits: []}'
-  world.put(`${LANE_12}/ledger/state.yaml`, laneStateText(`${AT_A.replace('tasks: {}', tasks)}fable_use: 1200000\n`))
-  world.put(`${LANE_13}/ledger/state.yaml`, laneStateText(`${AT_A}fable_use: 12000000\n`))
+  world.put(`${LANE_12}/ledger/state.yaml`, laneStateText(AT_A.replace('tasks: {}', tasks)))
   await $.session.start(START)
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
   world.put(`${LANE_12}/ledger/inbox/2026-11-17T0900Z-011.yaml`, '{at: 2026-11-17T09:00Z, from: {lane: 11}, text: Rebase}\n')
   // A status takes up the notes of its own lane alone, so the refresh behind it counts the note of lane 012.
   await $.tool.call({ tool: 'mcp__pipeline__status', lane: 13 })
+  world.put(`${LANE_13}/ledger/inbox/2026-11-17T0900Z-011.yaml`, '{at: 2026-11-17T09:00Z, from: {lane: 11}, text: Rebase}\n')
+  world.put(`${LANE_13}/ledger/inbox/2026-11-17T0900Z-012.yaml`, '{at: 2026-11-17T09:00Z, from: {lane: 12}, text: Merged}\n')
+  // A status of the project takes up no note, so the refresh behind it counts the notes of lane 013.
+  await $.tool.call({ tool: 'mcp__pipeline__status' })
 }
 
 // Catches a routine that leaves the row unwritten, a tree that one of the two surfaces refuses, and a hook that draws
@@ -422,48 +424,6 @@ test('the pane of lane 012 at the stage retired, which the kit lacks, draws the 
   }
 })
 
-/** Takes lanes 012 and 013 with the Fable uses `fable12` and `fable13` under a fable_limit of 1,000 in the profile. */
-async function fableLanes($: Engine, on: On, fable12: number, fable13: number): Promise<void> {
-  const world = shopWorld(on)
-  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, staffing: { ...PROFILE.staffing, fable_limit: 1000 } }))
-  await takeBoth($, world, `${AT_A}fable_use: ${fable12}\n`, `${AT_A}fable_use: ${fable13}\n`)
-}
-
-/** The color of the filled cells of the Fable bar in the pane on each surface, after a press on the line of `lane`. */
-async function fableColor($: Engine, lane: number): Promise<unknown[]> {
-  const row = await mountRow($, 'terminal')
-  await row.press({ key: `lane-${lane}` })
-  await row.unmount()
-  const colors: unknown[] = []
-  for (const surface of SURFACES) {
-    const pane = await mountPane($, surface)
-    colors.push((await pane.find({ type: 'Text', text: /━{8,}/ }))?.props['color'])
-    await pane.unmount()
-  }
-  return colors
-}
-
-// 799 and 800 fill eight cells of ten, so the filled cells are the first Text with a run of eight. Catches a flipped
-// comparison at the bound of 80 percent.
-test('under a limit of 1,000, a Fable use of 799 draws the filled cells of the Fable bar in success and one of 800 in warning', async (
-  $,
-  on,
-) => {
-  await fableLanes($, on, 799, 800)
-  expect(await fableColor($, 12)).toEqual(['success', 'success'])
-  expect(await fableColor($, 13)).toEqual(['warning', 'warning'])
-})
-
-// 1,000 and 1,001 fill each of the ten cells. Catches a flipped comparison at the bound of the limit.
-test('under a limit of 1,000, a Fable use of 1,000 draws the filled cells of the Fable bar in warning and one of 1,001 in error', async (
-  $,
-  on,
-) => {
-  await fableLanes($, on, 1000, 1001)
-  expect(await fableColor($, 12)).toEqual(['warning', 'warning'])
-  expect(await fableColor($, 13)).toEqual(['error', 'error'])
-})
-
 // Catches a note one round off, as fix round 0 before the first fix, and a running fix that reads as a first run.
 test('the pane of lane 012 with task 1 in fixes at round 0 and task 2 running at round 1 draws needs fix round 1 and fix round 1', async (
   $,
@@ -541,31 +501,27 @@ test('a session.start after process-2 took lane 012 clears the line of lane 012 
   }
 })
 
-// The room of a line is the width of the band less the 9 columns of `pipeline `. The full line of lane 012 is 72
-// characters, so it fits from 81 columns, and its lines at the next fits are 59, 46, 35, 29 and 28 characters. The
-// Fable use 12M of lane 013 is one character shorter than the 1.2M of lane 012, so the full line of lane 013 is 71
-// characters and fits at 80. Each pair of widths around a bound of a step puts the last width that keeps a cell next to
-// the first that leaves it out. Catches at 81 a name that is not padded, so that the stage stands at another offset in
-// the two lines, a cell 3 that a lane with no task leaves out, a cell in another order, a gap of another width, and a
-// Fable use of lane 013 that starts where the cells of its own line end, though lane 012 has a note in the column
-// before it. Catches at 80 a fit picked for each line alone, which keeps the Fable use of lane 013, and spaces behind
-// the last text of a line, since the line of lane 013 ends behind the count column there. Catches at each pair a step
-// out of its order or a bound one column off, at 37 a name column that does not narrow and a cut that does not end in
-// …, and at 20 a row that draws no line below the narrowest fit. The chip of the failed setup and its gap add 17
-// characters, so the full line of lane 012 is then 89 characters and fits from 98 columns. Catches at 97 a measure that
-// leaves the condition out, which keeps the Fable use, and at 20 a narrow fit that drops the chip.
-test('the lines of lanes 012 and 013 stand in columns and leave the same cells out as the band narrows, and a failed setup of lane 012 counts in its width and stays at the narrowest fit', async (
+// The room of a line is the width of the band less the 9 columns of `pipeline `. The two new notes of lane 013 take one
+// character more than the one new note of lane 012, so the full line of lane 013 is 60 characters and fits from 69
+// columns, while the full line of lane 012 is 59. The lines of lane 012 at the next fits are 46, 35, 29 and 28
+// characters. Each pair of widths around a bound of a step puts the last width that keeps a cell next to the first that
+// leaves it out. Catches at 69 a name that is not padded, so that the stage stands at another offset in the two lines, a
+// cell 3 that a lane with no task leaves out, a cell in another order and a gap of another width. Catches at 68 a fit
+// picked for each line alone, which keeps the note of lane 012. Catches at each pair a step out of its order or a bound
+// one column off, at 37 a name column that does not narrow and a cut that does not end in …, and at 20 a row that draws
+// no line below the narrowest fit. The chip of the failed setup of lane 012 and its gap add 17 characters to each full
+// line, so the full line of lane 013 is then 77 characters and fits from 86 columns. Catches at 86 notes of lane 013
+// that start where the cells of its own line end, though lane 012 has a chip in the column before them. Catches at 85 a
+// measure that leaves the condition out, which keeps the notes, and spaces behind the last text of a line, since the
+// line of lane 013 ends behind the count column there, and at 20 a narrow fit that drops the chip.
+test('the lines of lanes 012 and 013 stand in columns and leave the same cells out as the band narrows, and a failed setup of lane 012 widens both lines and stays at the narrowest fit', async (
   $,
   on,
 ) => {
   await rowLanes($, on)
   const full = [
-    '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   1 new note   Fable 1.2M',
-    '  013 batch-15-web-export   a                                 Fable 12M',
-  ]
-  const withoutFable = [
     '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   1 new note',
-    '  013 batch-15-web-export   a                 ',
+    '  013 batch-15-web-export   a                    2 new notes',
   ]
   const withoutNotes = [
     '  012 batch-15-api          a   ━━━━━━━━━━ 1/2',
@@ -574,10 +530,8 @@ test('the lines of lanes 012 and 013 stand in columns and leave the same cells o
   const withoutBar = ['  012 batch-15-api          a   1/2', '  013 batch-15-web-export   a      ']
   const withoutCount = ['  012 batch-15-api          a', '  013 batch-15-web-export   a']
   const cases: Array<[number, string[]]> = [
-    [81, full],
-    [80, withoutFable],
-    [68, withoutFable],
-    [67, withoutNotes],
+    [69, full],
+    [68, withoutNotes],
     [55, withoutNotes],
     [54, withoutBar],
     [44, withoutBar],
@@ -591,35 +545,45 @@ test('the lines of lanes 012 and 013 stand in columns and leave the same cells o
   }
 
   await $.tool.call({ tool: 'mcp__pipeline__check_record', lane: 12, kind: 'setup', name: 'setup', result: 'fail' })
-  const failed: Array<[number, string]> = [
-    [98, '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   ✗ setup failed   1 new note   Fable 1.2M'],
-    [97, '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   ✗ setup failed   1 new note'],
-    [20, '  012 batch-1…   a   ✗ setup failed'],
+  const failed: Array<[number, string[]]> = [
+    [
+      86,
+      [
+        '  012 batch-15-api          a   ━━━━━━━━━━ 1/2   ✗ setup failed   1 new note',
+        '  013 batch-15-web-export   a                                     2 new notes',
+      ],
+    ],
+    [
+      85,
+      ['  012 batch-15-api          a   ━━━━━━━━━━ 1/2   ✗ setup failed', '  013 batch-15-web-export   a                 '],
+    ],
+    [20, ['  012 batch-1…   a   ✗ setup failed', '  013 batch-1…   a']],
   ]
-  for (const [width, line] of failed) {
-    for (const surface of SURFACES) expect((await lineTexts($, surface, width))[0]).toBe(line)
+  for (const [width, lines] of failed) {
+    for (const surface of SURFACES) expect(await lineTexts($, surface, width)).toEqual(lines)
   }
 })
 
 // No lane has a task, so the condition column follows the stage. The condition of lane 012 is 23 characters wide with
 // the gap between its two chips, and ▸ outline is 9. Catches a width of the condition column that leaves out the gap
-// between two chips, 20 in place of 23, and a condition with no spaces behind it, which puts 3 spaces before the Fable
-// use of lane 013.
-test('the Fable uses of lanes 012 and 013 start at one column behind conditions of two widths', async ($, on) => {
+// between two chips, 20 in place of 23, and a condition with no spaces behind it, which puts 3 spaces before the note
+// of lane 013.
+test('the note of lane 013 starts behind a condition column as wide as the two chips of lane 012 with their gap', async (
+  $,
+  on,
+) => {
   const world = shopWorld(on)
   const plan = 'dispatches:\n  012/-/plan/1: {state: started, role: author, model: claude-opus-5-5}'
   const outline = 'dispatches:\n  013/-/outline/1: {state: started, role: author, model: claude-opus-5-5}'
   const setup = 'checks: [{at: 2026-11-17T08:00Z, kind: setup, name: setup, result: fail, stage: a}]\n'
-  await takeBoth(
-    $,
-    world,
-    `${AT_A.replace('dispatches: {}', plan)}${setup}fable_use: 1200000\n`,
-    `${AT_A.replace('dispatches: {}', outline)}fable_use: 310000\n`,
-  )
+  await takeBoth($, world, `${AT_A.replace('dispatches: {}', plan)}${setup}`, AT_A.replace('dispatches: {}', outline))
+  world.put(`${LANE_13}/ledger/inbox/2026-11-17T0900Z-011.yaml`, '{at: 2026-11-17T09:00Z, from: {lane: 11}, text: Rebase}\n')
+  // A status of the project takes up no note, so the refresh behind it counts the note of lane 013.
+  await $.tool.call({ tool: 'mcp__pipeline__status' })
   for (const surface of SURFACES) {
     expect(await lineTexts($, surface)).toEqual([
-      '  012 batch-15-api   a   ✗ setup failed   ▸ plan   Fable 1.2M',
-      '  013 batch-15-web   a   ▸ outline                 Fable 310k',
+      '  012 batch-15-api   a   ✗ setup failed   ▸ plan',
+      '  013 batch-15-web   a   ▸ outline                 1 new note',
     ])
   }
 })
@@ -681,27 +645,43 @@ test('the line of lane 012 with a failed gate, a failed seat, two waiting tasks 
   }
 })
 
+/** A state at the stage a whose implementer took `tokens` tokens of input in one run. */
+function usedState(tokens: number): string {
+  return `${AT_A}usage: {implementer: {runs: 1, in: ${tokens}, cache_write: 0, cache_read: 0, out: 0}}\n`
+}
+
+/**
+ * The row Subagents of the section Use in the pane on each surface, after a press on the line of `lane`, with one space
+ * for each run of spaces, since the row pads its label and its count.
+ */
+async function subagentsRows($: Engine, lane: number): Promise<Array<string | undefined>> {
+  const row = await mountRow($, 'terminal')
+  await row.press({ key: `lane-${lane}` })
+  await row.unmount()
+  const rows: Array<string | undefined> = []
+  for (const surface of SURFACES) {
+    const pane = await mountPane($, surface)
+    rows.push((await pane.find({ type: 'Box', text: /^Subagents / }))?.text.replace(/ +/g, ' '))
+    await pane.unmount()
+  }
+  return rows
+}
+
 // Each test has one engine, and the token counts stand in the states before the take, so each pair of bounds has a test
 // of its own. Catches a count of five characters, 1000k, which a bound one step off prints.
-test('a Fable use of 999,499 draws Fable 999k, and one of 999,500 draws Fable 1.0M', async ($, on) => {
+test('the section Use draws a subagent use of 999,499 as 999k, and one of 999,500 as 1.0M', async ($, on) => {
   const world = shopWorld(on)
-  await takeBoth($, world, `${AT_A}fable_use: 999499\n`, `${AT_A}fable_use: 999500\n`)
-  for (const surface of SURFACES) {
-    const [line12, line13] = await lineTexts($, surface)
-    expect(line12).toContain('Fable 999k')
-    expect(line13).toContain('Fable 1.0M')
-  }
+  await takeBoth($, world, usedState(999499), usedState(999500))
+  expect(await subagentsRows($, 12)).toEqual(['Subagents 999k', 'Subagents 999k'])
+  expect(await subagentsRows($, 13)).toEqual(['Subagents 1.0M', 'Subagents 1.0M'])
 })
 
 // (9950000 / 1000000).toFixed(1) is 9.9, since 9.95 has no exact binary form. Catches a bound one step high and a
 // missing branch of whole millions, which print 9.9M for 9,950,000, and a bound one step low, which prints 10M for
 // 9,949,999.
-test('a Fable use of 9,949,999 draws Fable 9.9M, and one of 9,950,000 draws Fable 10M', async ($, on) => {
+test('the section Use draws a subagent use of 9,949,999 as 9.9M, and one of 9,950,000 as 10M', async ($, on) => {
   const world = shopWorld(on)
-  await takeBoth($, world, `${AT_A}fable_use: 9949999\n`, `${AT_A}fable_use: 9950000\n`)
-  for (const surface of SURFACES) {
-    const [line12, line13] = await lineTexts($, surface)
-    expect(line12).toContain('Fable 9.9M')
-    expect(line13).toContain('Fable 10M')
-  }
+  await takeBoth($, world, usedState(9949999), usedState(9950000))
+  expect(await subagentsRows($, 12)).toEqual(['Subagents 9.9M', 'Subagents 9.9M'])
+  expect(await subagentsRows($, 13)).toEqual(['Subagents 10M', 'Subagents 10M'])
 })

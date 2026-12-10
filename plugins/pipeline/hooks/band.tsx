@@ -25,13 +25,13 @@ const PANE_COLUMNS = 80
 type Span = { text: string; color?: Color; dim?: boolean; bold?: boolean }
 
 /** What a narrow band leaves out of each line of the row, the same for each lane so that the columns hold. */
-type Fit = { name: number; hasBar: boolean; hasCount: boolean; hasNotes: boolean; hasFable: boolean }
+type Fit = { name: number; hasBar: boolean; hasCount: boolean; hasNotes: boolean }
 
 /**
- * The widths of the stage, count, condition and notes columns over each lane of the row, and whether a lane of the row
- * has tasks. `condition` counts the gaps between the chips of a lane, and a column that no lane fills is 0 wide.
+ * The widths of the stage, count and condition columns over each lane of the row, and whether a lane of the row has
+ * tasks. `condition` counts the gaps between the chips of a lane, and a column that no lane fills is 0 wide.
  */
-type Columns = { stage: number; count: number; hasTasks: boolean; condition: number; notes: number }
+type Columns = { stage: number; count: number; hasTasks: boolean; condition: number }
 
 /** The cells of the line of one lane, with the lane that a press on the line names. */
 type Line = { lane: number; cells: Span[][] }
@@ -50,11 +50,11 @@ function clip(text: string, width: number): string {
   return text.length <= width ? text.padEnd(width) : `${text.slice(0, width - 1)}…`
 }
 
-/** The spans of a bar of `BAR` cells with the share `done` of `total` filled in `color`. */
-function bar(done: number, total: number, color: Color = 'success'): Span[] {
+/** The spans of a bar of `BAR` cells with the share `done` of `total` filled. */
+function bar(done: number, total: number): Span[] {
   const filled = Math.min(BAR, Math.round((done / total) * BAR))
   return [
-    { text: '━'.repeat(filled), color },
+    { text: '━'.repeat(filled), color: 'success' },
     { text: '━'.repeat(BAR - filled), dim: true },
   ]
 }
@@ -106,31 +106,25 @@ function notesText(notes: number): string {
 }
 
 /**
- * The fits of the row from the widest on: each cell, then without the Fable use, also without the notes, also without
- * the bar, also without the count, then the name column one character narrower per step. `narrowest` is the bare fit
- * at `NARROWEST_NAME`, or at the name column where each name is shorter. It stands apart from `wider`, so a band that
- * no fit of `wider` serves still gets a fit by its type.
+ * The fits of the row from the widest on: each cell, then without the notes, also without the bar, also without the
+ * count, then the name column one character narrower per step. `narrowest` is the bare fit at `NARROWEST_NAME`, or at
+ * the name column where each name is shorter. It stands apart from `wider`, so a band that no fit of `wider` serves
+ * still gets a fit by its type.
  */
 function fitsOf(lanes: readonly PipelineLane[]): { wider: Fit[]; narrowest: Fit } {
   const widest = Math.min(NAME, Math.max(...lanes.map(each => each.name.length)))
-  const full: Fit = { name: widest, hasBar: true, hasCount: true, hasNotes: true, hasFable: true }
-  const bare: Fit = { name: widest, hasBar: false, hasCount: false, hasNotes: false, hasFable: false }
-  const wider: Fit[] = [
-    full,
-    { ...full, hasFable: false },
-    { ...full, hasFable: false, hasNotes: false },
-    { ...bare, hasCount: true },
-  ]
+  const full: Fit = { name: widest, hasBar: true, hasCount: true, hasNotes: true }
+  const bare: Fit = { name: widest, hasBar: false, hasCount: false, hasNotes: false }
+  const wider: Fit[] = [full, { ...full, hasNotes: false }, { ...bare, hasCount: true }]
   for (let name = widest; name > NARROWEST_NAME; name--) wider.push({ ...bare, name })
   return { wider, narrowest: { ...bare, name: Math.min(widest, NARROWEST_NAME) } }
 }
 
 /**
  * The cells of the line of `lane` in the row at `fit`, in their order, each in a column of the row. The name, the stage
- * and the task count are as wide for each lane. The condition, the notes and the Fable use behind them take no cell
- * where no lane of the row has a text in them at `fit`. The line ends with the last text of its lane, so that it gets
- * no wider for a column in which it has nothing to say, and each column before that text is as wide as the widest text
- * of the row in it.
+ * and the task count are as wide for each lane. The condition and the notes behind it take no cell where no lane of the
+ * row has a text in them at `fit`. The line ends with the last text of its lane, so that it gets no wider for a column
+ * in which it has nothing to say, and each column before that text is as wide as the widest text of the row in it.
  */
 function cellsOf(lane: PipelineLane, columns: Columns, isShown: boolean, fit: Fit): Span[][] {
   const cells: Span[][] = [
@@ -149,12 +143,10 @@ function cellsOf(lane: PipelineLane, columns: Columns, isShown: boolean, fit: Fi
     else cells.push([count])
   }
   const { notes } = lane
-  // No text stands behind the Fable use, so its column needs no width. A fit leaves the notes out only after the Fable
-  // use, so no line reaches past the notes column at a fit without the notes.
+  // No text stands behind the notes, so their column needs no width.
   const later: Array<{ cell: Span[]; width: number }> = [
     { cell: conditionCell(lane), width: columns.condition },
-    { cell: fit.hasNotes && notes > 0 ? [{ text: notesText(notes) }] : [], width: columns.notes },
-    { cell: fit.hasFable && lane.fable > 0 ? [{ text: `Fable ${tokens(lane.fable)}`, dim: true }] : [], width: 0 },
+    { cell: fit.hasNotes && notes > 0 ? [{ text: notesText(notes) }] : [], width: 0 },
   ]
   const last = later.findLastIndex(({ cell }) => cell.length > 0)
   later.forEach(({ cell, width }, at) => {
@@ -203,7 +195,6 @@ export function rowOf(
     count: Math.max(...lanes.map(each => countOf(each).length)),
     hasTasks: lanes.some(each => each.tasks.total > 0),
     condition: Math.max(...lanes.map(each => widthOf([conditionCell(each)]))),
-    notes: Math.max(...lanes.map(each => (each.notes > 0 ? notesText(each.notes).length : 0))),
   }
   const linesAt = (fit: Fit): Line[] =>
     lanes.map(lane => ({ lane: lane.lane, cells: cellsOf(lane, columns, lane.lane === shown, fit) }))
@@ -335,11 +326,10 @@ export function paneOf(
     </Box>
   )
 
-  const useRow = (label: string, count: number, rest?: RenderElement): RenderElement => (
+  const useRow = (label: string, count: number): RenderElement => (
     <Box flexDirection="row" columnGap={2}>
       <Text>{label.padEnd(11)}</Text>
       <Text weight="bold">{tokens(count).padStart(5)}</Text>
-      {rest ?? null}
     </Box>
   )
 
@@ -422,23 +412,6 @@ export function paneOf(
   const idWidth = Math.max(...pane.items.map(item => item.id.length))
   const labelWidth = Math.max(...pane.eye.map(entry => entry.label.length))
 
-  const { fable } = pane
-  const { limit } = pane.use
-  // From 80 percent of the limit, compared in whole numbers so that no rounded share moves the bound.
-  const fableColor: Color = fable > limit ? 'error' : fable * 5 >= limit * 4 ? 'warning' : 'success'
-  const fableRest =
-    limit > 0 ? (
-      <Box flexDirection="row" columnGap={1}>
-        {/* The bar is one child of the row, since the gap of the row would split its two spans. */}
-        <Box flexDirection="row" flexShrink={0}>
-          {bar(fable, limit, fableColor).map(span => textOf(Text, span))}
-        </Box>
-        <Text dimColor>{`of ${tokens(limit)}`}</Text>
-      </Box>
-    ) : (
-      <Text dimColor>limit 0</Text>
-    )
-
   return (
     <Box flexDirection="column" paddingX={1} width={Math.min(e.props.bodyColumns, PANE_COLUMNS)}>
       {firstLine}
@@ -481,7 +454,6 @@ export function paneOf(
         {pane.items.map(item => row({ text: item.id, dim: true }, idWidth, <Text>{item.title}</Text>))}
 
         {head('Use', 'tokens')}
-        {useRow('Fable', fable, fableRest)}
         {useRow('Subagents', pane.use.agents)}
         {useRow('Controller', pane.use.controller)}
 

@@ -2,13 +2,12 @@ import { withRecords } from './commit'
 import { runOf } from './dispatch'
 import { attemptOf, ended, journal, laneOf, parseRef, readState, writeState } from './lanes'
 import { isHolder } from './lease'
-import { isFable, limitTokens } from './models'
 import type { Call, Ports } from './ports'
 import { changePrep } from './preps'
 import { boundOf, type Project, type Scope } from './project'
 import { numberText, stamp } from './records'
 import { reasonOf } from './refusal'
-import type { Dispatch, Profile, State } from './types'
+import type { Dispatch, State } from './types'
 
 /** The end of a turn of the main loop, or of a run of the agent `agentId`, as the engine reports it. */
 export type Turn = {
@@ -93,7 +92,6 @@ async function countInLane(ports: Ports, project: Project, number: number, sourc
       dispatches: endedByTurn(state.dispatches, source),
       usage: added(state.usage, counter, turn.usage),
     }
-    if (counter !== 'controller') next.fable_use = (state.fable_use ?? 0) + fableUse(turn, project.profile)
     // An owner reads the time of the lease to tell a holder that ended from one that works, and a controller that only
     // talks with the owner writes the lane with its turns alone.
     if (isHolder(locked, state)) {
@@ -144,13 +142,6 @@ function added<T extends Totals | undefined>(totals: T, counter: Counter, usage:
       out: before.out + usage.output_tokens,
     },
   }
-}
-
-function fableUse(turn: Turn, profile: Profile): number {
-  const { usage } = turn
-  if (usage === undefined || !isFable(usage.model, profile)) return 0
-  const { cache_creation_input_tokens: cache_write, input_tokens: input, output_tokens: out } = usage
-  return limitTokens({ cache_write, in: input, out })
 }
 
 // The printer leaves out a key whose value is undefined, so a turn with no usage gets a line with no counts.

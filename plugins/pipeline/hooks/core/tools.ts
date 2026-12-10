@@ -973,9 +973,9 @@ export const TOOLS: ToolDef[] = [
       '(the absolute path of its code repository, null where the profile names none), tasks by state, fix_rounds, ' +
       "what waits for a ruling or the owner's words, the new inbox notes, open lane items, use, the rulings and " +
       "journal lines for the owner's eye under eye and eye_journal, the next step and the stages of its kind. The " +
-      'use counts cache writes, input and output of role agents on Fable-type models against the Fable limit, of all ' +
-      'role agents and of the main loop. For a prep: its state, scope, lanes, runs that have not ended, the rulings ' +
-      "for the owner's eye under eye and the next step. A row of lanes holds name, lane, stage and closed, with lane " +
+      'use counts the cache writes, the input and the output of the role agents and of the main loop. For a prep: ' +
+      "its state, scope, lanes, runs that have not ended, the rulings for the owner's eye under eye and the next " +
+      'step. A row of lanes holds name, lane, stage and closed, with lane ' +
       'and stage null for a row with no lane, and stage null and closed false for a lane whose records do not read. ' +
       'Without lane and prep: open lanes with their stages, preps not handed over with their states and next steps, ' +
       'and register items neither closed nor dropped, by kind. A call of the main loop that names a lane binds the ' +

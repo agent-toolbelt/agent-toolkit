@@ -381,8 +381,8 @@ async function tellUnmarked(
   await tell($, text)
 }
 
-// A failed record of a turn refuses nothing, since the turn is over. The use and the Fable count of the lane then miss
-// the turn, so the controller tells the owner.
+// A failed record of a turn refuses nothing, since the turn is over. The use of the lane then misses the turn, so the
+// controller tells the owner.
 async function tellUncounted($: EngineInterface, error: unknown): Promise<void> {
   await tell($, `${reasonOf(error)} Tell the owner that the usage figures of the pipeline miss this turn.`)
 }

@@ -35,7 +35,6 @@ import {
 } from './lanes'
 import { isHeldElsewhere, isHolder, leased } from './lease'
 import { type Locked, withLock } from './lock'
-import { limitTokens } from './models'
 import { readOutline } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepsOf } from './preps'
@@ -129,7 +128,6 @@ function bandLane(lane: LaneRef, state: State, profile: Profile, notes: number):
     waiting: waitsOf(state, profile),
     runs: runsOf(state),
     notes,
-    fable: useOf(state, profile).fable,
   }
 }
 
@@ -146,7 +144,7 @@ async function laneDetail(
   unseen: readonly string[],
 ): Promise<PipelineDetail> {
   const stages = stagesOf(await loadStages(locked), lane.file.kind)
-  const { limit, all, controller } = useOf(state, project.profile)
+  const { all, controller } = useOf(state)
   const inbox: PipelineNote[] = []
   for (const name of unseen) {
     const entry = await readNote(locked, lane, name)
@@ -162,7 +160,7 @@ async function laneDetail(
     taskRows: await taskRowsOf(locked, lane, state),
     inbox,
     items: (await openLaneItems(locked, lane)).map(({ id, title }) => ({ id, title })),
-    use: { limit, agents: all, controller },
+    use: { agents: all, controller },
     eye: await eyeOf(locked, lane),
     at: stamp(await locked.clock.now()),
   }
@@ -272,7 +270,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     waiting: waitingOf(state, project.profile),
     inbox,
     items,
-    use: useOf(state, project.profile),
+    use: useOf(state),
     ...eye,
     next: await nextStep(ports, lane, state, stages),
     stages: stageList(stages),
@@ -428,15 +426,15 @@ function runsOf(state: State): PipelineRun[] {
   })
 }
 
-function useOf(state: State, profile: Profile): { fable: number; limit: number; all: number; controller: number } {
+function useOf(state: State): { all: number; controller: number } {
   let all = 0
   let controller = 0
   for (const [counter, totals] of Object.entries(state.usage)) {
-    const use = totals === undefined ? 0 : limitTokens(totals)
+    const use = totals === undefined ? 0 : totals.cache_write + totals.in + totals.out
     if (counter === 'controller') controller += use
     else all += use
   }
-  return { fable: state.fable_use ?? 0, limit: profile.staffing.fable_limit, all, controller }
+  return { all, controller }
 }
 
 async function nextStep(ports: Ports, lane: LaneRef, state: State, stages: readonly Stage[]): Promise<string> {

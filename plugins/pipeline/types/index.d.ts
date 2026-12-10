@@ -25,8 +25,6 @@ export type PipelineLane = {
   runs: PipelineRun[]
   /** The count of the inbox notes that the lane has not seen. */
   notes: number
-  /** The tokens of the role agents of the lane on Fable-type models. */
-  fable: number
 }
 /** The row: its lanes in the order of the lane numbers, or the one line of a failed build. */
 export type PipelineBand = { lanes: PipelineLane[] } | { fault: string }
@@ -50,7 +48,7 @@ export type PipelineDetail = PipelineLane & {
   taskRows: PipelineTask[]
   inbox: PipelineNote[]
   items: Array<{ id: string; title: string }>
-  use: { limit: number; agents: number; controller: number }
+  use: { agents: number; controller: number }
   eye: PipelineEye[]
   /** The time of the read that built the detail. */
   at: string

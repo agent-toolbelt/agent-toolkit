@@ -238,11 +238,6 @@ export type State = {
   dispatches: Record<string, Dispatch>
   /** By role, with `controller` for the main loop and `other` for an agent that no dispatch names. */
   usage: Partial<Record<Role | 'controller' | 'other', Usage>>
-  /**
-   * The tokens that the role agents of the lane took on Fable-type models, as `cache_write` plus `in` plus `out`, which
-   * the status sets against the Fable limit of the profile. The turns of the main loop do not count.
-   */
-  fable_use?: number
   checks: Check[]
   /** The names of the files in `ledger/inbox/` that the lane has seen. */
   inbox_seen: string[]
