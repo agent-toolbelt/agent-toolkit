@@ -26,24 +26,25 @@ compaction. The hooks module keeps the records of a project under `pipeline/` on
 repository and commits them there, sets the model of each dispatch from the staffing of the lane, or from the model of
 the main loop for the agent that drafts the items of an owner walk, and counts the tokens of each run. `status` and
 `lane_close` answer these counts for a lane, by role and by model. The block `efforts` of the staffing in the profile
-names the effort of a run, one of `low`, `medium`, `high`, `xhigh` and `max`, by `default`, by the key of the run under
-`runs` and by class and role under `classes`, and an option of the outline of a lane names one by class or by task. The
-hooks module sets that effort on each request of the run, and a run that no rule gives an effort goes at the effort of
-the session. Each lane is held by the main loop of one process at a time through the lease of the lane, so a session of
-another process reads the lane and writes nothing into it. A process holds lanes of one product at a time. For the lanes
-that a process holds, the hooks module draws a row in the band above the prompt with one line per lane: its number and
-name, its stage, its closed tasks as a bar and a count, its failed checks, its waits, the runs that work on it and its
-new inbox notes. The row shows no figure of use. Where the band is narrow, as beside the docked pane, each line leaves
-out the same cells, so the lines keep their columns. A press on the line of a lane opens a pane with the detail of that
-lane: its code repository, project and kind, what failed or waits, its stage among the stages of its kind with the next
-step, its tasks with their titles, its runs, its new inbox notes, its open lane items, its use of tokens and the rulings
-and journal lines for the owner's eye. The section Use of the pane is a table of the use of tokens with one line per
-model, in the order of the model names: its input, output, cache reads and cache writes, and the part of the cache
-writes for one hour. A second press on the line of the lane closes the pane. Where the process holds two lanes or more,
-the pane holds one tab per lane, and the digits 1 to 9 press the tabs while the pane holds the keys. The command
-`/lanes` opens the pane and gives it the keys, also while a turn runs. `seats/` holds the runner of the review seats,
-and `kit/` holds the angle texts of a simplify round, the brief templates, the rubrics and the templates of the project
-profile, the spec and the plan. The manifest names `conventions` as a dependency.
+`pipeline/project.yaml` of a project names the effort of a run, one of `low`, `medium`, `high`, `xhigh` and `max`, by
+`default`, by the key of the run under `runs` and by class and role under `classes`, and an option of the outline of a
+lane names one by class or by task. The hooks module sets that effort on each request of the run, and a run that no rule
+gives an effort goes at the effort of the session. Each lane is held by the main loop of one process at a time through
+the lease of the lane, so a session of another process reads the lane and writes nothing into it. A process holds lanes
+of one product at a time. For the lanes that a process holds, the hooks module draws a row in the band above the prompt
+with one line per lane: its number and name, its stage, its closed tasks as a bar and a count, its failed checks, its
+waits, the runs that work on it and its new inbox notes. The row shows no figure of use. Where the band is narrow, as
+beside the docked pane, each line leaves out the same cells, so the lines keep their columns. A press on the line of a
+lane opens a pane with the detail of that lane: its code repository, project and kind, what failed or waits, its stage
+among the stages of its kind with the next step, its tasks with their titles, its runs, its new inbox notes, its open
+lane items, its use of tokens and the rulings and journal lines for the owner's eye. The section Use of the pane is a
+table of the use of tokens with one line per model, in the order of the model names: its input, output, cache reads and
+cache writes, and the part of the cache writes for one hour. A second press on the line of the lane closes the pane.
+Where the process holds two lanes or more, the pane holds one tab per lane, and the digits 1 to 9 press the tabs while
+the pane holds the keys. The command `/lanes` opens the pane and gives it the keys, also while a turn runs. `seats/`
+holds the runner of the review seats, and `kit/` holds the angle texts of a simplify round, the brief templates, the
+rubrics and the templates of the project profile, the spec and the plan. The manifest names `conventions` as a
+dependency.
 
 ## Install on a new machine
 
