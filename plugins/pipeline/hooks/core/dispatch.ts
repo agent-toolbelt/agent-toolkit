@@ -35,7 +35,7 @@ import {
   WRITER_PURPOSES,
   writeState,
 } from './lanes'
-import { checkHolder } from './lease'
+import { isHeldElsewhere } from './lease'
 import type { Locked } from './lock'
 import { ESCALATION, effortFor, INHERIT, isSameModel, modelFor, type Need, startFloorFault } from './models'
 import { type Option, optionOfStaffing, type Plan, RECOMMENDED, readPlan, unmetDependencies } from './plan'
@@ -555,8 +555,9 @@ function checkDependencies(state: State, blocks: Plan['blocks'], rulings: readon
  * The writer runs of the worktree of `lane`: `own` holds the runs of the lane but the one of `ref`, which the dispatch
  * takes again, and `others` each other open lane of the product whose `lane.yaml` names the same worktree and that
  * holds writer runs, with its state and those runs. A commit of one writer can sweep the change of another, also across
- * lanes. It refuses such another lane while another process holds it, since a reason would end a writer there that the
- * controller of that lane does not know of.
+ * lanes. It refuses such another lane while another process holds it, with or without a reason, since a reason would
+ * end a writer there that the controller of that lane does not know of. The refusal names the worktree, the other lane,
+ * its first writer run with the state of that run, and the session that holds the other lane.
  */
 async function writersAt(
   locked: Locked,
@@ -576,8 +577,19 @@ async function writersAt(
     const otherState = await readState(locked, other, 'a writer of the worktree may run in that lane')
     if (otherState.closed !== undefined) continue
     const writers = writersOf(otherState.dispatches)
-    if (writers.length === 0) continue
-    checkHolder(locked, other, otherState)
+    const [first] = writers
+    if (first === undefined) continue
+    if (isHeldElsewhere(locked, otherState)) {
+      const called = numberText(lane.number)
+      const held = numberText(other.number)
+      throw new Refusal(
+        `The worktree ${lane.file.worktree} of lane ${called} is the worktree of lane ${held} too, whose writer run ` +
+          `${first.ref} is ${first.state}, and the session ${otherState.lease.session} of another process holds ` +
+          `lane ${held}.`,
+        `Wait for the report of that run, or move lane ${called} to a worktree of its own with lane_set, then call ` +
+          'again.',
+      )
+    }
     others.push({ lane: other, state: otherState, writers })
   }
   return { own, others }

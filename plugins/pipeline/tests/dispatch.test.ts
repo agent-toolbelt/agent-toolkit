@@ -832,7 +832,9 @@ test('an implement of lane 012 with reason is refused while 013/02/implement/1 o
   const state = await world.files.read(`${WEB}/ledger/state.yaml`)
   world.put(`${WEB}/ledger/state.yaml`, `lease: {session: session-2, token: process-2, at: 2026-11-17T09:00Z}\n${state}`)
   const reason = 'The implementer of 013/02 will not start.'
-  await expect(dispatchIn(world, { purpose: 'implement', task: 7, reason })).rejects.toThrow('session-2')
+  const refused = dispatchIn(world, { purpose: 'implement', task: 7, reason })
+  await expect(refused).rejects.toThrow('session-2')
+  await expect(refused).rejects.toThrow('013/02/implement/1')
 })
 
 // profile_set of another session takes back the pass of plan_check of lane 012 right after the implement of task 7
