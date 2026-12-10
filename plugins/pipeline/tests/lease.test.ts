@@ -564,6 +564,16 @@ test('status of the free lane 5 of /other from /other is refused with project_us
   expect(parse(await STATUS.run(one, IN_OTHER, { lane: 5 }))).toMatchObject({ lane: 5, lease: { yours: true } })
 })
 
+// Catches a close that drops the note of the last lane and keeps its product in the key of the process, so that a lease
+// in another product is refused while the process holds no lane.
+test('status of the free lane 5 of /other from /other passes after lane_close of lane 012, the one lane of /product that process-1 held', async () => {
+  const { world, one } = lane012()
+  otherAt(world)
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  await closeLane(one, PROJECT, SESSION_1, { lane: 12, landed: '9f1c2d3e4b5a' })
+  expect(parse(await STATUS.run(one, IN_OTHER, { lane: 5 }))).toMatchObject({ lane: 5, lease: { yours: true } })
+})
+
 // The owner checks the product branch main out in the linked worktree /work/product-wt, and /product goes to the branch
 // notes. Catches a switch that takes /product for another product, which refuses on the prepared run while grantLease
 // refuses each lease at the new path, or with no check of the run releases the lane of the product that it selects.
