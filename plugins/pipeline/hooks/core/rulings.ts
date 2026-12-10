@@ -73,7 +73,8 @@ export function eyeLines(rulings: readonly Ruling[]): string[] {
 
 /**
  * The rulings and the journal lines of the lane that carry the mark for the owner's eye, with the whole journal for the
- * sums of its use. It writes nothing, because a lane that closed takes no more writes and still answers them.
+ * sums of its use. It writes nothing, because a lane that closed still answers them and takes no write but the count of
+ * its closing turn.
  */
 export async function markedForTheEye(
   locked: Locked,
