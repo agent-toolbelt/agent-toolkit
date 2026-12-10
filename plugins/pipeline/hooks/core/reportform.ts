@@ -70,7 +70,7 @@ export async function newestReview(
   dispatches: Readonly<Record<string, Dispatch>>,
   task: number,
 ): Promise<ReportHead | undefined> {
-  // The reference is split here, since `parseRef` lives in dispatch.ts, which imports this module.
+  // The reference is split here, since `parseRef` lives in lanes.ts, which imports this module for `TASK_PURPOSES`.
   const isVerdict = (ref: string): boolean => {
     const [, of, purpose] = ref.split('/')
     return Number(of) === task && VERDICT_PURPOSES.includes(purpose ?? '')
