@@ -77,7 +77,7 @@ passes `lane: <lane>`.
    continue the author with these lines:
 
    ```text
-   Write an outline of one task with the id 1, the title "Add the smoke line to NOTES.md" and the class docs.
+   Write an outline of one task with the id 1, the title "Add the smoke line to NOTES.md" and the class general.
    Give it the option product-default alone.
    ```
 
