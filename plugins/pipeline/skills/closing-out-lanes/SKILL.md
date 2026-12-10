@@ -30,12 +30,12 @@ landed first and the merge cannot go fast forward. Close each task of the lane t
 `mcp__pipeline__task_close` then refuses the task. Rebase the lane's branch onto the default branch in the worktree
 yourself while no run of the lane is active, because a clean rebase decides nothing on the content. A rebase that stops
 on a conflict is aborted, and the conflict goes to an implementer through a `mcp__pipeline__dispatch` of the purpose
-`other` with `role: implementer` and a brief file that names the conflicting paths. After the rebase, run the full gate
-again as the stage `final-gate` of `pipeline:running-lanes` orders, and record it with `mcp__pipeline__check_record`,
-`kind: gate`, `name: full` and `head` at the new HEAD. `mcp__pipeline__lane_close` reads that pass at the landed commit,
-and a pass at the old head no longer names the commit that lands. A run of the gate under an earlier `gates.full` of
-`project.yaml` does not count either, because `mcp__pipeline__lane_close` counts a run only under the command that
-`gates.full` holds at the close.
+`other` with `role: implementer` and a brief file that names the conflicting paths. After the rebase, read `gates.full`
+of `project.yaml` and run that command again as the stage `final-gate` of `pipeline:running-lanes` orders, and record
+it with `mcp__pipeline__check_record`, `kind: gate`, `name: full`, the command that you read as `command` and `head` at
+the new HEAD. `mcp__pipeline__lane_close` reads that pass at the landed commit, and a pass at the old head no longer
+names the commit that lands. A run of the gate under an earlier `gates.full` of `project.yaml` does not count either,
+because `mcp__pipeline__lane_close` counts a run only under the command that `gates.full` holds at the close.
 
 **The owner's word.** With `landing.push: ask`, the merge and the push wait for the owner's word for this lane. Show
 the owner the two commands with the lane's number, and wait. A word for another lane does not count, because the owner
