@@ -17,9 +17,10 @@ Claude Code plugin is not installed and stays that way: its hooks (a hooks modul
 hook) would reach every session on the machine. So there is no `/plannotator-review` slash command. Do not suggest
 installing the plugin to get one.
 
-**The settings.** `~/.claude/settings.json` sets `PLANNOTATOR_BROWSER=none`, `PLANNOTATOR_GIT_REMOTE_CHECK=0`,
-`PLANNOTATOR_REMOTE=0` and `PLANNOTATOR_SHARE=disabled`, and allows `Bash(plannotator review:*)`. It sets no
-`PLANNOTATOR_PORT` on purpose: each session gets its own random port, so several reviews can run at the same time.
+**The settings.** The skill needs four variables in the environment of the session, `PLANNOTATOR_BROWSER=none`,
+`PLANNOTATOR_GIT_REMOTE_CHECK=0`, `PLANNOTATOR_REMOTE=0` and `PLANNOTATOR_SHARE=disabled`, and the allow rule
+`Bash(plannotator review:*)`. `PLANNOTATOR_PORT` stays unset on purpose: each session gets its own random port, so
+several reviews can run at the same time.
 
 ## Hard rules
 
@@ -102,9 +103,9 @@ ssh -N -L <port>:127.0.0.1:<port> <login>@<address>
 http://localhost:<port>/
 ```
 
-`<login>` is the value of `$USER`. `<address>` comes from `hostname -I`: when it prints one address, use that one. When
-it prints more than one, ask the owner which of them to use as the SSH destination before you hand over the command,
-because the first address can belong to a container bridge.
+`<login>` is the value of `$USER`. `<address>` is field 3 of `$SSH_CONNECTION`, the address of this machine that the
+owner's SSH session reached. `$SSH_CONNECTION` holds four fields: the client address, the client port, the server
+address and the server port. Take `<address>` from that field alone, and ask the owner nothing for it.
 
 Tell the owner how commit-by-commit review works in the same message. The left panel has a Commits tab with the branch's
 linear history, newest first, and a divider where it meets the base. Clicking a commit shows that commit against its
