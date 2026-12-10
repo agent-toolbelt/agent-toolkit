@@ -65,8 +65,10 @@ needs no `reason` for it. Dispatch it again, which cuts its brief at the new pla
 
 A start that the engine denies goes back to prepared, so spawn its prompt again. Where the pass of
 `mcp__pipeline__plan_check` on record no longer covers the run, the start ends instead, and its task goes back to `open`
-where none of its implement and fix runs started. Dispatch such a run again. Where its task closed in the meantime,
-the start ends, and a `fix`, an `implement`, a `rereview` or a `review` needs no new dispatch, since
+where none of its implement and fix runs started. Dispatch such a run again. Where its brief came from another text of
+`plan.md` than the one that passed and its task went back to `open`, the pass goes as well, so that a new pass gives the
+task the class of its block, and the dispatch waits for that pass of `mcp__pipeline__plan_check`. Where its task closed
+in the meantime, the start ends, and a `fix`, an `implement`, a `rereview` or a `review` needs no new dispatch, since
 `mcp__pipeline__dispatch` refuses these purposes for a task that is complete or dropped.
 
 **One writer.** One implementer works in the worktree at a time, and reviewers and readers can run beside it, because a
