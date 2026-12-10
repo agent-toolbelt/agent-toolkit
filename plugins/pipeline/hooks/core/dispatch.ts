@@ -37,7 +37,7 @@ import {
 } from './lanes'
 import { isHeldElsewhere } from './lease'
 import type { Locked } from './lock'
-import { ESCALATION, effortFor, INHERIT, isSameModel, modelFor, type Need, startFloorFault } from './models'
+import { ESCALATION, effortFor, isSameModel, modelFor, type Need, startFloorFault } from './models'
 import { type Option, optionOfStaffing, type Plan, RECOMMENDED, readPlan, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { changePrepWith, checkPrepName, loadPrep, prepPath } from './preps'
@@ -285,7 +285,7 @@ async function laneDispatch(
   // A fix round with no implement before it would start the work of the task with none of the checks of an implement,
   // and an implement that ended before it started did none of that work.
   const hasImplement = Object.entries(dispatches).some(
-    ([ref, run]) => isRunOf(ref, task, 'implement') && (run.state !== 'ended' || hasStarted(run)),
+    ([ref, run]) => isRunOf(ref, task, 'implement') && (isOpenRun(run) || hasStarted(run)),
   )
   if (purpose === 'fix' && !hasImplement) {
     throw new Refusal(
@@ -643,8 +643,7 @@ async function prepDispatch(ports: Ports, called: Project, name: string, request
 
 /**
  * The run of `preparedRun` with the effort of the staffing, which a resume and a fix round take as well, since the step
- * hook sets it on each request. A walk-draft runs on the model of the main loop, so it goes at the effort of the
- * session.
+ * hook sets it on each request.
  */
 function prepare(
   profile: Profile,
@@ -658,7 +657,7 @@ function prepare(
   prepLanes: ReadonlyArray<Readonly<Record<string, Dispatch>>> = [],
 ): Prepared {
   const run = preparedRun(profile, option, dispatches, scope, need, row, asked, isShared, prepLanes)
-  const effort = need.purpose === WALK_DRAFT ? undefined : effortFor(profile, option, need)
+  const effort = effortFor(profile, option, need)
   return effort === undefined ? run : { ...run, effort }
 }
 
@@ -691,7 +690,7 @@ function preparedRun(
     isFresh && AUTHOR_PARTS.includes(purpose) && dispatches[refOf(scope, task, purpose, count)]?.state === 'prepared'
   const n = round ?? (isRetake ? count : count + 1)
   const ref = refOf(scope, task, purpose, n)
-  const model = purpose === WALK_DRAFT ? INHERIT : modelFor(profile, option, { ...need, round })
+  const model = modelFor(profile, option, { ...need, round })
   if (purpose === 'spec' && isShared) {
     // The lane's own spec author comes first, so that a second spec of a lane, for an unfinished or long spec, reaches
     // the author who wrote that spec, also behind a fresh spec author of a later lane.

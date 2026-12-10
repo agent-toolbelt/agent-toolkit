@@ -238,3 +238,17 @@ test('lane_close of lane 012 leaves R-0003 of lane 13 assigned', async () => {
 
   expect(await world.files.read(`${ITEMS}/R-0003.md`)).toBe(R_0003)
 })
+
+// The close writes the index from the heads in hand. Catches an index that leaves out the item that the close filed
+// from an open lane item.
+test('lane_close of lane 012 lists R-0004, which it filed from the open lane item M-01, in the index', async () => {
+  const { world, ports } = await closableWithItems()
+  world.put(
+    `${LANE}/ledger/open-items.yaml`,
+    '- {id: M-01, source: controller, title: Name the sort key, site: orders::sort_key, state: open}\n',
+  )
+
+  await closeLane(ports, PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' })
+
+  expect(await world.files.read('/product/pipeline/register/INDEX.md')).toContain('| R-0004 | open |')
+})

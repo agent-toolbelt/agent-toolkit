@@ -16,6 +16,7 @@ import { prepOf } from './preps'
 import {
   boundOf,
   codePathOf,
+  leaseNote,
   leasesOf,
   ledgerOf,
   mergeProcessEntry,
@@ -143,8 +144,9 @@ export async function useProduct(ports: Ports, call: Call, input: Input): Promis
   const notes = await sortNotes(ports, project)
   // The product before the switch takes its check in the span of its release, so it waits for its lock once, and a
   // product before with no noted lane takes its check ahead of the releases, so a refusal there frees no lane.
-  const isOldNoted = notes.others.some(other => other.project.gitDir === old?.gitDir)
-  const spans = old === undefined || isOldNoted ? notes.others : [{ project: old, lanes: [] }, ...notes.others]
+  const isOldNoted = notes.other?.project.gitDir === old?.gitDir
+  const others = notes.other === undefined ? [] : [notes.other]
+  const spans = old === undefined || isOldNoted ? others : [{ project: old, lanes: [] }, ...others]
   const released: Array<{ product: string; lanes: number[] }> = []
   for (const span of spans) {
     const lanes = await releaseHeld(ports, span.project, await boundOf(ports, call, span.project), span.lanes)
@@ -152,8 +154,7 @@ export async function useProduct(ports: Ports, call: Call, input: Input): Promis
   }
   if ((await productIn(ports, sessionKeyOf(call))) !== ledger.product) await ports.store.delete(sessionKeyOf(call))
   // The checkout of the records, since the input can name a linked worktree that the owner removes later.
-  const leases = notes.kept.length === 0 ? undefined : { product: ledger.product, lanes: notes.kept }
-  await mergeProcessEntry(ports, () => ({ product: ledger.product, leases }))
+  await mergeProcessEntry(ports, () => ({ product: ledger.product, leases: leaseNote(ledger.product, notes.kept) }))
 
   return print({
     project: project.profile.project,
@@ -173,17 +174,17 @@ export async function useProduct(ports: Ports, call: Call, input: Input): Promis
 async function sortNotes(
   ports: Ports,
   project: Project,
-): Promise<{ kept: number[]; others: Array<{ project: Project; lanes: number[] }>; dropped?: string }> {
+): Promise<{ kept: number[]; other?: { project: Project; lanes: number[] }; dropped?: string }> {
   const leases = leasesOf(await ports.store.get(processKeyOf(ports)))
-  if (leases === undefined) return { kept: [], others: [] }
+  if (leases === undefined) return { kept: [] }
   const { product: path, lanes } = leases
-  if (path === project.product) return { kept: lanes, others: [] }
+  if (path === project.product) return { kept: lanes }
   // The owner moved the product repository, which can leave a folder or a file outside git at the old path. Notes
   // kept under the old path would make grantLease refuse each lease, and dropped notes would leave a held lane out of
   // the row and out of the release at the end of the session.
   if (!(await ports.files.exists(path)) || (await gitDirOf(ports, path)) === undefined) {
     const held = await heldIn(ports, project, lanes)
-    return { kept: held, others: [], ...(held.length < lanes.length ? { dropped: path } : {}) }
+    return { kept: held, ...(held.length < lanes.length ? { dropped: path } : {}) }
   }
   // A refusal of these records refuses the switch and the notes stay, since a switch that dropped the notes of a
   // product that it cannot check would let the process take a lane of a second product while its lease and a run stay
@@ -192,8 +193,8 @@ async function sortNotes(
   if (records === undefined) throw await noProfile(ports, path)
   // The product branch moved to another checkout of the selected repository, as a linked worktree, so the lanes are
   // the ones of the selected product and stay held.
-  if (records.ledger.gitDir === project.gitDir) return { kept: lanes, others: [] }
-  return { kept: [], others: [{ project: projectOf(records), lanes }] }
+  if (records.ledger.gitDir === project.gitDir) return { kept: lanes }
+  return { kept: [], other: { project: projectOf(records), lanes } }
 }
 
 /** The lanes of `numbers` that `project` holds with no close and with the lease of the process. */
@@ -329,7 +330,7 @@ export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean, dea
     try {
       const staying = await releaseIn(ports, product, lanes, deadline, isProcessGoingOn, faults)
       if (staying === undefined) faults.push(`${stay}: the end of the session had no time left for the release.`)
-      else kept = staying.length === 0 ? undefined : { product, lanes: staying }
+      else kept = leaseNote(product, staying)
     } catch (error) {
       faults.push(`${stay}: ${reasonOf(error)}`)
     }

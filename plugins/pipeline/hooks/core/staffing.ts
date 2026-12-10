@@ -2,7 +2,7 @@ import { withRecords } from './commit'
 import { endedOf, endPrepared, journal, type LaneRef, laneOf, openLeased, writeState } from './lanes'
 import type { Locked } from './lock'
 import { effortFor, floorFault, modelFor, type Need } from './models'
-import { implementerOf, type Option, type Outline, planOf, RECOMMENDED } from './plan'
+import { type Option, type Outline, planOf, RECOMMENDED, RULE_KEYS, rulesOf } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { type Project, projectIn } from './project'
 import { bullets, numberText } from './records'
@@ -42,12 +42,7 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
     const { replaced, ended } = await restaff(locked, lane, state, recordOf(recommended, 'waiting'), line)
     return print({
       tasks: tableOf(current.profile, outline, recommended),
-      options: outline.options.map(option => ({
-        option: option.name,
-        classes: option.classes,
-        tasks: option.tasks,
-        efforts: option.efforts,
-      })),
+      options: outline.options.map(option => ({ option: option.name, ...rulesOf(option) })),
       state: 'waiting',
       // The owner may have applied an option with words, which this write takes the place of.
       replaced: replaced === undefined ? undefined : { option: replaced.option, words: replaced.words },
@@ -88,7 +83,7 @@ function tableOf(profile: Profile, outline: Outline, option: Option): TaskRow[] 
       task,
       title,
       class: taskClass,
-      implementer: implementerOf(profile, option, task, taskClass),
+      implementer: modelFor(profile, option, implementer),
       reviewer: modelFor(profile, option, reviewer),
       ...(efforts.implementer === undefined && efforts.reviewer === undefined ? {} : { efforts }),
     }
@@ -142,7 +137,7 @@ async function restaff(
   line: Record<string, unknown>,
 ): Promise<{ replaced: Staffing | undefined; ended: string[] }> {
   const isChanged = !sameStaffing(state.staffing, staffing)
-  const { state: kept, ended } = restaffedState(state, isChanged, false)
+  const { state: kept, ended } = restaffedState(state, isChanged)
   await writeState(locked, lane, { ...kept, staffing })
   await journal(locked, lane, { ...line, ...endedOf(ended) })
   return { replaced: isChanged && state.staffing?.state === 'applied' ? state.staffing : undefined, ended }
@@ -150,17 +145,16 @@ async function restaff(
 
 /**
  * A copy of the state of a lane, with its prepared task runs ended and the plan digest taken off each claim that reads
- * as starting when `isRestaffed`, and its pass of plan_check taken back when `isRetaken`. Answers the ended runs under
- * `ended` and the claims that lost their digest under `unpinned`, so that a caller writes a lane that either of them
- * changed. The prepared task runs end also where no pass is on record, since a pass that a failed plan_check took back
- * comes back with the next pass of the same text, and the run would then start on the model of the old staffing. A
- * claim cut under the staffing before the change carries the model of that staffing, so a release after its start
- * failed ends it, also once plan_check passed the same text again. The claim stays starting, since its agent may work.
+ * as starting when `isRestaffed`. Answers the ended runs under `ended` and the claims that lost their digest under
+ * `unpinned`, so that a caller writes a lane that either of them changed. The prepared task runs end also where no pass
+ * is on record, since a pass that a failed plan_check took back comes back with the next pass of the same text, and the
+ * run would then start on the model of the old staffing. A claim cut under the staffing before the change carries the
+ * model of that staffing, so a release after its start failed ends it, also once plan_check passed the same text
+ * again. The claim stays starting, since its agent may work.
  */
 export function restaffedState(
   state: State,
   isRestaffed: boolean,
-  isRetaken: boolean,
 ): { state: State; ended: string[]; unpinned: string[] } {
   const { state: kept, ended } = isRestaffed ? endPrepared(state) : { state, ended: [] }
   const isPinnedClaim = (run: Dispatch): boolean => run.state === 'starting' && run.plan_digest !== undefined
@@ -172,7 +166,6 @@ export function restaffedState(
     dispatches[ref] = unpinned
   }
   const next: State = claims.length === 0 ? { ...kept } : { ...kept, dispatches }
-  if (isRetaken) delete next.plan_checked
   return { state: next, ended, unpinned: claims.map(([ref]) => ref) }
 }
 
@@ -183,9 +176,7 @@ function sameStaffing(before: State['staffing'], after: Staffing): boolean {
     before !== undefined &&
     before.state === after.state &&
     before.option === after.option &&
-    canonical(before.classes ?? {}) === canonical(after.classes ?? {}) &&
-    canonical(before.tasks ?? {}) === canonical(after.tasks ?? {}) &&
-    canonical(before.efforts ?? {}) === canonical(after.efforts ?? {})
+    RULE_KEYS.every(key => canonical(before[key] ?? {}) === canonical(after[key] ?? {}))
   )
 }
 
@@ -210,5 +201,5 @@ async function outlineOf(ports: Ports, lane: LaneRef): Promise<Outline> {
 
 // The printer leaves a key with an undefined value out, so an option with no deviations records none.
 function recordOf(option: Option, state: 'applied' | 'waiting'): Staffing {
-  return { state, option: option.name, classes: option.classes, tasks: option.tasks, efforts: option.efforts }
+  return { state, option: option.name, ...rulesOf(option) }
 }

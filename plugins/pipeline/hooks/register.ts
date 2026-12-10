@@ -78,11 +78,11 @@ function inQueue<T>(id: string, signal: AbortSignal, work: () => Promise<T>): Pr
 const starting = new Set<string>()
 
 /**
- * The effort of the newest spawn decision by agent, null for none, which the step hook reads before the store key. The
- * record of a start, which writes the store key, can wait in the queue behind the other starts of one message while
+ * The effort of the newest spawn decision by agent, undefined for none, which the step hook reads before the store key.
+ * The record of a start, which writes the store key, can wait in the queue behind the other starts of one message while
  * the agent makes its first requests.
  */
-const stepEfforts = new Map<string, Effort | null>()
+const stepEfforts = new Map<string, Effort | undefined>()
 
 function portsOf($: EngineInterface): Ports {
   return {
@@ -132,7 +132,7 @@ async function callOf($: EngineInterface, agentId?: string): Promise<Call> {
  * serves after a reload of the module emptied the map.
  */
 async function stepEffortOf($: EngineInterface, agentId: string): Promise<Effort | undefined> {
-  if (stepEfforts.has(agentId)) return stepEfforts.get(agentId) ?? undefined
+  if (stepEfforts.has(agentId)) return stepEfforts.get(agentId)
   return effortOfRun(portsOf($), agentId)
 }
 
@@ -522,7 +522,7 @@ export const register: Register = on => {
         return denial('The engine gave up on the start.', 'Spawn the dispatch again.')
       }
       // The store key of a resumed agent names its run before this one up to the record of this start.
-      if (e.resume !== undefined) stepEfforts.set(e.resume.agentId, effort ?? null)
+      if (e.resume !== undefined) stepEfforts.set(e.resume.agentId, effort)
       const spawned = start === undefined ? e : { ...e, ...start }
       const started = await next(spawned).catch(async (error: unknown) => {
         await release($, ports, product, ref, attempt)
@@ -533,7 +533,7 @@ export const register: Register = on => {
         return started
       }
       const isResume = e.resume !== undefined
-      if (!isResume && started.agentId !== undefined) stepEfforts.set(started.agentId, effort ?? null)
+      if (!isResume && started.agentId !== undefined) stepEfforts.set(started.agentId, effort)
       let recorded: Recorded | undefined
       try {
         recorded = await queued(() => recordSpawn(ports, product, ref, attempt, started.agentId, started.model))

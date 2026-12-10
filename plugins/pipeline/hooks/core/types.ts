@@ -212,6 +212,16 @@ export type ReportHead = {
   findings: Finding[]
 }
 
+/** The deviations of an option of the outline from the profile, which the staffing of a lane records as they are. */
+export type StaffingRules = {
+  classes?: Record<string, Partial<Record<Role, string>>>
+  tasks?: Record<number, Partial<Record<Role, string>>>
+  efforts?: {
+    classes?: Record<string, Partial<Record<Role, Effort>>>
+    tasks?: Record<number, Partial<Record<Role, Effort>>>
+  }
+}
+
 /** The keys of `ledger/state.yaml` of a lane. */
 export type State = {
   stage: string
@@ -224,15 +234,9 @@ export type State = {
   staffing?: {
     state: 'applied' | 'waiting'
     option: string
-    classes?: Record<string, Partial<Record<Role, string>>>
-    tasks?: Record<number, Partial<Record<Role, string>>>
-    efforts?: {
-      classes?: Record<string, Partial<Record<Role, Effort>>>
-      tasks?: Record<number, Partial<Record<Role, Effort>>>
-    }
     /** The owner's words that applied the option. */
     words?: string
-  }
+  } & StaffingRules
   /** The landed commit and the time of the lane's close. */
   closed?: { landed: string; at: string }
   /**
@@ -260,4 +264,4 @@ export type State = {
   inbox_seen: string[]
 }
 
-type Usage = { runs: number; in: number; cache_write: number; cache_read: number; out: number }
+export type Usage = { runs: number; in: number; cache_write: number; cache_read: number; out: number }

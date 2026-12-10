@@ -23,7 +23,7 @@ import type { Call, Input, Ports } from './ports'
 import { bind, type Project, profileIn } from './project'
 import { firstLineOf, numberText, stamp } from './records'
 import { Refusal } from './refusal'
-import { changeItem, isTakeable, type ItemChange, loadHeads, writeIndex } from './registry'
+import { changeItem, headsById, isTakeable, type ItemChange, writeIndex } from './registry'
 import { isDone, newestReportHead, newestReview } from './reportform'
 import { fileOpenItems } from './reports'
 import { forTheEye, hasTaskRuling, loadRulings, type Ruling, rulingsFile, unrevised } from './rulings'
@@ -31,7 +31,7 @@ import { isText, neededText, textOf } from './schema'
 import { forgetLane } from './spawn'
 import { loadStages, stagesOf } from './stages'
 import type { Check, Dispatch, State } from './types'
-import { type LaneUse, modelUse } from './usage'
+import { laneUse } from './usage'
 import { print } from './yaml'
 
 type Outcome = 'complete' | 'dropped'
@@ -153,10 +153,16 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     const delivers = [...new Set(complete.flatMap(task => blocks?.get(task)?.delivers ?? []))]
 
     const paths = new Set([pathOf(lane)])
-    const heads = new Map((await loadHeads(locked, project)).map(head => [head.id, head]))
+    const heads = await headsById(locked, project)
+    let changed = 0
+    const write = async (id: string, change: ItemChange): Promise<void> => {
+      const written = await changeItem(locked, project, id, change)
+      heads.set(written.id, written.head)
+      for (const path of written.paths) paths.add(path)
+      changed += 1
+    }
     // A drop carries the owner's words and a close by another lane its commit, so the close writes over neither.
     const notClosed: Record<string, string> = {}
-    let changed = 0
     for (const id of delivers) {
       const itemState = heads.get(id)?.state
       if (!isTakeable(itemState)) {
@@ -164,9 +170,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
         continue
       }
       const target = { lane: lane.number }
-      const change: ItemChange = { note: `delivered by ${label}`, state: 'closed', target, commit: landed }
-      for (const path of (await changeItem(locked, project, id, change)).paths) paths.add(path)
-      changed += 1
+      await write(id, { note: `delivered by ${label}`, state: 'closed', target, commit: landed })
     }
     // A closed lane can take no item up, so an item that it holds and did not deliver opens, where a collection finds
     // it among the open items.
@@ -175,12 +179,13 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
       .map(head => head.id)
     for (const id of opened) {
       const note = `left open by the close of ${label}, since no task of the lane delivered it`
-      const change: ItemChange = { note, state: 'open', target: { prep: null, lane: null } }
-      for (const path of (await changeItem(locked, project, id, change)).paths) paths.add(path)
+      await write(id, { note, state: 'open', target: { prep: null, lane: null } })
     }
-    const { filed, paths: filedPaths } = await fileOpenItems(locked, project, lane)
+    const { filed, paths: filedPaths, heads: filedHeads } = await fileOpenItems(locked, project, lane)
     for (const path of filedPaths) paths.add(path)
-    if (changed + filed.length + opened.length > 0) paths.add(await writeIndex(locked, project))
+    // A set of a key keeps its place in the map, and a filed item takes the highest id, which loadHeads reads last
+    // while the ids keep four digits, so the heads stay in the order of loadHeads.
+    if (changed + filed.length > 0) paths.add(await writeIndex(locked, project, [...heads.values(), ...filedHeads]))
     // A prepared run can no longer start once its lane closed, so the close ends it. The lease stays, since the first
     // turn of the main loop after the close counts into the lane and clears it.
     const dispatches = ended(state.dispatches, (_, dispatch) => dispatch.state === 'prepared')
@@ -197,7 +202,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
         'Repair the file by hand, then call lane_close again. The close wrote nothing.',
       )
     })
-    const usage: LaneUse = { roles: state.usage, models: modelUse(lines) }
+    const usage = laneUse(state, lines)
     return {
       paths: [...paths],
       subject: `Close lane ${numberText(lane.number)} ${lane.file.name}`,

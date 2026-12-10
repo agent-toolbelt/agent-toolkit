@@ -67,6 +67,11 @@ function clip(text: string, width: number): string {
   return text.length <= width ? text.padEnd(width) : `${text.slice(0, width - 1)}…`
 }
 
+/** A model as the pane shows it, without the prefix claude-, which tells no two models apart. */
+function modelText(model: string): string {
+  return model.replace(/^claude-/, '')
+}
+
 /**
  * A line of the table Use: `first` in the model column, then the text of each column at its right end, `GAP` spaces
  * apart. Each column is as wide as the wider of its label and `TOKENS`.
@@ -169,16 +174,15 @@ function cellsOf(lane: PipelineLane, columns: Columns, isShown: boolean, fit: Fi
     else cells.push([count])
   }
   const { notes } = lane
-  // No text stands behind the notes, so their column needs no width.
-  const later: Array<{ cell: Span[]; width: number }> = [
-    { cell: conditionCell(lane), width: columns.condition },
-    { cell: fit.hasNotes && notes > 0 ? [{ text: notesText(notes) }] : [], width: 0 },
-  ]
-  const last = later.findLastIndex(({ cell }) => cell.length > 0)
-  later.forEach(({ cell, width }, at) => {
-    if (at === last) cells.push(cell)
-    else if (at < last && width > 0) cells.push([...cell, { text: ' '.repeat(width - widthOf([cell])) }])
-  })
+  const condition = conditionCell(lane)
+  if (fit.hasNotes && notes > 0) {
+    if (columns.condition > 0) {
+      cells.push([...condition, { text: ' '.repeat(columns.condition - widthOf([condition])) }])
+    }
+    cells.push([{ text: notesText(notes) }])
+  } else if (condition.length > 0) {
+    cells.push(condition)
+  }
   return cells
 }
 
@@ -409,7 +413,7 @@ export function paneOf(
 
   const inFlight = startedOf(pane.runs).length
   const runs = pane.runs.map(run => {
-    const model = run.model.replace(/^claude-/, '')
+    const model = modelText(run.model)
     const since = run.since === undefined ? run.state : `since ${timeText(run.since, pane.at)}`
     return (
       // The note goes below the run, with the indent of the text of the run, where the pane is narrower than both.
@@ -477,7 +481,7 @@ export function paneOf(
         )}
         {pane.use.map(use => (
           <Text wrap="truncate-end">
-            {useLine(use.model.replace(/^claude-/, ''), column => tokens(use[column.key]))}
+            {useLine(modelText(use.model), column => tokens(use[column.key]))}
           </Text>
         ))}
 

@@ -87,15 +87,11 @@ async function laneAt(ports: Ports, number: number, folder: string | undefined):
  * since a lane_set of another session can move the worktree of the lane in that wait.
  */
 export async function laneFileIn(locked: Locked, lane: LaneRef): Promise<LaneRef> {
-  return { ...lane, file: (await laneRecord(locked, lane, 'lane.yaml')) as LaneFile }
-}
-
-async function laneRecord(locked: Locked, lane: LaneRef, file: string): Promise<object> {
-  const record = await readYaml(locked, `${lane.folder}/${file}`)
-  if (typeof record !== 'object' || record === null) {
-    throw new Error(`The lane ${numberText(lane.number)} has no ${file}.`)
+  const file = await readYaml(locked, `${lane.folder}/lane.yaml`)
+  if (typeof file !== 'object' || file === null) {
+    throw new Error(`The lane ${numberText(lane.number)} has no lane.yaml.`)
   }
-  return record
+  return { ...lane, file: file as LaneFile }
 }
 
 export async function lanesOf(ports: Ports, project: Project): Promise<LaneRef[]> {
@@ -571,7 +567,7 @@ export function hasStarted(dispatch: Dispatch): boolean {
 }
 
 /** Whether a run is prepared, starting or started. */
-export function isOpenRun(dispatch: Dispatch): boolean {
+export function isOpenRun(dispatch: Dispatch): dispatch is Dispatch & { state: Exclude<Dispatch['state'], 'ended'> } {
   return dispatch.state !== 'ended'
 }
 

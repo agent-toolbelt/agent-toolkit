@@ -190,8 +190,9 @@ export async function loadHeads(ports: Ports, project: Project): Promise<ItemHea
   return Promise.all(ids.map(async id => (await itemOf(ports, project, id)).head))
 }
 
-export async function itemStates(ports: Ports, project: Project): Promise<Map<string, ItemHead['state']>> {
-  return new Map((await loadHeads(ports, project)).map(head => [head.id, head.state]))
+/** The head of each item by its id, in the order that loadHeads reads them. */
+export async function headsById(ports: Ports, project: Project): Promise<Map<string, ItemHead>> {
+  return new Map((await loadHeads(ports, project)).map(head => [head.id, head]))
 }
 
 /** Whether a lane can deliver the item or a prep take it into its scope. */

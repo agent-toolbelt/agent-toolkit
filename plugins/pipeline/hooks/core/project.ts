@@ -45,6 +45,11 @@ export function leasesOf(entry: unknown): { product: string; lanes: number[] } |
   return (entry as ProcessEntry | null | undefined)?.leases
 }
 
+/** The `leases` of the key of a process that notes `lanes` of `product`, or undefined for no lane. */
+export function leaseNote(product: string, lanes: number[]): ProcessEntry['leases'] {
+  return lanes.length === 0 ? undefined : { product, lanes }
+}
+
 export function processKeyOf(ports: Ports): string {
   return `${PROCESS_KEY}${ports.process}`
 }

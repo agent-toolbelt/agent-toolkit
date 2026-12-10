@@ -1,7 +1,7 @@
 import type { LaneRef } from './lanes'
 import type { Locked } from './lock'
 import type { Call, Ports } from './ports'
-import { leasesOf, mergeProcessEntry, processKeyOf } from './project'
+import { leaseNote, leasesOf, mergeProcessEntry, processKeyOf } from './project'
 import { numberText, stamp } from './records'
 import { Refusal } from './refusal'
 import type { State } from './types'
@@ -55,7 +55,7 @@ export function isHeldElsewhere(locked: Locked, state: State): state is State & 
 }
 
 /** Refuses `state` of `lane` while its lease names another process than the one of `locked`. */
-export function checkHolder(locked: Locked, lane: LaneRef, state: State): void {
+function checkHolder(locked: Locked, lane: LaneRef, state: State): void {
   if (!isHeldElsewhere(locked, state)) return
   const { lease } = state
   throw new Refusal(
@@ -79,10 +79,9 @@ async function leaseOf(locked: Locked, call: Call): Promise<Lease> {
 export async function dropLeaseNote(ports: Ports, product: string, lane: number): Promise<void> {
   const noted = leasesOf(await ports.store.get(processKeyOf(ports)))
   if (noted?.product !== product || !noted.lanes.includes(lane)) return
-  await mergeProcessEntry(ports, entry => {
-    const lanes = leasesOf(entry)?.lanes.filter(other => other !== lane) ?? []
-    return { leases: lanes.length === 0 ? undefined : { product, lanes } }
-  })
+  await mergeProcessEntry(ports, entry => ({
+    leases: leaseNote(product, leasesOf(entry)?.lanes.filter(other => other !== lane) ?? []),
+  }))
 }
 
 /**

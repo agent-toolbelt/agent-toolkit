@@ -7,7 +7,7 @@ import { changePrep } from './preps'
 import { boundOf, type Project, type Scope } from './project'
 import { numberText, STATE, stamp } from './records'
 import { reasonOf } from './refusal'
-import type { Dispatch, State } from './types'
+import type { Dispatch, State, Usage } from './types'
 
 /** The end of a turn of the main loop, or of a run of the agent `agentId`, as the engine reports it. */
 export type Turn = {
@@ -25,18 +25,11 @@ export type Turn = {
   }
 }
 
-export type ModelUse = {
-  model: string
-  /** The turns with a usage. */
-  runs: number
-  in: number
-  out: number
-  cache_read: number
-  /** The whole of the cache writes. The two counts below are its parts with a named lifetime. */
-  cache_write: number
-  cache_write_5m: number
-  cache_write_1h: number
-}
+/**
+ * The sums of one model, where `runs` counts the turns with a usage and `cache_write` is the whole of the cache writes,
+ * whose parts with a named lifetime are `cache_write_5m` and `cache_write_1h`.
+ */
+type ModelUse = Usage & { model: string; cache_write_5m: number; cache_write_1h: number }
 
 export type LaneUse = { roles: State['usage']; models: ModelUse[] }
 
@@ -168,15 +161,27 @@ function added<T extends Totals | undefined>(totals: T, counter: Counter, usage:
   // the same turns as the runs by model of `modelUse`.
   if (usage === undefined) return totals
   const before = totals?.[counter] ?? { runs: 0, in: 0, cache_write: 0, cache_read: 0, out: 0 }
+  const counts = {
+    in: usage.input_tokens,
+    out: usage.output_tokens,
+    cache_read: usage.cache_read_input_tokens,
+    cache_write: usage.cache_creation_input_tokens,
+  }
+  return { ...totals, [counter]: sumOf(before, counts) }
+}
+
+/**
+ * `before` with one run more and the token counts of a turn added. The keys keep the order of `before`, in which the
+ * state of a lane and the answers print them.
+ */
+function sumOf<T extends Usage>(before: T, counts: Omit<Usage, 'runs'>): T {
   return {
-    ...totals,
-    [counter]: {
-      runs: before.runs + 1,
-      in: before.in + usage.input_tokens,
-      cache_write: before.cache_write + usage.cache_creation_input_tokens,
-      cache_read: before.cache_read + usage.cache_read_input_tokens,
-      out: before.out + usage.output_tokens,
-    },
+    ...before,
+    runs: before.runs + 1,
+    in: before.in + counts.in,
+    out: before.out + counts.out,
+    cache_read: before.cache_read + counts.cache_read,
+    cache_write: before.cache_write + counts.cache_write,
   }
 }
 
@@ -216,13 +221,14 @@ export function modelUse(journal: ReadonlyArray<Record<string, unknown>>): Model
       cache_write_5m: 0,
       cache_write_1h: 0,
     }
+    const counts = {
+      in: line['in'] as number,
+      out: line['out'] as number,
+      cache_read: line['cache_read'] as number,
+      cache_write: line['cache_write'] as number,
+    }
     byModel.set(model, {
-      model,
-      runs: before.runs + 1,
-      in: before.in + (line['in'] as number),
-      out: before.out + (line['out'] as number),
-      cache_read: before.cache_read + (line['cache_read'] as number),
-      cache_write: before.cache_write + (line['cache_write'] as number),
+      ...sumOf(before, counts),
       // A line holds neither part where the engine named no lifetime for the cache writes of its turn, and a line of
       // an older journal holds neither.
       cache_write_5m: before.cache_write_5m + ((line['cache_write_5m'] as number | undefined) ?? 0),
@@ -230,4 +236,9 @@ export function modelUse(journal: ReadonlyArray<Record<string, unknown>>): Model
     })
   }
   return [...byModel.values()].sort((a, b) => (a.model < b.model ? -1 : 1))
+}
+
+/** The use of a lane by role from its state and by model from its journal, as status and lane_close answer it. */
+export function laneUse(state: State, journal: ReadonlyArray<Record<string, unknown>>): LaneUse {
+  return { roles: state.usage, models: modelUse(journal) }
 }

@@ -16,6 +16,7 @@ import {
   endedOf,
   failedChecks,
   heldLane,
+  isOpenRun,
   isTaskClosed,
   journal,
   journalClaimsBack,
@@ -47,7 +48,7 @@ import { textOf } from './schema'
 import { readLeniently } from './selection'
 import { loadStages, type Stage, stageList, stagesOf } from './stages'
 import type { LaneItem, PrepFile, State } from './types'
-import { type LaneUse, modelUse } from './usage'
+import { laneUse, modelUse } from './usage'
 import { print, printLine } from './yaml'
 
 type Tasks = State['tasks']
@@ -262,7 +263,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
   const code = codeOf(project, lane)
   const resume = isMoved && code !== undefined ? code.resume : []
   const { lease } = state
-  const use: LaneUse = { roles: state.usage, models: modelUse(lines) }
+  const use = laneUse(state, lines)
   return print({
     lane: lane.number,
     name: lane.file.name,
@@ -322,7 +323,7 @@ async function prepStatus(ports: Ports, project: Project, call: Call, name: stri
   // work of the prep, such as the walk of its questions, moves to it with bind, so that its notes name the prep as
   // their sender.
   if (isMainLoop && !isBoundOpen) await bind(ports, call, project, { prep: name })
-  const runs = Object.entries(file.dispatches ?? {}).filter(([, run]) => run.state !== 'ended')
+  const runs = Object.entries(file.dispatches ?? {}).filter(([, run]) => isOpenRun(run))
   const rulings = await loadRulings(ports, prepRulingsFile(project, name))
   return print({
     prep: name,
@@ -417,7 +418,7 @@ function waitingOf(state: State): string[] {
 /** Each run of the lane that has not ended, in the order of the map. */
 function runsOf(state: State): PipelineRun[] {
   return Object.entries(state.dispatches).flatMap(([ref, run]) => {
-    if (run.state === 'ended') return []
+    if (!isOpenRun(run)) return []
     const { purpose, task, n } = parseRef(ref)
     return [
       {

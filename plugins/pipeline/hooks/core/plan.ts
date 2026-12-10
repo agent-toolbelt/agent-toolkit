@@ -12,26 +12,19 @@ import {
   writeState,
 } from './lanes'
 import type { Locked } from './lock'
-import { EFFORT_LEVELS, modelFor } from './models'
+import { EFFORT_LEVELS, isEffort, modelFor } from './models'
 import type { Call, Input, Ports } from './ports'
 import { type Project, profileIn } from './project'
 import { ROLES } from './purposes'
 import { bullets, digestOf, firstLineOf, numberText, readText } from './records'
 import { Refusal } from './refusal'
-import { isTakeable, itemStates } from './registry'
+import { headsById, isTakeable } from './registry'
 import { loadRulings, rulingsFile, taskRuling } from './rulings'
-import { isMapping } from './schema'
-import type { Effort, Profile, Role, State } from './types'
+import { isMapping, TYPES } from './schema'
+import type { Profile, Role, StaffingRules, State } from './types'
 import { parse, print } from './yaml'
 
-type Deviations = Partial<Record<Role, string>>
-type Efforts = Partial<Record<Role, Effort>>
-export type Option = {
-  name: string
-  classes?: Record<string, Deviations>
-  tasks?: Record<number, Deviations>
-  efforts?: { classes?: Record<string, Efforts>; tasks?: Record<number, Efforts> }
-}
+export type Option = { name: string } & StaffingRules
 export type Outline = { tasks: Array<{ id: number; title: string; class: string }>; options: Option[] }
 type TaskBlock = {
   task: number
@@ -49,6 +42,8 @@ type TaskBlock = {
 export type Plan = { outline?: Outline; blocks: Map<number, TaskBlock>; entries: Map<number, string>; faults: string[] }
 
 export const RECOMMENDED = 'product-default'
+/** The keys of `StaffingRules`, in the order in which an answer and the state of a lane print them. */
+export const RULE_KEYS = ['classes', 'tasks', 'efforts'] as const
 const ENTRY = /^Task (\d+)\b/
 
 type Heading = { line: number; level: number; text: string }
@@ -130,7 +125,12 @@ async function planTextOf(ports: Ports, lane: LaneRef): Promise<string> {
 }
 
 export function optionOfStaffing(staffing: NonNullable<State['staffing']>): Option {
-  return { name: staffing.option, classes: staffing.classes, tasks: staffing.tasks, efforts: staffing.efforts }
+  return { name: staffing.option, ...rulesOf(staffing) }
+}
+
+/** The deviations of an option or a staffing alone. */
+export function rulesOf(value: StaffingRules): StaffingRules {
+  return Object.fromEntries(RULE_KEYS.map(key => [key, value[key]])) as StaffingRules
 }
 
 export async function checkPlan(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
@@ -161,7 +161,7 @@ async function checkPlanLocked(locked: Locked, project: Project, call: Call, lan
   const { state: given, ended } = endPrepared(state, digest)
   const plan = readPlan(text)
   const known = new Set([...plan.entries.keys(), ...(plan.outline?.tasks.map(row => row.id) ?? [])])
-  const items = await itemStates(locked, project)
+  const items = await headsById(locked, project)
   const blocks = [...plan.blocks.values()].sort((a, b) => a.task - b.task)
 
   const faults = [...plan.faults]
@@ -170,7 +170,7 @@ async function checkPlanLocked(locked: Locked, project: Project, call: Call, lan
   for (const block of blocks) {
     const at = `Task ${block.task}:`
     for (const id of block.delivers) {
-      const held = items.get(id)
+      const held = items.get(id)?.state
       if (held === undefined) faults.push(`${at} the register holds no item ${id} of delivers.`)
       else if (!isTakeable(held)) faults.push(`${at} the item ${id} of delivers is ${held}.`)
     }
@@ -417,18 +417,15 @@ function optionOf(value: unknown): Option | undefined {
   if (!isMapping(value) || typeof value['name'] !== 'string') return undefined
   const option: Option = { name: value['name'] }
   const { classes, tasks, efforts } = value
-  if (!areRules(classes, tasks, isModel)) return undefined
-  if (classes !== undefined) option.classes = classes as Record<string, Deviations>
-  if (tasks !== undefined) option.tasks = tasks as Record<number, Deviations>
+  if (!areRules(classes, tasks, TYPES.string)) return undefined
+  if (classes !== undefined) option.classes = classes as NonNullable<Option['classes']>
+  if (tasks !== undefined) option.tasks = tasks as NonNullable<Option['tasks']>
   if (efforts !== undefined) {
     if (!isMapping(efforts) || !areRules(efforts['classes'], efforts['tasks'], isEffort)) return undefined
     option.efforts = efforts as NonNullable<Option['efforts']>
   }
   return option
 }
-
-const isModel = (value: unknown): boolean => typeof value === 'string'
-const isEffort = (value: unknown): boolean => EFFORT_LEVELS.some(level => level === value)
 
 /**
  * Whether `classes` and `tasks`, each where it is given, map a class or a task id to a mapping of roles whose values

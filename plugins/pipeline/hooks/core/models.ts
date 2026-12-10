@@ -28,6 +28,17 @@ export const INHERIT = 'inherit'
 /** A run that needs a model. `round` is the round of a fix. */
 export type Need = { role: Role; purpose: string; taskClass?: string; task?: number; round?: number }
 
+/**
+ * The rules that give a run one value, from the most specific: the tasks and the classes of the option, the classes of
+ * the profile and the run keys of the profile.
+ */
+type Rules<T> = {
+  tasks?: Record<number, Partial<Record<Role, T>>>
+  optionClasses?: Record<string, Partial<Record<Role, T>>>
+  classes?: Record<string, Partial<Record<Role, T>>>
+  runs?: Record<string, T>
+}
+
 type Leaf = 'integer' | 'number' | 'string'
 type Shape = Leaf | [Shape] | { [key: string]: Shape }
 
@@ -108,6 +119,10 @@ const RUN_KEYS: readonly string[] = PURPOSES.filter(
   purpose => purpose !== WALK_DRAFT && !Object.hasOwn(GROUP_OF, purpose),
 )
 
+export function isEffort(value: unknown): value is Effort {
+  return EFFORT_LEVELS.some(level => level === value)
+}
+
 /** The fields that a new row of the list `list` of the profile needs, in the order of the shape. */
 export function rowFields(list: 'code' | 'seats'): string[] {
   return Object.keys(PROFILE[list][0]).filter(key => !key.endsWith(MAYBE))
@@ -132,30 +147,41 @@ export function isSameModel(a: string, b: string): boolean {
   return ranked !== undefined && ranked === rank(b)
 }
 
-/** The model of a run under an option of the plan: the most specific rule that names one. */
+/**
+ * The model of a run under an option of the plan: the most specific rule that names one. A walk-draft runs on the model
+ * of the main loop.
+ */
 export function modelFor(profile: Profile, option: Option, need: Need): string {
   const { staffing } = profile
-  const { role, purpose, taskClass, task } = need
-  if (purpose === 'fix' && need.round === ESCALATION) return staffing.escalation
-  return (
-    (task === undefined ? undefined : option.tasks?.[task]?.[role]) ??
-    (taskClass === undefined ? undefined : option.classes?.[taskClass]?.[role]) ??
-    (taskClass === undefined ? undefined : staffing.classes[taskClass]?.[role]) ??
-    staffing.runs[GROUP_OF[purpose] ?? purpose] ??
-    staffing.default
-  )
+  if (need.purpose === WALK_DRAFT) return INHERIT
+  if (need.purpose === 'fix' && need.round === ESCALATION) return staffing.escalation
+  const rules = { tasks: option.tasks, optionClasses: option.classes, classes: staffing.classes, runs: staffing.runs }
+  return mostSpecific(rules, need) ?? staffing.default
 }
 
-/** The effort of a run under an option of the plan, or undefined where no rule names one. */
+/**
+ * The effort of a run under an option of the plan, or undefined where no rule names one. A walk-draft runs on the model
+ * of the main loop, so it goes at the effort of the session.
+ */
 export function effortFor(profile: Profile, option: Option, need: Need): Effort | undefined {
+  if (need.purpose === WALK_DRAFT) return undefined
   const { efforts } = profile.staffing
+  const rules = {
+    tasks: option.efforts?.tasks,
+    optionClasses: option.efforts?.classes,
+    classes: efforts?.classes,
+    runs: efforts?.runs,
+  }
+  return mostSpecific(rules, need) ?? efforts?.default
+}
+
+function mostSpecific<T>(rules: Rules<T>, need: Need): T | undefined {
   const { role, purpose, taskClass, task } = need
   return (
-    (task === undefined ? undefined : option.efforts?.tasks?.[task]?.[role]) ??
-    (taskClass === undefined ? undefined : option.efforts?.classes?.[taskClass]?.[role]) ??
-    (taskClass === undefined ? undefined : efforts?.classes?.[taskClass]?.[role]) ??
-    efforts?.runs?.[GROUP_OF[purpose] ?? purpose] ??
-    efforts?.default
+    (task === undefined ? undefined : rules.tasks?.[task]?.[role]) ??
+    (taskClass === undefined ? undefined : rules.optionClasses?.[taskClass]?.[role]) ??
+    (taskClass === undefined ? undefined : rules.classes?.[taskClass]?.[role]) ??
+    rules.runs?.[GROUP_OF[purpose] ?? purpose]
   )
 }
 
@@ -254,7 +280,7 @@ function checkEfforts({ classes, efforts }: Profile['staffing']): void {
       if (level !== undefined) levels.push([`staffing.efforts.classes.${name}.${role}`, level])
     }
   }
-  const [key, level] = levels.find(([, given]) => !EFFORT_LEVELS.some(known => known === given)) ?? []
+  const [key, level] = levels.find(([, given]) => !isEffort(given)) ?? []
   if (key !== undefined) throw new Refusal(`The effort ${level} of ${key} is none of ${EFFORT_LEVELS.join(', ')}.`, FIX)
 }
 

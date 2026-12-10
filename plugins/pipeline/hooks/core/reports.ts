@@ -26,7 +26,7 @@ import { Refusal } from './refusal'
 import { type NewItem, putItem } from './registry'
 import { isBlocking, isDone, reportName, reportText, statusesOf, TASK_PURPOSES } from './reportform'
 import { clearableTextOf, isMapping, isText, neededText, textOf, textsOf } from './schema'
-import type { Dispatch, Finding, LaneItem, ReportHead, Role, State } from './types'
+import type { Dispatch, Finding, ItemHead, LaneItem, ReportHead, Role, State } from './types'
 import { print } from './yaml'
 
 export const ITEM_STATES: ReadonlyArray<LaneItem['state']> = ['declined', 'filed', 'fixed', 'open']
@@ -113,18 +113,19 @@ export async function setLaneItem(ports: Ports, project: Project, call: Call, in
 
 /**
  * Files each open lane item as a register item of the kind residual and marks it filed, with no commit, so that the
- * close of the lane commits the files. Answers the filed items and the changed register paths, relative to the product
- * repository.
+ * close of the lane commits the files. Answers the filed items, the changed register paths, relative to the product
+ * repository, and the heads of the new register items as written.
  */
 export async function fileOpenItems(
   locked: Locked,
   project: Project,
   lane: LaneRef,
-): Promise<{ filed: LaneItem[]; paths: string[] }> {
+): Promise<{ filed: LaneItem[]; paths: string[]; heads: ItemHead[] }> {
   const items = await readLaneItems(locked, lane)
   const kept: LaneItem[] = []
   const filed: LaneItem[] = []
   const paths: string[] = []
+  const heads: ItemHead[] = []
   for (const item of items) {
     if (item.state !== 'open') {
       kept.push(item)
@@ -132,12 +133,13 @@ export async function fileOpenItems(
     }
     const change = await putItem(locked, project, residualOf(lane, item), lane.number)
     paths.push(...change.paths)
+    heads.push(change.head)
     const done: LaneItem = { ...item, state: 'filed', register: change.id }
     kept.push(done)
     filed.push(done)
   }
   if (filed.length > 0) await writeLaneItems(locked, lane, kept)
-  return { filed, paths }
+  return { filed, paths, heads }
 }
 
 async function laneReport(ports: Ports, project: Project, call: Call, lane: LaneRef, report: Report): Promise<string> {

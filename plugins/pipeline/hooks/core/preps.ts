@@ -5,7 +5,7 @@ import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { laneFolderOf, readLaneState, readYaml, writeYaml } from './records'
 import { Refusal } from './refusal'
-import { changeItem, isTakeable, type ItemChange, loadHeads, writeIndex } from './registry'
+import { changeItem, headsById, isTakeable, type ItemChange, writeIndex } from './registry'
 import { checkName, clearableTextOf, isText, NAME } from './schema'
 import type { PrepFile } from './types'
 import { print } from './yaml'
@@ -167,7 +167,7 @@ async function moveScope(
   before: readonly string[],
   after: readonly string[],
 ): Promise<string[]> {
-  const heads = new Map((await loadHeads(locked, project)).map(head => [head.id, head]))
+  const heads = await headsById(locked, project)
   const entering = after.filter(id => !before.includes(id))
   // An item of the scope can close, so an id that scope_add names and the scope holds already gets no check.
   for (const id of entering) {

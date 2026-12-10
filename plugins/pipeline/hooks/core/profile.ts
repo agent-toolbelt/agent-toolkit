@@ -136,12 +136,9 @@ function patched(
       required,
     )
   }
-  for (const key of ['gates', 'landing']) {
+  for (const key of ['gates', 'landing', 'staffing']) {
     const patch = input[key]
     if (patch !== undefined) profile[key] = mergeMapping(before[key], patch as Record<string, unknown>, key)
-  }
-  if (input['staffing'] !== undefined) {
-    profile['staffing'] = mergeMapping(before['staffing'], input['staffing'] as Record<string, unknown>, 'staffing')
   }
   const mark = clearableTextOf(input, 'owner_mark')
   if (mark === null) delete profile['owner_mark']
@@ -205,7 +202,8 @@ async function changeOpenLanes(
     const state = await readState(locked, lane, reach)
     if (state.closed !== undefined) continue
     const isTaken = isReread && state.plan_checked !== undefined
-    const end = restaffedState(state, isRestaffed, isTaken)
+    const end = restaffedState(state, isRestaffed)
+    if (isTaken) delete end.state.plan_checked
     if (!isTaken && end.ended.length === 0 && end.unpinned.length === 0) continue
     await writeState(locked, lane, end.state)
     const line: Record<string, unknown> = { event: 'profile' }

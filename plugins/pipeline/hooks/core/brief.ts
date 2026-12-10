@@ -7,7 +7,7 @@ import { loadPrep, prepPath } from './preps'
 import { codePathOf, GUIDANCE, type Project } from './project'
 import { bullets, kitOf, mustRun, NOTES, numberText, readText, revParse } from './records'
 import { Refusal } from './refusal'
-import { loadHeads } from './registry'
+import { headsById } from './registry'
 import { isBlocking, newestReview, statusesOf } from './reportform'
 import { inForce, loadRulings, type Ruling, rulingLine, rulingLineWithTask, rulingsFile, unrevised } from './rulings'
 import { NAME } from './schema'
@@ -275,7 +275,7 @@ export function commonBriefOf(project: Project, prep: string): string {
  * origin holds no words of the owner, and a brief quotes these lines as the owner's.
  */
 async function requestsOf(ports: Ports, project: Project, scope: readonly string[]): Promise<string> {
-  const heads = new Map((await loadHeads(ports, project)).map(head => [head.id, head]))
+  const heads = await headsById(ports, project)
   const lines = scope.flatMap(id => {
     const origin = heads.get(id)?.origin
     return origin?.by === 'owner' ? [`${id} (${origin.at.slice(0, 10)}): "${origin.words}"`] : []
