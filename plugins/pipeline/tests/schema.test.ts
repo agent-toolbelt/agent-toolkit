@@ -9,3 +9,12 @@ test('faultOf takes null and a text for a key of the types string and null, and 
   expect(faultOf(schema, { owner_mark: 3 })).toContain('owner_mark')
   expect(faultOf(schema, { next: null })).toContain('next')
 })
+
+// Catches a faultOf that lets a key outside the properties through a schema that closes them, and one that refuses such
+// a key under each schema.
+test('faultOf refuses lanes_add under a schema with additionalProperties false and takes it under the same schema without the key', () => {
+  const properties = { name: { type: 'string' } }
+  const input = { name: 'batch-15', lanes_add: [] }
+  expect(faultOf({ properties, additionalProperties: false }, input)).toContain('lanes_add')
+  expect(faultOf({ properties }, input)).toBeUndefined()
+})

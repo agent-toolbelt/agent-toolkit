@@ -175,9 +175,8 @@ test('setPrep opens R-0001 with no target when it leaves the scope and lane 12, 
 })
 
 // Catches a remove of an id that the scope lacks, which the call would skip while the caller reads the scope as
-// changed, a call in the old form that would change nothing, and an input that the tool does not take, which the
-// adapter lets through and the call would pass over.
-test('prep_set refuses scope_remove of R-0009, which the scope lacks, the whole list scope and the input lanes_add, and leaves the scope and the register as they were', async () => {
+// changed.
+test('prep_set refuses scope_remove of R-0009, which the scope lacks, and leaves the scope and the register as they were', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   productAt(world)
   const ports = world.ports()
@@ -185,9 +184,6 @@ test('prep_set refuses scope_remove of R-0009, which the scope lacks, the whole 
   await putItem(ports, PROJECT, item, null)
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0001'] })
   await expect(setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_remove: ['R-0001', 'R-0009'] })).rejects.toThrow('R-0009')
-  await expect(setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope: [] })).rejects.toThrow('scope_remove')
-  const row = { name: 'batch-15-api', handover: 'handover-api.md' }
-  await expect(setPrep(ports, PROJECT, CALL, { name: 'batch-15', lanes_add: [row] })).rejects.toThrow('lanes_add')
   expect((await prepOf(ports)).scope).toEqual(['R-0001'])
   expect((await loadHeads(ports, PROJECT)).map(head => head.state)).toEqual(['assigned'])
 })

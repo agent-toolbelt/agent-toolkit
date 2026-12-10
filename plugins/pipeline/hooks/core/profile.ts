@@ -18,24 +18,12 @@ import {
 } from './project'
 import { numberText, STATE, unreadableLane, writeYaml } from './records'
 import { Refusal } from './refusal'
-import { checkInputNames, clearableTextOf } from './schema'
+import { clearableTextOf } from './schema'
 import { ledgerOfCall } from './selection'
 import { restaffedState, staffingUnder } from './staffing'
 import type { Ledger, State } from './types'
 import { print } from './yaml'
 
-const INPUTS = [
-  'code',
-  'code_remove',
-  'first_lane',
-  'gates',
-  'landing',
-  'owner_mark',
-  'product',
-  'seats',
-  'seats_remove',
-  'staffing',
-]
 const CODE: Named = { what: 'the code repositories of the profile', input: 'code' }
 const SEATS: Named = { what: 'the seat matrix of the profile', input: 'seats' }
 const FABLE_MODELS: Named = { what: 'the Fable-type model patterns of the profile', input: 'staffing.fable_models' }
@@ -48,7 +36,6 @@ const HELD =
 const SUBJECT = 'Change the pipeline profile'
 
 export async function setProfile(ports: Ports, call: Call, input: Input): Promise<string> {
-  checkInputNames(input, 'profile_set', INPUTS, ', where first_lane sets lanes.first')
   // The ledger alone and not the project of the session, since a profile that fails its check is the one that the call
   // repairs.
   const ledger = input['product'] === undefined ? await ledgerOfCall(ports, call) : await namedLedger(ports, input)

@@ -36,6 +36,12 @@ export function faultOf(schema: Record<string, unknown>, input: Input): string |
   }
 
   const properties = (schema['properties'] ?? {}) as Record<string, Record<string, unknown>>
+  if (schema['additionalProperties'] === false) {
+    const unknown = Object.keys(input).find(name => !Object.hasOwn(properties, name))
+    if (unknown !== undefined) {
+      return `The input holds the field ${unknown}, which the schema of the tool does not name.`
+    }
+  }
   for (const [name, value] of Object.entries(input)) {
     const property = properties[name]
     if (property === undefined || value === undefined) continue
@@ -64,20 +70,6 @@ export function faultOf(schema: Record<string, unknown>, input: Input): string |
   }
 
   return undefined
-}
-
-/**
- * Refuses the first key of the input outside `names`, since the adapter checks the keys that the schema names and lets
- * each other key through. `note` ends the next step of the refusal.
- */
-export function checkInputNames(input: Input, tool: string, names: readonly string[], note = ''): void {
-  const unknown = Object.keys(input).find(key => !names.includes(key))
-  if (unknown !== undefined) {
-    throw new Refusal(
-      `${tool} takes no input ${unknown}.`,
-      `Call again with the inputs ${names.slice(0, -1).join(', ')} and ${names.at(-1)} alone${note}.`,
-    )
-  }
 }
 
 /** A text of the input, or undefined for one that is absent or blank, so each tool treats a blank text as absent. */

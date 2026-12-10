@@ -271,15 +271,13 @@ test('profile_set refuses staffing.floor null and leaves project.yaml as it was,
   expect(await profileOf(world)).not.toHaveProperty('owner_mark')
 })
 
-// Catches a misspelt key that the patch writes beside the key it meant or drops in the merge with no word, an input in
-// the shape of project.yaml that the call would pass over, and a whole list in place of the add and remove forms, which
-// would replace the patterns.
-test('profile_set refuses the key staffing.flor with a value and with null, the input lanes and the whole list staffing.fable_models, and leaves project.yaml as it was', async () => {
+// Catches a misspelt key that the patch writes beside the key it meant or drops in the merge with no word, and a whole
+// list in place of the add and remove forms, which would replace the patterns.
+test('profile_set refuses the key staffing.flor with a value and with null and the whole list staffing.fable_models, and leaves project.yaml as it was', async () => {
   const world = await setUp()
   const before = await world.files.read('/product/pipeline/project.yaml')
   await expect(setProfile(world.ports(), CALL, { staffing: { flor: 'opus' } })).rejects.toThrow('staffing.flor')
   await expect(setProfile(world.ports(), CALL, { staffing: { flor: null } })).rejects.toThrow('staffing.flor')
-  await expect(setProfile(world.ports(), CALL, { lanes: { first: 20 } })).rejects.toThrow('first_lane')
   await expect(setProfile(world.ports(), CALL, { staffing: { fable_models: ['claude-fable-6-*'] } })).rejects.toThrow('fable_models_add')
   expect(await world.files.read('/product/pipeline/project.yaml')).toBe(before)
 })

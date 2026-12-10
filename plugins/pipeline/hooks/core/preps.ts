@@ -6,7 +6,7 @@ import type { Project } from './project'
 import { laneFolderOf, readLaneState, readYaml, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { changeItem, isTakeable, type ItemChange, loadHeads, writeIndex } from './registry'
-import { checkInputNames, checkName, clearableTextOf, isText, NAME } from './schema'
+import { checkName, clearableTextOf, isText, NAME } from './schema'
 import type { PrepFile } from './types'
 import { print } from './yaml'
 
@@ -22,8 +22,6 @@ export const PREP_STATES: ReadonlyArray<PrepFile['state']> = [
 
 // A new row of a patch can leave the lane out.
 type Row = { name: string; handover: string; lane?: number | null }
-
-const INPUTS = ['lanes', 'lanes_remove', 'name', 'next', 'scope_add', 'scope_remove', 'state']
 
 // Relative to the product repository, as writeAndCommit takes it.
 const PREPS = 'pipeline/preps'
@@ -108,7 +106,6 @@ export async function setPrep(ports: Ports, project: Project, call: Call, input:
   const name = input['name'] as string
   checkName(name)
   checkPrepName(name)
-  checkInputs(input, name)
   const state = input['state'] as PrepFile['state'] | undefined
   const add = namesOf(input['scope_add'], 'scope_add')
   const remove = namesOf(input['scope_remove'], 'scope_remove')
@@ -137,16 +134,6 @@ export async function setPrep(ports: Ports, project: Project, call: Call, input:
       answer: print({ prep: name, changed: changedPaths(withoutRuns(earlier ?? {}), withoutRuns(prep)) }),
     }
   })
-}
-
-function checkInputs(input: Input, name: string): void {
-  if (input['scope'] !== undefined) {
-    throw new Refusal(
-      `The input scope would replace the whole scope of ${name}, and prep_set changes it by entry.`,
-      'Call again with scope_add and scope_remove.',
-    )
-  }
-  checkInputNames(input, 'prep_set', INPUTS)
 }
 
 // The dispatches and the usage grow with each run of the prep, so the answer leaves them out.

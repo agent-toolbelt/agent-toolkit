@@ -20,11 +20,8 @@ import type { Call, Input, Ports } from './ports'
 import { type Project, projectIn } from './project'
 import { branchOf, gitLine, HEADS, numberText, revParse, writeYaml } from './records'
 import { Refusal } from './refusal'
-import { checkInputNames } from './schema'
 import type { LaneFile, Profile, State } from './types'
 import { print } from './yaml'
-
-const INPUTS = ['lane', 'worktree']
 
 /** Refuses while one of the `open` lanes holds a run that is prepared, starting or started. */
 function checkIdle(open: ReadonlyArray<{ lane: LaneRef; state: State }>, what: string): void {
@@ -146,7 +143,6 @@ export async function checkCodeMove(
  * owner moved the worktree or profile_set moved the code repository.
  */
 export async function setLane(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
-  checkInputNames(input, 'lane_set', INPUTS)
   const worktree = worktreeOfInput(input)
   const given = await laneOf(ports, project, input['lane'] as number)
   const subject = `Move the worktree of lane ${numberText(given.number)}`
