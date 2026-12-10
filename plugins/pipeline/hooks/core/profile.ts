@@ -9,6 +9,7 @@ import {
   checkCodePaths,
   codePathOf,
   ledgerOf,
+  noProfile,
   PROFILE_PATH,
   type Project,
   productRepository,
@@ -57,7 +58,7 @@ export async function setProfile(ports: Ports, call: Call, input: Input): Promis
 
   const { changed, origin, rechecked, ended, held } = await writeAndCommit(ports, ledger, async ports => {
     const before = await recordedProfile(ports, product)
-    if (before === undefined) throw noProfile(product)
+    if (before === undefined) throw await noProfile(ports, product)
     // The profile on record goes in with no check, so a call can repair a hand edit that fails the check.
     const profile = checkProfile(patched(before, input, product, codeRemove, seatsRemove))
     const project: Project = { ...ledger, profile }
@@ -118,15 +119,8 @@ async function checkCodeMoves(
 async function namedLedger(ports: Ports, input: Input): Promise<Ledger> {
   const { product } = await productRepository(ports, input, 'profile_set')
   const ledger = await ledgerOf(ports, product)
-  if (ledger === undefined) throw noProfile(product)
+  if (ledger === undefined) throw await noProfile(ports, product)
   return ledger
-}
-
-function noProfile(product: string): Refusal {
-  return new Refusal(
-    `The product repository ${product} holds no profile in ${PROFILE_PATH}.`,
-    'Set the project up with project_init through the skill pipeline:init.',
-  )
 }
 
 /** The profile on record with the keys of the call applied, for checkProfile to check. */

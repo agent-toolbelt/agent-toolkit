@@ -15,14 +15,12 @@ import type { Call, Input, Ports } from './ports'
 import { prepOf } from './preps'
 import {
   boundOf,
-  branchWithProfile,
   codePathOf,
-  INIT,
   lanesByProduct,
   mergeProcessEntry,
   missingCodePaths,
+  noProfile,
   processKeyOf,
-  PROFILE_PATH,
   type Project,
   productRepository,
   projectAt,
@@ -215,16 +213,6 @@ async function heldIn(ports: Ports, project: Project, numbers: readonly number[]
     }
     return held
   })
-}
-
-async function noProfile(ports: Ports, path: string): Promise<Refusal> {
-  const branch = await branchWithProfile(ports, path)
-  if (branch === undefined) return new Refusal(`The product repository ${path} holds no profile.`, INIT)
-  return new Refusal(
-    `The product repository ${path} holds no profile. Its branch ${branch} holds ${PROFILE_PATH}, and no checkout is ` +
-      'on that branch.',
-    `Check out ${branch} in a checkout of the repository, which then holds the records, then call project_use again.`,
-  )
 }
 
 type Before = { project?: Project; unchecked?: string }

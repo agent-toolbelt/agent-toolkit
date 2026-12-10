@@ -258,6 +258,17 @@ export async function branchWithProfile(ports: Ports, path: string, except?: str
   return undefined
 }
 
+/** The refusal of a product repository at `path` with no profile, which names a branch that holds one. */
+export async function noProfile(ports: Ports, path: string): Promise<Refusal> {
+  const branch = await branchWithProfile(ports, path)
+  if (branch === undefined) return new Refusal(`The product repository ${path} holds no profile.`, INIT)
+  return new Refusal(
+    `The product repository ${path} holds no profile. Its branch ${branch} holds ${PROFILE_PATH}, and no checkout is ` +
+      'on that branch.',
+    `Check out ${branch} in a checkout of the repository, which then holds the records, then call again.`,
+  )
+}
+
 /** The product repository that `input` names, with its git folder, or a refusal whose next step calls `tool` again. */
 export async function productRepository(
   ports: Ports,

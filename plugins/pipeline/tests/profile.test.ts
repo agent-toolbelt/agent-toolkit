@@ -527,6 +527,22 @@ test('profile_set repairs a profile whose fable_limit reads .nan and whose key p
   expect(repaired.project).toBe('product')
 })
 
+// The one checkout of the repository is on the branch old, made before the profile, and main holds the records with no
+// checkout. Catches a profile_set that keeps a lookup of its own, which sends the controller to project_init, whose
+// refusal names the branch one call later.
+test('profile_set with product /product names the branch main, which holds the profile, while the checkout is on old', async () => {
+  const world = new World()
+  productAt(world, '/product', 'old')
+  world.script(['git', '-C', '/product', 'for-each-ref'], { exitCode: 0, stdout: 'refs/heads/main\nrefs/heads/old\n', stderr: '' })
+  world.script(['git', '-C', '/product', 'cat-file'], argv => ({
+    exitCode: argv.includes('refs/heads/main:pipeline/project.yaml') ? 0 : 1,
+    stdout: '',
+    stderr: '',
+  }))
+  const input = { product: '/product', landing: { push: 'never' } }
+  await expect(setProfile(world.ports(), CALL, input)).rejects.toThrow('branch main')
+})
+
 // Catches a second project_init that writes the whole profile of its input over the profile on record.
 test('project_init refuses a product whose project.yaml holds a profile, names profile_set and leaves the file as it was', async () => {
   const world = await setUp()
