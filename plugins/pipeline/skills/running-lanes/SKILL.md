@@ -184,9 +184,11 @@ on beside it. Then call `mcp__pipeline__check_record` with `kind: gate`, `name: 
 `command`, the `result` and `head` at the commit that the gate ran on. A `mcp__pipeline__profile_set` can change
 `gates.full` while the gate runs, so the record holds the command that ran. `mcp__pipeline__lane_close` reads the newest
 run of the gate at the landed commit under the command that `gates.full` of `project.yaml` holds at the close, which
-needs to be a pass. After a pass the answer names the next stage. After a fail it asks for the fix and a new run of the
-gate, and `status` repeats that step until a pass is on record. A fix goes to an implementer through a dispatch of the
-purpose `other` with `role: implementer` and a brief file that names the failure.
+needs to be a pass. After a pass under the command that `gates.full` holds, the answer names the next stage. After a
+pass under a command that `gates.full` no longer holds, it names a run of the gate under the command in force, which you
+record with `mcp__pipeline__check_record` as well. After a fail it asks for the fix and a new run of the gate, and
+`status` repeats that step until a pass is on record. A fix goes to an implementer through a dispatch of the purpose
+`other` with `role: implementer` and a brief file that names the failure.
 
 ## Briefs and slots
 
