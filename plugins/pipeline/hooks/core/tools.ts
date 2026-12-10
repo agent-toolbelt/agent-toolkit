@@ -379,12 +379,13 @@ export const TOOLS: ToolDef[] = [
       'of the session and its process. Binds the session to the lane and answers the number, the folder and the ' +
       'stages of the kind. The main loop of one process at a time holds a lane through the lease, which names the ' +
       'session, the process and the time of its last turn or writing call on the lane. The first call of the main ' +
-      'loop on a free lane takes the lease, and each later writing call of that process refreshes it, so it stays ' +
-      'over a /clear. Another process is refused each writing call on the lane, with the holder and that time ' +
-      "named. A take through status moves the lease to a session of another process on the owner's word, marks the " +
-      "move for the owner's eye and sets each starting run of the lane back to prepared or ends it. A session end " +
-      'other than a /clear releases the leases of its process, except after a resume the lease of a lane with a ' +
-      'starting run, and a lease that the release had no time for stays for take.',
+      'loop on a free lane takes the lease, and each later writing call of that process refreshes it. The lease ' +
+      'stays over a /clear and over a reload of the plugin. Another process is refused each writing call on the ' +
+      'lane, with the holder and that time named. A take through status moves the lease to the session of the call ' +
+      "on the owner's word. From a session of another process it marks the move for the owner's eye and sets each " +
+      'starting run of the lane back to prepared or ends it, and from a session of the same process it moves the ' +
+      'lease alone. A session end other than a /clear releases the leases of its process, except after a resume ' +
+      'the lease of a lane with a starting run, and a lease that the release had no time for stays for take.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -506,8 +507,8 @@ export const TOOLS: ToolDef[] = [
       'Starts a prep at the state that the call gives, or at collect without one, or changes it. Writes ' +
       'pipeline/preps/<name>/prep.yaml with the fields that the call gives and keeps the others. scope_add and ' +
       'scope_remove take register ids. Each id that enters the scope becomes assigned to the prep in the register. ' +
-      'Each id that leaves it becomes open again with no target, except one that a lane holds that has not closed, ' +
-      'which stays assigned to that lane. Commits the folder of the prep with the changed register files and ' +
+      'Each id that leaves it becomes open again with no target, except one that an open lane holds, which stays ' +
+      'assigned to that lane. Commits the folder of the prep with the changed register files and ' +
       'answers the name of the prep and the paths that changed, such as lanes.<name>.handover.',
     inputSchema: {
       type: 'object',
@@ -617,7 +618,7 @@ export const TOOLS: ToolDef[] = [
           type: ['string', 'null'],
           description:
             "The product's own definition, in words, of the questions that stay with the owner. null or a blank " +
-            'text clears it.',
+            'text clears it, after which the general definition of the owner-item skills holds.',
         },
       },
       additionalProperties: false,
@@ -677,7 +678,7 @@ export const TOOLS: ToolDef[] = [
           type: 'string',
           description:
             "The product's own definition, in words, of the questions that stay with the owner. Without it or with a " +
-            'blank text the profile holds none.',
+            'blank text the profile holds none, and the general definition of the owner-item skills holds.',
         },
       },
       required: ['product', 'code', 'gates', 'landing', 'seats', 'staffing'],
@@ -773,9 +774,11 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'report_submit',
     description:
-      'Hands in the report of a run. A role agent calls it once at the end of its run, and the module finds the ' +
-      'dispatch by the agent. The main loop gives ref and attempt instead. Writes the report with a YAML head into ' +
-      'reviews/ of the lane, notes/ of the prep or the folder of the task, where the first implement and review ' +
+      'Hands in the report of a run. A role agent calls it once at the end of its run, except a review or a ' +
+      'rereview of a task whose check of the worktree, the first command of its brief, prints another path or ' +
+      'fails, which calls no report_submit and gives the output of the check in its answer. The module finds the ' +
+      'dispatch by the agent, and the main loop gives ref and attempt instead. Writes the report with a YAML head ' +
+      'into reviews/ of the lane, notes/ of the prep or the folder of the task, where the first implement and review ' +
       'write report.md and review.md, later ones report-<n>.md and review-<n>.md, a fix fix-<round>.md and a ' +
       `rereview rereview-<round>.md. A review and a rereview take ${joinWith(statusesOf('review'), 'or')}, and ` +
       'needs-fixes needs a critical or important finding. Each other run takes ' +
