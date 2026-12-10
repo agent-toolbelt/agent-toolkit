@@ -230,6 +230,29 @@ test('lane_close of lane 012 opens R-0002, which no task delivered, with no targ
   expect(answer).toMatchObject({ opened: ['R-0002'] })
 })
 
+// A hand edit of plan.md after its last pass turned the checks of the block of task 7 into a text. Catches a close that
+// reads the broken block as no delivers and opens R-0002, which task 7 delivered, with the note that no task did.
+test('lane_close of lane 012 whose complete task 7 holds checks as a text in its block refuses and leaves R-0002, which task 7 delivers, assigned to lane 12', async () => {
+  const { world, ports } = await closableWithItems()
+  world.put(
+    STATE,
+    laneStateText(
+      [
+        'stage: b',
+        'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
+        'checks:',
+        '  - {at: 2026-11-17T08:30Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a, command: make gate}',
+        '',
+      ].join('\n'),
+    ),
+  )
+  const block = ['task: 7', 'class: design', 'depends: []', 'delivers: [R-0002]', 'touches: []', 'checks: make test']
+  world.put(`${LANE}/plan.md`, ['### Task 7: Sort', '', '```yaml', ...block, '```', ''].join('\n'))
+
+  await expect(closeLane(ports, PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' })).rejects.toThrow('Task 7:')
+  expect(await world.files.read(`${ITEMS}/R-0002.md`)).toBe(R_0002)
+})
+
 // Catches a close that opens each assigned item of the register, whatever lane it is assigned to.
 test('lane_close of lane 012 leaves R-0003 of lane 13 assigned', async () => {
   const { world, ports } = await closableWithItems()

@@ -20,8 +20,8 @@ const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 
 /**
- * Lane 012 at `state`, with the plan and the profile `PROFILE` that a close reads and the git directory that the lock
- * of a close needs.
+ * Lane 012 at `state`, with the plan of task 7, whose block delivers nothing, and the profile `PROFILE` that a close
+ * reads, and the git directory that the lock of a close needs.
  */
 function laneAt(state: string): World {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
@@ -32,7 +32,9 @@ function laneAt(state: string): World {
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n',
   )
   world.put(`${LANE}/ledger/state.yaml`, laneStateText(state))
-  world.put(`${LANE}/plan.md`, '### Task 7: Stable sort key for the order list\n')
+  const block = ['task: 7', 'class: design', 'depends: []', 'delivers: []', 'touches: []', 'checks: []']
+  const entry = ['### Task 7: Stable sort key for the order list', '', '```yaml', ...block, '```', '']
+  world.put(`${LANE}/plan.md`, entry.join('\n'))
   return world
 }
 

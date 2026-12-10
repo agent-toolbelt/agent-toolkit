@@ -21,7 +21,7 @@ import type { Locked } from './lock'
 import { planOf, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { bind, type Project, profileIn } from './project'
-import { firstLineOf, numberText, stamp } from './records'
+import { bullets, firstLineOf, numberText, stamp } from './records'
 import { Refusal } from './refusal'
 import { changeItem, headsById, isTakeable, type ItemChange, writeIndex } from './registry'
 import { isDone, newestReportHead, newestReview } from './reportform'
@@ -157,8 +157,19 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     }
     const complete = ids.filter(id => state.tasks[id]?.state === 'complete')
     const ruling = complete.length === 0 ? undefined : await gateRuling(locked, project, lane, state, landed, input)
-    const blocks = complete.length === 0 ? undefined : (await planOf(locked, lane)).blocks
-    const delivers = [...new Set(complete.flatMap(task => blocks?.get(task)?.delivers ?? []))]
+    const plan = complete.length === 0 ? undefined : await planOf(locked, lane)
+    // A hand edit after the last pass of plan_check can break a block, whose delivered ids the close then cannot read,
+    // so it could not tell which items no task delivered.
+    const unread = complete.filter(task => plan?.blocks.has(task) === false)
+    if (plan !== undefined && unread.length > 0) {
+      const faults = plan.faults.filter(fault => unread.some(task => fault.startsWith(`Task ${task}:`)))
+      throw new Refusal(
+        `The plan of ${label} holds no block that reads for the complete tasks ${unread.join(', ')}, so the close ` +
+          `cannot tell which items they delivered.${faults.length === 0 ? '' : `\n${bullets(faults)}`}`,
+        'Repair the entry of each of these tasks in plan.md so that its block reads, then call lane_close again.',
+      )
+    }
+    const delivers = [...new Set(complete.flatMap(task => plan?.blocks.get(task)?.delivers ?? []))]
 
     const paths = new Set([pathOf(lane)])
     const heads = await headsById(locked, project)
