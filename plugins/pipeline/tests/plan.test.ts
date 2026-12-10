@@ -118,6 +118,14 @@ test('readPlan gives the fault of the outline for an option product-default with
   expect(readPlan(outlineOf([7]) + entryOf(7, 7)).faults).toEqual([])
 })
 
+// The outline block stands inside the entry of task 1. Catches a bound of outlineIn at the end of the plan, which
+// finds the block there.
+test('readPlan gives the fault of a missing outline for an outline block below the heading Task 1', () => {
+  expect(readPlan(entryOf(1, 1) + outlineOf([1])).faults).toContain(
+    'The plan has no yaml block with the key outline before its first entry.',
+  )
+})
+
 /** The outline of task 7 with `option` as its second option, and the entry of task 7. */
 const planWith = (option: string): string =>
   outlineOf([7]).replace('    - {name: product-default}', `    - {name: product-default}\n    - ${option}`) +
