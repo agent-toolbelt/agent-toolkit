@@ -86,13 +86,13 @@ author writes the outline block at the head of `plan.md` with the classes of the
 classes against `staffing` of the profile `project.yaml`: the class of a row is a class of `staffing.classes`, or
 `general` for a task that fits none, which takes `runs` and `default` of the profile.
 
-When the report is in, call `mcp__pipeline__staffing_propose` with `lane`. It writes the staffing of the lane as
-waiting and answers its table: under `tasks` the class of each task and the models of its implementer and its reviewer
-under `product-default`, and under `options` each option with its deviations. Show the owner that table as the final
-message of your turn. The lane waits until the owner's words as typed reach `mcp__pipeline__staffing_apply` with the
-`option` that the owner chose, because `mcp__pipeline__dispatch` refuses each run of the lane while the staffing waits.
-An order of the owner to skip the approval is the `words` of the apply, and it applies `product-default` alone with
-no stop of the lane.
+When the report is in, call `mcp__pipeline__staffing_propose` with `lane`. It writes the staffing of the lane as waiting
+and answers its table: under `tasks` the class of each task, the models of its implementer and its reviewer under
+`product-default` and, where the staffing names one, the effort of each of the two under `efforts`, and under `options`
+each option with its deviations and its efforts. Show the owner that table as the final message of your turn. The lane
+waits until the owner's words as typed reach `mcp__pipeline__staffing_apply` with the `option` that the owner chose,
+because `mcp__pipeline__dispatch` refuses each run of the lane while the staffing waits. An order of the owner to skip
+the approval is the `words` of the apply, and it applies `product-default` alone with no stop of the lane.
 
 **A staffing that no option holds.** Where the owner answers the table with a staffing that no option of the outline
 holds, add that option in the owner's terms to `options` of the outline block of `plan.md` yourself, and call
