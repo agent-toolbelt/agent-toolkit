@@ -31,7 +31,7 @@ export type Turn = {
  */
 type ModelUse = Usage & { model: string; cache_write_5m: number; cache_write_1h: number }
 
-export type LaneUse = { roles: State['usage']; models: ModelUse[] }
+type LaneUse = { roles: State['usage']; models: ModelUse[] }
 
 type Totals = State['usage']
 type Counter = keyof Totals

@@ -72,7 +72,7 @@ export async function mergeProcessEntry(
   await ports.store.set(key, next)
 }
 const SESSION_KEEP_MS = 30 * 86_400_000
-export const INIT = 'Set the project up with the skill pipeline:init.'
+const INIT = 'Set the project up with the skill pipeline:init.'
 
 // Relative to the product repository, as writeAndCommit takes them.
 export const PROFILE_PATH = 'pipeline/project.yaml'
@@ -237,7 +237,7 @@ const REMOTES = 'refs/remotes/'
  * where the checkout of `path` holds no pipeline/project.yaml, so that the remote-tracking branch of its own branch
  * counts, as in a clone that fetched the records and did not merge them.
  */
-export async function branchWithProfile(ports: Ports, path: string, except?: string): Promise<string | undefined> {
+async function branchWithProfile(ports: Ports, path: string, except?: string): Promise<string | undefined> {
   const listed = await mustRun(
     ports,
     ['git', '-C', path, 'for-each-ref', '--format=%(refname)', HEADS, REMOTES],

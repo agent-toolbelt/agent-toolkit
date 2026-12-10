@@ -247,7 +247,7 @@ async function checkPlanLocked(locked: Locked, project: Project, call: Call, lan
   return print({ tasks: rows, ...endedOf(ended) })
 }
 
-export function implementerOf(profile: Profile, option: Option, task: number, taskClass: string): string {
+function implementerOf(profile: Profile, option: Option, task: number, taskClass: string): string {
   return modelFor(profile, option, { role: 'implementer', purpose: 'implement', taskClass, task })
 }
 
