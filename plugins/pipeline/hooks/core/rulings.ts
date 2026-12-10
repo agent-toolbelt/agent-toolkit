@@ -72,25 +72,29 @@ export function eyeLines(rulings: readonly Ruling[]): string[] {
 }
 
 /**
- * The rulings and the journal lines of the lane that carry the mark for the owner's eye. It writes nothing, because a
- * lane that closed takes no more writes and still answers them.
+ * The rulings and the journal lines of the lane that carry the mark for the owner's eye, with the whole journal for the
+ * sums of its use. It writes nothing, because a lane that closed takes no more writes and still answers them.
  */
 export async function markedForTheEye(
   locked: Locked,
   lane: LaneRef,
-): Promise<{ rulings: Ruling[]; lines: Array<Record<string, unknown>> }> {
+): Promise<{ rulings: Ruling[]; lines: Array<Record<string, unknown>>; journal: Array<Record<string, unknown>> }> {
   const rulings = (await loadRulings(locked, rulingsFile(lane))).filter(ruling => ruling.eye === true)
-  const lines = (await readJournal(locked, lane)).filter(line => line['eye'] === true)
-  return { rulings, lines }
+  const journal = await readJournal(locked, lane)
+  const lines = journal.filter(line => line['eye'] === true)
+  return { rulings, lines, journal }
 }
 
-/** The entries of the lane for the owner's eye in the keys of the answer of `status`. */
+/** The entries of the lane for the owner's eye in the keys of the answer of `status`, with the whole journal. */
 export async function forTheEye(
   locked: Locked,
   lane: LaneRef,
-): Promise<{ eye: string[]; eye_journal: Array<Record<string, unknown>> }> {
-  const { rulings, lines } = await markedForTheEye(locked, lane)
-  return { eye: rulings.map(rulingLine), eye_journal: lines }
+): Promise<{
+  marks: { eye: string[]; eye_journal: Array<Record<string, unknown>> }
+  journal: Array<Record<string, unknown>>
+}> {
+  const { rulings, lines, journal } = await markedForTheEye(locked, lane)
+  return { marks: { eye: rulings.map(rulingLine), eye_journal: lines }, journal }
 }
 
 export async function addRuling(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {

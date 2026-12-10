@@ -42,11 +42,12 @@ import { bind, boundOf, codePathOf, leasesOf, processKeyOf, type Project } from 
 import { numberText, readText, revParse, stamp } from './records'
 import { Refusal } from './refusal'
 import { isSettled, KINDS, loadHeads } from './registry'
-import { eyeLines, forTheEye, loadRulings, markedForTheEye, prepRulingsFile } from './rulings'
+import { eyeLines, forTheEye, loadRulings, markedForTheEye, prepRulingsFile, type Ruling } from './rulings'
 import { textOf } from './schema'
 import { readLeniently } from './selection'
 import { loadStages, type Stage, stageList, stagesOf } from './stages'
 import type { LaneItem, PrepFile, State } from './types'
+import { type LaneUse, modelUse } from './usage'
 import { print, printLine } from './yaml'
 
 type Tasks = State['tasks']
@@ -144,7 +145,7 @@ async function laneDetail(
   unseen: readonly string[],
 ): Promise<PipelineDetail> {
   const stages = stagesOf(await loadStages(locked), lane.file.kind)
-  const { all, controller } = useOf(state)
+  const marked = await markedForTheEye(locked, lane)
   const inbox: PipelineNote[] = []
   for (const name of unseen) {
     const entry = await readNote(locked, lane, name)
@@ -160,8 +161,16 @@ async function laneDetail(
     taskRows: await taskRowsOf(locked, lane, state),
     inbox,
     items: (await openLaneItems(locked, lane)).map(({ id, title }) => ({ id, title })),
-    use: { agents: all, controller },
-    eye: await eyeOf(locked, lane),
+    // The detail goes into $.state, so each model keeps the keys of PipelineUse alone.
+    use: modelUse(marked.journal).map(({ model, in: input, out, cache_read, cache_write, cache_write_1h }) => ({
+      model,
+      in: input,
+      out,
+      cache_read,
+      cache_write,
+      cache_write_1h,
+    })),
+    eye: eyeOf(marked),
     at: stamp(await locked.clock.now()),
   }
 }
@@ -170,8 +179,7 @@ async function laneDetail(
  * The rulings of the lane for the owner's eye under their ids, then the marked journal lines under their events with
  * their times. The text of a journal line holds its other keys in the order of the line.
  */
-async function eyeOf(locked: Locked, lane: LaneRef): Promise<PipelineEye[]> {
-  const { rulings, lines } = await markedForTheEye(locked, lane)
+function eyeOf({ rulings, lines }: { rulings: Ruling[]; lines: Array<Record<string, unknown>> }): PipelineEye[] {
   return [
     ...rulings.map(ruling => ({ label: ruling.id, text: ruling.text })),
     ...lines.map(line => ({
@@ -215,7 +223,7 @@ async function openLaneItems(locked: Locked, lane: LaneRef): Promise<LaneItem[]>
  */
 async function laneStatus(ports: Ports, project: Project, call: Call, lane: LaneRef, isTake: boolean): Promise<string> {
   const isMainLoop = call.agentId === undefined
-  const { state, taken, isBinding, isMoved, inbox, items, eye } = await withLock(ports, project.gitDir, async locked => {
+  const records = await withLock(ports, project.gitDir, async locked => {
     const read = await readState(locked, lane)
     const taken = isTake ? await takeLease(locked, project.product, call, lane, read) : undefined
     // A note that a role agent took up would never reach the controller, and a closed lane gets no further commit to
@@ -245,14 +253,16 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     const inbox = isTaking ? await takeNew(locked, lane, state) : undefined
     const items = await openLaneItems(locked, lane)
     const isBinding = isMainLoop && (read.closed !== undefined || isTaking)
-    return { state, taken, isBinding, isMoved, inbox, items, eye: await forTheEye(locked, lane) }
+    return { state, taken, isBinding, isMoved, inbox, items, ...(await forTheEye(locked, lane)) }
   })
+  const { state, taken, isBinding, isMoved, inbox, items, marks, journal: lines } = records
   if (isBinding) await bind(ports, call, project, { lane: lane.number })
   const stages = stagesOf(await loadStages(ports), lane.file.kind)
   // A closed lane can name a code repository that left the profile after its close.
   const code = codeOf(project, lane)
   const resume = isMoved && code !== undefined ? code.resume : []
   const { lease } = state
+  const use: LaneUse = { roles: state.usage, models: modelUse(lines) }
   return print({
     lane: lane.number,
     name: lane.file.name,
@@ -270,8 +280,8 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     waiting: waitingOf(state),
     inbox,
     items,
-    use: useOf(state),
-    ...eye,
+    use,
+    ...marks,
     next: await nextStep(ports, lane, state, stages),
     stages: stageList(stages),
   })
@@ -421,17 +431,6 @@ function runsOf(state: State): PipelineRun[] {
       },
     ]
   })
-}
-
-function useOf(state: State): { all: number; controller: number } {
-  let all = 0
-  let controller = 0
-  for (const [counter, totals] of Object.entries(state.usage)) {
-    const use = totals === undefined ? 0 : totals.cache_write + totals.in + totals.out
-    if (counter === 'controller') controller += use
-    else all += use
-  }
-  return { all, controller }
 }
 
 async function nextStep(ports: Ports, lane: LaneRef, state: State, stages: readonly Stage[]): Promise<string> {

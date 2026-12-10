@@ -19,9 +19,26 @@ export type Turn = {
     output_tokens: number
     cache_read_input_tokens: number
     cache_creation_input_tokens: number
+    ephemeral_5m_input_tokens?: number
+    ephemeral_1h_input_tokens?: number
     model: string
   }
 }
+
+export type ModelUse = {
+  model: string
+  /** The turns with a usage. */
+  runs: number
+  in: number
+  out: number
+  cache_read: number
+  /** The whole of the cache writes. The two counts below are its parts with a named lifetime. */
+  cache_write: number
+  cache_write_5m: number
+  cache_write_1h: number
+}
+
+export type LaneUse = { roles: State['usage']; models: ModelUse[] }
 
 type Totals = State['usage']
 type Counter = keyof Totals
@@ -173,9 +190,44 @@ function lineOf(source: Source, turn: Turn): Record<string, unknown> {
     model: usage?.model,
     cache_read: usage?.cache_read_input_tokens,
     cache_write: usage?.cache_creation_input_tokens,
+    cache_write_5m: usage?.ephemeral_5m_input_tokens,
+    cache_write_1h: usage?.ephemeral_1h_input_tokens,
     in: usage?.input_tokens,
     out: usage?.output_tokens,
     duration_ms: turn.durationMs,
     reason: turn.reason,
   }
+}
+
+/** The sums of the lines `run` of a journal by model, in the order of the model names. */
+export function modelUse(journal: ReadonlyArray<Record<string, unknown>>): ModelUse[] {
+  const byModel = new Map<string, ModelUse>()
+  for (const line of journal) {
+    // A turn with no usage gets a line with no model and no counts.
+    if (line['event'] !== 'run' || typeof line['model'] !== 'string') continue
+    const model = line['model']
+    const before = byModel.get(model) ?? {
+      model,
+      runs: 0,
+      in: 0,
+      out: 0,
+      cache_read: 0,
+      cache_write: 0,
+      cache_write_5m: 0,
+      cache_write_1h: 0,
+    }
+    byModel.set(model, {
+      model,
+      runs: before.runs + 1,
+      in: before.in + (line['in'] as number),
+      out: before.out + (line['out'] as number),
+      cache_read: before.cache_read + (line['cache_read'] as number),
+      cache_write: before.cache_write + (line['cache_write'] as number),
+      // A line holds neither part where the engine named no lifetime for the cache writes of its turn, and a line of
+      // an older journal holds neither.
+      cache_write_5m: before.cache_write_5m + ((line['cache_write_5m'] as number | undefined) ?? 0),
+      cache_write_1h: before.cache_write_1h + ((line['cache_write_1h'] as number | undefined) ?? 0),
+    })
+  }
+  return [...byModel.values()].sort((a, b) => (a.model < b.model ? -1 : 1))
 }

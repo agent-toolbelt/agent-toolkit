@@ -349,7 +349,9 @@ export const TOOLS: ToolDef[] = [
       'register files. The close keeps the lease of its session until the next turn of its main loop counts in the ' +
       'use of the lane. Answers the landed commit, the filed points with their register ids, each id of delivers ' +
       'that it left with its state, the ids that it opened under opened, the rulings and journal lines for the ' +
-      "owner's eye under eye and eye_journal, and the token use." +
+      "owner's eye under eye and eye_journal, and under usage the totals by role from the state under roles and the " +
+      'sums of the run lines of the journal by model under models, with the four token classes and the parts of ' +
+      'the cache writes for five minutes and for one hour, as status answers them under use.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -984,9 +986,11 @@ export const TOOLS: ToolDef[] = [
       '(the absolute path of its code repository, null where the profile names none), tasks by state, fix_rounds, ' +
       "what waits for a ruling or the owner's words, the new inbox notes, open lane items, use, the rulings and " +
       "journal lines for the owner's eye under eye and eye_journal, the next step and the stages of its kind. The " +
-      'use counts the cache writes, the input and the output of the role agents and of the main loop. For a prep: ' +
-      "its state, scope, lanes, runs that have not ended, the rulings for the owner's eye under eye and the next " +
-      'step. A row of lanes holds name, lane, stage and closed, with lane ' +
+      'use holds the totals by role from the state under roles, and under models the sums of the run lines of the ' +
+      'journal by model in the order of the model names, each with its runs, the four token classes in, out, ' +
+      'cache_read and cache_write, and the parts of the cache writes for five minutes and for one hour under ' +
+      'cache_write_5m and cache_write_1h. For a prep: its state, scope, lanes, runs that have not ended, the rulings ' +
+      "for the owner's eye under eye and the next step. A row of lanes holds name, lane, stage and closed, with lane " +
       'and stage null for a row with no lane, and stage null and closed false for a lane whose records do not read. ' +
       'Without lane and prep: open lanes with their stages, preps not handed over with their states and next steps, ' +
       'and register items neither closed nor dropped, by kind. A call of the main loop that names a lane binds the ' +

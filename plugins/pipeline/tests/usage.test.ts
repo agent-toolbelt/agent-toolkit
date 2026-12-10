@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { bind, type Project } from '../hooks/core/project'
 import { projectFor } from '../hooks/core/selection'
+import { statusText } from '../hooks/core/status'
 import type { State } from '../hooks/core/types'
 import { recordTurn } from '../hooks/core/usage'
 import { parse, print } from '../hooks/core/yaml'
@@ -146,4 +147,86 @@ test('the next turn of the main loop of session-1 counts nowhere in lane 012', a
   await recordTurn(world.ports(), PROJECT, CALL, turn)
   await recordTurn(world.ports(), PROJECT, CALL, turn)
   expect((await laneState(world, LANE)).usage.controller?.runs).toBe(1)
+})
+
+// Catches a Turn or a lineOf that leaves the lifetimes of the cache writes out of the line.
+test('a turn of a1 with ephemeral_1h_input_tokens 700 writes cache_write_1h 700 into its line run', async () => {
+  const world = await laneWithRun()
+  const usage = {
+    ...USAGE,
+    cache_creation_input_tokens: 700,
+    ephemeral_5m_input_tokens: 0,
+    ephemeral_1h_input_tokens: 700,
+  }
+  await recordTurn(world.ports(), PROJECT, CALL, { agentId: 'a1', durationMs: 4000, reason: 'answer', usage })
+  expect(await lastJournalLine(world, LANE)).toMatchObject({ event: 'run', cache_write_5m: 0, cache_write_1h: 700 })
+})
+
+// The status takes the free lane for session-1, so the turn of the main loop counts in it. The turns of a1 come first in
+// the journal and name no lifetime, as a line from before the lifetimes, and the spawn line of a2, started on another
+// model than its staffing, names claude-opus-5-5 too. Catches a sum that drops the model, as one row of the three turns
+// or a row per role, rows in the order of the journal, a missing lifetime that sums to NaN, and a sum that counts a line
+// of another event.
+test('two turns of a1 on claude-opus-5-5 and one of the main loop on claude-fable-5-2 give two rows under use.models of status', async () => {
+  const world = await laneWithRun()
+  world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: tasks, skill: "pipeline:driving-task-loops"}\n')
+  world.put(
+    `${LANE}/ledger/journal.yaml`,
+    '- {at: 2026-11-17T08:50Z, event: spawn, ref: 012/08/review/1, agent: a2, staffed: fable, ' +
+      'model: claude-opus-5-5, eye: true}\n',
+  )
+  const ports = world.ports()
+  await statusText(ports, PROJECT, CALL, { lane: 12 })
+  const turn = { durationMs: 4000, reason: 'answer' }
+  await recordTurn(ports, PROJECT, CALL, {
+    ...turn,
+    agentId: 'a1',
+    usage: { ...USAGE, cache_read_input_tokens: 37_679, cache_creation_input_tokens: 23_865 },
+  })
+  await recordTurn(ports, PROJECT, CALL, {
+    ...turn,
+    agentId: 'a1',
+    usage: {
+      ...USAGE,
+      input_tokens: 6,
+      output_tokens: 437,
+      cache_read_input_tokens: 2321,
+      cache_creation_input_tokens: 135,
+    },
+  })
+  await recordTurn(ports, PROJECT, CALL, {
+    ...turn,
+    usage: {
+      input_tokens: 2,
+      output_tokens: 300,
+      cache_read_input_tokens: 5000,
+      cache_creation_input_tokens: 700,
+      model: 'claude-fable-5-2',
+    },
+  })
+
+  const status = parse(await statusText(ports, PROJECT, CALL, { lane: 12 })) as { use: { models: unknown } }
+
+  expect(status.use.models).toEqual([
+    {
+      model: 'claude-fable-5-2',
+      runs: 1,
+      in: 2,
+      out: 300,
+      cache_read: 5000,
+      cache_write: 700,
+      cache_write_5m: 0,
+      cache_write_1h: 0,
+    },
+    {
+      model: 'claude-opus-5-5',
+      runs: 2,
+      in: 10,
+      out: 1000,
+      cache_read: 40_000,
+      cache_write: 24_000,
+      cache_write_5m: 0,
+      cache_write_1h: 0,
+    },
+  ])
 })

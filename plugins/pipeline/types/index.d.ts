@@ -40,6 +40,15 @@ export type PipelineTask = {
 export type PipelineNote = { from: string; text: string }
 /** A ruling for the owner's eye under its id, or a marked journal line under its event with its time. */
 export type PipelineEye = { label: string; text: string; at?: string }
+/** The use of one model in a lane: the four token classes and the part of the cache writes for one hour. */
+export type PipelineUse = {
+  model: string
+  in: number
+  out: number
+  cache_read: number
+  cache_write: number
+  cache_write_1h: number
+}
 /** What the pane shows of one lane: the fields of its line in the row and of its sections. */
 export type PipelineDetail = PipelineLane & {
   kind: string
@@ -50,7 +59,8 @@ export type PipelineDetail = PipelineLane & {
   taskRows: PipelineTask[]
   inbox: PipelineNote[]
   items: Array<{ id: string; title: string }>
-  use: { agents: number; controller: number }
+  /** The use of each model, in the order of the model names. */
+  use: PipelineUse[]
   eye: PipelineEye[]
   /** The time of the read that built the detail. */
   at: string

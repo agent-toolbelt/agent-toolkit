@@ -666,43 +666,83 @@ test('the line of lane 012 with a failed gate, a failed seat, two waiting tasks 
   }
 })
 
-/** A state at the stage a whose implementer took `tokens` tokens of input in one run. */
-function usedState(tokens: number): string {
-  return `${AT_A}usage: {implementer: {runs: 1, in: ${tokens}, cache_write: 0, cache_read: 0, out: 0}}\n`
+const USE_LABELS = '               in    out   cache read   cache write   of it 1h'
+
+// The counts of the two lines differ in each column. Catches a count in the column of another class, a column of another
+// width, a model that keeps its lead claude- and a line of the labels that is not dim.
+test('the pane of lane 012 draws one line per model with each count under its label', async ($, on) => {
+  const world = shopWorld(on)
+  world.put(
+    `${LANE_12}/ledger/journal.yaml`,
+    [
+      '- {at: 2026-11-17T08:00Z, event: run, model: claude-fable-5-2, cache_read: 77000000, cache_write: 658000, ' +
+        'cache_write_1h: 612000, in: 378, out: 306000}',
+      '- {at: 2026-11-17T08:30Z, event: run, model: claude-opus-5-5, cache_read: 427000000, cache_write: 5500000, ' +
+        'cache_write_1h: 4100000, in: 36000, out: 1900000}',
+      '',
+    ].join('\n'),
+  )
+  await takeBoth($, world, AT_A, AT_A)
+  const row = await mountRow($, 'terminal')
+  await row.press({ key: 'lane-12' })
+  await row.unmount()
+  for (const surface of SURFACES) {
+    const pane = await mountPane($, surface)
+    const texts = await pane.findAll({ type: 'Text' })
+    const at = texts.findIndex(text => text.text === USE_LABELS)
+    expect(texts.slice(at, at + 3)).toMatchObject([
+      { text: USE_LABELS, props: { dimColor: true } },
+      { text: 'fable-5-2     378   306k          77M          658k       612k' },
+      { text: 'opus-5-5      36k   1.9M         427M          5.5M       4.1M' },
+    ])
+    await pane.unmount()
+  }
+})
+
+/** A journal with one turn on claude-opus-5-5 that took `tokens` tokens of input. */
+function usedJournal(tokens: number): string {
+  return (
+    '- {at: 2026-11-17T08:00Z, event: run, model: claude-opus-5-5, cache_read: 0, cache_write: 0, ' +
+    `in: ${tokens}, out: 0}\n`
+  )
 }
 
 /**
- * The row Subagents of the section Use in the pane on each surface, after a press on the line of `lane`, with one space
- * for each run of spaces, since the row pads its label and its count.
+ * The line of opus-5-5 in the section Use of the pane on each surface, after a press on the line of `lane`, with one
+ * space for each run of spaces, since the table pads each column.
  */
-async function subagentsRows($: Engine, lane: number): Promise<Array<string | undefined>> {
+async function opusLines($: Engine, lane: number): Promise<Array<string | undefined>> {
   const row = await mountRow($, 'terminal')
   await row.press({ key: `lane-${lane}` })
   await row.unmount()
-  const rows: Array<string | undefined> = []
+  const lines: Array<string | undefined> = []
   for (const surface of SURFACES) {
     const pane = await mountPane($, surface)
-    rows.push((await pane.find({ type: 'Box', text: /^Subagents / }))?.text.replace(/ +/g, ' '))
+    lines.push((await pane.find({ type: 'Text', text: /^opus-5-5 / }))?.text.replace(/ +/g, ' '))
     await pane.unmount()
   }
-  return rows
+  return lines
 }
 
-// Each test has one engine, and the token counts stand in the states before the take, so each pair of bounds has a test
-// of its own. Catches a count of five characters, 1000k, which a bound one step off prints.
-test('the section Use draws a subagent use of 999,499 as 999k, and one of 999,500 as 1.0M', async ($, on) => {
+// Each test has one engine, and the token counts stand in the journals before the take, so each pair of bounds has a
+// test of its own. Catches a count of five characters, 1000k, which a bound one step off prints.
+test('the section Use draws an input of 999,499 tokens as 999k, and one of 999,500 as 1.0M', async ($, on) => {
   const world = shopWorld(on)
-  await takeBoth($, world, usedState(999499), usedState(999500))
-  expect(await subagentsRows($, 12)).toEqual(['Subagents 999k', 'Subagents 999k'])
-  expect(await subagentsRows($, 13)).toEqual(['Subagents 1.0M', 'Subagents 1.0M'])
+  world.put(`${LANE_12}/ledger/journal.yaml`, usedJournal(999499))
+  world.put(`${LANE_13}/ledger/journal.yaml`, usedJournal(999500))
+  await takeBoth($, world, AT_A, AT_A)
+  expect(await opusLines($, 12)).toEqual(['opus-5-5 999k 0 0 0 0', 'opus-5-5 999k 0 0 0 0'])
+  expect(await opusLines($, 13)).toEqual(['opus-5-5 1.0M 0 0 0 0', 'opus-5-5 1.0M 0 0 0 0'])
 })
 
 // (9950000 / 1000000).toFixed(1) is 9.9, since 9.95 has no exact binary form. Catches a bound one step high and a
 // missing branch of whole millions, which print 9.9M for 9,950,000, and a bound one step low, which prints 10M for
 // 9,949,999.
-test('the section Use draws a subagent use of 9,949,999 as 9.9M, and one of 9,950,000 as 10M', async ($, on) => {
+test('the section Use draws an input of 9,949,999 tokens as 9.9M, and one of 9,950,000 as 10M', async ($, on) => {
   const world = shopWorld(on)
-  await takeBoth($, world, usedState(9949999), usedState(9950000))
-  expect(await subagentsRows($, 12)).toEqual(['Subagents 9.9M', 'Subagents 9.9M'])
-  expect(await subagentsRows($, 13)).toEqual(['Subagents 10M', 'Subagents 10M'])
+  world.put(`${LANE_12}/ledger/journal.yaml`, usedJournal(9949999))
+  world.put(`${LANE_13}/ledger/journal.yaml`, usedJournal(9950000))
+  await takeBoth($, world, AT_A, AT_A)
+  expect(await opusLines($, 12)).toEqual(['opus-5-5 9.9M 0 0 0 0', 'opus-5-5 9.9M 0 0 0 0'])
+  expect(await opusLines($, 13)).toEqual(['opus-5-5 10M 0 0 0 0', 'opus-5-5 10M 0 0 0 0'])
 })

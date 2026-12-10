@@ -6,6 +6,7 @@ import type {
   PipelinePane,
   PipelineRun,
   PipelineTask,
+  PipelineUse,
   PipelineWait,
 } from '../types'
 import { isTaskClosed } from './core/lanes'
@@ -38,6 +39,22 @@ type Line = { lane: number; cells: Span[][] }
 
 type TextTag = ReturnType<EngineInterface['ui']['resolve']>['Text']
 
+/** The widest text of `tokens`. */
+const TOKENS = 4
+/** The model column of the table Use. A longer model is cut. */
+const MODEL = 10
+
+/** A column of the table Use after the model: its label and the count of a model under it. */
+type UseColumn = { label: string; key: Exclude<keyof PipelineUse, 'model'> }
+
+const USE_COLUMNS: readonly UseColumn[] = [
+  { label: 'in', key: 'in' },
+  { label: 'out', key: 'out' },
+  { label: 'cache read', key: 'cache_read' },
+  { label: 'cache write', key: 'cache_write' },
+  { label: 'of it 1h', key: 'cache_write_1h' },
+]
+
 /** A count of tokens in at most four characters: 912k, 1.2M, 12M. */
 function tokens(count: number): string {
   if (count < 1000) return String(count)
@@ -48,6 +65,15 @@ function tokens(count: number): string {
 
 function clip(text: string, width: number): string {
   return text.length <= width ? text.padEnd(width) : `${text.slice(0, width - 1)}…`
+}
+
+/**
+ * A line of the table Use: `first` in the model column, then the text of each column at its right end, `GAP` spaces
+ * apart. Each column is as wide as the wider of its label and `TOKENS`.
+ */
+function useLine(first: string, cellOf: (column: UseColumn) => string): string {
+  const cells = USE_COLUMNS.map(column => cellOf(column).padStart(Math.max(column.label.length, TOKENS)))
+  return [clip(first, MODEL), ...cells].join(' '.repeat(GAP))
 }
 
 /** The spans of a bar of `BAR` cells with the share `done` of `total` filled. */
@@ -323,13 +349,6 @@ export function paneOf(
     </Box>
   )
 
-  const useRow = (label: string, count: number): RenderElement => (
-    <Box flexDirection="row" columnGap={2}>
-      <Text>{label.padEnd(11)}</Text>
-      <Text weight="bold">{tokens(count).padStart(5)}</Text>
-    </Box>
-  )
-
   const hasFailed = pane.failed.length > 0
   const frame =
     !hasFailed && pane.waiting.length === 0 ? null : (
@@ -450,9 +469,17 @@ export function paneOf(
         {pane.items.length === 0 ? null : head('Lane items', `${pane.items.length} open`)}
         {pane.items.map(item => row({ text: item.id, dim: true }, idWidth, <Text>{item.title}</Text>))}
 
-        {head('Use', 'tokens')}
-        {useRow('Subagents', pane.use.agents)}
-        {useRow('Controller', pane.use.controller)}
+        {pane.use.length === 0 ? null : head('Use', 'tokens')}
+        {pane.use.length === 0 ? null : (
+          <Text dimColor wrap="truncate-end">
+            {useLine('', column => column.label)}
+          </Text>
+        )}
+        {pane.use.map(use => (
+          <Text wrap="truncate-end">
+            {useLine(use.model.replace(/^claude-/, ''), column => tokens(use[column.key]))}
+          </Text>
+        ))}
 
         {pane.eye.length === 0 ? null : head("For the owner's eye", String(pane.eye.length))}
         {pane.eye.map(entry =>

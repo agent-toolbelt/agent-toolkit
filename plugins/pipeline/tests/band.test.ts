@@ -168,7 +168,7 @@ test('the detail of lane 012 holds the fields of its line, each task with its st
     ],
     inbox: [],
     items: [{ id: 'M-01', title: 'Name the sort key' }],
-    use: { agents: 0, controller: 0 },
+    use: [],
     eye: [
       { label: 'K-001', text: 'Keep the CSV export' },
       { label: 'spawn', text: 'ref 012/07/review/1', at: '2026-11-17T08:50Z' },
