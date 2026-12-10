@@ -78,8 +78,8 @@ earns handling. Then write one entry:
   where the ruling keeps the landed code), the files, and what the ruling does to that task's size. Invoke the
   `conventions:writing-tests` skill before you name a test. A test is named only with the concrete break it catches, and
   where no test passes that gate, say what covers the change.
-- For the owner's eye: "no", or "yes" with one sentence, where the ruling changes something an operator sees or an API
-  route answers, or adds handling beyond a tiny change, and the owner may want to reverse it.
+- For the owner's eye: "no", or "yes" with one sentence, where the ruling changes something an operator sees or another
+  program reads from the product, or adds handling beyond a tiny change, and the owner may want to reverse it.
 - Escalate: "no", or "YES" with one sentence, where your read of the code shows that the ruling falls in the class that
   stays with the owner: {{owner_mark}} An escalated question goes back to the owner's walk, so say why in the code's
   terms.

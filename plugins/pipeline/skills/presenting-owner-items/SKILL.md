@@ -25,7 +25,8 @@ that runs the walk) rules it, records the ruling with its reason through `mcp__p
 record of each answer"), and does not walk it.
 
 **Product.** The answer changes what a client, an operator or a user sees, or how the product behaves: what it prices,
-records, refuses or sends. A product question goes to one of the next two places, and the owner mark decides which.
+records, refuses or sends. A product question goes to one of the next two places, and the controller applies the owner
+mark to decide which.
 
 **Delegated: the controller rules it for the owner.** A product question without the owner mark. Its answer is a minor
 edge case: an attention condition, a doc line, a metrics label, a record or a log row, a surface that an operator reads.
@@ -229,12 +230,12 @@ template. A walk of a lane, which holds no collection, gives `lane` and its own 
 template as `template` with its `slots`. The prompt of the answer goes to the Agent tool with the agent type of the
 answer and no model, so the run takes the model that `runs.delegated-rulings` of the profile staffs.
 
-**For the owner's eye.** A ruling that changes something an operator sees or an API route answers, or that adds
-handling beyond a tiny change, carries the flag "for the owner's eye" and one sentence that names the change. After the
-walk's last item, the flagged rulings go to the owner in one list, one line each, so the owner can reverse any of them.
-The flagged rulings come from `mcp__pipeline__status` with the `lane` or the `prep` of the walk, under `eye`. A reversal
-is recorded like an answer of the walk, with the id of the reversed ruling as `revises`. A ruling without the flag is
-recorded and not shown.
+**For the owner's eye.** A ruling that changes something an operator sees or another program reads from the product, or
+that adds handling beyond a tiny change, carries the flag "for the owner's eye" and one sentence that names the change.
+After the walk's last item, the flagged rulings go to the owner in one list, one line each, so the owner can reverse any
+of them. The flagged rulings come from `mcp__pipeline__status` with the `lane` or the `prep` of the walk, under `eye`. A
+reversal is recorded like an answer of the walk, with the id of the reversed ruling as `revises`. A ruling without the
+flag is recorded and not shown.
 
 **Escalation.** Where the read shows that the ruling of a delegated question changes a core decision of the product, or
 a contract that an outside party acts on, the controller does not rule it. Where `owner_mark` of `pipeline/project.yaml`
