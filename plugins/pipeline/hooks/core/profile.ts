@@ -1,5 +1,5 @@
 import { writeAndCommit } from './commit'
-import { endedOf, journal, type LaneRef, laneStateOrRefusal, lanesOf, pathOf, readState, writeState } from './lanes'
+import { endedOf, journal, type LaneRef, lanesOf, pathOf, readState, writeState } from './lanes'
 import type { Locked } from './lock'
 import { checkProfile, rowFields } from './models'
 import { checkCodeMove } from './moves'
@@ -106,7 +106,7 @@ async function checkCodeMoves(
     const open: Array<{ lane: LaneRef; state: State }> = []
     for (const lane of lanes) {
       if (lane.file.code !== code.name) continue
-      const state = await laneStateOrRefusal(locked, lane, reach)
+      const state = await readState(locked, lane, reach)
       if (state.closed === undefined) open.push({ lane, state })
     }
     origins.push([code.name, await checkCodeMove(locked, code, codePathOf(project, code), open)])
@@ -192,12 +192,15 @@ function listOf<T>(value: unknown): T[] {
 }
 
 // An open lane finds its code repository in the profile by its name. A lane whose state does not read may still be
-// open.
+// open, so the call refuses it too, with the refusal that names the file that does not read.
 async function checkOpenLanes(locked: Locked, lanes: readonly LaneRef[], codeRemove: readonly string[]): Promise<void> {
   for (const lane of lanes) {
     if (!codeRemove.includes(lane.file.code)) continue
-    const state = await readState(locked, lane).catch(() => undefined)
-    if (state?.closed !== undefined) continue
+    const reach =
+      `the call removes the code repository ${lane.file.code}, which the lane may still name, so the call changed ` +
+      'nothing'
+    const state = await readState(locked, lane, reach)
+    if (state.closed !== undefined) continue
     throw new Refusal(
       `The open lane ${numberText(lane.number)} names the code repository ${lane.file.code}, so the profile keeps it.`,
       `Close the lane first, or call again without ${lane.file.code} in code_remove.`,

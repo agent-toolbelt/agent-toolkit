@@ -23,7 +23,6 @@ import {
   laneFileIn,
   type LaneRef,
   laneOf,
-  laneStateOrRefusal,
   lanesOf,
   openLeased,
   PLAN,
@@ -561,7 +560,7 @@ async function writersAt(
   for (const other of lanes) {
     // No session is half way through lane_open while this call holds the lock, so a state that does not read is a
     // fault of the file.
-    const otherState = await laneStateOrRefusal(locked, other, 'a writer of the worktree may run in that lane')
+    const otherState = await readState(locked, other, 'a writer of the worktree may run in that lane')
     if (otherState.closed !== undefined) continue
     const writers = writersOf(otherState.dispatches ?? {})
     if (writers.length === 0) continue

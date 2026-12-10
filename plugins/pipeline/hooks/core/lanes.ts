@@ -15,6 +15,7 @@ import {
   nextId,
   numberOfLane,
   numberText,
+  readLaneState,
   readList,
   readText,
   readYaml,
@@ -120,18 +121,12 @@ export async function lanesOf(ports: Ports, project: Project): Promise<LaneRef[]
 }
 
 /**
- * The state of the lane. Only a holder of the product lock reads the records of a lane, so that no call decides on a
- * snapshot that another session changes before the call writes.
+ * The state of the lane, where `reach` turns a state that does not read into a refusal, as `readLaneState` says. Only a
+ * holder of the product lock reads the records of a lane, so that no call decides on a snapshot that another session
+ * changes before the call writes.
  */
-export async function readState(locked: Locked, lane: LaneRef): Promise<State> {
-  return (await laneRecord(locked, lane, STATE)) as State
-}
-
-/** The state of the lane, or a refusal that names the lane and `reach`, what the call needs from that state. */
-export async function laneStateOrRefusal(locked: Locked, lane: LaneRef, reach: string): Promise<State> {
-  return readState(locked, lane).catch((error: unknown) => {
-    throw unreadableLane(lane.number, STATE, error, reach)
-  })
+export async function readState(locked: Locked, lane: LaneRef, reach?: string): Promise<State> {
+  return readLaneState(locked, lane.folder, lane.number, reach)
 }
 
 export async function writeState(locked: Locked, lane: LaneRef, state: State): Promise<void> {

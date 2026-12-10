@@ -1,5 +1,8 @@
+import type { Locked } from './lock'
 import type { Ports, Ran } from './ports'
 import { errorText, Refusal } from './refusal'
+import { isMapping } from './schema'
+import type { State } from './types'
 import { parse, print, printLine } from './yaml'
 
 const FENCE = '---\n'
@@ -187,6 +190,19 @@ export function unreadableLane(number: number, file: string, fault: unknown, rea
       `${reach}.`,
     `Repair ${file} of the lane by hand, or remove the folder of a lane that never finished opening, then call again.`,
   )
+}
+
+/**
+ * The state of lane `number` in `folder`. With `reach`, what the call needs from the state, a file that is absent or
+ * does not read is refused through `unreadableLane`.
+ */
+export async function readLaneState(locked: Locked, folder: string, number: number, reach?: string): Promise<State> {
+  const state = await readYaml(locked, `${folder}/${STATE}`).catch((error: unknown) => {
+    throw reach === undefined ? error : unreadableLane(number, STATE, error, reach)
+  })
+  if (isMapping(state)) return state as State
+  const fault = new Error(`The lane ${numberText(number)} has no ${STATE}.`)
+  throw reach === undefined ? fault : unreadableLane(number, STATE, fault, reach)
 }
 
 export function numberOfLane(name: string): number | undefined {

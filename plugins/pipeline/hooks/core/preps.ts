@@ -3,10 +3,10 @@ import type { Locked } from './lock'
 import { addRemove, changedPaths, namesOf, patchRows } from './patch'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
-import { laneFolderOf, numberText, readYaml, STATE, unreadableLane, writeYaml } from './records'
+import { laneFolderOf, readLaneState, readYaml, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { changeItem, isTakeable, type ItemChange, loadHeads, writeIndex } from './registry'
-import { checkInputNames, checkName, clearableTextOf, isMapping, isText, NAME } from './schema'
+import { checkInputNames, checkName, clearableTextOf, isText, NAME } from './schema'
 import type { PrepFile } from './types'
 import { print } from './yaml'
 
@@ -232,18 +232,13 @@ async function moveScope(
   return paths
 }
 
-// lanes.ts imports this module, so the state of the lane is read through the files, as readState reads it there. No
-// session is half way through lane_open while this call holds the lock, so a state that does not read is a fault of the
-// file.
+// No session is half way through lane_open while this call holds the lock, so a state that does not read is a fault of
+// the file.
 async function isLaneOpen(locked: Locked, project: Project, number: number): Promise<boolean> {
   const folder = await laneFolderOf(locked, project.product, number)
   if (folder === undefined) return false
-  const reach = 'the item may still belong to that lane'
-  const state = await readYaml(locked, `${folder}/${STATE}`).catch((error: unknown) => {
-    throw unreadableLane(number, STATE, error, reach)
-  })
-  if (!isMapping(state)) throw unreadableLane(number, STATE, `The lane ${numberText(number)} has no ${STATE}.`, reach)
-  return state['closed'] === undefined
+  const state = await readLaneState(locked, folder, number, 'the item may still belong to that lane')
+  return state.closed === undefined
 }
 
 // The schema check of the adapter stops at the top level of an input, so the fields of a row are checked here.
