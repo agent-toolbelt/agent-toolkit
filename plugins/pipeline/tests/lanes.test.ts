@@ -472,6 +472,14 @@ test('check_record refuses a failed gate full under the stage b, which a hotfix 
   expect((await laneState(world, LANE_FOLDER)).checks).toEqual([])
 })
 
+// Catches a read of name that takes a blank text, which records a failed check whose step names no check to run again.
+test('check_record refuses a failed seat with the blank name "  " and records nothing', async () => {
+  const world = atStage('stage: a\n')
+  const failed = { lane: 12, kind: 'seat', name: '  ', result: 'failed-run' }
+  await expect(recordCheck(world.ports(), PROJECT, CALL, failed)).rejects.toThrow('not blank')
+  expect((await laneState(world, LANE_FOLDER)).checks).toEqual([])
+})
+
 // The state of lane 012 holds a failed run of the gate full from before a check had a stage.
 // Catches a stage filter that drops a check with no stage, so that the failure goes unseen and the move needs no
 // reason.

@@ -71,6 +71,14 @@ test('the report of the agent zz, which no dispatch names, is refused', async ()
   await expect(submitReport(world.ports(), PROJECT, { ...CALL, agentId: 'zz' }, report)).rejects.toThrow(Refusal)
 })
 
+// Catches a read of text that takes a blank text, which writes a report whose body tells the controller nothing.
+test('the report of a7 with the blank text "  " is refused and writes no report', async () => {
+  const world = await twoRuns()
+  const report = { status: 'done', text: '  ' }
+  await expect(submitReport(world.ports(), PROJECT, { ...CALL, agentId: 'a7' }, report)).rejects.toThrow('not blank')
+  expect(await world.files.exists(`${LANE}/tasks/07/report.md`)).toBe(false)
+})
+
 test('a second report for the dispatch of a7 is refused by the report on record, which keeps its text', async () => {
   const world = await twoRuns()
   const call = { ...CALL, agentId: 'a7' }
