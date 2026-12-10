@@ -77,13 +77,13 @@ and leaves the lane open. Repair the file by hand, and call `mcp__pipeline__lane
 
 **The close-out message.** The answer of the tool is the close-out message, and you pass it to the owner as it stands:
 the landed commit, each filed point with its register id (`open_points`), each id of `delivers` that the close left with
-its state (`not_closed`), the rulings marked for the owner's eye (`eye`), the journal lines marked for it
-(`eye_journal`) and the token use. The journal marks a close of a task or of the lane by a ruling, a dispatch of a
-writer that a reason let past another writer run of its worktree, a move to another stage than the next one, a move
-with a reason past failed checks, each of which its line names, a move of the lease by `take` with the claims that it
-released, the claims that the release of a lease at the end of a session released and a start on a model of another
-rank than the staffed one. The owner reads the lane's open ends there, so a summary of your own would drop what the
-records hold.
+its state (`not_closed`), the ids of the register items of the lane that no task delivered, which the close opened
+(`opened`), the rulings marked for the owner's eye (`eye`), the journal lines marked for it (`eye_journal`) and the
+token use. The journal marks a close of a task or of the lane by a ruling, a dispatch of a writer that a reason let past
+another writer run of its worktree, a move to another stage than the next one, a move with a reason past failed checks,
+each of which its line names, a move of the lease by `take` with the claims that it released, the claims that the
+release of a lease at the end of a session released and a start on a model of another rank than the staffed one. The
+owner reads the lane's open ends there, so a summary of your own would drop what the records hold.
 
 **The worktree and the branch.** Remove the worktree and delete the lane's branch only after
 `mcp__pipeline__lane_close` answered, because a refusal of the tool can still need a fix in the worktree. Use
