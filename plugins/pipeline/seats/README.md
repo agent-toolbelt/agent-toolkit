@@ -2,8 +2,9 @@
 
 Each review seat runs as a headless CLI process that `run-seat.sh` starts through a seat launcher, never as an
 in-session subagent. The runner passes the dispatch block as the prompt and `templates/<seat>.md` as the system prompt,
-with the effort of its third argument and the read-only tool set below. The report lands in a file and ends with
-`REVIEW COMPLETE`.
+with the effort of its third argument and the tool set below: four built-in tools under the allow and deny lists of the
+runner, and the MCP tools and allow rules of the user settings, which load as well. The report lands in a file and ends
+with `REVIEW COMPLETE`.
 
 The first argument names the seat launcher: an executable file in `~/.claude/seat-launchers/` that starts the CLI with
 its own credentials and routing, and hands its arguments on. `find-launcher.sh` finds the file. It refuses a name that
@@ -11,7 +12,10 @@ is no plain file name and a launcher that is not installed, with exit 2 and one 
 and the launchers that are installed. The runner then ends with the same exit and the same line.
 
 The sixth argument, where a call has one, is the model of the seat. The runner hands it to the launcher as `--model`
-behind the launcher's own arguments. Without it the launcher sets the model.
+behind the launcher's own arguments. Without it the launcher sets the model. The model is one word that starts with a
+letter or a digit and holds letters, digits and the marks `. _ : / @ [ ] -` alone. `mcp__pipeline__project_init` and
+`mcp__pipeline__profile_set` check that form on each row of the seat matrix, and `mcp__pipeline__seat_commands` on the
+model of a call, before a model reaches the runner.
 
 ## The tool set of a seat
 
