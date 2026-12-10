@@ -1286,6 +1286,30 @@ test('after the start of implement/1 is denied behind a staffing change, the nex
   expect(await dispatchIn(world, { purpose: 'implement', task: 7 })).toMatchObject({ ref: '012/07/implement/2' })
 })
 
+// plan.md moves task 7 from design to docs, and plan_check passes it while the start of implement/1 waits for the
+// engine, which then denies the start. That pass read task 7 as running and kept the class design. Catches a release
+// that keeps the pass, so that the next implement starts task 7 on opus, the model of design, where docs staffs fable.
+test('after the start of implement/1 is denied behind a pass of a plan that moves task 7 from design to docs, the next implement of task 7 is refused until plan_check', async () => {
+  const world = await laneAt('stage: plan\ntasks: {}\n')
+  const classes = { docs: { text: 'Tasks that change texts alone.', implementer: 'fable' } }
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, staffing: { ...PROFILE.staffing, classes } }))
+  world.put(`${LANE}/plan.md`, CHECKED_PLAN)
+  const ports = world.ports()
+  await propose(ports, PROJECT, CALL, { lane: 12 })
+  await apply(ports, PROJECT, CALL, { lane: 12, option: 'product-default', words: 'go' })
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'implement', task: 7 })
+  const spawn = { subagentType: 'pipeline:implementer', prompt: IMPLEMENT, parentModel: 'claude-opus-5-5' }
+  await decideSpawn(ports, CALL, spawn)
+  world.put(`${LANE}/plan.md`, CHECKED_PLAN.replaceAll('class: design', 'class: docs'))
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  await releaseStart(ports, '/product', '012/07/implement/1', 1)
+  await expect(dispatchIn(world, { purpose: 'implement', task: 7 })).rejects.toThrow('Call plan_check')
+  await checkPlan(ports, PROJECT, CALL, { lane: 12 })
+  const implement = { ref: '012/07/implement/2', model: 'fable' }
+  expect(await dispatchIn(world, { purpose: 'implement', task: 7 })).toMatchObject(implement)
+})
+
 // While the start of implement/1 waits for the engine, profile_set of gates.full takes back the pass of lane 012, and a
 // profile_set of the implementer model then finds no pass to take back and no prepared run to end. Catches a profile
 // change that skips the write of such a lane, so that the claim keeps the digest that the next pass of the same text
