@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Runs one review seat as a headless CLI process that it starts through a seat launcher. The report goes to a file.
 # Usage: run-seat.sh <launcher> <regular|adversarial> <max|xhigh> <dispatch-block-file> <report-output-file> [<model>]
-# The launcher is the name of an executable file in ~/.claude/seat-launchers/, which starts the CLI with its own
-# credentials and routing and hands its arguments on. find-launcher.sh beside this script finds it. With a model, the
-# launcher gets it as --model behind its own arguments, and without one the launcher sets the model.
+# The launcher is the name of an executable file in the folder seat-launchers of the config folder ($CLAUDE_CONFIG_DIR,
+# or ~/.claude without it), which starts the CLI with its own credentials and routing and hands its arguments on.
+# find-launcher.sh beside this script finds it. With a model, the launcher gets it as --model behind its own arguments,
+# and without one the launcher sets the model.
 # The dispatch block is the scope block of a branch, a working tree or a document target: Repository and Target, then
 # Base ref, Merge-base, Head and Commit log for a branch or a working tree, or Product, Commit, Documents and Head for
 # the documents at a commit of a product repository, and for the adversarial seat a closing Focus line. The seat's
@@ -13,7 +14,8 @@
 # REVIEW COMPLETE, 4 the CLI ended with a code other than 0.
 set -euo pipefail
 
-launcher="${1:?launcher: the name of a file in ~/.claude/seat-launchers/}"
+launcher="${1:?launcher: the name of a file in the folder seat-launchers of the config folder \
+(\$CLAUDE_CONFIG_DIR, or ~/.claude without it)}"
 seat="${2:?seat: regular or adversarial}"
 effort="${3:?effort: max or xhigh}"
 block="${4:?dispatch block file}"

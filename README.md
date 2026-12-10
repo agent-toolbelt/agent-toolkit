@@ -73,18 +73,19 @@ commits it on the product branch.
 ## Seat launchers
 
 A review seat starts through a seat launcher, because `seats/run-seat.sh` runs each seat as a headless CLI, and the
-bundle holds no credentials and no model name. A seat launcher is an executable file in `~/.claude/seat-launchers/`
-that starts the CLI with its own credentials, routing and model, and hands its arguments on:
+bundle holds no credentials and no model name. A seat launcher is an executable file that starts the CLI with its own
+credentials, routing and model, and hands its arguments on:
 
 ```
 #!/usr/bin/env bash
 exec claude --model <model> "$@"
 ```
 
-A launcher can also be a link to a script in another folder. The profile of a project and a call of
-`mcp__pipeline__seat_commands` name a launcher by its file name, which holds digits, dots, hyphens, letters and
-underscores. A call that names none takes the launcher of each row of the seat matrix, and a call outside a project
-takes `default`.
+The launchers lie in the folder `seat-launchers` of the config folder of Claude Code, which is the folder that
+`CLAUDE_CONFIG_DIR` names where the environment of the session sets it, and `~/.claude` otherwise. A launcher can also
+be a link to a script in another folder. The profile of a project and a call of `mcp__pipeline__seat_commands` name a
+launcher by its file name, which holds digits, dots, hyphens, letters and underscores. A call that names none takes the
+launcher of each row of the seat matrix, and a call outside a project takes `default`.
 
 A machine with no seat launcher runs the plugins but no seat. `mcp__pipeline__seat_commands` then refuses, before it
 writes anything, with a line that names the launcher that is missing and the launchers that are installed, and the

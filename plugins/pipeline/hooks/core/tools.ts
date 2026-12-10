@@ -84,7 +84,9 @@ const CODE_ROW = {
   },
 }
 
-const LAUNCHER_FILE = 'The file name of a seat launcher in ~/.claude/seat-launchers/'
+const LAUNCHER_FILE =
+  'The file name of a seat launcher in the folder seat-launchers of the config folder ($CLAUDE_CONFIG_DIR, or ' +
+  '~/.claude without it)'
 
 /** The fields of a row of seats in project_init and profile_set. */
 const SEAT_ROW = {

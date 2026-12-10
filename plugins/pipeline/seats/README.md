@@ -6,10 +6,12 @@ with the effort of its third argument and the tool set below: four built-in tool
 runner, and the MCP tools and allow rules of the user settings, which load as well. The report lands in a file and ends
 with `REVIEW COMPLETE`.
 
-The first argument names the seat launcher: an executable file in `~/.claude/seat-launchers/` that starts the CLI with
-its own credentials and routing, and hands its arguments on. `find-launcher.sh` finds the file. It refuses a name that
-is no plain file name and a launcher that is not installed, with exit 2 and one line that names the launcher, its path
-and the launchers that are installed. The runner then ends with the same exit and the same line.
+The first argument names the seat launcher: an executable file that starts the CLI with its own credentials and routing,
+and hands its arguments on. It lies in the folder `seat-launchers` of the config folder of Claude Code, which is the
+folder that `CLAUDE_CONFIG_DIR` names where the environment of the session sets it, and `~/.claude` otherwise.
+`find-launcher.sh` finds the file. It refuses a name that is no plain file name and a launcher that is not installed,
+with exit 2 and one line that names the launcher, its path and the launchers that are installed. The runner then ends
+with the same exit and the same line.
 
 The sixth argument, where a call has one, is the model of the seat. The runner hands it to the launcher as `--model`
 behind the launcher's own arguments. Without it the launcher sets the model. The model is one word that starts with a

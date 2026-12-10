@@ -25,13 +25,14 @@ has a `name`, a `launcher` and an `effort`. It can also name a `model`, which th
 holds each seat. The tool refuses a row that the matrix lacks and a call whose rows run none of its templates. Give the
 user the line of such a refusal, and pick no other row or template on your own.
 
-**The launcher.** A seat launcher is an executable file in `~/.claude/seat-launchers/` that the user installed, and its
-file name is its name. Each seat starts through the launcher of its row. A request that names a launcher runs each of
-its seats through that one, and the model of a row then stays behind, because another launcher need not serve it. Such
-a request passes a model of its own as `model` where the user names one. The tool refuses a launcher that is not
-installed, before it writes anything, with a line that names the launcher, its path and the launchers that are
-installed. Give the user that line in the first line of your next message and say that no seat started. Pick no other
-launcher then, because the user decides which launcher a seat runs through.
+**The launcher.** A seat launcher is an executable file that the user installed in the folder `seat-launchers` of the
+config folder of Claude Code, and its file name is its name. The config folder is the folder that `CLAUDE_CONFIG_DIR`
+names where the environment of the session sets it, and `~/.claude` otherwise. Each seat starts through the launcher of
+its row. A request that names a launcher runs each of its seats through that one, and the model of a row then stays
+behind, because another launcher need not serve it. Such a request passes a model of its own as `model` where the user
+names one. The tool refuses a launcher that is not installed, before it writes anything, with a line that names the
+launcher, its path and the launchers that are installed. Give the user that line in the first line of your next message
+and say that no seat started. Pick no other launcher then, because the user decides which launcher a seat runs through.
 
 **One effort per request.** The effort the user names applies to every seat that request dispatches, wherever in the
 sentence it appears. A request that names no effort passes none, and each seat runs at the effort of its row. Only max

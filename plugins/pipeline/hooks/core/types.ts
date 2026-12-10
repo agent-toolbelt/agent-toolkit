@@ -140,7 +140,10 @@ export type PrepFile = {
 export type SeatRow = {
   /** Names the row in the name and the report file of each of its seats. */
   name: string
-  /** The name of a seat launcher, a file in ~/.claude/seat-launchers/. */
+  /**
+   * The name of a seat launcher, a file in the folder seat-launchers of the config folder ($CLAUDE_CONFIG_DIR, or
+   * ~/.claude without it).
+   */
   launcher: string
   effort: string
   /** The model that the runner hands to the launcher. Without it the launcher sets its own. */

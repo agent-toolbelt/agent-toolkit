@@ -311,8 +311,9 @@ function checkSeats(rows: readonly SeatRow[]): void {
     names.add(name)
     if (!LAUNCHER.test(launcher)) {
       throw new Refusal(
-        `The seat launcher ${launcher} is no plain file name. A launcher is a file in ~/.claude/seat-launchers/, and ` +
-          'its name holds digits, dots, hyphens, letters and underscores alone.',
+        `The seat launcher ${launcher} is no plain file name. A launcher is a file in the folder seat-launchers of ` +
+          'the config folder ($CLAUDE_CONFIG_DIR, or ~/.claude without it), and its name holds digits, dots, ' +
+          'hyphens, letters and underscores alone.',
         FIX,
       )
     }
