@@ -164,8 +164,8 @@ function endedByTurn(dispatches: Dispatches, source: Source): Dispatches {
 }
 
 function added<T extends Totals | undefined>(totals: T, counter: Counter, usage: Turn['usage']): T | Totals {
-  // A turn with no usage, as after an interrupt or an error of the API, counts no run, so that it lowers no mean of
-  // the estimate of a staffing.
+  // A turn with no usage, as after an interrupt or an error of the API, counts no run, so that the runs by role count
+  // the same turns as the runs by model of `modelUse`.
   if (usage === undefined) return totals
   const before = totals?.[counter] ?? { runs: 0, in: 0, cache_write: 0, cache_read: 0, out: 0 }
   return {

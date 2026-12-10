@@ -258,7 +258,7 @@ function outcomeOf(project: Project, spawn: Spawn, record: Dispatch | undefined,
   if (facts.plan === 'stale') {
     throw new Refusal(
       `The brief of the run ${ref} was cut from another text of plan.md than the one that has a pass of plan_check ` +
-        'now, or plan.md or the staffing changed after the pass.',
+        'now, or plan.md changed after the pass.',
       'Call plan_check, whose pass ends each prepared run of a task that was cut from another text of plan.md, then ' +
         'call dispatch for the run again, which cuts its brief from the plan that passed, and spawn the prompt of ' +
         'that answer.',
