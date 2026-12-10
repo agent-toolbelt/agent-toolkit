@@ -78,8 +78,9 @@ export function withCallSlots(
  * has no value.
  *
  * `branch` is the branch of `lane.yaml`, or else the branch that the worktree holds, and `head` is the head of the
- * worktree. `commits` holds the subjects of the worktree's log since the base, newest first. `findings` holds the
- * critical and important findings of the task's newest review. `instructions` holds the files that `instructionsOf`
+ * worktree. `classes` holds one line per class of the staffing of the profile, in the order of the names, as
+ * `<name>: <text>`. `commits` holds the subjects of the worktree's log since the base, newest first. `findings` holds
+ * the critical and important findings of the task's newest review. `instructions` holds the files that `instructionsOf`
  * names. `items` holds the open lane items for a run outside a task, which the minor pass applies. `range` is the git
  * range of the task's commits on record, and `<base>..HEAD` for a run outside a task or before the task has commits.
  * `round` is the round of a fix or a rereview, and `rubric` the rubric of a reviewer's purpose in the kit. `rulings`
@@ -107,11 +108,13 @@ export async function slotsFor(
   const rubric = RUBRICS[purpose]
   const range = `${base}..HEAD`
   const code = bullets([`${lane.file.code}: the worktree ${worktree} on the branch ${branch} at ${head}`])
+  const classes = Object.entries(project.profile.staffing.classes).sort(([a], [b]) => (a < b ? -1 : 1))
   const slots: Record<string, string> = {
     ...sharedSlots(locked, project, lane.folder, { purpose, ref: need.ref, n: need.n }, code),
     base,
     branch,
     checks: NONE,
+    classes: listOf(classes.map(([name, { text }]) => `${name}: ${text}`)),
     commits: listOf(log.map(commit => commit.subject)),
     entry: NONE,
     findings: NONE,

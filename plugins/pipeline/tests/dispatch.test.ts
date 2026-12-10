@@ -246,6 +246,18 @@ test('a read of lane 012 cut from the template /product-briefs/read.md answers a
   expect(await world.files.read(wrapper)).toBe(`${LANE}/scratch/briefs/012---read-1.md\n`)
 })
 
+// Catches a slot that lists the names of the classes alone, which leaves the outline author to guess what belongs to a
+// class.
+test('the brief of an outline under classes.docs lists docs with its text', async () => {
+  const world = await laneAt('stage: outline\ntasks: {}\n')
+  const classes = { docs: { text: 'Tasks that change texts alone.', implementer: 'fable' } }
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, staffing: { ...PROFILE.staffing, classes } }))
+  world.put('/product-briefs/outline.md', '{{classes}}\n')
+  await dispatchIn(world, { purpose: 'outline', template: '/product-briefs/outline.md' })
+  const brief = await world.files.read(`${LANE}/scratch/briefs/012---outline-1.md`)
+  expect(brief).toBe('- docs: Tasks that change texts alone.\n')
+})
+
 // Task 7 after its first fix round, whose implementer ran as the agent a1.
 const AFTER_ROUND_1 = [
   'stage: tasks',
