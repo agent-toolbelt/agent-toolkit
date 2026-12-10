@@ -523,3 +523,12 @@ test('moveStage out of plan or past it needs a pass of plan_check for the curren
   await expect(moveStage(planAt('stage: outline\n', ENDED_PLAN).ports(), PROJECT, CALL, skip)).rejects.toThrow('stage plan')
   await moveStage(planAt(`stage: plan\nplan_checked: ${ENDED_SHA}\n`, ENDED_PLAN).ports(), PROJECT, CALL, toPoint1)
 })
+
+// Catches a completion check that ignores the direction of the move, so that a lane sent back to rework its spec is
+// held to the lines that only a move forward needs.
+test('moveStage of lane 012 from review-point-1 back to spec passes with a spec that lacks SPEC COMPLETE and a plan with no pass', async () => {
+  const world = planAt('stage: review-point-1\n', OPEN_PLAN)
+  world.put(`${LANE_FOLDER}/spec.md`, '# Spec\n\nThe text.\n')
+  await moveStage(world.ports(), PROJECT, CALL, { lane: 12, to: 'spec', reason: 'The review asks for a new spec.' })
+  expect((await laneState(world, LANE_FOLDER)).stage).toBe('spec')
+})
