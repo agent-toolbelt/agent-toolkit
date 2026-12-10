@@ -453,12 +453,13 @@ async function cutWrapper(
 }
 
 /**
- * Cuts the brief of a run of the prep and answers its path. The first collect cut from the kit also cuts the common
- * brief of the collectors and answers its path as `common`. It fills both templates before it writes either file, so a
- * slot that one of them lacks refuses the call with no file written, and the retry writes the common values of its own
- * call. A later collect leaves the common brief as it is, since the parts that run already read it. A collect after a
- * move of the product repository counts as the first at the new place, since the common brief names the paths of the
- * place of its cut. `dispatches` holds the dispatches of the prep before this one.
+ * Cuts the brief of a run of the prep and answers its path. Each collect cut from the kit also cuts the common brief of
+ * the collectors, `collector-common.md`, where no collect was dispatched at this checkout of the records or where that
+ * file is absent, and answers its path as `common`. Otherwise it leaves the common brief as it is, since the parts that
+ * run already read it. A collect after a move of the product repository cuts it again, since the common brief names
+ * the paths of the place of its cut. It fills both templates before it writes either file, so a slot that one of them
+ * lacks refuses the call with no file written, and the retry writes the common values of its own call. `dispatches`
+ * holds the dispatches of the prep before this one.
  */
 async function cutPrepBrief(
   ports: Ports,
@@ -493,8 +494,8 @@ function briefName(run: Prepared): string {
 }
 
 /**
- * Whether one of `dispatches` is a collect cut with the records in `product`. A dispatch with no checkout comes from
- * before the record kept one, so it counts as cut there.
+ * Whether `dispatches` holds a dispatch of the purpose `collect` at the checkout `product`, one with a supplied brief
+ * included. A dispatch with no checkout comes from before the record kept one, so it counts as one at `product`.
  */
 function hasCollectAt(dispatches: Readonly<Record<string, Dispatch>>, product: string): boolean {
   return Object.entries(dispatches).some(
@@ -678,8 +679,8 @@ function preparedRun(
 
   const round = purpose === 'rereview' ? row?.round : undefined
   const count = Object.keys(dispatches).filter(ref => ref.startsWith(headOf(scope, task, purpose))).length
-  // A fresh author part after a resume of its purpose that never started takes that reference again, as a fresh fix
-  // takes its round, since the resume would otherwise stay prepared and hold back lane_set, a move of the code
+  // A fresh author part takes the newest reference of its purpose again where its dispatch is `prepared`, as a fresh
+  // fix takes its round, since that dispatch would otherwise stay prepared and hold back lane_set, a move of the code
   // repository and project_use.
   const isRetake =
     isFresh && AUTHOR_PARTS.includes(purpose) && dispatches[refOf(scope, task, purpose, count)]?.state === 'prepared'
@@ -746,9 +747,9 @@ function fixRound(
 ): Prepared {
   const { task } = need
   const { isFresh, reason } = asked
-  // A fresh call after a resume that never started takes that round again, so the failed resume uses up no round. So
-  // does a call with reason, the way past a run that will not start: the dispatch then takes back the writer of that
-  // round itself, and the round that never ran does not bring the escalation one round closer.
+  // A fresh call takes the round of the task again where its dispatch is `prepared`, so a dispatch that no spawn took
+  // up uses up no round. So does a call with reason, the way past a run that will not start: the dispatch then takes
+  // back the writer of that round itself, and the round that never ran does not bring the escalation one round closer.
   const isAsked = isFresh || reason !== undefined
   const isRetake = isAsked && dispatches[refOf(scope, task, 'fix', row.round)]?.state === 'prepared'
   const round = isRetake ? row.round : row.round + 1
