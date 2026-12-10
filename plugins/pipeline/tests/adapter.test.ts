@@ -625,6 +625,23 @@ test('the end of session-1 by a resume releases the lease of lane 012, and sessi
   expect((await $.tool.call({ tool: 'mcp__pipeline__status' })).result).toContain('name: batch-15-api')
 })
 
+// The test kit loads the module once, so the hook on state.get stands in for the state that an earlier load of the
+// process wrote, which holds the token process-0 under which session-1 holds lane 012. Catches a token that each load
+// makes, after which a reload of the plugin meets the lanes of its own process as held by another.
+test('a load whose state holds the token process-0 answers the lease of lane 012 under process-0 as yours', async ($, on) => {
+  const world = await laneWith('applied')
+  const state = parse(await world.files.read(STATE)) as State
+  world.put(STATE, print({ ...state, lease: { session: 'session-1', token: 'process-0', at: '2026-11-17T08:55Z' } }))
+  const stages = /\/kit\/stages\.yaml$/
+  on('fs.exists', { path: stages }, () => ({ value: true }))
+  on('fs.read', { path: stages }, () => ({ value: 'stages:\n  - {id: tasks, skill: s}\n' }))
+  on('state.get', { plugin: 'pipeline', key: 'process' }, () => ({ value: { value: 'process-0', version: 1 } }))
+  beneath(on, world)
+  await $.session.start(START)
+  const status = await $.tool.call({ tool: 'mcp__pipeline__status', lane: 12 })
+  expect(parse(String(status.result))).toMatchObject({ lease: { session: 'session-1', yours: true } })
+})
+
 // The engine runs the hooks of two calls of one message at once. A write of the key of the process with no lease note
 // waits for the write of the note, as the write of a project_use that read the key before the claim of the spawn.
 // Catches a spawn whose claim writes the key outside the queue, beside a project_use that writes it inside, so that
