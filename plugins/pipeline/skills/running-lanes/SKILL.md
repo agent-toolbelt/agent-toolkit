@@ -115,10 +115,10 @@ that `mcp__pipeline__dispatch` orders, and closes each task with `mcp__pipeline_
 adversarial, on one row of the seat matrix, `seats` of `project.yaml`, which holds one row per launcher, model and
 effort. At each point the seats of each row run side by side over the same range, and the lane waits for each of them
 before it moves on. Point 1 runs once over the spec and the plan, when each amendment of the design is in and before
-the first task is dispatched. The amended plan gets no second pass, because
-point 2 catches what the fold missed. Point 2 runs once over the lane's whole change, from its base to the final head.
-The review of a task at `tasks` is another gate and counts as no seat. An amendment, a task boundary, a fix round and
-the new run of a failed seat start no seat, and a review beyond the two points runs only when the owner asks.
+the first task is dispatched. The amended plan gets no second pass, because point 2 catches what the fold missed.
+Point 2 runs once over the lane's whole change, from its base to the final head. The review of a task at `tasks` is
+another gate and counts as no seat. An amendment, a task boundary, a fix round and the new run of a failed seat start
+no seat, and a review beyond the two points runs only when the owner asks.
 
 **A failed seat.** A seat that ends without its verdict, through a usage limit, a crash or a report without its closing
 line, goes to `mcp__pipeline__check_record` with `kind: seat`, its `name` from the answer of
@@ -152,9 +152,15 @@ the full gate per task costs more time than the task, a review needs the evidenc
 `mcp__pipeline__lane_close` counts no run under an earlier `gates.full`.
 
 **The model floor.** Each subagent of a lane, as author, implementer, reader or reviewer, runs on opus or a stronger
-model. The module refuses a staffing option below the floor of the profile, and you pass no model to the Agent tool. A
-skill that names a cheap or fast tier means opus here. The reason: the cheaper models cost more turns and more misses
-than their price saves, and a miss in a review costs a fix round.
+model, and you pass no model to the Agent tool. The module holds each run to the floor of the profile. It refuses a
+staffing option that names a model below the floor. `mcp__pipeline__profile_set` can raise the floor after a dispatch,
+so the spawn denies a dispatch whose model ranks below a floor that rose after it, and a prepared resume whose agent
+ranks below a raised floor, with the step to dispatch the run again with `fresh`. A walk-draft runs on the model of the
+main loop, so its dispatch and its spawn are refused while the main loop runs on a model below the floor. After a raise
+of the floor, the next fix round or author part of an agent below it starts a new agent on the model of the staffing in
+place of a resume, and the new agent reads the work again. Each refusal names its step. A skill that names a cheap or
+fast tier means opus here. The reason: the cheaper models cost more turns and more misses than their price saves, and a
+miss in a review costs a fix round.
 
 ## The two stages of this skill
 
