@@ -40,10 +40,7 @@ passes `lane: <lane>`.
        "default": "opus",
        "runs": {},
        "classes": {},
-       "escalation": "opus",
-       "fable_models": ["claude-fable-*"],
-       "fable_limit": 0,
-       "estimates": {"author": 1080000, "implementer": 420000, "reviewer": 270000, "fix_rate": 0.8}
+       "escalation": "opus"
      }
    }
    ```
@@ -81,17 +78,18 @@ passes `lane: <lane>`.
 
    ```text
    Write an outline of one task with the id 1, the title "Add the smoke line to NOTES.md" and the class docs.
-   Give it the option recommended alone.
+   Give it the option product-default alone.
    ```
 
-   Then call `mcp__pipeline__staffing_propose`.
+   Then call `mcp__pipeline__staffing_propose`. Show the table of its answer, then call
+   `mcp__pipeline__staffing_apply` with `option: product-default` and the words
+   `Apply product-default for the smoke run.`
 
 5. Call `mcp__pipeline__lane_stage` with `to: plan`. Call `mcp__pipeline__dispatch` with `purpose: plan`, and start
    the author with these lines, with `<item>` filled in:
 
    ```text
-   Task 1 runs on an opus implementer, so its entry has the detail full.
-   Its task block has depends [], delivers [<item>] and touches ["NOTES.md"].
+   The task block of task 1 has depends [], delivers [<item>] and touches ["NOTES.md"].
    Its one check is "git -C {{root}}/code-smoke grep -c smoke -- NOTES.md".
    ```
 
