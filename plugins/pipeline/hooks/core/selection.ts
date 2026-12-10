@@ -348,8 +348,9 @@ export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean, dea
 /**
  * Releases the lanes `numbers` of `product` in one span of the lock and answers the lanes whose lease stays, or
  * undefined with no span where less than RELEASE_SPAN_MS is left before `deadline`, at the start or after a wait for
- * the lock. The fault of one lane goes to `faults`, and the next lane still releases. The span reads the ledger of
- * `product` and no profile, since a session can end while the profile holds a form that the loaded module refuses.
+ * the lock. The fault of one lane goes to `faults`, and the next lane still releases. The release resolves the ledger
+ * of `product` and checks no profile, since a session can end while the profile holds a form that the loaded module
+ * refuses.
  */
 async function releaseIn(
   ports: Ports,
