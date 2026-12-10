@@ -210,6 +210,21 @@ test('project_init on main refuses while origin/main holds pipeline/project.yaml
   expect(await world.files.exists('/product/pipeline/project.yaml')).toBe(false)
 })
 
+// The same clone as above, selected with project_use. Catches a refusal that skips the comparison with the branch of the
+// checkout, whose step sends the session to check out main, the branch that the checkout is on already.
+test('project_use of /product on main is refused with a merge step while origin/main holds pipeline/project.yaml', async () => {
+  const world = new World()
+  productAt(world)
+  const refs = 'refs/heads/main\nrefs/remotes/origin/main\n'
+  world.script(['git', '-C', '/product', 'for-each-ref'], { exitCode: 0, stdout: refs, stderr: '' })
+  world.script(['git', '-C', '/product', 'cat-file'], argv => ({
+    exitCode: argv.includes('refs/remotes/origin/main:pipeline/project.yaml') ? 0 : 1,
+    stdout: '',
+    stderr: '',
+  }))
+  await expect(tool('project_use').run(world.ports(), CALL, { product: '/product' })).rejects.toThrow('Merge')
+})
+
 // project_init in the worktree /product-wt on feature waits for the lock while project_init in /product commits a
 // profile that names main. Catches an init that checks the repository before the lock alone, which commits a second
 // profile on feature, after which each lookup of the records refuses the repository.
