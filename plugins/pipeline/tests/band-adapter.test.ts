@@ -634,8 +634,9 @@ test('the pane of lane 012 with the started runs simplify-angle 1 and 2 of one m
 
 // Catches the name of the first check standing for both, a check named by its kind alone, as ✗ gate failed, a bound of
 // the count of the waits or of the started runs one step off, which draws ● waiting or ▸ fix 4, and chips in another
-// order than the loudest first.
-test('the line of lane 012 with a failed gate, a failed seat, two waiting tasks and two started runs holds ✗ 2 checks failed, ● 2 waiting and ▸ 2 runs in that order, and the line of lane 013 with a failed gate full ✗ gate full failed', async (
+// order than the loudest first. Lane 013 catches a dropped singular branch of the waits, which draws ● 1 waiting, and
+// a guard of more than one wait, which draws no chip.
+test('the line of lane 012 with a failed gate, a failed seat, two waiting tasks and two started runs holds ✗ 2 checks failed, ● 2 waiting and ▸ 2 runs in that order, and the line of lane 013 with a failed gate full and one waiting task ✗ gate full failed   ● waiting', async (
   $,
   on,
 ) => {
@@ -656,13 +657,14 @@ test('the line of lane 012 with a failed gate, a failed seat, two waiting tasks 
     '  - {at: 2026-11-17T08:30Z, kind: seat, name: regular-astra, result: fail, stage: a}',
     '',
   ].join('\n')
+  const tasks13 = 'tasks:\n  1: {state: waiting, class: design, round: 0, commits: []}'
   const checks13 = 'checks: [{at: 2026-11-17T08:00Z, kind: gate, name: full, result: fail, stage: a}]\n'
   const state12 = `${AT_A.replace('tasks: {}', tasks12).replace('dispatches: {}', dispatches12)}${checks12}`
-  await takeBoth($, world, state12, `${AT_A}${checks13}`)
+  await takeBoth($, world, state12, `${AT_A.replace('tasks: {}', tasks13)}${checks13}`)
   for (const surface of SURFACES) {
     const [line12, line13] = await lineTexts($, surface)
     expect(line12).toContain('✗ 2 checks failed   ● 2 waiting   ▸ 2 runs')
-    expect(line13).toContain('✗ gate full failed')
+    expect(line13).toContain('✗ gate full failed   ● waiting')
   }
 })
 
