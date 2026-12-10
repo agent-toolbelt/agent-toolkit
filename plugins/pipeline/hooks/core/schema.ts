@@ -3,13 +3,12 @@ import { Refusal } from './refusal'
 
 // A name becomes part of a folder name, so it can hold no slash and no `..`.
 export const NAME = /^[a-z0-9-]+$/
+/** `NAME` in words, for a refusal or a tool description. */
+export const NAME_FORM = 'text of lowercase letters, digits and hyphens alone'
 
 export function checkName(name: string): void {
   if (!NAME.test(name)) {
-    throw new Refusal(
-      `The name ${name} holds a character other than a lowercase letter, a digit or a hyphen.`,
-      'Call again with a name of lowercase letters, digits and hyphens.',
-    )
+    throw new Refusal(`The name ${name} is no ${NAME_FORM}.`, `Call again with a name that is a ${NAME_FORM}.`)
   }
 }
 

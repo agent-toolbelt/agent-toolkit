@@ -15,6 +15,7 @@ import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
 import { REPORT_STATUSES, statusesOf } from './reportform'
 import { ITEM_STATES, SEVERITIES, setLaneItem, submitReport } from './reports'
 import { addRuling, RULERS } from './rulings'
+import { NAME_FORM } from './schema'
 import { POINTS, SEAT_CHOICES, seatCommands } from './seats'
 import { projectOfCall, useProduct } from './selection'
 import { apply, propose } from './staffing'
@@ -89,9 +90,7 @@ const LAUNCHER_FILE = 'The file name of a seat launcher in ~/.claude/seat-launch
 const SEAT_ROW = {
   name: {
     type: 'string',
-    description:
-      'Lowercase letters, digits and hyphens. Each seat of the row and its report file take the name ' +
-      '<template>-<name>.',
+    description: `A ${NAME_FORM}. Each seat of the row and its report file take the name <template>-<name>.`,
   },
   launcher: { type: 'string', description: `${LAUNCHER_FILE}.` },
   effort: { type: 'string', enum: [...EFFORTS] },
@@ -194,8 +193,8 @@ export const TOOLS: ToolDef[] = [
         name: {
           type: 'string',
           description:
-            'The name of the lane that lane_open opens next, of lowercase letters, digits and hyphens. The branch and ' +
-            'the folder of the worktree take it.',
+            `A ${NAME_FORM}. The name of the lane that lane_open opens next. The branch and the folder of the ` +
+            'worktree take it.',
         },
       },
       required: ['code', 'name'],
@@ -375,7 +374,7 @@ export const TOOLS: ToolDef[] = [
       properties: {
         name: {
           type: 'string',
-          description: 'Lowercase letters, digits and hyphens. The folder of the lane takes it.',
+          description: `A ${NAME_FORM}. The folder of the lane takes it.`,
         },
         kind: {
           type: 'string',
