@@ -194,7 +194,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
     // A closed lane can take no item up, so an item that it holds and did not deliver opens, where a collection finds
     // it among the open items.
     const opened = [...heads.values()]
-      .filter(head => head.state === 'assigned' && head.target.lane === lane.number && !delivers.includes(head.id))
+      .filter(head => head.state === 'assigned' && head.target.lane === lane.number)
       .map(head => head.id)
     for (const id of opened) {
       const note = `left open by the close of ${label}, since no task of the lane delivered it`
