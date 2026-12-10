@@ -130,7 +130,7 @@ export async function addRuling(ports: Ports, project: Project, call: Call, inpu
     }
     const row = state !== undefined && lane !== undefined && task !== undefined ? taskRow(state, lane, task) : undefined
 
-    const id = nextId(rulings.map(ruling => ruling.id), 'K-', 3, 1)
+    const id = nextId(rulings.map(ruling => ruling.id), lane === undefined ? 'P-' : 'K-', 3, 1)
     const ruling: Ruling = {
       id,
       at: stamp(await locked.clock.now()),

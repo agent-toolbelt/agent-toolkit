@@ -825,9 +825,10 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'ruling_add',
     description:
-      'Records a ruling of a lane or of a prep as a line of its rulings.yaml and answers the id. A ruling for a task ' +
-      "records the task's current round, which the fix ladder reads. For a lane it adds a journal line. Makes no " +
-      'commit, and the next commit of the folder of the lane or the prep takes the ruling.' +
+      'Records a ruling of a lane or of a prep as a line of its rulings.yaml and answers the id. A ruling of a lane ' +
+      "takes K-001 and up, and one of a prep P-001 and up. A ruling for a task records the task's current round, " +
+      'which the fix ladder reads. For a lane it adds a journal line. Makes no commit, and the next commit of the ' +
+      'folder of the lane or the prep takes the ruling.' +
       HELD,
     inputSchema: {
       type: 'object',
