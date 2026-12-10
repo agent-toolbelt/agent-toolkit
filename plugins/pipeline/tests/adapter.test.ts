@@ -945,20 +945,6 @@ async function stepOfA1($: Engine): Promise<void> {
   await $.turn.step(STEP_OF_A1).next()
 }
 
-// Catches a step hook that passes each request of a role agent as it came, so the run goes at the effort of the
-// session.
-test('a step of a1 at medium goes down at high where implement/1 records the effort high', async ($, on) => {
-  const world = await laneWith('applied', 'high')
-  on('agent.spawn', () => ({ model: 'claude-opus-5-5', agentId: 'a1' }))
-  const efforts = stepsBeneath(on)
-  beneath(on, world)
-
-  await $.agent.spawn(IMPLEMENT)
-  await stepOfA1($)
-
-  expect(efforts).toEqual(['high'])
-})
-
 // Catches a step hook that rewrites the request of a run with no effort to no effort, which strips the effort of the
 // session.
 test('a step of a1 at medium goes down at medium where implement/1 records no effort', async ($, on) => {
@@ -974,8 +960,9 @@ test('a step of a1 at medium goes down at medium where implement/1 records no ef
 })
 
 // The record of the start of a1 waits behind its held read of the state, as it waits behind the other starts of one
-// message, while a1 makes its first request. Catches a step hook that reads the store key alone, which the record
-// writes, so the first requests of a1 go at the effort of the session.
+// message, while a1 makes its first request. Catches a spawn decision that carries no effort, a step hook that passes
+// each request of a role agent as it came and a step hook that reads the store key alone, which the record writes.
+// Each sends the first requests of a1 at the effort of the session.
 test('a step of a1 while the record of its start waits in the queue goes down at high', async ($, on) => {
   const world = await laneWith('applied', 'high')
   let isStarted = false
