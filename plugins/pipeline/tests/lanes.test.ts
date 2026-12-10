@@ -415,6 +415,7 @@ function atStage(state: string): World {
 // Catches a move past a failure that leaves no record of the skip.
 test('moveStage refuses to leave a stage whose newest run of the gate full failed, and moves once a pass follows', async () => {
   const world = atStage('stage: a\n')
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
   const ports = world.ports()
   await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'fail', command: 'make gate' })
   await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })).rejects.toThrow(Refusal)

@@ -57,8 +57,11 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   const command = isFullGate({ kind, name }) ? neededText(input, 'command', 'A run of the gate full') : undefined
   const head = textOf(input, 'head')
   const given = textOf(input, 'stage')
-  const { check, laneStage } = await withRecords(ports, project, async locked => {
+  const { check, laneStage, gate } = await withRecords(ports, project, async locked => {
     const state = await openLeased(locked, project, call, lane)
+    // profile_set of another session can change gates.full while a run of the gate is in flight, and lane_close counts
+    // no run of another command, so the step after a pass reads the gate from the profile on record in the span.
+    const gate = command !== undefined && result === 'pass' ? (await profileIn(locked, project)).gates.full : undefined
     if (given !== undefined) {
       // A check counts at its own stage alone, so a stage that the kind lacks would hide a failed run at each stage.
       const ids = stagesOf(await loadStages(locked), lane.file.kind).map(entry => entry.id)
@@ -76,9 +79,14 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
 
     await writeState(locked, lane, { ...state, checks: [...state.checks, check] })
     await journal(locked, lane, { event: 'check', kind, name, result, stage, head, command })
-    return { check, laneStage: state.stage }
+    return { check, laneStage: state.stage, gate }
   })
-  return print({ check, next: await stepAfterCheck(ports, lane, laneStage, check) })
+  const next =
+    gate !== undefined && gate !== command
+      ? `The pass of ${command} counts at no close, since gates.full holds ${gate} now, so run ${gate} and record ` +
+        'the run with check_record.'
+      : await stepAfterCheck(ports, lane, laneStage, check)
+  return print({ check, next })
 }
 
 export async function closeTask(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {

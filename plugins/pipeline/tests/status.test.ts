@@ -3,7 +3,7 @@ import { recordCheck } from '../hooks/core/closes'
 import { moveStage } from '../hooks/core/lanes'
 import { bind, boundOf, type Project } from '../hooks/core/project'
 import { statusText } from '../hooks/core/status'
-import { parse } from '../hooks/core/yaml'
+import { parse, print } from '../hooks/core/yaml'
 import { World } from './support/fakes'
 import { putPrep } from './support/preps'
 import { productAt } from './support/product'
@@ -115,6 +115,25 @@ test('check_record after a pass of a seat answers no stage move, and after a pas
 
   expect(await nextAfter('seat')).not.toContain('lane_stage')
   expect(await nextAfter('gate')).toContain('landing with lane_stage')
+})
+
+// profile_set of another session changed gates.full to make gate while make gate-old ran. Catches a step that moves the
+// lane on after a run that lane_close counts at no close, so that the landing merges a commit that make gate never
+// checked.
+test('check_record of a pass of the gate full under make gate answers the move to landing, and under make gate-old the run of make gate', async () => {
+  const world = await laneAtTasks()
+  world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: tasks, skill: a}\n  - {id: landing, skill: b}\n')
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
+  const ports = world.ports()
+  const nextAfter = async (command: string): Promise<string> => {
+    const check = { lane: 12, kind: 'gate', name: 'full', result: 'pass', command }
+    return (parse(await recordCheck(ports, PROJECT, CALL, check)) as { next: string }).next
+  }
+
+  expect(await nextAfter('make gate')).toContain('landing with lane_stage')
+  const stale = await nextAfter('make gate-old')
+  expect(stale).not.toContain('lane_stage')
+  expect(stale).toContain('so run make gate and record')
 })
 
 // A session that takes the lane up again saw no answer of check_record, and a seat whose run failed waits for the
