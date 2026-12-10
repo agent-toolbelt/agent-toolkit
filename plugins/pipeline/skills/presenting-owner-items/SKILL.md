@@ -268,6 +268,9 @@ the reason in one or two sentences as `reason`, and this `text`:
 A flagged ruling takes `eye: true`, and its `text` ends with "FOR THE OWNER'S EYE: <the change in one sentence>". An
 escalated question takes no ruling of the controller. Its answer is recorded with the walk's answers.
 
+The record calls of one step that do not read each other's answer go out in one message, up to ten calls: the calls for
+the questions of one glance group, or the rulings of the controller from one prepared read.
+
 ## Telling a running lane
 
 Send a ruling to a running lane only when the ruling adds to the lane's default, answers a question that the lane's
