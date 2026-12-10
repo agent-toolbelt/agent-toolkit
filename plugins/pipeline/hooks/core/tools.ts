@@ -136,6 +136,11 @@ const GIVEN_BACK =
   'a task whose implement and fix runs never started goes back to open, and a fix round that never started gives ' +
   'its round back'
 
+/** The table of the tasks under an option, in staffing_propose and staffing_apply. */
+const TASK_TABLE =
+  'one row per task of the outline, in its order, with the task, its title, its class and the models of its ' +
+  'implementer and its reviewer'
+
 export const TOOLS: ToolDef[] = [
   {
     name: 'check_record',
@@ -929,7 +934,8 @@ export const TOOLS: ToolDef[] = [
       "words are the owner's choice of the option, or the owner's order to skip the approval, which applies " +
       'product-default alone. A change of the staffing takes back no pass of plan_check. A staffing other than the ' +
       `one on record ends each prepared run of a task purpose of the lane: ${GIVEN_BACK}. The journal line and the ` +
-      'answer name the ended runs under ended. Answers the models of each task by role. Makes no commit.' +
+      `answer name the ended runs under ended. Answers under tasks ${TASK_TABLE} under the applied option. Makes no ` +
+      'commit.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -954,9 +960,9 @@ export const TOOLS: ToolDef[] = [
       'lane as waiting for the option product-default, the staffing of the profile, with a journal line. Applies no ' +
       'option, also over an applied staffing, so dispatch and the spawn refuse the runs of the lane until ' +
       "staffing_apply gets the owner's words. A staffing other than the one on record ends prepared task runs, as " +
-      'staffing_apply describes. Makes no commit. Answers each option with its deviations under options, the state ' +
-      "waiting, under replaced the applied staffing that it replaced with the owner's words, and the ended runs " +
-      'under ended.' +
+      `staffing_apply describes. Makes no commit. Answers under tasks ${TASK_TABLE} under product-default, each ` +
+      'option with its deviations under options, the state waiting, under replaced the applied staffing that it ' +
+      "replaced with the owner's words, and the ended runs under ended." +
       HELD,
     inputSchema: {
       type: 'object',

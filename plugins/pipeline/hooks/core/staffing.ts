@@ -12,6 +12,8 @@ import type { Dispatch, Profile, State } from './types'
 import { print } from './yaml'
 
 type Staffing = NonNullable<State['staffing']>
+/** A task of the outline with its class and the models of its implementer and its reviewer under an option. */
+type TaskRow = { task: number; title: string; class: string; implementer: string; reviewer: string }
 
 export async function propose(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
@@ -29,6 +31,7 @@ export async function propose(ports: Ports, project: Project, call: Call, input:
     const line = { event: 'staffing', state: 'waiting', option: RECOMMENDED }
     const { replaced, ended } = await restaff(locked, lane, state, recordOf(recommended, 'waiting'), line)
     return print({
+      tasks: tableOf(current.profile, outline, recommended),
       options: outline.options.map(option => ({ option: option.name, classes: option.classes, tasks: option.tasks })),
       state: 'waiting',
       // The owner may have applied an option with words, which this write takes the place of.
@@ -54,14 +57,18 @@ export async function apply(ports: Ports, project: Project, call: Call, input: I
     checkFloor(current.profile, option)
     const line = { event: 'staffing', state: 'applied', option: name, words }
     const { ended } = await restaff(locked, lane, state, { ...recordOf(option, 'applied'), words }, line)
-    const tasks = outline.tasks.map(({ id: task, class: taskClass }) => ({
-      task,
-      class: taskClass,
-      implementer: implementerOf(current.profile, option, task, taskClass),
-      reviewer: modelFor(current.profile, option, { role: 'reviewer', purpose: 'review', taskClass, task }),
-    }))
-    return print({ option: name, tasks, ...endedOf(ended) })
+    return print({ option: name, tasks: tableOf(current.profile, outline, option), ...endedOf(ended) })
   })
+}
+
+function tableOf(profile: Profile, outline: Outline, option: Option): TaskRow[] {
+  return outline.tasks.map(({ id: task, title, class: taskClass }) => ({
+    task,
+    title,
+    class: taskClass,
+    implementer: implementerOf(profile, option, task, taskClass),
+    reviewer: modelFor(profile, option, { role: 'reviewer', purpose: 'review', taskClass, task }),
+  }))
 }
 
 async function withStaffingLane<T>(

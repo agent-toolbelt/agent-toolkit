@@ -167,6 +167,34 @@ test('staffing_propose names the applied option of the owner that it replaced, f
   expect(await proposal('product-default')).toMatchObject({ replaced: { option: 'product-default', words: 'take fable' } })
 })
 
+// Catches a table that reads no class, which would show the owner the default model for a task whose class the profile
+// staffs on another.
+test('staffing_propose names opus for task 7 of the class design and fable for task 8 of the class docs under classes.docs.implementer fable', async () => {
+  const classes = { docs: { text: 'Tasks that change texts alone.', implementer: 'fable' } }
+  const project: Project = { ...PROJECT, profile: { ...PROFILE, staffing: { ...PROFILE.staffing, classes } } }
+  const world = worldWithPlan()
+  const outline = [
+    `${FENCE}yaml`,
+    'outline:',
+    '  tasks:',
+    '    - {id: 7, title: Stable sort key for the order list, class: design}',
+    '    - {id: 8, title: Describe the sort key, class: docs}',
+    '  options:',
+    `    - ${RECOMMENDED}`,
+    FENCE,
+    '',
+  ]
+  world.put(`${LANE}/plan.md`, outline.join('\n'))
+
+  const answer = parse(await propose(portsUnder(world, project), project, CALL, { lane: 14 }))
+  expect(answer).toMatchObject({
+    tasks: [
+      { task: 7, class: 'design', implementer: 'opus', reviewer: 'opus' },
+      { task: 8, class: 'docs', implementer: 'fable', reviewer: 'opus' },
+    ],
+  })
+})
+
 // Catches a lookup in which the entry of the run implement wins over the class.
 test('staffing_apply answers the implementer of task 7 of the class design on fable under classes.design.implementer fable and runs.implement opus', async () => {
   const classes = { design: { text: 'Tasks that change a design.', implementer: 'fable' } }
