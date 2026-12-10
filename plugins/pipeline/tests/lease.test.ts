@@ -202,6 +202,16 @@ test('the release of process-1 frees lane 013 that its lane_open took and lane 0
   expect((await laneState(world, '/product/pipeline/lanes/013-batch-15-web')).lease).toBeUndefined()
 })
 
+// A landing can change the form of the profile while a session that loaded the module before it holds a lane. Catches a
+// release that resolves the checked project, which refuses the profile, so that the lane waits for a take.
+test('the end of the session of process-1 releases the lease of lane 012 while project.yaml holds a key that checkProfile refuses', async () => {
+  const { world, one } = lane012()
+  await statusText(one, PROJECT, SESSION_1, { lane: 12 })
+  world.put('/product/pipeline/project.yaml', print({ ...PROFILE, owner_note: 'x' }))
+  await releaseLeases(one, false, world.now + 60_000)
+  expect((await laneState(world, LANE)).lease).toBeUndefined()
+})
+
 /**
  * Ports over `world` whose host fails each call after the one that makes the lock of /product, as the engine aborts
  * each call of the end of a session once its bound passed.

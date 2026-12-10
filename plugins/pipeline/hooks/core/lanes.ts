@@ -33,7 +33,7 @@ import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
 import { checkName, pathOfInput, textOf } from './schema'
 import { loadStages, needsReason, type Stage, stageList, stagesOf } from './stages'
-import type { Check, Dispatch, InboxEntry, LaneFile, LaneItem, State } from './types'
+import type { Check, Dispatch, InboxEntry, LaneFile, LaneItem, Ledger, State } from './types'
 import { print } from './yaml'
 
 /** A lane with its absolute folder and the keys of its `lane.yaml`. */
@@ -54,17 +54,17 @@ export async function laneOf(ports: Ports, project: Project, number: number): Pr
 }
 
 /**
- * The lane `number` of `project` and its state, where the product holds the folder of the lane, the lane has no close
+ * The lane `number` of `ledger` and its state, where the product holds the folder of the lane, the lane has no close
  * and its lease names the process of `locked`, or undefined. The key of a process can note a lane that the product
  * lacks, since a lane_open whose commit failed notes the lease before the commit, and the owner can remove the folder
  * of a lane by hand.
  */
 export async function heldLane(
   locked: Locked,
-  project: Project,
+  ledger: Ledger,
   number: number,
 ): Promise<{ lane: LaneRef; state: State & { lease: Lease } } | undefined> {
-  const folder = await laneFolderOf(locked, project.product, number)
+  const folder = await laneFolderOf(locked, ledger.product, number)
   if (folder === undefined) return undefined
   const lane = await laneAt(locked, number, folder)
   const state = await readState(locked, lane)

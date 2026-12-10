@@ -17,13 +17,14 @@ import {
   boundOf,
   codePathOf,
   lanesByProduct,
+  ledgerOf,
   mergeProcessEntry,
   missingCodePaths,
   noProfile,
+  PROFILE_PATH,
   processKeyOf,
   type Project,
   productRepository,
-  projectAt,
   projectOf,
   type Records,
   recordsAt,
@@ -36,7 +37,10 @@ import { isMapping } from './schema'
 import type { Ledger, State } from './types'
 import { print } from './yaml'
 
-/** The product path that the store key `key` holds, as the run of an agent and the key of a process hold one. */
+/**
+ * The product path that the store key `key` holds, as the run of an agent, the key of a process and the binding of a
+ * session hold one.
+ */
 async function productIn(ports: Ports, key: string): Promise<string | undefined> {
   const entry = await ports.store.get(key)
   return isMapping(entry) && typeof entry['product'] === 'string' ? entry['product'] : undefined
@@ -316,11 +320,11 @@ const RELEASE_SPAN_MS = 500
  * where the process goes on (`releaseLane`). The lanes of one product take one span of the lock. The engine aborts the
  * calls of the handler at its bound, and a span that it cuts leaves the lock folder to the takeover after STALE_MS, so
  * no span starts with less than RELEASE_SPAN_MS left before `deadline`, a time on `ports.clock`. A fault of one product
- * or lane goes to the next, since a lease that the release did not reach stays for take. The faults come together at
- * the end, so the failure of the hook names them. A process that ends loses its key. One that goes on with another
- * session, as after a resume, keeps the key, since the calls of that session find their product through the selection
- * that the key holds, and the key keeps the note of each lane whose lease stays, so the release at the exit of the
- * process visits that lane again.
+ * or lane goes to the next, since a lease that the release did not reach stays for take. The faults come together in
+ * one error at the end, which the catch of the session.end handler passes over, since an end that the plugin held up
+ * would hold up the exit. A process that ends loses its key. One that goes on with another session, as after a resume,
+ * keeps the key, since the calls of that session find their product through the selection that the key holds, and the
+ * key keeps the note of each lane whose lease stays, so the release at the exit of the process visits that lane again.
  */
 export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean, deadline: number): Promise<void> {
   const key = processKeyOf(ports)
@@ -362,7 +366,8 @@ export async function releaseLeases(ports: Ports, isProcessGoingOn: boolean, dea
 /**
  * Releases the lanes `numbers` of `product` in one span of the lock and answers the lanes whose lease stays, or
  * undefined with no span where less than RELEASE_SPAN_MS is left before `deadline`, at the start or after a wait for
- * the lock. The fault of one lane goes to `faults`, and the next lane still releases.
+ * the lock. The fault of one lane goes to `faults`, and the next lane still releases. The span reads the ledger of
+ * `product` and no profile, since a session can end while the profile holds a form that the loaded module refuses.
  */
 async function releaseIn(
   ports: Ports,
@@ -374,16 +379,17 @@ async function releaseIn(
 ): Promise<number[] | undefined> {
   const limit = deadline - RELEASE_SPAN_MS
   if ((await ports.clock.now()) > limit) return undefined
-  const project = await projectAt(ports, product)
+  const ledger = await ledgerOf(ports, product)
+  if (ledger === undefined) throw new Error(`The product repository ${product} has no ${PROFILE_PATH}.`)
   try {
     return await withRecords(
       ports,
-      project,
+      ledger,
       async locked => {
         const staying: number[] = []
         for (const number of numbers) {
           try {
-            if (!(await releaseLane(locked, project, number, isProcessGoingOn, faults))) staying.push(number)
+            if (!(await releaseLane(locked, ledger, number, isProcessGoingOn, faults))) staying.push(number)
           } catch (error) {
             faults.push(`The lease of lane ${numberText(number)} of ${product} stays: ${reasonOf(error)}`)
             staying.push(number)
@@ -410,12 +416,12 @@ async function releaseIn(
  */
 async function releaseLane(
   locked: Locked,
-  project: Project,
+  ledger: Ledger,
   number: number,
   isProcessGoingOn: boolean,
   faults: string[],
 ): Promise<boolean> {
-  const held = await heldLane(locked, project, number)
+  const held = await heldLane(locked, ledger, number)
   if (held === undefined) return true
   const { lane, state } = held
   if (isProcessGoingOn && Object.values(state.dispatches).some(run => run.state === 'starting')) return false
@@ -425,7 +431,7 @@ async function releaseLane(
   await writeState(locked, lane, freed)
   await journalClaimsBack(locked, lane, state.lease.session, back.released, back.ended).catch((error: unknown) => {
     faults.push(
-      `The lease of lane ${numberText(number)} of ${project.product} was released, and the journal line of the ` +
+      `The lease of lane ${numberText(number)} of ${ledger.product} was released, and the journal line of the ` +
         `claims that the release set back failed: ${reasonOf(error)}`,
     )
   })
