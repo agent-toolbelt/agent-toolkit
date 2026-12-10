@@ -612,7 +612,7 @@ test('the pane of lane 012 draws the fix of task 4, started the day before, sinc
 })
 
 // The two runs read alike in role, model and minute, so the number of the reference alone tells them apart. Catches a
-// runsOf that drops the number, which draws simplify-angle twice.
+// Runs line that draws a run with no task without its number, or with a number other than the one in its reference.
 test('the pane of lane 012 with the started runs simplify-angle 1 and 2 of one minute draws simplify-angle 1 and simplify-angle 2', async (
   $,
   on,
