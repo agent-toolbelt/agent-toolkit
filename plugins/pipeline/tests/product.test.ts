@@ -193,6 +193,23 @@ test('project_init on main writes anew a profile that does not parse while origi
   expect(await readYaml(world.ports(), '/product/pipeline/project.yaml')).toMatchObject({ product_branch: 'main' })
 })
 
+// A clone fetched the records, which origin/main holds, and its main has not merged them. Catches a scan that leaves
+// out the remote-tracking branch of the checkout's own branch, so that project_init writes a second profile and
+// register on main, with lanes numbered from the first again.
+test('project_init on main refuses while origin/main holds pipeline/project.yaml and the checkout holds none', async () => {
+  const world = new World()
+  productAt(world)
+  const refs = 'refs/heads/main\nrefs/remotes/origin/main\n'
+  world.script(['git', '-C', '/product', 'for-each-ref'], { exitCode: 0, stdout: refs, stderr: '' })
+  world.script(['git', '-C', '/product', 'cat-file'], argv => ({
+    exitCode: argv.includes('refs/remotes/origin/main:pipeline/project.yaml') ? 0 : 1,
+    stdout: '',
+    stderr: '',
+  }))
+  await expect(initProject(world.ports(), CALL, { ...PROFILE, product: '/product', code: [] })).rejects.toThrow('Merge')
+  expect(await world.files.exists('/product/pipeline/project.yaml')).toBe(false)
+})
+
 // project_init in the worktree /product-wt on feature waits for the lock while project_init in /product commits a
 // profile that names main. Catches an init that checks the repository before the lock alone, which commits a second
 // profile on feature, after which each lookup of the records refuses the repository.

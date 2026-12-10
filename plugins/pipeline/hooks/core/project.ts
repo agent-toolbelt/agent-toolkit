@@ -240,7 +240,9 @@ const REMOTES = 'refs/remotes/'
  * pipeline/project.yaml, or undefined where none does. Remote-tracking branches count, since a fresh clone holds the
  * records branch only as `origin/<branch>`. Such a branch is named without its remote, as `git checkout <branch>` then
  * creates the local branch from it, and so `except` leaves out the remote-tracking branches of that name too. The
- * symbolic ref `<remote>/HEAD` stays out, since no checkout takes HEAD as its branch.
+ * symbolic ref `<remote>/HEAD` stays out, since no checkout takes HEAD as its branch. A caller leaves `except` out
+ * where the checkout of `path` holds no pipeline/project.yaml, so that the remote-tracking branch of its own branch
+ * counts, as in a clone that fetched the records and did not merge them.
  */
 export async function branchWithProfile(ports: Ports, path: string, except?: string): Promise<string | undefined> {
   const listed = await mustRun(
@@ -262,9 +264,16 @@ export async function branchWithProfile(ports: Ports, path: string, except?: str
 export async function noProfile(ports: Ports, path: string): Promise<Refusal> {
   const branch = await branchWithProfile(ports, path)
   if (branch === undefined) return new Refusal(`The product repository ${path} holds no profile.`, INIT)
+  const reason = `The product repository ${path} holds no profile. Its branch ${branch} holds ${PROFILE_PATH}, and`
+  if ((await branchOf(ports, path)) === branch) {
+    return new Refusal(
+      `${reason} the checkout ${path} on that branch lacks it.`,
+      `Merge the remote-tracking branch of ${branch} into ${branch} in ${path}, which then holds the records, then ` +
+        'call again.',
+    )
+  }
   return new Refusal(
-    `The product repository ${path} holds no profile. Its branch ${branch} holds ${PROFILE_PATH}, and no checkout is ` +
-      'on that branch.',
+    `${reason} no checkout is on that branch.`,
     `Check out ${branch} in a checkout of the repository, which then holds the records, then call again.`,
   )
 }
@@ -411,15 +420,26 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
 
 /**
  * Refuses a repository that holds records already: a checkout whose profile names its branch, a profile in another
- * checkout that does not read, or another branch than the branch of `ledger` whose commit holds a profile. A profile of
- * the checkout of `ledger` that does not read is one that project_init repairs.
+ * checkout that does not read, another branch than the branch of `ledger` whose commit holds a profile, or, where the
+ * checkout of `ledger` holds no profile file, the remote-tracking branch of its own branch with one. A profile of the
+ * checkout of `ledger` that does not read is one that project_init repairs, so a pushed copy of it on that
+ * remote-tracking branch stays out of the scan.
  */
 async function checkNoRecords(ports: Ports, ledger: Ledger): Promise<void> {
   const { product, gitDir, branch } = ledger
-  const recorded = await ledgerOf(ports, product, `${product}/${PROFILE_PATH}`)
+  const file = `${product}/${PROFILE_PATH}`
+  const recorded = await ledgerOf(ports, product, file)
   if (recorded !== undefined) throw profileOnRecord(recorded.product)
-  const other = await branchWithProfile(ports, product, branch)
+  const other = await branchWithProfile(ports, product, (await ports.files.exists(file)) ? branch : undefined)
   if (other === undefined) return
+  if (other === branch) {
+    throw new Refusal(
+      `The remote-tracking branch of ${branch} of the repository at ${gitDir} holds ${PROFILE_PATH}, and the ` +
+        `checkout ${product} on ${branch} lacks it.`,
+      `Merge that remote-tracking branch into ${branch} in ${product}, which then holds the records, and change the ` +
+        'profile with profile_set.',
+    )
+  }
   throw new Refusal(
     `The branch ${other} of the repository at ${gitDir} holds ${PROFILE_PATH}, so the repository has a product ` +
       'branch already.',

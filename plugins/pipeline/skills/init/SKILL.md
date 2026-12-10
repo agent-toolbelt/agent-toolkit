@@ -91,17 +91,21 @@ the product branch of the product repository.
 
 **What it refuses.** It refuses a product repository whose `pipeline/project.yaml` holds a profile in the product
 checkout or in another checkout, or does not parse in another checkout, or whose other branch, a remote-tracking one
-included, holds `pipeline/project.yaml` in its commit, a product path in no checkout with a working tree, such as a bare
-repository or a path inside `.git`, a product path below the top of its checkout, a product checkout with a detached
-HEAD, a product path that is no absolute path or is in no git repository, a blank code path, a blank `worktrees`
-folder, a code path in no git repository, and a profile with a missing key, a key that the plugin does not know, a
-value of the wrong type, a role of a class or a key of `runs` that the plugin does not know, a seat matrix with no row,
-a seat row with a template that the plugin does not know, with a name that another row has or that is no word of
-lowercase letters, digits and hyphens, with a launcher that is no plain file name, with an effort other than `max` or
-`xhigh` or with a model that is no single word, a model below the floor or of no known family, two code repositories
-of one name, a `fable_limit` or an estimate below zero or no finite number, such as `.nan` or `.inf`, or a first lane
-below 1. The refusal names the branch, the key, the model, the name or the path. Correct a value that you read from the
-repository yourself, and take a value that the owner gave back to the owner. Then call again.
+included, holds `pipeline/project.yaml` in its commit, a product checkout that lacks `pipeline/project.yaml` while the
+remote-tracking branch of its own branch holds it, as a clone that fetched the records and did not merge them, a product
+path in no checkout with a working tree, such as a bare repository or a path inside `.git`, a product path below the top
+of its checkout, a product checkout with a detached HEAD, a product path that is no absolute path or is in no git
+repository, a blank code path, a blank `worktrees` folder, a code path in no git repository, and a profile with a
+missing key, a key that the plugin does not know, a value of the wrong type, a role of a class or a key of `runs` that
+the plugin does not know, a seat matrix with no row, a seat row with a template that the plugin does not know, with a
+name that another row has or that is no word of lowercase letters, digits and hyphens, with a launcher that is no plain
+file name, with an effort other than `max` or `xhigh` or with a model that is no single word, a model below the floor or
+of no known family, two code repositories of one name, a `fable_limit` or an estimate below zero or no finite number,
+such as `.nan` or `.inf`, or a first lane below 1. The refusal names the branch, the key, the model, the name or the
+path. Correct a value that you read from the repository yourself, and take a value that the owner gave back to the
+owner. Then call again. For the clone, the refusal asks you to merge that remote-tracking branch into the branch of the
+checkout, which then holds the records, and to change the profile with `mcp__pipeline__profile_set` in place of a second
+`mcp__pipeline__project_init`.
 
 **No remote and no push.** The skill creates no remote and pushes nothing, because a push leaves the machine and waits
 for the owner's word for that act.
