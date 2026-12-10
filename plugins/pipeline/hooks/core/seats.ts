@@ -135,7 +135,7 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
   throw new Refusal(
     'seat_commands takes lane and point, or repo and head with base for a range, or repo with head working-tree and ' +
       'no base or the base HEAD.',
-    'Call again with one of these sets and no input outside it.',
+    'Call again with one of these sets. Each set also takes effort, focus, launcher, model, rows and seats.',
   )
 }
 
