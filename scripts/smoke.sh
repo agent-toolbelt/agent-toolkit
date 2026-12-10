@@ -216,9 +216,10 @@ sed -e "s|{{root}}|$scratch|g" -e "s|{{launcher}}|$seat_launcher|g" "$root/scrip
   >"$scratch/prompt.md"
 # The session runs in the primary checkout of the code repository, so the START line of a role agent that inherits the
 # folder of the controller names that checkout and not the worktree. The CLI checks each command of the compound
-# cd <worktree> && git rev-parse --show-toplevel of the implementer and fix briefs against the allow rules.
+# cd <worktree> && git rev-parse --show-toplevel of the implementer and fix briefs against the allow rules, and the
+# controller runs true, the gate full of the profile, in the worktree.
 session lane "$code" "$(cat "$scratch/prompt.md")" \
-  'mcp__pipeline__*' Agent SendMessage Read Glob Grep Write Edit 'Bash(cd *)' 'Bash(git *)'
+  'mcp__pipeline__*' Agent SendMessage Read Glob Grep Write Edit 'Bash(cd *)' 'Bash(git *)' 'Bash(true)'
 status=$?
 show lane "$status"
 if [[ $status -ne 0 ]]; then
