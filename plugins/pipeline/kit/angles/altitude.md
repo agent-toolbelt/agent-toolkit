@@ -1,4 +1,4 @@
-# Angle: altitude
+### Angle: altitude
 
 Check that the code in your chunk solves each problem at the right depth. The tell is a special case layered on
 shared infrastructure, or a check that patches a symptom where a change to the mechanism underneath removes the
