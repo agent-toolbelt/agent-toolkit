@@ -49,7 +49,7 @@ The module cuts the briefs of the collectors, the index and the delegated read f
 | `kit/brief-collect-common.md` | Every collector, first | `collect`, cut into `collector-common.md` of the prep | The profile's model for `collect` |
 | `kit/brief-collect.md` | One collector per part, second | `collect` | The profile's model for `collect` |
 | `kit/brief-index.md` | The index agent | `index` | The profile's model for `index` |
-| `kit/brief-delegated-rulings.md` | The one agent of the delegated read | `delegated-rulings` | A Fable-type model, which the profile staffs for `delegated-rulings` |
+| `kit/brief-delegated-rulings.md` | The one agent of the delegated read | `delegated-rulings` | The model that `runs.delegated-rulings` of the profile staffs |
 
 Each run is a call of `mcp__pipeline__dispatch` with `prep`, the purpose of the table and `slots`, the values of the
 call slots below. The module fills the other slots from the records and cuts the brief into `briefs/` of the prep. A
@@ -243,13 +243,12 @@ Call `mcp__pipeline__dispatch` once, with `prep`, `purpose: delegated-rulings` a
 `kit/brief-delegated-rulings.md` (the section "The briefs"), and record the counts of the agent's file in
 `notes/status.md` of the prep when it lands.
 
-The agent runs on the Fable-type model that the profile staffs for `delegated-rulings` and writes one file with one
-entry per question: today, the recorded readings, the scenario under the gate of `conventions:justifying-handling`, the
-most correct ruling, what lands, for the owner's eye, escalate. A scenario that fails the gate gets the ruling that adds
-no handling. The agent appends each entry the moment the entry is complete, so the file holds every finished ruling
-when a long run summarizes the agent's context. For a question that hangs on one of the owner's, the entry gives a
-ruling for each answer the owner can give. The agent never runs on a smaller model, whatever floor the profile sets,
-since a delegated ruling stands in for the owner's own decision.
+The agent runs on the model that `runs.delegated-rulings` of the profile staffs and writes one file with one entry per
+question: today, the recorded readings, the scenario under the gate of `conventions:justifying-handling`, the most
+correct ruling, what lands, for the owner's eye, escalate. A scenario that fails the gate gets the ruling that adds no
+handling. The agent appends each entry the moment the entry is complete, so the file holds every finished ruling when a
+long run summarizes the agent's context. For a question that hangs on one of the owner's, the entry gives a ruling for
+each answer the owner can give.
 
 When the file lands, the controller reads every entry and records each ruling with `mcp__pipeline__ruling_add`: `prep`,
 `by: controller`, the entry's most correct ruling as `text`, its reason as `reason`, and `eye` for an entry flagged for
@@ -309,7 +308,7 @@ and then the authors of each lane write its plan.
 |---|---|
 | A collector runs a command after a `cd`, against its brief | The common brief gives the one command form with its reason, and `notes/status.md` names a breach when a part's report shows one. |
 | The delegated read is split over several agents, by theme or by count | One agent takes every question in the brief's one order. Each further agent pays again for the brief, the index, the parts and the code. |
-| The delegated read runs on the floor model | The profile staffs the purpose `delegated-rulings` on a Fable-type model, which the answer of the dispatch names. |
+| The delegated read runs on another model than the profile staffs for it | The dispatch of the purpose `delegated-rulings` takes the model that `runs.delegated-rulings` of the profile staffs, which the answer of the dispatch names, and the Agent tool gets no model. |
 | Findings are filed after the briefs were written | A part reads the tail of each source that grows again before it finishes. |
 | Line numbers move while a collector reads a record | An entry is cited by its heading and date, with a line as a hint. The controller adds nothing to a record that a collector reads, or tells the part what moved. |
 | One collector takes every source and runs out of context | The sources are split into parts by kind before the first dispatch. |

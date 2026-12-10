@@ -227,9 +227,7 @@ code-only question rides in the same read, beside the questions of its theme. Th
 `kit/brief-delegated-rulings.md`, which `pipeline:collecting-owner-items` lists, and the module cuts the brief from that
 template. A walk of a lane, which holds no collection, gives `lane` and its own filled brief as `brief`, or its own
 template as `template` with its `slots`. The prompt of the answer goes to the Agent tool with the agent type of the
-answer and no model. The profile staffs `delegated-rulings` on a Fable-type model, never on a smaller one, whatever
-floor it sets for the other runs. A delegated ruling stands in for the owner's own decision, so the strongest model
-prepares it.
+answer and no model, so the run takes the model that `runs.delegated-rulings` of the profile staffs.
 
 **For the owner's eye.** A ruling that changes something an operator sees or an API route answers, or that adds
 handling beyond a tiny change, carries the flag "for the owner's eye" and one sentence that names the change. After the
@@ -286,7 +284,7 @@ a session bound to a lane that walks the questions of a prep first calls `mcp__p
 | A confirmation of landed behavior walked one per message unasked | Put it in its theme's glance group, with "keep as built" as the default. |
 | A confirmation sent to the running lane | Record it and send nothing. |
 | A delegated question walked | Rule it from the prepared read and record it. Flag it where an operator would see the change. |
-| The delegated read run on the profile's floor model | Dispatch it with `delegated-rulings`, which the profile staffs on a Fable-type model. |
+| The delegated read run on another model than the profile staffs for it | Dispatch it with `delegated-rulings`, whose model `runs.delegated-rulings` of the profile staffs, and pass no model to the Agent tool. |
 | The delegated questions split over several read agents | One agent prepares every delegated ruling of the walk. |
 | A flagged ruling recorded and never shown | Show the flagged rulings as one list after the walk's last item. |
 | A recommendation picked for its size, its cost or the callers it spares | The Recommendation line names the most correct option. The smallest change gets its own line. |
