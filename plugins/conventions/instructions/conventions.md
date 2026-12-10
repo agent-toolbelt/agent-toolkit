@@ -42,8 +42,8 @@ private or unpublished resource, and it introduces each thing that it refers to.
 
 ## Planning artifacts: never commit by default
 
-Plans, specs, design notes, ledgers, checklists, research dumps, and skill-generated working files are scratch state
-for the task, not deliverables. They never go into a commit unless I say so.
+Checklists, design notes, ledgers, plans, research dumps, skill-generated working files, and specs are scratch state for
+the task, not deliverables. They never go into a commit unless I say so.
 
 Prefer writing them outside the repository in the first place. When one does land inside the working tree, leave it
 unstaged and tell me it is there so I can decide. Never let a blanket `git add -A` or `git commit -a` sweep it in, and
@@ -92,9 +92,9 @@ case, is read under this gate. A finding and a request for "robust" code are req
 
 ## Working discipline
 
-**Scope.** Do what was asked and stop there. Do not fold in unrequested refactors, renames, reformatting, or "while
-I'm here" cleanups. If you spot something worth doing, mention it and ask rather than bundling it in. Keep diffs
-minimal and reviewable. An explicit instruction to go broader overrides this.
+**Scope.** Do what was asked and stop there. Do not fold in unrequested refactors, reformatting, renames, or "while I'm
+here" cleanups. If you spot something worth doing, mention it and ask rather than bundling it in. Keep diffs minimal and
+reviewable. An explicit instruction to go broader overrides this.
 
 **Verify before claiming done.** Never say something works, passes, is fixed, or is complete without actually running
 it. Report the command you ran and its real result. If you could not verify, say so plainly rather than implying
@@ -187,8 +187,8 @@ where the rule names the plain form, and never inside a script or a subagent tha
 compound call falls through to the auto-mode classifier, which can refuse it, and a refusal then blocks that outcome
 for the rest of the session.
 
-**Why:** a suffix such as `; echo "exit $?"` defeats the allow rule of a command, and the classifier can refuse one of
-two otherwise identical calls.
+**Why:** a suffix such as `; echo "exit $?"` defeats the allow rule of a command, so each call of the command with that
+suffix goes to the classifier, which can refuse one of two such calls that are otherwise identical.
 
 ## Workflow: commits, issues, and pull requests
 
