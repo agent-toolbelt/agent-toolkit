@@ -416,9 +416,9 @@ function atStage(state: string): World {
 test('moveStage refuses to leave a stage whose newest run of the gate full failed, and moves once a pass follows', async () => {
   const world = atStage('stage: a\n')
   const ports = world.ports()
-  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'fail' })
+  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'fail', command: 'make gate' })
   await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })).rejects.toThrow(Refusal)
-  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'pass' })
+  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'pass', command: 'make gate' })
   await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })
   expect((await laneState(world, LANE_FOLDER)).stage).toBe('b')
 })
@@ -427,7 +427,7 @@ test('moveStage refuses to leave a stage whose newest run of the gate full faile
 // of the answer, so neither the owner nor the controller learns that it failed.
 test('moveStage with a reason past the failed gate full and the failed seat regular-default names both on its journal line and in its answer', async () => {
   const ports = atStage('stage: a\n').ports()
-  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'fail' })
+  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'fail', command: 'make gate' })
   await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'seat', name: 'regular-default', result: 'failed-run' })
 
   const answer = await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b', reason: 'The owner takes both later.' })
@@ -467,7 +467,7 @@ test('check_record refuses a failed gate full under the stage b, which a hotfix 
   world.put(`${LANE_FOLDER}/lane.yaml`, 'lane: 12\nkind: hotfix\nworktree: /work/api\n')
   const ports = world.ports()
 
-  const failed = { lane: 12, kind: 'gate', name: 'full', result: 'fail', stage: 'b' }
+  const failed = { lane: 12, kind: 'gate', name: 'full', result: 'fail', stage: 'b', command: 'make gate' }
   await expect(recordCheck(ports, PROJECT, CALL, failed)).rejects.toThrow('A lane of the kind hotfix has no stage b')
   expect((await laneState(world, LANE_FOLDER)).checks).toEqual([])
 })

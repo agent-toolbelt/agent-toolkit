@@ -664,7 +664,10 @@ test('two calls of a session at once run in turn, so the second keeps the check 
   beneath(on, world)
   await $.session.start(START)
 
-  await Promise.all([$.tool.call({ ...CHECK, name: 'full' }), $.tool.call({ ...CHECK, name: 'unit' })])
+  await Promise.all([
+    $.tool.call({ ...CHECK, name: 'full', command: 'make gate' }),
+    $.tool.call({ ...CHECK, name: 'unit' }),
+  ])
 
   const state = parse(await world.files.read(STATE)) as State
   expect(state.checks?.map(check => check.name)).toEqual(['full', 'unit'])
@@ -763,7 +766,7 @@ test('a spawn whose hook is aborted while it waits in the queue leaves its dispa
   beneath(on, world)
   await $.session.start(START)
 
-  const first = $.tool.call({ ...CHECK, name: 'full' })
+  const first = $.tool.call({ ...CHECK, name: 'full', command: 'make gate' })
   await isReached
   await $.agent.spawn(IMPLEMENT)
   release()
@@ -785,7 +788,7 @@ test('a call that the engine gave up on while it waited in the queue changes not
   beneath(on, world)
   await $.session.start(START)
 
-  const first = $.tool.call({ ...CHECK, name: 'full' })
+  const first = $.tool.call({ ...CHECK, name: 'full', command: 'make gate' })
   await isReached
   await $.tool.call({ ...CHECK, name: 'abandoned' })
   release()
@@ -859,7 +862,7 @@ test('a turn whose hook the engine gave up on while its record waited is counted
   beneath(on, world)
   await $.session.start(START)
 
-  const first = $.tool.call({ ...CHECK, name: 'full' })
+  const first = $.tool.call({ ...CHECK, name: 'full', command: 'make gate' })
   await isReached
   await $.turn.complete(TURN_OF_A1)
   release()

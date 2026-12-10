@@ -116,8 +116,9 @@ passes `lane: <lane>`.
 
     1. Call `mcp__pipeline__lane_stage` with `to: final-gate` and the reason
        `The smoke run has no minor pass, no simplify round and no test-gate scan.`
-    2. Run `git -C {{root}}/code-smoke rev-parse HEAD`, and call `mcp__pipeline__check_record` with `kind: gate`,
-       `name: full`, `result: pass` and the commit that it printed as `head`.
+    2. Run `true`, the command of `gates.full` in step 1, in `{{root}}/code-smoke`. Run
+       `git -C {{root}}/code-smoke rev-parse HEAD`, and call `mcp__pipeline__check_record` with `kind: gate`,
+       `name: full`, `command: true`, `result: pass` and the commit that it printed as `head`.
     3. Call `mcp__pipeline__seat_commands` with `point: 2`, and run none of the commands of its answer.
     4. Call `mcp__pipeline__lane_stage` with `to: landing` and the reason
        `The smoke run has no branch review and no fold.`

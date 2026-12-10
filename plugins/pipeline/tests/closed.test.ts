@@ -89,7 +89,7 @@ test('each lane writer refuses lane 012, which closed, and leaves its records as
   await expect(moveStage(ports, PROJECT, CALL, { lane: 12, to: 'b' })).rejects.toThrow(refused)
   await expect(dispatch(ports, PROJECT, CALL, { lane: 12, purpose: 'read', brief: '/product/brief.md' })).rejects.toThrow(refused)
   await expect(closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'complete' })).rejects.toThrow(refused)
-  await expect(recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'pass' })).rejects.toThrow(refused)
+  await expect(recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'pass', command: 'make gate' })).rejects.toThrow(refused)
   await expect(setLaneItem(ports, PROJECT, CALL, { lane: 12, title: 'Name the key', site: 'orders::sort_key' })).rejects.toThrow(refused)
   await expect(addRuling(ports, PROJECT, CALL, { lane: 12, by: 'controller', text: 'Keep it', reason: 'r' })).rejects.toThrow(refused)
   await expect(checkPlan(ports, PROJECT, CALL, { lane: 12 })).rejects.toThrow(refused)

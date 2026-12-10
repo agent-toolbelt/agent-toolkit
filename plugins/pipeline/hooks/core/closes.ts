@@ -54,6 +54,7 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   const kind = input['kind'] as Check['kind']
   const result = input['result'] as Check['result']
   const name = neededText(input, 'name', 'The name of a check')
+  const command = isFullGate({ kind, name }) ? neededText(input, 'command', 'A run of the gate full') : undefined
   const head = textOf(input, 'head')
   const given = textOf(input, 'stage')
   const { check, laneStage } = await withRecords(ports, project, async locked => {
@@ -71,7 +72,6 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
     }
     const at = stamp(await locked.clock.now())
     const stage = given ?? state.stage
-    const command = isFullGate({ kind, name }) ? project.profile.gates.full : undefined
     const check: Check = { at, kind, name, result, stage, head, command, note: textOf(input, 'note') }
 
     await writeState(locked, lane, { ...state, checks: [...state.checks, check] })
@@ -399,20 +399,17 @@ async function nextTask(ports: Ports, lane: LaneRef, tasks: State['tasks']): Pro
 }
 
 /**
- * Whether `check` is a run of the gate full at `landed` under `command`. The owner changes gates.full to add a check
- * that must hold before a landing, so a run under an earlier command does not count. A run that holds no command
- * counts, since no record tells which command it ran and a refusal would block a lane that ran the gate under an
- * unchanged profile.
+ * Whether `check` is a run of the gate full at `landed` that ran `command`, the command of gates.full at the close. The
+ * owner changes gates.full to add a check that must hold before a landing, so a run of another command, or one that
+ * holds no command, does not count.
  */
 function isFullAt(check: Check, landed: string, command: string): boolean {
-  const isFull = isFullGate(check)
-  const isCommand = check.command === undefined || check.command === command
-  return isFull && isCommand && check.head !== undefined && isSameCommit(check.head, landed)
+  return isFullGate(check) && check.command === command && check.head !== undefined && isSameCommit(check.head, landed)
 }
 
 /**
- * Whether `check` is a run of the gate full. `recordCheck` stores a command only for such a run, and `isFullAt` counts
- * a run that holds no command under any command, so the two have to agree on the test.
+ * Whether `check` is a run of the gate full. `recordCheck` needs the command that ran only for such a run, and
+ * `isFullAt` counts a run only under its command, so the two have to agree on the test.
  */
 function isFullGate(check: Pick<Check, 'kind' | 'name'>): boolean {
   return check.kind === 'gate' && check.name === FULL

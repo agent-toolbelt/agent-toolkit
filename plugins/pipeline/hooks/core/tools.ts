@@ -148,7 +148,7 @@ export const TOOLS: ToolDef[] = [
       "Records a run of a gate, a scan, a seat or the setup of a lane in the checks of the lane's state, with its " +
       'time and the stage at which it ran, and in the journal, and answers the check and the next step. status and ' +
       'lane_stage weigh the checks of the current stage. A check with no stage counts at each stage until a later ' +
-      'run of the same kind and name replaces it. A run of the gate full also records the command of gates.full. ' +
+      'run of the same kind and name replaces it. A run of the gate full needs command, which the check records. ' +
       'Makes no commit, and the next commit of the lane takes the records.' +
       HELD,
     inputSchema: {
@@ -168,6 +168,7 @@ export const TOOLS: ToolDef[] = [
           description: 'failed-run for a run that ended before it gave a result, such as a seat on a usage limit.',
         },
         head: { type: 'string', description: 'The commit that the run checked.' },
+        command: { type: 'string', description: 'The command that ran, which a run of the gate full needs.' },
         note: { type: 'string', description: 'What the run showed, such as the failing test.' },
         stage: {
           type: 'string',
@@ -343,7 +344,7 @@ export const TOOLS: ToolDef[] = [
       'Closes a lane whose tasks are each complete or dropped, at the commit that landed it. With a complete task, ' +
       "the newest run of the gate full at that commit needs to pass, or the call names a ruling of the owner's " +
       "words, and such a close gets a journal line for the owner's eye. A run counts only under the command of " +
-      'gates.full at the close, or with no command on record. Closes each id in delivers of a complete task that ' +
+      'gates.full at the close. Closes each id in delivers of a complete task that ' +
       'the register holds as open or assigned, and leaves the others. Opens each item assigned to the lane that no ' +
       'complete task delivered, with no target and a history line. Files each open lane item as a register ' +
       'residual, ends each prepared dispatch, records the close with a journal line and commits the lane with the ' +

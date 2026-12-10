@@ -344,7 +344,7 @@ test('the close-out lines of lane_close name the close of task 7 by a ruling', a
       'dispatches:',
       `  012/07/implement/1: {state: started, role: implementer, model: opus, brief: ${LANE}/b.md, agent: a7}`,
       'checks:',
-      '  - {at: 2026-11-17T08:30Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a}',
+      '  - {at: 2026-11-17T08:30Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a, command: make gate}',
       '',
     ].join('\n'),
   )
@@ -373,8 +373,8 @@ test("closeLane refuses landed with no full gate passed there, and passes with t
       'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
       'dispatches: {}',
       'checks:',
-      '  - {at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: 7652c3e0a1f0}',
-      '  - {at: 2026-11-17T08:30Z, kind: gate, name: full, result: fail, head: 9f1c2d3e4b5a}',
+      '  - {at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: 7652c3e0a1f0, command: make gate}',
+      '  - {at: 2026-11-17T08:30Z, kind: gate, name: full, result: fail, head: 9f1c2d3e4b5a, command: make gate}',
       '',
     ].join('\n'),
   )
@@ -411,8 +411,8 @@ function landingWith(checks: readonly string[]): World {
 // Catches a close that takes any earlier pass of the gate full at the landed commit over a later failure there.
 test('closeLane refuses landed 9f1c2d3e4b5a, where the gate full passed and then failed, without a ruling', async () => {
   const world = landingWith([
-    '{at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a}',
-    '{at: 2026-11-17T08:30Z, kind: gate, name: full, result: fail, head: 9f1c2d3e4b5a}',
+    '{at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a, command: make gate}',
+    '{at: 2026-11-17T08:30Z, kind: gate, name: full, result: fail, head: 9f1c2d3e4b5a, command: make gate}',
   ])
   await expect(closeLane(world.ports(), PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' })).rejects.toThrow('is fail')
 })
@@ -420,7 +420,9 @@ test('closeLane refuses landed 9f1c2d3e4b5a, where the gate full passed and then
 // The gate full passed with the branch name feature/api as its head. Catches a close that matches a branch name to
 // itself, which still matches after more commits land on the branch.
 test('closeLane refuses the landed feature/api, which is no commit, though a pass of the gate full names it', async () => {
-  const world = landingWith(['{at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: feature/api}'])
+  const world = landingWith([
+    '{at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: feature/api, command: make gate}',
+  ])
   await expect(closeLane(world.ports(), PROJECT, CALL, { lane: 12, landed: 'feature/api' })).rejects.toThrow('feature/api')
 })
 
@@ -440,8 +442,17 @@ test('the report of a7 before a close of lane 012 that follows its lock leaves t
 // Catches a close that checks the gate in an earlier span of the lock than the one that writes the close, which writes
 // over the failure or after it.
 test('lane_close of 9f1c2d3e4b5a before a failed run of the gate full there that follows its lock leaves the run in the checks and last in the journal', async () => {
-  const world = landingWith(['{at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a}'])
-  const fail: Check = { at: '2026-11-17T09:00Z', kind: 'gate', name: 'full', result: 'fail', head: '9f1c2d3e4b5a' }
+  const world = landingWith([
+    '{at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a, command: make gate}',
+  ])
+  const fail: Check = {
+    at: '2026-11-17T09:00Z',
+    kind: 'gate',
+    name: 'full',
+    result: 'fail',
+    head: '9f1c2d3e4b5a',
+    command: 'make gate',
+  }
   const line = { event: 'check', kind: 'gate', name: 'full', result: 'fail' }
   const record = (state: State): State => ({ ...state, checks: [...(state.checks ?? []), fail] })
   const ports = behindLock(world, () => writeLane(world, LANE, record, line))
@@ -454,11 +465,11 @@ test('lane_close of 9f1c2d3e4b5a before a failed run of the gate full there that
 // gates.full to make gate-all while lane_close waits for the lock, and the owner later sets it back to make gate.
 // Catches a gate check on the profile that the call read before the lock, which closes on a pass of a command that no
 // longer holds and so lands a lane whose new gate never ran. Also catches a record of the pass without its command,
-// which counts under any command, and a close that refuses the pass of the command that the profile holds.
+// which counts at no close, and a close that refuses the pass of the command that the profile holds.
 test('lane_close of 9f1c2d3e4b5a behind a change of gates.full to make gate-all is refused though the gate full passed under make gate, and closes lane 012 once gates.full reads make gate again', async () => {
   const world = landingWith([])
   world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: landing, skill: s}\n  - {id: close-out, skill: s}\n')
-  const pass = { lane: 12, kind: 'gate', name: 'full', result: 'pass', head: '9f1c2d3e4b5a' }
+  const pass = { lane: 12, kind: 'gate', name: 'full', result: 'pass', head: '9f1c2d3e4b5a', command: 'make gate' }
   await recordCheck(world.ports(), PROJECT, CALL, pass)
   const changed = print({ ...PROFILE, gates: { full: 'make gate-all' } })
   const ports = whileWaiting(world, () => world.put('/product/pipeline/project.yaml', changed))
@@ -467,6 +478,22 @@ test('lane_close of 9f1c2d3e4b5a behind a change of gates.full to make gate-all 
   expect((await laneState(world, LANE)).closed).toBeUndefined()
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   expect(parse(await closeLane(ports, PROJECT, CALL, close))).toMatchObject({ landed: '9f1c2d3e4b5a' })
+})
+
+// The owner set gates.full to make gate-all while make gate ran in the background, and the controller records the pass
+// of make gate. Catches a record that stores gates.full in place of the command that ran, which stores make gate-all
+// and lets the close pass on a gate whose added check never ran.
+test('lane_close of lane 012 refuses a pass recorded with command make gate while gates.full reads make gate-all', async () => {
+  const world = landingWith([])
+  world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: landing, skill: s}\n  - {id: close-out, skill: s}\n')
+  const profile = { ...PROFILE, gates: { full: 'make gate-all' } }
+  world.put('/product/pipeline/project.yaml', print(profile))
+  const project = { ...PROJECT, profile }
+  const ports = world.ports()
+  const pass = { lane: 12, kind: 'gate', name: 'full', result: 'pass', head: '9f1c2d3e4b5a', command: 'make gate' }
+  await recordCheck(ports, project, CALL, pass)
+  const close = { lane: 12, landed: '9f1c2d3e4b5a' }
+  await expect(closeLane(ports, project, CALL, close)).rejects.toThrow('the gate full (make gate-all)')
 })
 
 test("closeLane refuses the owner's ruling that a later one revises and passes with the later one", async () => {
@@ -529,7 +556,7 @@ test('closeLane closes the item that task 7 delivers in its file and the index, 
       'tasks: {7: {state: complete, class: design, round: 0, commits: []}}',
       'dispatches: {}',
       'checks:',
-      '  - {at: 2026-11-17T08:30Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a}',
+      '  - {at: 2026-11-17T08:30Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a, command: make gate}',
       '',
     ].join('\n'),
   )
