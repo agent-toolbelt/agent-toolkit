@@ -145,7 +145,8 @@ finish. These sources proved necessary:
 - The live findings that no item of the register holds.
 - The older open owner items.
 - The open items of `pipeline/register/INDEX.md` outside the kind `residual`.
-- The register items of the kind `residual` from the work that landed since the last collection.
+- The register items of the kind `residual` from the work that landed since the last collection, and each one that the
+  close of a lane left open.
 
 Every id carries its part's letter: `M<letter><n>` for an item, `Q<letter><n>` for a question, a lane's prefix and the
 letter for a candidate task. No two parts collide that way, and the index keeps each id as its part wrote it.
@@ -198,9 +199,11 @@ section 2 with its id, its date and where it is meant to land, so the owner can 
 item takes no row.
 
 **The residual items of landed work.** The brief names the register items of the kind `residual` from each lane that
-landed since the last collection, says whether a walk ever read them, and sorts them as the kinds of row above. It
-names the review reports in the task folders `tasks/NN/` and in `reviews/` of the lane whose minor findings no fix took.
-Where a lane's work changed the other lane's tree too, it says which part keeps such a row and under which lane.
+landed since the last collection, says whether a walk ever read them, and sorts them as the kinds of row above. It also
+names each open item of the kind `residual` whose history holds the line that the close of a lane left it open, since
+such an item can come from a lane that landed before the last collection. It names the review reports in the task
+folders `tasks/NN/` and in `reviews/` of the lane whose minor findings no fix took. Where a lane's work changed the
+other lane's tree too, it says which part keeps such a row and under which lane.
 
 ## The shapes
 
