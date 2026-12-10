@@ -110,8 +110,9 @@ dispatch of `outline`: an option with a model below the floor or of no known fam
 `product-default`, or an outline that does not parse. A refusal while the staffing waits follows your own edit of the
 outline, since `mcp__pipeline__dispatch` refuses the author then, so repair that edit yourself and call
 `mcp__pipeline__staffing_propose` again. Where it names a model that the owner gave, below the floor or of no known
-family, take the model back to the owner, who names another model or raises the floor with `mcp__pipeline__profile_set`.
-Once the staffing is applied, call `mcp__pipeline__lane_stage` with `to: plan`.
+family, take the model back to the owner, who names another model, or lowers the floor with `mcp__pipeline__profile_set`
+for a model that ranks below it. For a model of no known family the owner names another model, since no floor admits
+it. Once the staffing is applied, call `mcp__pipeline__lane_stage` with `to: plan`.
 
 ## The entries
 
