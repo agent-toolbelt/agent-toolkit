@@ -5,10 +5,20 @@ import type { Locked } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { prepOf, prepPath } from './preps'
 import type { Project } from './project'
-import { appendLine, nextId, numberText, readList, stamp } from './records'
+import {
+  appendLine,
+  appendLines,
+  firstLineOf,
+  nextId,
+  NOTES,
+  numberText,
+  readList,
+  readText,
+  stamp,
+} from './records'
 import { Refusal } from './refusal'
-import { laneOrPrep, neededText, textOf } from './schema'
-import { print } from './yaml'
+import { isMapping, isText, laneOrPrep, neededText, textOf, textsOf } from './schema'
+import { parse, print } from './yaml'
 
 /** A line of `rulings.yaml` of a lane or a prep. */
 export type Ruling = {
@@ -154,6 +164,202 @@ export async function addRuling(ports: Ports, project: Project, call: Call, inpu
     }
     return print({ id })
   })
+}
+
+export async function recordRulings(ports: Ports, project: Project, _call: Call, input: Input): Promise<string> {
+  const prep = input['prep'] as string
+  await prepOf(ports, project, prep)
+  const except = textsOf(input['except'], 'except')
+  const folder = `${prepPath(project, prep)}/${NOTES}`
+  const notes: Notes = { rows: `${folder}/delegated-rows.yaml`, entries: `${folder}/delegated-rulings.md` }
+  const file = prepRulingsFile(project, prep)
+
+  // Under the lock, so that two sessions that record rulings of the prep at the same moment cannot take the same ids.
+  return withRecords(ports, project, async locked => {
+    const rows = rowsOf(await readText(locked, notes.rows), notes)
+    const strays = except.filter(id => !rows.some(row => row.id === id))
+    if (strays.length > 0) {
+      throw new Refusal(
+        `No row of ${notes.rows} has the ids ${strays.join(', ')} of except.`,
+        'Call again with the ids of rows under except.',
+      )
+    }
+    checkEntries(rows, entryIdsOf((await readText(locked, notes.entries)) ?? ''), notes)
+    const rulings = await loadRulings(locked, file)
+    const again = rows.filter(row => rulings.some(ruling => ruling.text.startsWith(`${row.id} (`)))
+    if (again.length > 0) {
+      throw new Refusal(
+        `Rulings of ${file} head with the ids of the rows ${again.map(row => row.id).join(', ')}.`,
+        `The rows of ${notes.rows} are on record. Record the rulings of a later read with mcp__pipeline__ruling_add.`,
+      )
+    }
+
+    const at = stamp(await locked.clock.now())
+    const added: Ruling[] = []
+    const recorded: Record<string, string> = {}
+    const leftOut: Record<'escalated' | 'hangs_on' | 'named', string[]> = { escalated: [], hangs_on: [], named: [] }
+    for (const row of rows) {
+      if (row.escalate !== undefined) leftOut.escalated.push(row.id)
+      else if (row.hangs_on !== undefined) leftOut.hangs_on.push(row.id)
+      else if (except.includes(row.id)) leftOut.named.push(row.id)
+      else {
+        const id = nextId([...rulings, ...added].map(ruling => ruling.id), 'P-', 3, 1)
+        const closing = row.eye === undefined ? '' : ` FOR THE OWNER'S EYE: ${row.eye}`
+        added.push({
+          id,
+          at,
+          by: 'controller',
+          text: `${row.id} (${row.question}): ${row.ruling} ${row.lands}${closing}`,
+          reason: row.reason,
+          ...(row.eye === undefined ? {} : { eye: true }),
+        })
+        recorded[row.id] = id
+      }
+    }
+    if (added.length > 0) await appendLines(locked, file, added)
+    return print({ recorded, left_out: leftOut })
+  })
+}
+
+/** The rows file of the delegated read of a prep and its entries file. */
+type Notes = { rows: string; entries: string }
+
+/** A row of notes/delegated-rows.yaml of a prep, which the agent of the delegated read appends for each entry. */
+type Row = {
+  id: string
+  question: string
+  ruling: string
+  lands: string
+  reason: string
+  eye?: string
+  escalate?: string
+  hangs_on?: string
+}
+
+const NEEDED = ['id', 'question', 'ruling', 'lands', 'reason'] as const
+const MARKS = ['eye', 'escalate', 'hangs_on'] as const
+const ROW_KEYS: readonly string[] = [...NEEDED, ...MARKS]
+// The entries of the same agent answer the questions of these keys with words such as no, which a row in double
+// quotes holds as a text.
+const ANSWER_WORDS: readonly string[] = ['false', 'no', 'none', 'true', 'yes']
+
+function fixRows(notes: Notes): string {
+  return `Correct ${notes.rows} from the entries in ${notes.entries} and call again.`
+}
+
+/** The rows of the rows file, once each check of the rows passed. */
+function rowsOf(text: string | undefined, notes: Notes): Row[] {
+  if (text === undefined) throw new Refusal(`The prep has no rows file ${notes.rows}.`, fixRows(notes))
+  let value: unknown
+  try {
+    value = parse(text)
+  } catch (error) {
+    throw new Refusal(`The rows file ${notes.rows} does not parse (${firstLineOf(error)}).`, fixRows(notes))
+  }
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Refusal(`The rows file ${notes.rows} holds no list with a row.`, fixRows(notes))
+  }
+  refuseFaults(
+    value.flatMap((entry, index) => rowFaults(entry, index + 1)),
+    `Rows of ${notes.rows} do not fit the form of a row: the texts id, question, ruling, lands and reason, and ` +
+      'where they apply eye, escalate and hangs_on.',
+    fixRows(notes),
+  )
+  const rows = value as Row[]
+  refuseFaults(
+    rows.flatMap((row, index) =>
+      MARKS.filter(key => isAnswerWord(row[key])).map(
+        key => `Row ${index + 1} (${row.id}) holds ${JSON.stringify(row[key])} under ${key}.`,
+      ),
+    ),
+    `Rows of ${notes.rows} hold the word of an answer under a key that a row leaves out where its entry reads no.`,
+    fixRows(notes),
+  )
+  const numbers = new Map<string, number[]>()
+  rows.forEach((row, index) => numbers.set(row.id, [...(numbers.get(row.id) ?? []), index + 1]))
+  refuseFaults(
+    [...numbers].filter(([, at]) => at.length > 1).map(([id, at]) => `The rows ${at.join(', ')} hold the id ${id}.`),
+    `Rows of ${notes.rows} share an id.`,
+    fixRows(notes),
+  )
+  return rows
+}
+
+function rowFaults(entry: unknown, number: number): string[] {
+  if (!isMapping(entry)) return [`Row ${number} is no mapping.`]
+  const label = isText(entry['id']) ? `Row ${number} (${entry['id']})` : `Row ${number}`
+  return [
+    ...faultOver(
+      NEEDED.filter(key => entry[key] === undefined),
+      keys => `${label} lacks ${keys}.`,
+    ),
+    ...faultOver(
+      Object.keys(entry).filter(key => !ROW_KEYS.includes(key)),
+      keys => `${label} holds the keys ${keys}, which a row does not take.`,
+    ),
+    ...faultOver(
+      ROW_KEYS.filter(key => entry[key] !== undefined && !isText(entry[key])),
+      keys => `${label} holds no text that is not blank under ${keys}.`,
+    ),
+  ]
+}
+
+function isAnswerWord(value: string | undefined): boolean {
+  return value !== undefined && ANSWER_WORDS.includes(value.trim().replace(/\.$/, '').toLowerCase())
+}
+
+function checkEntries(rows: readonly Row[], entries: { headed: string[]; escalated: string[] }, notes: Notes): void {
+  const { headed, escalated } = entries
+  const idsOf = (chosen: readonly Row[]): string[] => chosen.map(row => row.id)
+  refuseFaults(
+    [
+      ...faultOver(
+        idsOf(rows.filter(row => !headed.includes(row.id))),
+        ids => `No ### heading names the rows ${ids}.`,
+      ),
+      ...faultOver(
+        headed.filter(id => !rows.some(row => row.id === id)),
+        ids => `No row answers the headings ${ids}.`,
+      ),
+      ...faultOver(
+        idsOf(rows.filter(row => row.escalate === undefined && escalated.includes(row.id))),
+        ids => `The section Escalated lists ${ids}, whose rows hold no escalate.`,
+      ),
+      ...faultOver(
+        idsOf(rows.filter(row => row.escalate !== undefined && !escalated.includes(row.id))),
+        ids => `The rows ${ids} hold escalate, which the section Escalated does not list.`,
+      ),
+    ],
+    `The rows of ${notes.rows} disagree with the entries of ${notes.entries}.`,
+    fixRows(notes),
+  )
+}
+
+/** The ids of the entries of notes/delegated-rulings.md by their ### headings, and those of its section Escalated. */
+function entryIdsOf(text: string): { headed: string[]; escalated: string[] } {
+  const headed: string[] = []
+  const escalated: string[] = []
+  let isEscalated = false
+  for (const line of text.split('\n')) {
+    if (line.startsWith('#') || line === 'REPORT COMPLETE') {
+      isEscalated = line === '## Escalated'
+      // The form `### <the question's id>, <the item's id>: <the question>` of kit/brief-delegated-rulings.md.
+      if (line.startsWith('### ')) headed.push(line.slice('### '.length).split(',', 1)[0] ?? '')
+    } else if (isEscalated && line.startsWith('- ')) {
+      escalated.push(line.slice('- '.length).split(':', 1)[0] ?? '')
+    }
+  }
+  return { headed, escalated }
+}
+
+/** The one sentence that `say` makes of the names that fail a check, or none where no name fails it. */
+function faultOver(names: readonly string[], say: (names: string) => string): string[] {
+  return names.length === 0 ? [] : [say(names.join(', '))]
+}
+
+/** A refusal that lists each fault after `reason`, where a check found one. */
+function refuseFaults(faults: readonly string[], reason: string, next: string): void {
+  if (faults.length > 0) throw new Refusal(`${reason} ${faults.join(' ')}`, next)
 }
 
 async function homeOf(ports: Ports, project: Project, input: Input): Promise<Home> {

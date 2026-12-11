@@ -14,7 +14,7 @@ import { REPO_FORM } from './records'
 import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
 import { REPORT_STATUSES, statusesOf } from './reportform'
 import { ITEM_STATES, SEVERITIES, setLaneItem, submitReport } from './reports'
-import { addRuling, RULERS } from './rulings'
+import { addRuling, recordRulings, RULERS } from './rulings'
 import { NAME_FORM } from './schema'
 import { POINTS, SEAT_CHOICES, seatCommands } from './seats'
 import { projectOfCall, useProduct } from './selection'
@@ -857,6 +857,41 @@ export const TOOLS: ToolDef[] = [
     },
     isForRoleAgents: false,
     run: inProject(addRuling),
+  },
+  {
+    name: 'rulings_record',
+    description:
+      'Records the rows of the delegated read of a prep as rulings of the controller, in one call. Reads ' +
+      'notes/delegated-rows.yaml of the prep, a YAML list with one flow mapping per row: the texts id, question, ' +
+      'ruling, lands and reason, and where they apply eye, escalate and hangs_on. Adds one line per row to ' +
+      'rulings.yaml of the prep, in the order of the rows, with the next P- id, by controller, the reason of the row ' +
+      'and the text ' +
+      "<id> (<question>): <ruling> <lands>, which a row with eye closes with FOR THE OWNER'S EYE: <eye> and marks with " +
+      'eye true. Leaves out each row with escalate or hangs_on and each row whose id except names, which the ' +
+      'controller rules with ruling_add. Also reads the ### headings and the section Escalated of ' +
+      'notes/delegated-rulings.md and the rulings on record. Checks them and except before its one write, so a ' +
+      'refusal records nothing: no rows file or no row, a file that does not parse, a row that is no mapping, that ' +
+      'lacks one of the five texts, that holds a key outside the eight or a value that is no text or a blank one, an ' +
+      'eye, escalate or hangs_on that reads false, no, none, true or yes, an id that two rows share, an id of except ' +
+      'that no row has, a row whose id no heading has, a heading with no row, a row whose escalate and the section ' +
+      'Escalated disagree, and a row whose id heads the text of a ruling on record. Makes no commit, and the next ' +
+      'prep_set commits the rulings. ' +
+      'Answers recorded, the id of the ruling by the id of each recorded row, and left_out, the ids of the rows that ' +
+      'it left out under escalated, hangs_on and named.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        prep: { type: 'string', description: 'The prep whose delegated read wrote the rows.' },
+        except: {
+          ...STRINGS,
+          description: 'The ids of the rows that the controller rules otherwise and records with ruling_add.',
+        },
+      },
+      required: ['prep'],
+      additionalProperties: false,
+    },
+    isForRoleAgents: false,
+    run: inProject(recordRulings),
   },
   {
     name: 'seat_commands',

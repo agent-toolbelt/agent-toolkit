@@ -1,7 +1,8 @@
 import { expect, test } from 'claude-code/testing'
+import type { Input, Ports } from '../hooks/core/ports'
 import type { Project } from '../hooks/core/project'
 import { Refusal } from '../hooks/core/refusal'
-import { addRuling, loadRulings } from '../hooks/core/rulings'
+import { addRuling, loadRulings, recordRulings } from '../hooks/core/rulings'
 import type { Profile } from '../hooks/core/types'
 import { parse } from '../hooks/core/yaml'
 import { World } from './support/fakes'
@@ -15,6 +16,47 @@ const PROJECT: Project = {
   profile: {} as Profile,
 }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
+
+const PREP = '/product/pipeline/preps/batch-15'
+const ROWS = `${PREP}/notes/delegated-rows.yaml`
+const ENTRIES = `${PREP}/notes/delegated-rulings.md`
+const RULINGS = `${PREP}/rulings.yaml`
+
+const QF3 =
+  '- {id: "QF3", question: "the audit row of a sweep that deletes nothing", ruling: "The sweep writes its row with ' +
+  'the count 0.", lands: "The service lane, the task SF2.", reason: "Every quiet night reads as a missed run.", ' +
+  'eye: "The audit page lists a row for every night."}\n'
+const QF4 =
+  '- {id: "QF4", question: "two sweeps in one night", ruling: "As built.", lands: "No change, closes as a record.", ' +
+  'reason: "The lock of the scheduler covers a second start."}\n'
+const QF4_RULING = {
+  id: 'P-002',
+  at: '2026-11-17T08:00Z',
+  by: 'controller',
+  text: 'QF4 (two sweeps in one night): As built. No change, closes as a record.',
+  reason: 'The lock of the scheduler covers a second start.',
+}
+
+/** The prep batch-15 at 08:00 with no rulings on record. */
+function batch15(): World {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  productAt(world)
+  world.put(`${PREP}/prep.yaml`, 'prep: batch-15\nstate: rule\nscope: []\nlanes: []\n')
+  return world
+}
+
+/** The entries file of a delegated read with one entry for each id of `ids` and the section Escalated `escalated`. */
+function entriesOf(ids: readonly string[], escalated = 'none\n'): string {
+  const entries = ids.map(id => `### ${id}, M-01: the question ${id}\n\n- Today: the code at 7652c3e.\n\n`).join('')
+  return `# Delegated rulings of batch-15\n\n${entries}## Escalated\n\n${escalated}\nREPORT COMPLETE\n`
+}
+
+/** The message of the refusal that rulings_record answers for `input`. */
+async function refusalOf(ports: Ports, input: Input = { prep: 'batch-15' }): Promise<string> {
+  const refused = await recordRulings(ports, PROJECT, CALL, input).catch((error: unknown) => error)
+  expect(refused).toBeInstanceOf(Refusal)
+  return (refused as Refusal).message
+}
 
 test("addRuling refuses an owner's ruling with no words and records one line with the words of one that has them", async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
@@ -67,4 +109,202 @@ test('the first ruling of the prep batch-15 takes P-001 beside lane 012, whose r
       reason: 'The app lane builds on it',
     },
   ])
+})
+
+test('rulings_record of batch-15 records QF3 with its sentence for the eye and QF4 as P-001 and P-002', async () => {
+  const world = batch15()
+  world.put(ROWS, `${QF3}${QF4}`)
+  world.put(ENTRIES, entriesOf(['QF3', 'QF4']))
+  const ports = world.ports()
+
+  const answer = await recordRulings(ports, PROJECT, CALL, { prep: 'batch-15' })
+
+  expect(parse(answer)).toEqual({
+    recorded: { QF3: 'P-001', QF4: 'P-002' },
+    left_out: { escalated: [], hangs_on: [], named: [] },
+  })
+  expect(await loadRulings(ports, RULINGS)).toEqual([
+    {
+      id: 'P-001',
+      at: '2026-11-17T08:00Z',
+      by: 'controller',
+      text:
+        'QF3 (the audit row of a sweep that deletes nothing): The sweep writes its row with the count 0. The service ' +
+        "lane, the task SF2. FOR THE OWNER'S EYE: The audit page lists a row for every night.",
+      reason: 'Every quiet night reads as a missed run.',
+      eye: true,
+    },
+    QF4_RULING,
+  ])
+})
+
+test('rulings_record of batch-15 leaves out the escalated QA2, QB7, which hangs on a question of the owner, and QC1, which the call names', async () => {
+  const world = batch15()
+  world.put(
+    ROWS,
+    '- {id: "QA2", question: "the format of the export", ruling: "CSV.", lands: "The API lane.", reason: "The ' +
+      'console reads CSV.", escalate: "The format of the export is a decision of the product."}\n' +
+      '- {id: "QB7", question: "the columns of the export", ruling: "With CSV eight columns, with JSON the nested ' +
+      'form.", lands: "The API lane.", reason: "The columns follow the format.", hangs_on: "QA1"}\n' +
+      '- {id: "QC1", question: "the name of the flag", ruling: "--all.", lands: "The CLI lane.", reason: "The other ' +
+      'flags read so."}\n' +
+      QF4,
+  )
+  world.put(
+    ENTRIES,
+    entriesOf(['QA2', 'QB7', 'QC1', 'QF4'], '- QA2: the format of the export is a decision of the product.\n'),
+  )
+  const ports = world.ports()
+
+  const answer = await recordRulings(ports, PROJECT, CALL, { prep: 'batch-15', except: ['QC1'] })
+
+  expect(parse(answer)).toEqual({
+    recorded: { QF4: 'P-001' },
+    left_out: { escalated: ['QA2'], hangs_on: ['QB7'], named: ['QC1'] },
+  })
+  expect(await loadRulings(ports, RULINGS)).toEqual([{ ...QF4_RULING, id: 'P-001' }])
+})
+
+test('rulings_record refuses the rows file whose third row QF5 lacks its reason, names QF5 and records nothing', async () => {
+  const world = batch15()
+  world.put(
+    ROWS,
+    `${QF3}${QF4}- {id: "QF5", question: "the order of the audit rows", ruling: "By date.", lands: "No change."}\n`,
+  )
+  world.put(ENTRIES, entriesOf(['QF3', 'QF4', 'QF5']))
+  const ports = world.ports()
+
+  expect(await refusalOf(ports)).toContain('QF5')
+  expect(await loadRulings(ports, RULINGS)).toEqual([])
+})
+
+test('rulings_record refuses the row QF6 with the key escalte', async () => {
+  const world = batch15()
+  world.put(
+    ROWS,
+    '- {id: "QF6", question: "the retention of the uploads", ruling: "Thirty days.", lands: "No change.", reason: ' +
+      '"The contract names thirty days.", escalte: "The retention is a decision of the product."}\n',
+  )
+  world.put(ENTRIES, entriesOf(['QF6']))
+  const ports = world.ports()
+
+  expect(await refusalOf(ports)).toContain('escalte')
+  expect(await loadRulings(ports, RULINGS)).toEqual([])
+})
+
+test('rulings_record refuses the row QF7 whose eye is true', async () => {
+  const world = batch15()
+  world.put(
+    ROWS,
+    '- {id: "QF7", question: "the time of the sweep", ruling: "At 02:00.", lands: "The service lane.", reason: ' +
+      '"The backups end at 01:30.", eye: true}\n',
+  )
+  world.put(ENTRIES, entriesOf(['QF7']))
+  const ports = world.ports()
+
+  expect(await refusalOf(ports)).toContain('QF7')
+  expect(await loadRulings(ports, RULINGS)).toEqual([])
+})
+
+test('rulings_record refuses a rows file that holds QF3 twice', async () => {
+  const world = batch15()
+  world.put(ROWS, `${QF3}${QF3}`)
+  world.put(ENTRIES, entriesOf(['QF3']))
+  const ports = world.ports()
+
+  expect(await refusalOf(ports)).toContain('QF3')
+  expect(await loadRulings(ports, RULINGS)).toEqual([])
+})
+
+test('rulings_record refuses except QX9, which no row has', async () => {
+  const world = batch15()
+  world.put(ROWS, `${QF3}${QF4}`)
+  world.put(ENTRIES, entriesOf(['QF3', 'QF4']))
+  const ports = world.ports()
+
+  expect(await refusalOf(ports, { prep: 'batch-15', except: ['QX9'] })).toContain('QX9')
+  expect(await loadRulings(ports, RULINGS)).toEqual([])
+})
+
+test('rulings_record of batch-15 with no rows file is refused', async () => {
+  const world = batch15()
+  world.put(ENTRIES, entriesOf([]))
+  const ports = world.ports()
+
+  expect(await refusalOf(ports)).toContain('delegated-rows.yaml')
+  expect(await loadRulings(ports, RULINGS)).toEqual([])
+})
+
+test('rulings_record refuses the row QF8 whose eye reads No.', async () => {
+  const world = batch15()
+  world.put(
+    ROWS,
+    '- {id: "QF8", question: "the log level of the sweep", ruling: "Info.", lands: "No change.", reason: "An ' +
+      'operator reads the count at info.", eye: "No."}\n',
+  )
+  world.put(ENTRIES, entriesOf(['QF8']))
+  const ports = world.ports()
+
+  const refusal = await refusalOf(ports)
+
+  expect(refusal).toContain('QF8')
+  expect(refusal).toContain('eye')
+  expect(await loadRulings(ports, RULINGS)).toEqual([])
+})
+
+test('rulings_record refuses the row QB4, which no entry heads', async () => {
+  const world = batch15()
+  world.put(
+    ROWS,
+    `${QF3}${QF4}- {id: "QB4", question: "the owner of the export", ruling: "The API lane.", lands: "No change.", ` +
+      'reason: "The API lane holds the route."}\n',
+  )
+  world.put(ENTRIES, entriesOf(['QF3', 'QF4']))
+  const ports = world.ports()
+
+  expect(await refusalOf(ports)).toContain('QB4')
+  expect(await loadRulings(ports, RULINGS)).toEqual([])
+})
+
+test('rulings_record refuses the entry QF4, which has no row', async () => {
+  const world = batch15()
+  world.put(ROWS, QF3)
+  world.put(ENTRIES, entriesOf(['QF3', 'QF4']))
+  const ports = world.ports()
+
+  expect(await refusalOf(ports)).toContain('QF4')
+  expect(await loadRulings(ports, RULINGS)).toEqual([])
+})
+
+test('rulings_record refuses QA2, which the section Escalated lists and whose row lacks escalate, and QF4, whose row holds escalate and which the section does not list', async () => {
+  const world = batch15()
+  world.put(
+    ROWS,
+    '- {id: "QA2", question: "the format of the export", ruling: "CSV.", lands: "The API lane.", reason: "The ' +
+      'console reads CSV."}\n' +
+      '- {id: "QF4", question: "two sweeps in one night", ruling: "As built.", lands: "No change.", reason: "The ' +
+      'lock of the scheduler covers a second start.", escalate: "The schedule is a decision of the operator."}\n',
+  )
+  world.put(ENTRIES, entriesOf(['QA2', 'QF4'], '- QA2: the format of the export is a decision of the product.\n'))
+  const ports = world.ports()
+
+  const refusal = await refusalOf(ports)
+
+  expect(refusal).toContain('QA2')
+  expect(refusal).toContain('QF4')
+  expect(await loadRulings(ports, RULINGS)).toEqual([])
+})
+
+test('rulings_record of batch-15 called a second time is refused and names QF3 and QF4', async () => {
+  const world = batch15()
+  world.put(ROWS, `${QF3}${QF4}`)
+  world.put(ENTRIES, entriesOf(['QF3', 'QF4']))
+  const ports = world.ports()
+  await recordRulings(ports, PROJECT, CALL, { prep: 'batch-15' })
+
+  const refusal = await refusalOf(ports)
+
+  expect(refusal).toContain('QF3')
+  expect(refusal).toContain('QF4')
+  expect((await loadRulings(ports, RULINGS)).map(ruling => ruling.id)).toEqual(['P-001', 'P-002'])
 })
