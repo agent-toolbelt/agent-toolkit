@@ -17,8 +17,8 @@ and dispatches the others. A lane is one stream of work that lands part of the b
    `origin: owner`, the owner's words as typed in `words`, a one-line `title`, and the controller's proposals in `body`:
    the batch's name, its lanes, its sources and what it leaves out. Each proposal stands until the owner cuts it. Then
    start the prep with `mcp__pipeline__prep_set`, the batch's name as `name` and the request's id as `scope_add`.
-2. **Collect.** Read-only collectors run at the same time, one per part, and list what is still open (the section "The
-   parts").
+2. **Collect.** One reader writes the sources of each part into `notes/sources.md`, then read-only collectors run at
+   the same time, one per part, and list what is still open (the section "The parts").
 3. **Index.** One agent merges the parts into an index and rules nothing (the section "The index").
 4. **Scope.** The owner cuts the scope from the index, before anything is ruled. Present the counts, the themes, what
    the controller proposes to leave out, and the plan for the questions: how many the owner walks one per message, how
@@ -42,10 +42,12 @@ read of stage 5, the state is `walk`. The hand-over ends with its call, which se
 
 ## The briefs
 
-The module cuts the briefs of the collectors, the index and the delegated read from the kit of the plugin.
+The module cuts the briefs of the sources run, the collectors, the index and the delegated read from the kit of the
+plugin.
 
 | Template | Who reads it | Purpose | Model |
 |---|---|---|---|
+| `kit/brief-sources.md` | The one reader of the sources, before the collectors | `sources` | The profile's model for `sources` |
 | `kit/brief-collect-common.md` | Every collector, first | `collect`, cut into `collector-common.md` of the prep | The profile's model for `collect` |
 | `kit/brief-collect.md` | One collector per part, second | `collect` | The profile's model for `collect` |
 | `kit/brief-index.md` | The index agent | `index` | The profile's model for `index` |
@@ -60,6 +62,9 @@ counts, whatever the source of its brief. A `collect` that cuts `collector-commo
 of a collector, and its answer names the file as `common`. Each other `collect` gives the slots of its part, and the
 module leaves `collector-common.md` as it is, as it does for a `collect` with `brief` or `template`. A correction of the
 common brief after the first dispatch is a hand edit of `collector-common.md`.
+
+The call slots of `kit/brief-sources.md` are `batch`, `earlier`, `ground`, `parts` and `standing`, each with the value
+that the list of `kit/brief-collect-common.md` below gives it, so you write each value once.
 
 The call slots of `kit/brief-collect-common.md`:
 
@@ -86,7 +91,9 @@ The call slots of `kit/brief-collect.md`:
 - `order`: for a part whose rows are mostly records, the order of its checks (the later records before the tree) and
   why, or `none`.
 - `prefixes`: the task prefix of each lane with the letter of the part.
-- `sources`: the numbered sources of the part (the section "The parts").
+- `sources`: the section `## Part <letter>` of `notes/sources.md` of the prep, by the absolute path of the file, and
+  then each row that you already know: an entry that needs a second record read with it, a row that another part
+  lists, a ruling that binds the part (the section "The parts").
 
 The call slots of `kit/brief-index.md`:
 
@@ -153,16 +160,19 @@ letter for a candidate task. No two parts collide that way, and the index keeps 
 
 A part reads its records and then checks every row against the tree at a head it names. It lists an item only where the
 tree still shows it and no ruling closed it. Every other row takes one line under "Closed, assigned or out", with the
-commit, the ruling's place or the part that owns it. Call `mcp__pipeline__dispatch` once per part, the first call with
-the slots of both templates and each other call after the answer of the first. Then start every collector in one
-message, and wait for the last line REPORT COMPLETE in every part file before the index starts.
+commit, the ruling's place or the part that owns it. Once `notes/sources.md` ends with REPORT COMPLETE, call
+`mcp__pipeline__dispatch` once per part, the first call with the slots of both templates and each other call after the
+answer of the first. Then start every collector in one message, and wait for the last line REPORT COMPLETE in every part
+file before the index starts.
 
-Before you write `sources`, read the size and the sections of each source yourself, so the brief can say which sections
-hold questions, which a standing ruling settles, which the work's own later steps took and which belong to another part.
-Name a range in a record that grows by the heading and the date of its first entry. A line number beside it is a hint,
-and the brief says at which length of the file it held. Name the rows that you already know: an entry that needs a
-second record read with it, a row that another part lists, a ruling that binds the part. Each source names its file,
-its size and the range that is the part's, and then, by section or by kind of row:
+Before the collectors, one reader reads the size and the sections of each source and writes `notes/sources.md` of the
+prep, so that each brief can say which sections hold questions, which a standing ruling settles, which the work's own
+later steps took and which belong to another part. Call `mcp__pipeline__dispatch` with `prep`, `purpose: sources` and
+the slots `batch`, `earlier`, `ground`, `parts` and `standing` (the section "The briefs"), and pass the prompt to the
+Agent tool with the agent type of the answer and no model. The file holds one section per part, headed
+`## Part <letter>`, with the numbered sources of the part. Each source names its file, its size and the range that is
+the part's, a range in a record that grows by the heading and the date of its first entry with a line number as a hint,
+and then, by section or by kind of row:
 
 - The rows that are questions: every row is a question with the row's readings, checked at the head.
 - The rows that a standing ruling settles: each is a task with no question where the tree still holds the code.
@@ -170,6 +180,11 @@ its size and the range that is the part's, and then, by section or by kind of ro
   the row, and one line in section 2 for the rest.
 - The rows of another part, with its letter.
 - The closed rows: nothing to list.
+
+The `sources` slot of a collect names the section of its part and then each row that you already know: an entry that
+needs a second record read with it, a row that another part lists, a ruling that binds the part. A part that the owner
+adds after the sources run, and a source that a collector of the batch writes, have no section in `notes/sources.md`:
+read the size and the sections of such a source yourself and write its `sources` in your own words, in the same form.
 
 What each kind of source needs in `sources` and `method`:
 
@@ -267,9 +282,10 @@ The prep is the folder `pipeline/preps/<name>/` of the product repository. It ho
    wrong and what comes next.
 2. `rulings.yaml` with every decision, which `mcp__pipeline__ruling_add` writes: the owner's rulings with the owner's
    words as typed, and the controller's rulings with their reasons.
-3. One file per part, `notes/requirements-<letter>.md`.
-4. The index, `notes/requirements.md`.
-5. The one file of the delegated rulings, `notes/delegated-rulings.md`.
+3. The sources of the parts, `notes/sources.md`.
+4. One file per part, `notes/requirements-<letter>.md`.
+5. The index, `notes/requirements.md`.
+6. The one file of the delegated rulings, `notes/delegated-rulings.md`.
 
 The module writes the briefs that it cuts into `briefs/` of the prep and the common brief of the collectors beside
 `prep.yaml` as `collector-common.md`, and the next call of `mcp__pipeline__prep_set` commits them. The reports of the
