@@ -109,21 +109,29 @@ export function entryLine(mapping: Record<string, unknown>): string {
 }
 
 export async function appendLine(ports: Ports, path: string, mapping: Record<string, unknown>): Promise<void> {
+  await appendLines(ports, path, [mapping])
+}
+
+export async function appendLines(
+  ports: Ports,
+  path: string,
+  mappings: ReadonlyArray<Record<string, unknown>>,
+): Promise<void> {
   let head = (await readText(ports, path)) ?? ''
   if (head !== '' && !head.endsWith('\n')) head += '\n'
-  const line = entryLine(mapping)
+  const lines = mappings.map(entryLine).join('')
   const last = lastLine(head)
-  // A head whose last line is an entry of the block form written here takes the next entry after it, so a journal with
+  // A head whose last line is an entry of the block form written here takes the new entries after it, so a journal with
   // entries costs no parse at each append.
   if (!last.startsWith('- ')) {
     const list = parse(head)
-    // An empty list prints in the flow form `[]`, which a block entry cannot follow, so the entry takes its place.
+    // An empty list prints in the flow form `[]`, which a block entry cannot follow, so the entries take its place.
     if (Array.isArray(list) && list.length === 0) head = ''
-    else if (Array.isArray(list) && !parses(`${head}${line}`)) {
+    else if (Array.isArray(list) && !parses(`${head}${lines}`)) {
       throw new Error(`The file ${path} holds a flow list with entries, which a block entry cannot follow.`)
     }
   }
-  await writeText(ports, path, `${head}${line}`)
+  await writeText(ports, path, `${head}${lines}`)
 }
 
 // Blank lines and trailing white space after the line count for nothing, since an editor or a CRLF file adds them.
