@@ -221,8 +221,9 @@ the prep adds `common`, `part_files`, `prep` (the name of the prep) and `request
 worktree of the agent. A slot that neither the records nor `slots` fill refuses the cut.
 
 The call slots of a kit template are in the skill of its stage: those of a collect, an index and a delegated read in
-`pipeline:collecting-owner-items`, `walk_items` of a walk-draft in `pipeline:presenting-owner-items`, and `chunk` and
-`angle` of a simplify angle in `pipeline:running-simplify-rounds`.
+`pipeline:collecting-owner-items`, `review` of a fold-draft in `pipeline:folding-review-findings`, `walk_items` of a
+walk-draft in `pipeline:presenting-owner-items`, and `chunk` and `angle` of a simplify angle in
+`pipeline:running-simplify-rounds`.
 
 ## Your rules
 

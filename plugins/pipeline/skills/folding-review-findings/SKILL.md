@@ -15,15 +15,18 @@ asks for handling.
 
 ## The fold file
 
-Write `fold.md` in the folder of the review: `reviews/point-1/` for point 1, `reviews/point-2/` for the seats of point 2
+`fold.md` lies in the folder of the review: `reviews/point-1/` for point 1, `reviews/point-2/` for the seats of point 2
 together with the whole-branch review, whose report is in `reviews/final/`, and `reviews/test-gate/` for the scan. It
-holds one row per finding with its number, its source, which for a finding of a seat is the name of the seat such as
-`regular-default`, its title and one of these dispositions:
+holds one row per finding with its number, its sources, which for a finding of a seat is the name of the seat such as
+`regular-default` and for a finding that several reports share the name of each, its title, the evidence in one line
+and one of these dispositions:
 
 - `decline`, with the reason.
 - `fix`.
 - `hold`, as a register item through `mcp__pipeline__register_add` with its id in the row, or as an item for the owner's
   walk under `pipeline:presenting-owner-items`.
+
+The two rules below hold for the reader that drafts a row and for the controller that rules a row otherwise.
 
 **Check before you believe.** Read each finding against the tree or the document before you give it a disposition,
 because a seat does not know the intent and can read a designed behavior as a defect. A finding that the tree, the spec
@@ -42,14 +45,30 @@ can differ from the change that the seat recommends.
 **Relay as delivered.** When you relay a seat's report to the owner, relay it as the seat delivered it, so the owner
 reads the findings in the seat's own words. A fix is a separate step, which the rows `fix` of the fold carry.
 
+## The draft
+
+At review point 1 and at the stage `fold`, a reader drafts `fold.md` and you rule its rows. Once each report of the
+review is in, call `mcp__pipeline__dispatch` with `lane`, `purpose: fold-draft` and `slots` with `review`: `point-1` at
+review point 1, and `point-2` at the stage `fold`. The module cuts the brief from `kit/brief-fold-draft.md`. Pass the
+prompt of the answer to the Agent tool with the agent type of the answer and no model. The run takes the model that
+`staffing.runs.fold-draft` of the profile names, and `staffing.default` where the profile names no such key. The
+reader checks each finding under the rules of "The fold file" and proposes the disposition of its row: `decline` with
+the reason, `fix` with the smallest change where it differs from the change that the seat asks for, or `hold`.
+
+When the run is done, read the rows of `fold.md` and rule each one. A row whose proposal you take stays as it is, and a
+row that you rule otherwise gets its disposition and its reason. Open a report or a site only where the evidence of a
+row leaves a doubt. File the register item of a `hold` row once you ruled it, and put its id in the row. The fold of
+the test-gate scan has no draft, since it folds one report.
+
 ## Review point 1
 
-The author of the fold applies the rows `fix` to the spec and the plan. Call `mcp__pipeline__dispatch` with `lane` and
-`purpose: fold`, which starts a new author for the first fold of the lane and resumes the author of the fold before it
-for a later one, and follow `action` of the answer: pass the prompt of `action: start` to the Agent tool, and send the
-prompt of `action: resume` to the agent of the answer with the SendMessage tool. Under the first line of the prompt, add
-one line that names `reviews/point-1/fold.md`, because the author's brief takes the fold file from your message. When
-the author cannot be resumed, make the same call with `fresh: true` and pass its prompt to the Agent tool.
+Once you ruled the rows of the draft, the author of the fold applies the rows `fix` to the spec and the plan. Call
+`mcp__pipeline__dispatch` with `lane` and `purpose: fold`, which starts a new author for the first fold of the lane and
+resumes the author of the fold before it for a later one, and follow `action` of the answer: pass the prompt of
+`action: start` to the Agent tool, and send the prompt of `action: resume` to the agent of the answer with the
+SendMessage tool. Under the first line of the prompt, add one line that names `reviews/point-1/fold.md`, because the
+author's brief takes the fold file from your message. When the author cannot be resumed, make the same call with
+`fresh: true` and pass its prompt to the Agent tool.
 
 The amended plan gets no second pass, because point 2 catches what the fold missed. When the fold changed `plan.md`,
 call `mcp__pipeline__plan_check` again. An edit of `plan.md` after a pass of the check takes that pass back, so
@@ -63,7 +82,8 @@ plan, or put it back where the fold removed it, and drop the task. Record a ruli
 
 ## The stage `fold`
 
-Fold the report of each seat and of the whole-branch review into the one `fold.md`, then run the rows `fix`:
+The reader drafts the one `fold.md` over the report of each seat and of the whole-branch review, as "The draft" says.
+Once you ruled its rows, run the rows `fix`:
 
 1. **One fix wave.** Call `mcp__pipeline__dispatch` with `lane` and `purpose: wave`, and pass the prompt to the Agent
    tool. Add one line under its first line that names the `fold.md`, because no slot of a brief holds that file and the
@@ -83,9 +103,9 @@ its review and the gate are done, call `mcp__pipeline__lane_stage` with the next
 
 ## The test-gate scan
 
-The reviewer hands in each merge and each removal of a test as an `important` finding. Fold each one as a row of
-`reviews/test-gate/fold.md` under the rules above. The stage `test-gate-scan` of `pipeline:running-lanes` runs the one
-wave of the rows `fix` and records the scan.
+The reviewer hands in each merge and each removal of a test as an `important` finding. Fold each one yourself as a row
+of `reviews/test-gate/fold.md` under the rules of "The fold file". The stage `test-gate-scan` of
+`pipeline:running-lanes` runs the one wave of the rows `fix` and records the scan.
 
 ## Stops
 

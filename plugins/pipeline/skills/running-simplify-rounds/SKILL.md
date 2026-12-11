@@ -21,10 +21,10 @@ fold and the fix wave.
   which names each changed file that the head holds by its path at the head, so a deleted file and the former path of
   a renamed file stay out of the chunks, as they stay out of `files`. It leaves the tests, the documents and the
   generated files out of that list before it groups, because the reviewer leaves them out. Where no other file is left,
-  the controller starts no reviewer and writes in `findings.md` that the range changed no production file. It groups the
-  rest by folder up to about 3,000 changed lines for one chunk, joins small folders into one chunk and splits a larger
-  folder by naming folders or files below it. The module computes no groups. One reviewer reads one chunk under one
-  angle.
+  the controller starts no reviewer and no reader of the fold, and writes in `findings.md` that the range changed no
+  production file. It groups the rest by folder up to about 3,000 changed lines for one chunk, joins small folders into
+  one chunk and splits a larger folder by naming folders or files below it. The module computes no groups. One reviewer
+  reads one chunk under one angle.
 - The module lists the files of the chunk that the range changed and that the head holds, and the reviewer leaves the
   tests, the documents and the generated files of that list out. The tests the branch added belong to the test-gate
   scan, which runs after the round.
@@ -51,16 +51,21 @@ fold and the fix wave.
 
 ## The fold
 
-The controller merges the reports into `reviews/simplify/findings.md` of the lane, beside the reports: one row per
-finding with its number, title, sites, fix, effort and flags, two reports' findings on the same site with the same fix
-merged into one row. Each row gets one disposition:
+A reader merges the reports into `reviews/simplify/findings.md` of the lane, beside the reports, and you rule its rows.
+Once each report of the round is in, call `mcp__pipeline__dispatch` with `lane`, `purpose: fold-draft` and `slots` with
+`review: simplify`, and pass the prompt of the answer to the Agent tool with the agent type of the answer and no model,
+as `pipeline:folding-review-findings` says for the other folds. The file holds one row per finding with its number,
+title, sites, fix, effort and flags, the evidence in one line and a proposed disposition, two reports' findings on the
+same site with the same fix merged into one row. When the run is done, read the rows and rule each one: a row whose
+proposal you take stays as it is, and a row that you rule otherwise gets its disposition and its reason. Each row gets
+one disposition:
 
 - **fix**: small or medium effort, no `behavior-change` flag, and a fix that stays inside the range's files or
   reaches a helper the range's code already calls. A `needs-test` flag is no bar when the test it needs passes the
   gate of `conventions:writing-tests`.
-- **walk**: the `behavior-change` flag or large effort. The row is never applied in the round. It becomes a register
-  item for the owner walk (`pipeline:presenting-owner-items`) through `mcp__pipeline__register_add` with
-  `kind: residual`, `origin: controller`, the row's title as `title` and the row with its sites named by symbol as
+- **walk**: the `behavior-change` flag or large effort. The row is never applied in the round. Once you ruled it, it
+  becomes a register item for the owner walk (`pipeline:presenting-owner-items`) through `mcp__pipeline__register_add`
+  with `kind: residual`, `origin: controller`, the row's title as `title` and the row with its sites named by symbol as
   `body`, and the row takes the item's id.
 - **decline**: a fix that a comment's standing reason rules out, that a task of the same plan already landed, or
   that would need a new dependency edge, with the reason in the row.
