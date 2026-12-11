@@ -21,6 +21,7 @@ export const ROLE_OF: Readonly<Record<string, Role>> = {
   rereview: 'reviewer',
   review: 'reviewer',
   'simplify-angle': 'reviewer',
+  sources: 'reader',
   spec: 'author',
   'test-gate-scan': 'reviewer',
   [WALK_DRAFT]: 'reader',

@@ -79,6 +79,7 @@ const PREP_TEMPLATES: Readonly<Record<string, string>> = {
   collect: 'brief-collect.md',
   'delegated-rulings': 'brief-delegated-rulings.md',
   index: 'brief-index.md',
+  sources: 'brief-sources.md',
   [WALK_DRAFT]: 'brief-walk-draft.md',
 }
 /** The purposes of a lane run that the kit has a template for. */
