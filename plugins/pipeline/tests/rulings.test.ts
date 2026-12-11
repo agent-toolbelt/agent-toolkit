@@ -308,3 +308,21 @@ test('rulings_record of batch-15 called a second time is refused and names QF3 a
   expect(refusal).toContain('QF4')
   expect((await loadRulings(ports, RULINGS)).map(ruling => ruling.id)).toEqual(['P-001', 'P-002'])
 })
+
+test("rulings_record of batch-15 records QF3, which the section For the owner's eye lists, and QF4 beside the section Escalated that reads none", async () => {
+  const world = batch15()
+  world.put(ROWS, `${QF3}${QF4}`)
+  world.put(
+    ENTRIES,
+    '# Delegated rulings of batch-15\n\n' +
+      '### QF3, M-01: the audit row of a sweep that deletes nothing\n\n- Escalate: no.\n\n' +
+      '### QF4, M-02: two sweeps in one night\n\n- Escalate: no.\n\n' +
+      "## For the owner's eye\n\n- QF3: The audit page lists a row for every night.\n\n" +
+      '## Escalated\n\nnone\n\nREPORT COMPLETE\n',
+  )
+  const ports = world.ports()
+
+  await recordRulings(ports, PROJECT, CALL, { prep: 'batch-15' })
+
+  expect((await loadRulings(ports, RULINGS)).map(ruling => ruling.id)).toEqual(['P-001', 'P-002'])
+})
