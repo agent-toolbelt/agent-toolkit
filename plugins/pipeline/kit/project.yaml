@@ -36,7 +36,7 @@ seats:
 staffing:
   floor: opus
   default: opus
-  runs: {delegated-rulings: fable, final-review: fable, spec: fable}
+  runs: {delegated-rulings: fable, final-review: fable, fold-draft: fable, spec: fable}
   classes: {}
   escalation: fable
   # efforts, which the template leaves out, names the effort of a run, one of low, medium, high, xhigh and max, by the

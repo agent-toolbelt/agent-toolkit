@@ -11,6 +11,7 @@ export const ROLE_OF: Readonly<Record<string, Role>> = {
   'final-review': 'reviewer',
   fix: 'implementer',
   fold: 'author',
+  'fold-draft': 'reader',
   implement: 'implementer',
   index: 'reader',
   'minor-pass': 'implementer',

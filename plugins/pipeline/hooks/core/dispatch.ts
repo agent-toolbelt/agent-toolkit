@@ -61,6 +61,7 @@ const LANE_TEMPLATES: Readonly<Record<string, string>> = {
   'final-review': 'brief-reviewer.md',
   fix: 'brief-fix.md',
   fold: 'brief-author.md',
+  'fold-draft': 'brief-fold-draft.md',
   implement: 'brief-implementer.md',
   'minor-pass': 'brief-implementer.md',
   outline: 'brief-author.md',
