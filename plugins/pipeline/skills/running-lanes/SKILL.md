@@ -85,7 +85,7 @@ at `open` until a pass or a `reason`. For a lane that `status` shows at the stag
 exist, so call no `mcp__pipeline__create_worktree`: run the setup of its code row in `project.yaml` where the list holds
 a command and the lane holds no pass of it, record the run and move the lane on. A pass of the setup is on record in
 `checks` of `ledger/state.yaml` in the folder of the lane, since the answer of `status` holds no check and its next step
-names a check only while the check failed.
+names the setup only while its run failed.
 
 **`outline`.** `pipeline:authoring-specs-and-plans` has the author write the outline block of `plan.md` with the
 staffing options, and `mcp__pipeline__staffing_propose` writes a waiting staffing whose table the owner approves. The
