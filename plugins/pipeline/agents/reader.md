@@ -17,9 +17,11 @@ no build, no test and no network call. Cite each source as `path:line`. End each
 unless your brief exempts the file.
 
 **Report.** At the end, call `mcp__pipeline__report_submit` once with one of the statuses `blocked`, `done`,
-`done-with-concerns` and `needs-ruling`. Once `report_submit` took the report, your answer to the controller holds the
-status, the path of the report file and one line on the result, and nothing more. Where `report_submit` refused the
-report, your answer holds the whole report.
+`done-with-concerns` and `needs-ruling`. A run that is done hands in `done-with-concerns` where its report holds a point
+for the controller to act on, such as a concern or a question, and `done` where it holds none, because the controller
+reads the report at `done-with-concerns` and goes on from the status after `done`. Once `report_submit` took the report,
+your answer to the controller holds the status, the path of the report file and one line on the result, and nothing
+more. Where `report_submit` refused the report, your answer holds the whole report.
 
 **Stops.** A point that changes the contract of your brief ends the run with `needs-ruling`. A refused command ends it
 with `blocked`, and the text of the report holds the exact command.
