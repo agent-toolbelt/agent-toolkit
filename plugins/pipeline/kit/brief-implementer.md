@@ -40,7 +40,9 @@ each new test red first, with the code that it covers left out.
 
 {{items}}
 
-An item that you read as wrong stays as it is, and the report names it with the reason.
+An item that you read as wrong stays as it is. Your report gives each item of the list in `item_states`: its id and
+`fixed`, or `declined` with the reason as `note`. A run that declines an item or leaves one open hands in
+`done-with-concerns`, and its text names each such item with the reason.
 
 **`wave`.** Apply each row `fix` of the fold file that your prompt names, under `{{folder}}/reviews/`, and nothing
 else. A row that names its change gets that change, and each other row gets the smallest change that closes it.
@@ -81,11 +83,12 @@ A refused command ends the run with `blocked`, and the text of the report holds 
 ## Your report
 
 Call `mcp__pipeline__report_submit` once at the end of the run, with one of these statuses: {{statuses}}. Give each
-commit that the run made in `commits`. The text holds:
+commit that the run made in `commits`. A run of `minor-pass` gives each item of its list in `item_states`, and the
+module records the state of each item from it. The text holds:
 
 - Each check with its command and its result.
 - Each mismatch between the brief and the tree.
-- For `minor-pass`, each item by its id as fixed or declined, with the reason for a declined one.
+- For `minor-pass`, each item that you declined or left open, by its id with the reason.
 - The five lists of `conventions:writing-tests`, with the red run of each new test.
 - The two lists of `conventions:justifying-handling`: the declined scenarios and the tiny changes.
 

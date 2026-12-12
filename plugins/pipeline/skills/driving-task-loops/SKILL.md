@@ -151,15 +151,18 @@ message, and go on with work that does not run in that worktree, such as another
 
 After the last task closed and the lane moved to `minor-pass`, call `mcp__pipeline__dispatch` with `lane` and
 `purpose: minor-pass`, which cuts the open lane items into the brief, and start the implementer. One run takes the minor
-points of each task, because they need no fix round of their own. Read its report from the file that
-`mcp__pipeline__report_submit` wrote in `reviews/` of the lane, which names each item by its id as fixed or declined.
-Record each one with `mcp__pipeline__item_set`, `lane`, `id` and `state: fixed`, or with `state: declined` and the
-reason as `note`. `mcp__pipeline__lane_close` files each item that is still open as a residual of the register.
+points of each task, because they need no fix round of their own. Its report gives each item of the brief under
+`item_states`, fixed or declined with the reason, and `mcp__pipeline__report_submit` records the state and the note of
+each item. A run that declined an item or left one open hands in `done-with-concerns`, and its text names each such
+item with the reason: read the report, and correct an item that you rule otherwise with `mcp__pipeline__item_set`,
+`lane`, `id` and the `state`, with the reason as `note`. A report of `done` or `done-with-concerns` ends the stage, and
+one of `blocked` or `needs-ruling` goes to the section on stopped tasks. `mcp__pipeline__lane_close` files each item
+that is still open as a residual of the register.
 
 ## Stops
 
-- `tasks` ends when each task is complete or dropped, and `minor-pass` ends when `mcp__pipeline__item_set` recorded each
-  item of the report. Then call `mcp__pipeline__lane_stage` with the next stage.
+- `tasks` ends when each task is complete or dropped, and `minor-pass` ends with a report of its run at `done` or
+  `done-with-concerns`. Then call `mcp__pipeline__lane_stage` with the next stage.
 - A failed check of the worktree stops the task loop of each open lane of that worktree until the owner repaired it, as
   the section on stopped tasks says.
 - A question that only the owner can answer stops the lane as the whole final message of a turn.
