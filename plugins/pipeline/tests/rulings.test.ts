@@ -387,8 +387,8 @@ test('rulings_record refuses the entries file of QF3 and QF4 that does not end w
   expect(await loadRulings(ports, RULINGS)).toEqual([])
 })
 
-// A checkout with no .gitattributes holds the entries file with CRLF. Catches a split on LF alone, which reads the
-// section Escalated and the closing line with a carriage return and refuses a file that holds both.
+// A checkout with no .gitattributes holds the entries file with CRLF. Catches lines compared with their carriage
+// return, which find neither the section Escalated nor the closing line and refuse a file that holds both.
 test('rulings_record of batch-15 reads the entries file in CRLF and leaves out the escalated QA2', async () => {
   const world = batch15()
   world.put(
