@@ -177,6 +177,7 @@ export async function recordRulings(ports: Ports, project: Project, _call: Call,
 
   // Under the lock, so that two sessions that record rulings of the prep at the same moment cannot take the same ids.
   return withRecords(ports, project, async locked => {
+    const entries = entryIdsOf(finishedLines(await readText(locked, notes.entries), notes))
     const rows = rowsOf(await readText(locked, notes.rows), notes)
     const strays = except.filter(id => !rows.some(row => row.id === id))
     if (strays.length > 0) {
@@ -185,7 +186,7 @@ export async function recordRulings(ports: Ports, project: Project, _call: Call,
         'Call again with the ids of rows under except.',
       )
     }
-    checkEntries(rows, entryIdsOf((await readText(locked, notes.entries)) ?? ''), notes)
+    checkEntries(rows, entries, notes)
     const rulings = await loadRulings(locked, file)
     const again = rows.filter(row => rulings.some(ruling => ruling.text.startsWith(`${row.id} (`)))
     if (again.length > 0) {
@@ -247,6 +248,8 @@ const ROW_KEYS: readonly string[] = [...NEEDED, ...MARKS]
 // The entries of the same agent answer the questions of these keys with words such as no, which a row in double
 // quotes holds as a text.
 export const ANSWER_WORDS: readonly string[] = ['false', 'no', 'none', 'true', 'yes']
+const COMPLETE = 'REPORT COMPLETE'
+const ESCALATED = '## Escalated'
 
 function fixRows(notes: Notes): string {
   return `Correct ${notes.rows} from the entries in ${notes.entries} and call again.`
@@ -340,14 +343,32 @@ function checkEntries(rows: readonly Row[], entries: { headed: string[]; escalat
   )
 }
 
+/**
+ * The lines of notes/delegated-rulings.md, once they show a read that finished. The agent writes the section Escalated
+ * and the line REPORT COMPLETE last, so a read that stopped early leaves rows that match a part of the batch alone.
+ */
+function finishedLines(text: string | undefined, notes: Notes): string[] {
+  const lines = (text ?? '').split('\n')
+  refuseFaults(
+    [
+      ...(lines.includes(ESCALATED) ? [] : [`It holds no section ${ESCALATED}.`]),
+      ...(lines.filter(line => line !== '').at(-1) === COMPLETE ? [] : [`Its last line is not ${COMPLETE}.`]),
+    ],
+    `The entries file ${notes.entries} is not complete, so the delegated read has not finished.`,
+    `Call again once the delegated read has ended ${notes.entries} with ${COMPLETE}, and dispatch the read again ` +
+      'where its run ended without that line.',
+  )
+  return lines
+}
+
 /** The ids of the entries of notes/delegated-rulings.md by their ### headings, and those of its section Escalated. */
-function entryIdsOf(text: string): { headed: string[]; escalated: string[] } {
+function entryIdsOf(lines: readonly string[]): { headed: string[]; escalated: string[] } {
   const headed: string[] = []
   const escalated: string[] = []
   let isEscalated = false
-  for (const line of text.split('\n')) {
-    if (line.startsWith('#') || line === 'REPORT COMPLETE') {
-      isEscalated = line === '## Escalated'
+  for (const line of lines) {
+    if (line.startsWith('#')) {
+      isEscalated = line === ESCALATED
       // The form `### <the question's id>, <the item's id>: <the question>` of kit/brief-delegated-rulings.md.
       if (line.startsWith('### ')) headed.push(line.slice('### '.length).split(',', 1)[0] ?? '')
     } else if (isEscalated && line.startsWith('- ')) {

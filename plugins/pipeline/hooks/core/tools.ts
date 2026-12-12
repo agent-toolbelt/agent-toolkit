@@ -887,9 +887,10 @@ export const TOOLS: ToolDef[] = [
       'and the text ' +
       "<id> (<question>): <ruling> <lands>, which a row with eye closes with FOR THE OWNER'S EYE: <eye> and marks with " +
       'eye true. Leaves out each row with escalate or hangs_on and each row whose id except names, which the ' +
-      'controller rules with ruling_add. Also reads the ### headings and the section Escalated of ' +
+      'controller rules with ruling_add. Also reads the ### headings, the section Escalated and the last line of ' +
       'notes/delegated-rulings.md and the rulings on record. Checks them and except before its one write, so a ' +
-      'refusal records nothing: no rows file or no row, a file that does not parse, a row that is no mapping, that ' +
+      'refusal records nothing: an entries file with no section Escalated or whose last line is not REPORT ' +
+      'COMPLETE, no rows file or no row, a file that does not parse, a row that is no mapping, that ' +
       'lacks one of the five texts, that holds a key outside the eight or a value that is no text or a blank one, an ' +
       `${joinWith(MARKS, 'or')} that reads ${joinWith(ANSWER_WORDS, 'or')}, an id that two rows share, an id of ` +
       'except that no row has, a row whose id no heading has, a heading with no row, a row whose escalate and the ' +
