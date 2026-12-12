@@ -153,8 +153,7 @@ test('rulings_record of batch-15 leaves out the escalated QA2, QB7, which hangs 
   const world = batch15()
   world.put(
     ROWS,
-    '- {id: "QA2", question: "the format of the export", ruling: "CSV.", lands: "The API lane.", reason: "The ' +
-      'console reads CSV.", escalate: "The format of the export is a decision of the product."}\n' +
+    QA2 +
       '- {id: "QB7", question: "the columns of the export", ruling: "With CSV eight columns, with JSON the nested ' +
       'form.", lands: "The API lane.", reason: "The columns follow the format.", hangs_on: "QA1"}\n' +
       '- {id: "QC1", question: "the name of the flag", ruling: "--all.", lands: "The CLI lane.", reason: "The other ' +
