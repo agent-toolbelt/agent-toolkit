@@ -757,6 +757,24 @@ test('the report of 012/-/minor-pass/1 sets M-01 to fixed and M-02 to declined w
   ])
 })
 
+// Catches a pass at done that declines an item or leaves one open, whose report the controller then reads nowhere so
+// that nobody rules the decline, a check that runs behind the write of the report file, and a check that refuses each
+// pass at done.
+test('the report of 012/-/minor-pass/1 at done is refused while it declines M-02 and leaves M-03 open, and lands once it fixes all three', async () => {
+  const world = minorPass(`${M_01}${M_02}${M_03}`)
+  const states = [{ id: 'M-01', state: 'fixed' }, { id: 'M-02', state: 'declined', note: 'The id ties no order' }]
+
+  const reason = await refusedReason(world, passReport('done', states))
+
+  expect(reason).toContain('M-02')
+  expect(reason).toContain('M-03')
+  expect(await world.files.exists(PASS_REPORT)).toBe(false)
+  expect(await world.files.read(LANE_ITEMS)).toBe(`${M_01}${M_02}${M_03}`)
+  const fixed = [{ id: 'M-01', state: 'fixed' }, { id: 'M-02', state: 'fixed' }, { id: 'M-03', state: 'fixed' }]
+  await submitReport(world.ports(), PROJECT, CALL, passReport('done', fixed))
+  expect(await world.files.exists(PASS_REPORT)).toBe(true)
+})
+
 // Catches a decline on record without its reason, and a check that runs behind the write of the report file.
 test('the report of 012/-/minor-pass/1 that declines M-02 with no note is refused and writes no report', async () => {
   const world = minorPass(M_02)

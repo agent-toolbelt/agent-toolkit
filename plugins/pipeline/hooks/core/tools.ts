@@ -788,10 +788,11 @@ export const TOOLS: ToolDef[] = [
       'needs-fixes needs a critical or important finding. Each other run takes ' +
       `${joinWith(statusesOf('implement'), 'or')}. Each ` +
       'minor finding of a lane run becomes a lane item. A report of minor-pass gives each lane item of its brief ' +
-      'under item_states, and the module sets the state and the note of each named item with a journal line per ' +
-      'item, as item_set does. It refuses item_states in a report of another purpose, an entry declined with no ' +
-      'note, an id that two entries share, and an id that names no open item of the lane, before it writes the ' +
-      'report. Marks the dispatch ended and records the commits on the ' +
+      'that the run fixed or declined under item_states, and the module sets the state and the note of each named ' +
+      'item with a journal line per item, as item_set does. It refuses item_states in a report of another purpose, ' +
+      'an entry declined with no note, an id that two entries share, an id that names no open item of the lane, ' +
+      'and a report of minor-pass at done that declines an item or leaves an item of the lane open, before it ' +
+      'writes the report. Marks the dispatch ended and records the commits on the ' +
       'task. A report of an implement, fix, review or rereview sets the state of its task (approved after approved, ' +
       'fixes after needs-fixes, waiting after blocked or needs-ruling, and review after done or done-with-concerns ' +
       'of an implementer), unless a later implement, fix, review or rereview of the task followed it. A report of ' +
@@ -822,7 +823,8 @@ export const TOOLS: ToolDef[] = [
         item_states: {
           type: 'array',
           description:
-            'For a report of minor-pass: each lane item of the brief, fixed, or declined with the reason as note.',
+            'For a report of minor-pass: each lane item of the brief that the run fixed, or declined with the reason ' +
+            'as note.',
           items: {
             type: 'object',
             properties: {

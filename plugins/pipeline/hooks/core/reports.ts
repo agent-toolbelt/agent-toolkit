@@ -170,12 +170,14 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
   return withRecords(ports, project, async locked => {
     // A role agent takes no lease, so its report lands whatever process holds the lane.
     const state = await openLeased(locked, project, call, lane, nextStep)
-    // Both checks come ahead of the write of the report file, since a refusal inside the lock leaves each file that the
+    // The checks come ahead of the write of the report file, since a refusal inside the lock leaves each file that the
     // call wrote as it stands. The check of the dispatch comes first, so that a second call of a report on record,
-    // whose items the first call set, gets the refusal that names the report.
+    // whose items the first call set, gets the refusal that names the report. The check of a pass at done comes last,
+    // since it reads the items with the states of the report.
     const opened = openDispatch(project, call, state.dispatches[ref], report)
-    const passed =
-      itemStates.length === 0 ? undefined : passedItems(lane, await readLaneItems(locked, lane), itemStates)
+    const laneItems = purpose === MINOR_PASS ? await readLaneItems(locked, lane) : []
+    const passed = itemStates.length === 0 ? undefined : passedItems(lane, laneItems, itemStates)
+    if (purpose === MINOR_PASS && status === 'done') refuseQuietPass(passed ?? laneItems, itemStates)
     const recorded = await writeReport(locked, project, call, opened, report, path)
     if (passed !== undefined) await writeLaneItems(locked, lane, passed)
 
@@ -402,6 +404,28 @@ function passedItems(lane: LaneRef, items: readonly LaneItem[], itemStates: read
     const entry = itemStates.find(({ id }) => id === item.id)
     return entry === undefined ? item : withFields(item, { state: entry.state, note: entry.note })
   })
+}
+
+/**
+ * A refusal of a report of a minor pass at done that declines an item or leaves an item of the lane open, since the
+ * controller reads no report at done, so nobody would rule the decline or the open item. `items` are the lane items
+ * with the states of the report.
+ */
+function refuseQuietPass(items: readonly LaneItem[], itemStates: readonly ItemState[]): void {
+  const declined = itemStates.filter(entry => entry.state === 'declined').map(entry => entry.id)
+  const open = items.filter(item => item.state === 'open').map(item => item.id)
+  const faults = [
+    ...(declined.length === 0 ? [] : [`It declines ${declined.join(', ')}.`]),
+    ...(open.length === 0 ? [] : [`It leaves ${open.join(', ')} open.`]),
+  ]
+  if (faults.length > 0) {
+    throw new Refusal(
+      `A report of ${MINOR_PASS} at done fixes each item of its brief, since the controller reads no report at done. ` +
+        faults.join(' '),
+      'Call again with done-with-concerns, and name each item that the run declined or left open in the text, with ' +
+        'the reason.',
+    )
+  }
 }
 
 /**
