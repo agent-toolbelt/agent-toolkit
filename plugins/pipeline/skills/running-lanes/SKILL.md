@@ -237,7 +237,9 @@ command, or with a report that the owner asked for.
 agent holds the status, the path of the report and one line, and a review judges each report of an implementer. Read the
 report of a review or a rereview of a task whose answer names a question, whatever its verdict, and the report of the
 test-gate scan at each status, since you fold it yourself. When you take up a lane with a task at `approved` or `fixes`,
-your session holds no answer of the agent, so read the report of the newest review of that task for its questions.
+your session holds no answer of the agent, so read the report of the newest review of that task for its questions. With
+a task at `review`, read the status in the head of the newest implement or fix report of that task, and read that report
+where the status is `done-with-concerns`.
 
 **A standing order on a role goes to the profile.** When the owner gives a standing order on the model of a role, such
 as each review on opus, name to the owner the key of `staffing` in `project.yaml` that changes, and call
