@@ -337,6 +337,10 @@ function checkEntries(rows: readonly Row[], entries: { headed: string[]; escalat
         idsOf(rows.filter(row => row.escalate !== undefined && !escalated.includes(row.id))),
         ids => `The rows ${ids} hold escalate, which the section Escalated does not list.`,
       ),
+      ...faultOver(
+        escalated.filter(id => !rows.some(row => row.id === id)),
+        ids => `The section Escalated lists ${ids}, which no row has.`,
+      ),
     ],
     `The rows of ${notes.rows} disagree with the entries of ${notes.entries}.`,
     fixRows(notes),

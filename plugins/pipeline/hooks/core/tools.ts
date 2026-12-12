@@ -894,7 +894,8 @@ export const TOOLS: ToolDef[] = [
       'lacks one of the five texts, that holds a key outside the eight or a value that is no text or a blank one, an ' +
       `${joinWith(MARKS, 'or')} that reads ${joinWith(ANSWER_WORDS, 'or')}, an id that two rows share, an id of ` +
       'except that no row has, a row whose id no heading has, a heading with no row, a row whose escalate and the ' +
-      'section Escalated disagree, and a row whose id heads the text of a ruling on record. Makes no commit, and the ' +
+      'section Escalated disagree, an id of the section Escalated that no row has, and a row whose id heads the ' +
+      'text of a ruling on record. Makes no commit, and the ' +
       'next prep_set commits the rulings. ' +
       'Answers recorded, the id of the ruling by the id of each recorded row, and left_out, the ids of the rows that ' +
       'it left out under escalated, hangs_on and named.',

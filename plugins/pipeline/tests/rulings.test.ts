@@ -295,6 +295,22 @@ test('rulings_record refuses QA2, which the section Escalated lists and whose ro
   expect(await loadRulings(ports, RULINGS)).toEqual([])
 })
 
+// The bullet names the item beside the question, so its id reads QA2, MA2. Catches a check of the section through the
+// rows alone, which lets the row QA2 without escalate pass as a ruling of the controller.
+test('rulings_record refuses the section Escalated that lists QA2, MA2 beside the row QA2 without escalate', async () => {
+  const world = batch15()
+  world.put(
+    ROWS,
+    '- {id: "QA2", question: "the format of the export", ruling: "CSV.", lands: "The API lane.", reason: "The ' +
+      `console reads CSV."}\n${QF4}`,
+  )
+  world.put(ENTRIES, entriesOf(['QA2', 'QF4'], '- QA2, MA2: the format of the export is a decision of the product.\n'))
+  const ports = world.ports()
+
+  expect(await refusalOf(ports)).toContain('QA2, MA2')
+  expect(await loadRulings(ports, RULINGS)).toEqual([])
+})
+
 test('rulings_record of batch-15 called a second time is refused and names QF3 and QF4', async () => {
   const world = batch15()
   world.put(ROWS, `${QF3}${QF4}`)
