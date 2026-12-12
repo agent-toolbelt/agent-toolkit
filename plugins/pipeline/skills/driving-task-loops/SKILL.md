@@ -157,10 +157,10 @@ message, and go on with work that does not run in that worktree, such as another
 
 After the last task closed and the lane moved to `minor-pass`, call `mcp__pipeline__dispatch` with `lane` and
 `purpose: minor-pass`, which cuts the open lane items into the brief, and start the implementer. One run takes the minor
-points of each task, because they need no fix round of their own. Its report gives each item of the brief under
-`item_states`, fixed or declined with the reason, and `mcp__pipeline__report_submit` records the state and the note of
-each item. A run that declined an item or left one open hands in `done-with-concerns`, and its text names each such
-item with the reason: read the report, and correct an item that you rule otherwise with `mcp__pipeline__item_set`,
+points of each task, because they need no fix round of their own. Its report gives each item that the run fixed or
+declined under `item_states`, with the reason of a decline, and `mcp__pipeline__report_submit` records the state and the
+note of each item. A run that declined an item or left one open hands in `done-with-concerns`, and its text names each
+such item with the reason: read the report, and correct an item that you rule otherwise with `mcp__pipeline__item_set`,
 `lane`, `id` and the `state`, with the reason as `note`. A report of `done` or `done-with-concerns` ends the stage, and
 one of `blocked` or `needs-ruling` goes to the section on stopped tasks. `mcp__pipeline__lane_close` files each item
 that is still open as a residual of the register.
