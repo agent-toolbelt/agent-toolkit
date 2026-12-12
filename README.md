@@ -89,8 +89,8 @@ launcher of each row of the seat matrix, and a call outside a project takes `def
 
 A machine with no seat launcher runs the plugins but no seat. `mcp__pipeline__seat_commands` then refuses, before it
 writes anything, with a line that names the launcher that is missing and the launchers that are installed, and the
-session gives that line to the owner. The two seat scripts that a session runs also need the allow rules of the
-section "Allow rules" below.
+session gives that line to the owner. The two seat scripts that a session runs also need the allow rules of the section
+"Allow rules" below.
 
 ## The seat matrix
 
@@ -111,11 +111,11 @@ seats:
 | `name`      | The name of the row, of lowercase letters, digits and hyphens. A seat is named `<template>-<name>`.  |
 | `templates` | The templates that the row runs, `adversarial`, `regular` or both. Without it both.                  |
 
-The runner puts the model of a row behind the arguments of the launcher itself. So a launcher that the rows of more
-than one model share sets no model, and ends with `exec claude "$@"`. A call of `mcp__pipeline__seat_commands` picks
-rows with `rows` and a template with `seats`, and its `effort`, `launcher` and `model` take the place of those of each
-row of the call. A `launcher` of the call also leaves the model of the row out, because another launcher need not serve
-that model.
+The runner puts the model of a row behind the arguments of the launcher itself. So a launcher that the rows of more than
+one model share sets no model, and ends with `exec claude "$@"`. A call of `mcp__pipeline__seat_commands` picks rows
+with `rows` and a template with `seats`, and its `effort`, `launcher` and `model` take the place of those of each row of
+the call. A `launcher` of the call also leaves the model of the row out, because another launcher need not serve that
+model.
 
 ## Launcher lines
 
@@ -189,11 +189,11 @@ bash scripts/check-references.sh
    newest of those files for the argument and still fails. The line needs `tsc`.
 4. `claude plugin test plugins/<plugin>` runs the tests of `conventions` and of `pipeline`. It needs the CLI.
 5. `shellcheck` checks the seat scripts and the scripts in `scripts/`. It needs `shellcheck`.
-6. `check-references.sh` fails on a `<plugin>:<name>` that names no skill and no agent of that plugin, on a bare name
-   of a skill of the bundle in a Markdown file of the plugins or in this README, on a stage id of `kit/stages.yaml`
-   that the root skill does not name in a code span, and on a `kit/<path>` that a skill of `pipeline` names and the
-   kit lacks, as a file or as a folder. The path ends at its last letter, digit, underscore or hyphen, so
-   `kit/angles/` is checked as the folder `kit/angles`, a period that ends a sentence stays out of the path, and
+6. `check-references.sh` fails on a `<plugin>:<name>` that names no skill and no agent of that plugin, on a bare name of
+   a skill of the bundle in a Markdown file of the plugins or in this README, on a stage id of `kit/stages.yaml` that
+   the root skill does not name in a code span, and on a `kit/<path>` that a skill of `pipeline` names and the kit
+   lacks, as a file or as a folder. The path ends at its last letter, digit, underscore or hyphen, so `kit/angles/` is
+   checked as the folder `kit/angles`, a period that ends a sentence stays out of the path, and
    `kit/brief-author.md.bak` is checked whole. It needs `bash`, `find`, `grep` and GNU `sed`, since its `sed` program
    uses `\r` and `\?`, which GNU `sed` takes and a POSIX `sed` need not.
 
@@ -210,12 +210,12 @@ starts one headless session on opus in the primary checkout of the code reposito
 the prompt `scripts/smoke-prompt.md`. The runs that report their start context show the folder in which each role agent
 started, which tells a start in the worktree of the lane from one in the folder of the session. The session sets up a
 project that staffs each run on opus, adds a register item and runs one lane of the kind `plan` from its spec to its
-close. The lane has one task, which adds a line to `NOTES.md`. One author writes the spec and the outline, and a
-second one the plan. The task gets an implementer, a review whose brief orders a fix, a fix round that resumes the
-implementer and a rereview. A reader answers one question, one run per role reports what its start context holds, and
-the implementer among those runs adds one register item. The lane lands by a fast-forward merge and closes. The
-session starts no seat. The script then runs the `make-seat-blocks.sh` command of review point 2 that the session got,
-and it starts two sessions at the same time that add five register items each.
+close. The lane has one task, which adds a line to `NOTES.md`. One author writes the spec and the outline, and a second
+one the plan. The task gets an implementer, a review whose brief orders a fix, a fix round that resumes the implementer
+and a rereview. A reader answers one question, one run per role reports what its start context holds, and the
+implementer among those runs adds one register item. The lane lands by a fast-forward merge and closes. The session
+starts no seat. The script then runs the `make-seat-blocks.sh` command of review point 2 that the session got, and it
+starts two sessions at the same time that add five register items each.
 
 The script checks these points, one printed line each:
 
@@ -224,8 +224,8 @@ The script checks these points, one printed line each:
 3. Each commit of the product repository is signed and touches `pipeline/` alone, no lock folder is left, and the
    register holds the request item of the lane and the 10 items of the two register sessions.
 4. The journal holds a run line per role with four counts and an opus model, and a resumed agent keeps its id.
-5. The spec ends with `SPEC COMPLETE`, each of the four brief templates gave a brief, task 1 holds its brief, report
-   and review, and the register item is closed with the lane and the landed commit.
+5. The spec ends with `SPEC COMPLETE`, each of the four brief templates gave a brief, task 1 holds its brief, report and
+   review, and the register item is closed with the lane and the landed commit.
 6. Each role agent named the skills that its definition preloads, holds no tool that its definition disallows, and named
    `register_add`, `report_submit` and `status` as its pipeline tools and no other. Each role agent but the reader, and
    the session itself, quoted the section "Workflow: lanes" of the bundled instruction file. Each role agent whose tools
@@ -239,8 +239,8 @@ The script checks these points, one printed line each:
    input read from the cache and holds the tool calls of the run, so it is no measure of the start context.
 
 `claude plugin validate` passes an agent definition with a key that the engine does not know. So that a warning of the
-engine about such a key would show, each session writes a debug log (`--debug-file`), and the script prints each line
-of the logs that warns about an agent or a skill of the three plugins.
+engine about such a key would show, each session writes a debug log (`--debug-file`), and the script prints each line of
+the logs that warns about an agent or a skill of the three plugins.
 
 The run needs `git` with a configuration that signs commits, `jq`, and the seat launcher of the second argument,
 `default` without one, because the session calls `mcp__pipeline__seat_commands`, which refuses a launcher that is not

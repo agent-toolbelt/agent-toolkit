@@ -9,8 +9,8 @@ The order of your checks, where the part has one of its own: {{order}}
 
 ## Sources
 
-The sources of this part, each with its file, its size and the range that is the part's, and what each kind of its
-rows becomes:
+The sources of this part, each with its file, its size and the range that is the part's, and what each kind of its rows
+becomes:
 
 {{sources}}
 

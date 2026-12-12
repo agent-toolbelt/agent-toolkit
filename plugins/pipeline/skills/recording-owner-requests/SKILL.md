@@ -32,9 +32,8 @@ defers a part, the words are those of the ruling. For a ruling of yours, the ori
 the id of the ruling.
 
 **A note on an existing item.** Call `mcp__pipeline__register_set` with the id of the item as a list of one under `ids`
-and the new point as `note`, which the
-item's history keeps with the time. Add `words` when the owner raised the point. Change no `state` and no `target`
-here, because a change of either is a ruling of its own.
+and the new point as `note`, which the item's history keeps with the time. Add `words` when the owner raised the point.
+Change no `state` and no `target` here, because a change of either is a ruling of its own.
 
 Each of the two tools writes the item and the index and commits both, so the record needs no commit of yours.
 

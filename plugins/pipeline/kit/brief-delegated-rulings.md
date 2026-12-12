@@ -1,7 +1,7 @@
 # Brief: the delegated rulings of {{prep}}, one read-only read
 
-You read the code and prepare rulings, and change nothing outside your two output files. You take every question of
-the list below.
+You read the code and prepare rulings, and change nothing outside your two output files. You take every question of the
+list below.
 
 ## The ground
 
@@ -47,9 +47,9 @@ stays with the owner: {{owner_mark}}
    (`{{notes}}/requirements-<letter>.md` for Q<letter> and M<letter>). A question's section gives the readings, and the
    item's section gives the source record and the "Today:" lines. Read the source record where the item names one.
 4. The rulings of the batch before this one, in {{earlier}}, where `none` means that no batch ran before, and the
-   rulings of this batch, in `{{folder}}/rulings.yaml`: search the file of the batch before, where there is one, and
-   the file of this batch for the site or the symbol of each question. A ruling there binds you, and a question it
-   settles is reported as settled.
+   rulings of this batch, in `{{folder}}/rulings.yaml`: search the file of the batch before, where there is one, and the
+   file of this batch for the site or the symbol of each question. A ruling there binds you, and a question it settles
+   is reported as settled.
 
 ## For each question
 
@@ -63,16 +63,16 @@ earns handling. Then write one entry:
 - The recorded readings: the question's options in one line each, the default first.
 - The scenario: the three answers of the gate for the scenario that a reading adds handling for. The trigger, which is
   who or what produces the scenario in the product at the head, cited as `path:line`, or "none found" with what you
-  searched. The cost, which is what goes wrong and who pays for it. The cover, which is what already stops the
-  scenario, cited, or "none". Then "Passes." or "Fails:" with the answer that failed. A question with no such scenario
-  (a word, a position, a name) reads "none".
+  searched. The cost, which is what goes wrong and who pays for it. The cover, which is what already stops the scenario,
+  cited, or "none". Then "Passes." or "Fails:" with the answer that failed. A question with no such scenario (a word, a
+  position, a name) reads "none".
 - The most correct ruling: one option, or a reading the record lacks, with the reason in two to four sentences read from
   the code: what breaks or misleads under the other readings. Never invent behavior. Where the scenario fails the gate,
   the ruling is the reading that adds no handling, which is the landed code for a question on landed code, or the tiny
   change where that skill allows one. Where it passes, correctness counts over the scenarios that passed, and between
-  two readings that are equally correct the one with less code and no new mechanism wins. Where the readings differ
-  only in a decision nobody can read from the code (a word, a position, a name), say so and pick the one that matches
-  the rule of the surrounding surface or module.
+  two readings that are equally correct the one with less code and no new mechanism wins. Where the readings differ only
+  in a decision nobody can read from the code (a word, a position, a name), say so and pick the one that matches the
+  rule of the surrounding surface or module.
 - What lands: the lane, the candidate task of the index's section 3 it joins or leaves ("no change, closes as a record"
   where the ruling keeps the landed code), the files, and what the ruling does to that task's size. Invoke the
   `conventions:writing-tests` skill before you name a test. A test is named only with the concrete break it catches, and
@@ -141,9 +141,9 @@ read from those lines, and it checks the `eye` and the `escalate` of each row ag
 Create the file within your first three turns and append each entry with its own call the moment it is complete. End it
 with a last line that reads exactly REPORT COMPLETE.
 
-`{{notes}}/delegated-rows.yaml`: one row per entry, which the controller reads in place of the entry. Append the row
-of a question with its own call the moment its entry is complete. A row is one line: a list item that holds a mapping
-in flow form, with each text in double quotes, so that a colon or a quote inside a text does not end it. Write a double
+`{{notes}}/delegated-rows.yaml`: one row per entry, which the controller reads in place of the entry. Append the row of
+a question with its own call the moment its entry is complete. A row is one line: a list item that holds a mapping in
+flow form, with each text in double quotes, so that a colon or a quote inside a text does not end it. Write a double
 quote inside a text as `\"` and a backslash as `\\`. The file holds rows alone, with no title and no closing line.
 
 | Key | What it holds | Needed |
@@ -167,9 +167,9 @@ the owner in its `ruling`. The rows of the two entries above, whose lines run pa
 - {id: "QF4", question: "two sweeps in one night", ruling: "As built, with no claim per upload.", lands: "The service lane, no change, closes as a record.", reason: "No second sweep can start, since the scheduler is the one caller and its lock covers a second start."}
 ```
 
-The list is long, and a long run summarizes your context. The entries file is your record of what is done: where you
-are not sure which question comes next, read its `###` lines and go on with the first question of the list that has
-none. Where the last entry has no row in the rows file, append that row first.
+The list is long, and a long run summarizes your context. The entries file is your record of what is done: where you are
+not sure which question comes next, read its `###` lines and go on with the first question of the list that has none.
+Where the last entry has no row in the rows file, append that row first.
 
 Hard-wrap every line of the entries file at 120 columns (paths exempt). Write no em-dash or en-dash and no semicolon
 between sentences, and say nothing about who or what wrote the text.

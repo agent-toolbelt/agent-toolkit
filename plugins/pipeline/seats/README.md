@@ -33,8 +33,8 @@ which denies each call that would otherwise ask for permission. The allow list o
 
 The templates tell a seat to run each git command as `git -C <repository path> ...`, the form that these rules match.
 The path stands in each rule as a literal, because a wildcard between `-C` and the subcommand would also admit an option
-there, such as `-c core.pager=<program>`. The runner refuses a block whose first `Repository: ` line is missing, names
-a path that does not start with `/`, names a path with a character other than a letter, a digit or one of the marks
+there, such as `-c core.pager=<program>`. The runner refuses a block whose first `Repository: ` line is missing, names a
+path that does not start with `/`, names a path with a character other than a letter, a digit or one of the marks
 `. _ + / @ -`, names no folder, or names a folder that is not the top of a git checkout, because
 `git -C <path> rev-parse --show-toplevel` prints another path or fails. The CLI starts in the folder of the report file,
 from which a relative path names another folder, and the path stands unquoted in the rules, which a space or a quote
@@ -88,8 +88,8 @@ rule names each command. Of an added directory the CLI loads only the `enabledPl
 of its `.claude/settings.json` and `.claude/settings.local.json` and the skills, commands and agents under its
 `.claude/`. Its `CLAUDE.md` files load only with `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`.
 
-Where the product repository of a block differs from its repository, the runner passes it with a second `--add-dir`.
-The CLI starts in the folder of the report below the product repository, and `dontAsk` denies
+Where the product repository of a block differs from its repository, the runner passes it with a second `--add-dir`. The
+CLI starts in the folder of the report below the product repository, and `dontAsk` denies
 `git -C <product> show <commit>:<path>` on a path outside the working directories, although the allow rule names it.
 Where the worktree of a lane shares the git folder of the product repository, as in a project whose product and code
 live in one repository, `mcp__pipeline__seat_commands` names the worktree on the `Product: ` line. The worktree reads
@@ -127,9 +127,9 @@ seats:
   - {name: second, launcher: default, model: "<model>", effort: xhigh, templates: [adversarial]}
 ```
 
-`mcp__pipeline__seat_commands` answers one `run-seat.sh` call for each template of each row. The rows share the block
-of a template, and each seat writes a report of its own, `<template>-<row>.md`. With the two rows above a review is
-three seats: `regular-first`, `adversarial-first` and `adversarial-second`.
+`mcp__pipeline__seat_commands` answers one `run-seat.sh` call for each template of each row. The rows share the block of
+a template, and each seat writes a report of its own, `<template>-<row>.md`. With the two rows above a review is three
+seats: `regular-first`, `adversarial-first` and `adversarial-second`.
 
 ## The files
 
@@ -142,9 +142,9 @@ three seats: `regular-first`, `adversarial-first` and `adversarial-second`.
 - `templates/`: the two seat templates, `adversarial.md` and `regular.md`.
 
 Call `make-seat-blocks.sh` and `run-seat.sh` by their absolute path as bare commands, one per call, with no leading
-`cd`, no `; echo` suffix and no `&&` chain. The allow rules in settings.json match the bare command only, and a
-compound falls through to the classifier. Run the seats in the background, all of them concurrently. A seat takes about
-two and a half hours on a range of twenty commits.
+`cd`, no `; echo` suffix and no `&&` chain. The allow rules in settings.json match the bare command only, and a compound
+falls through to the classifier. Run the seats in the background, all of them concurrently. A seat takes about two and a
+half hours on a range of twenty commits.
 
 ```bash
 bash <plugin root>/seats/make-seat-blocks.sh <worktree> main HEAD <workspace>/dispatch-drafts point2 <workspace>/dispatch-drafts/point2-focus.txt

@@ -5,10 +5,10 @@ description: Use when presenting held findings, open questions or residuals to t
 
 # Presenting owner items
 
-A walk is how open questions reach the owner, the person who rules on the project. Each question is one item, every
-item has the same shape, and the owner's answer is recorded before the next item goes out. The owner reads many items
-in one sitting and relies on the shape to compare them. An item names the record it came from in its source line (a
-register item, a review finding, a spec default, an earlier ruling). A held finding is a register item, which
+A walk is how open questions reach the owner, the person who rules on the project. Each question is one item, every item
+has the same shape, and the owner's answer is recorded before the next item goes out. The owner reads many items in one
+sitting and relies on the shape to compare them. An item names the record it came from in its source line (a register
+item, a review finding, a spec default, an earlier ruling). A held finding is a register item, which
 `mcp__pipeline__register_add` files and `mcp__pipeline__register_set` changes. The `pipeline:collecting-owner-items`
 skill holds how those records are collected and marked before a walk, and the slots of the brief for the read that
 prepares the controller's rulings.
@@ -58,37 +58,35 @@ running walk, the next message says so in one line and gives the new total.
 
 ## The item
 
-One item per message, and the walk waits for the owner's answer before the next item goes out. An item has these
-parts, in this order.
+One item per message, and the walk waits for the owner's answer before the next item goes out. An item has these parts,
+in this order.
 
 **The opener.** One line that closes the previous item: "Item N is recorded as option K, <meaning>." It appears only
 when there was a previous item.
 
-**The title.** One bold line: `**Item N of M. <the question as a noun phrase> (<source: the record and its
-number>).**` The source names the record the item came from, for example a register item by its id, a review finding
-or a spec default.
+**The title.** One bold line: `**Item N of M. <the question as a noun phrase> (<source: the record and its number>).**`
+The source names the record the item came from, for example a register item by its id, a review finding or a spec
+default.
 
 **Context.** The label `Context:` and one plain paragraph of five to eight sentences. It says what exists today, what
 the default does, and which alternative was weighed. It cites the owner's earlier rulings inline by item number and
 date, and it gives the state of in-flight work when that matters. It carries no file quotes, no line numbers, and no
 argument for an option.
 
-**Options.** The label `Options:` and a numbered list of two to four mutually exclusive options. Option 1 is the
-default or the status quo. Each option has a bold label of three to seven words, then `Pro:` on its own line with one
-sentence, then `Con:` on its own line with one sentence.
+**Options.** The label `Options:` and a numbered list of two to four mutually exclusive options. Option 1 is the default
+or the status quo. Each option has a bold label of three to seven words, then `Pro:` on its own line with one sentence,
+then `Con:` on its own line with one sentence.
 
-A Con names a cost the owner would pay. A visible change whose new reading is the correct one is not a cost, so the
-Con that names it carries the mark `(which is the correct display)` right after the change, and the owner does not
-read a correction as a loss. When a Con holds a real cost and such a change, the mark sits on the change alone, for
-example "A pin that read warm now reads cold (which is the correct display), and the field's documentation sentence
-changes."
+A Con names a cost the owner would pay. A visible change whose new reading is the correct one is not a cost, so the Con
+that names it carries the mark `(which is the correct display)` right after the change, and the owner does not read a
+correction as a loss. When a Con holds a real cost and such a change, the mark sits on the change alone, for example "A
+pin that read warm now reads cold (which is the correct display), and the field's documentation sentence changes."
 
 **Scenario, when the outcomes differ.** Below an option's Con, on its own line, `Scenario:` describes one concrete
-situation whose outcome depends on which option the owner picks, and what happens in that situation under this
-option. Use the same situation across all options of the item, so the owner compares the outcomes. A scenario
-describes behavior read from the code, never invented behavior, in a situation that a part of the product produces as
-it stands. When no situation differs between the options, for example a comment's wording or a test's name, the item has
-no Scenario lines.
+situation whose outcome depends on which option the owner picks, and what happens in that situation under this option.
+Use the same situation across all options of the item, so the owner compares the outcomes. A scenario describes behavior
+read from the code, never invented behavior, in a situation that a part of the product produces as it stands. When no
+situation differs between the options, for example a comment's wording or a test's name, the item has no Scenario lines.
 
 **Recommendation.** `Recommendation: option N, <at most one clause of reason>.` N is the option that the section "The
 recommendation" names: the one that adds no handling where the scenario of the item fails the gate, and else the most
@@ -105,9 +103,9 @@ is a fenced block when the owner asks for an example.
 **REQUIRED SUB-SKILL:** Use `conventions:justifying-handling`, because its gate decides whether a scenario earns
 handling before the options are weighed.
 
-**Read the code first.** Before presenting an item, read the code paths it touches, with the code intelligence tools
-the session has. Decide which option is the most correct, not which is the cheapest or the quickest to land. When
-none of the listed readings is the most correct, add it as the last option and recommend it.
+**Read the code first.** Before presenting an item, read the code paths it touches, with the code intelligence tools the
+session has. Decide which option is the most correct, not which is the cheapest or the quickest to land. When none of
+the listed readings is the most correct, add it as the last option and recommend it.
 
 **The gate before the pick.** An option that adds handling exists to close a scenario. Run the gate of
 `conventions:justifying-handling` on that scenario from the read of the code: who or what produces it in the product as
@@ -134,28 +132,27 @@ runs on the controller's own model, since the owner reads its recommendation as 
 profile at the dispatch and at the spawn. The dispatch also refuses `task`, because `<n>` counts the walk-drafts of the
 lane or the prep. The agent hands in its report with `mcp__pipeline__report_submit`.
 
-**Most correct, defined.** The most correct option is the one under which the product behaves as its reference says
-(the spec, the documented contract, the system the product mirrors) in each scenario that passed the gate, and that
-keeps the reference's own semantics where two options are correct. A scenario that failed the gate makes no option less
-correct, and an option that exists to close such a scenario is not recommended for it. Between two options of different
+**Most correct, defined.** The most correct option is the one under which the product behaves as its reference says (the
+spec, the documented contract, the system the product mirrors) in each scenario that passed the gate, and that keeps the
+reference's own semantics where two options are correct. A scenario that failed the gate makes no option less correct,
+and an option that exists to close such a scenario is not recommended for it. Between two options of different
 correctness, effort, size, risk, the number of callers an option costs and the owner's known taste for speed do not
 decide the pick. They belong on the Smallest change line and in the Con lines. Between two options that are equally
-correct over the scenarios that passed, the one with less code and no new mechanism (a state, an option, a dependency
-or a path of its own) is the recommendation. The reference stands as it is: an option that amends the spec or the
-documented contract to match a cheaper behavior is listed for the owner, who can rule that way, and is never
-recommended as the most correct one.
+correct over the scenarios that passed, the one with less code and no new mechanism (a state, an option, a dependency or
+a path of its own) is the recommendation. The reference stands as it is: an option that amends the spec or the
+documented contract to match a cheaper behavior is listed for the owner, who can rule that way, and is never recommended
+as the most correct one.
 
-**The check before the item goes out.** Read the Con of the recommended option. A Con that names an input of a
-scenario that passed the gate, which the reference decides one way and the option still decides the other way, or a
-semantic the reference does not have, disqualifies that option from the Recommendation line. Then another option is the
-most correct, or the most correct option is missing from the list and goes in as the last option. An input that no part
-of the product produces disqualifies no option.
+**The check before the item goes out.** Read the Con of the recommended option. A Con that names an input of a scenario
+that passed the gate, which the reference decides one way and the option still decides the other way, or a semantic the
+reference does not have, disqualifies that option from the Recommendation line. Then another option is the most correct,
+or the most correct option is missing from the list and goes in as the last option. An input that no part of the product
+produces disqualifies no option.
 
 **Why the list is often short of the right fix.** The readings usually come from records (register items, earlier
-rulings, reviews) rather than from a fresh read of the code, so the right fix is often missing from the list, and a
-pick among the listed readings hides it. The rule grew from an item that recommended a fallback derived from two
-timestamps to cover a gap. The owner's follow-up question exposed the clean fix, a stored column that no reading had
-named.
+rulings, reviews) rather than from a fresh read of the code, so the right fix is often missing from the list, and a pick
+among the listed readings hides it. The rule grew from an item that recommended a fallback derived from two timestamps
+to cover a gap. The owner's follow-up question exposed the clean fix, a stored column that no reading had named.
 
 ## A worked example
 
@@ -166,10 +163,10 @@ An item on an invented subject, with every part of the shape in use.
 > **Item 4 of 9. The retention sweep and a paused project's uploads (spec default 3.2, review finding 7).**
 >
 > Context: The retention sweep runs nightly and deletes every upload older than the workspace's retention period, 30
-> days by default. A project can be paused from its settings page, which calls it frozen until resumed. The sweep
-> reads no pause state, so a paused project's uploads leave like any other project's. Review finding 7 asked whether a
-> paused project is exempt. The owner's ruling of 2026-10-12 on item 2 kept a paused project's storage quota.
-> The project row already stores the latest pause and resume times. No work on the sweep is in flight.
+> days by default. A project can be paused from its settings page, which calls it frozen until resumed. The sweep reads
+> no pause state, so a paused project's uploads leave like any other project's. Review finding 7 asked whether a paused
+> project is exempt. The owner's ruling of 2026-10-12 on item 2 kept a paused project's storage quota. The project row
+> already stores the latest pause and resume times. No work on the sweep is in flight.
 >
 > Options:
 >
@@ -187,16 +184,16 @@ An item on an invented subject, with every part of the shape in use.
 >    Scenario: The same project's uploads stay at 20 days of age through the pause and leave on the tenth night after
 >    the resume.
 >
-> Recommendation: option 3, it keeps the frozen promise without keeping storage forever. The next sweep runs tonight,
-> so a ruling today spares those uploads.
+> Recommendation: option 3, it keeps the frozen promise without keeping storage forever. The next sweep runs tonight, so
+> a ruling today spares those uploads.
 > Smallest change: option 2, one condition on the sweep.
 
 Option 3 is the one the records lacked. It came from reading the sweep and the project row. The scenario passes the
 gate: the settings page pauses a project (the trigger), the sweep deletes what the page calls frozen (the cost), and the
 sweep reads no pause state (no cover). Options 2 and 3 both stop that loss, and option 2 gives a paused project a
-retention that the reference does not have, so option 3 is the more correct one and its size does not count against
-it. A reading that locks the sweep against a second run in the same night is no option of this item, because the
-scheduler starts one sweep per night and that scenario has no trigger.
+retention that the reference does not have, so option 3 is the more correct one and its size does not count against it.
+A reading that locks the sweep against a second run in the same night is no option of this item, because the scheduler
+starts one sweep per night and that scenario has no trigger.
 
 ## The glance group
 
@@ -220,17 +217,17 @@ The controller rules a delegated question from a prepared read of the code, unde
 gate decides whether the scenario earns handling, then the most correct reading wins, and the right fix is added where
 the recorded readings miss it.
 
-**The read.** One read-only agent reads the code paths and prepares one entry per question, for every delegated
-question of the walk, whatever their count. Each further agent would pay again for the brief, the records and the code
-around its questions. The kit template `kit/brief-delegated-rulings.md` holds the brief and the entry's shape, and it
-orders one row per entry in `notes/delegated-rows.yaml`, which the controller reads in place of the entries. A
-code-only question rides in the same read, beside the questions of its theme. The agent starts through
-`mcp__pipeline__dispatch` with `purpose: delegated-rulings`. A prep gives `prep` and the slots of
-`kit/brief-delegated-rulings.md`, which `pipeline:collecting-owner-items` lists, and the module cuts the brief from that
-template. A walk of a lane, which holds no collection, gives `lane` and its own filled brief as `brief`, or its own
-template as `template` with its `slots`, and records each ruling with `mcp__pipeline__ruling_add`, since
-`mcp__pipeline__rulings_record` takes a prep alone. The prompt of the answer goes to the Agent tool with the agent type
-of the answer and no model, so the run takes the model that `runs.delegated-rulings` of the profile staffs.
+**The read.** One read-only agent reads the code paths and prepares one entry per question, for every delegated question
+of the walk, whatever their count. Each further agent would pay again for the brief, the records and the code around its
+questions. The kit template `kit/brief-delegated-rulings.md` holds the brief and the entry's shape, and it orders one
+row per entry in `notes/delegated-rows.yaml`, which the controller reads in place of the entries. A code-only question
+rides in the same read, beside the questions of its theme. The agent starts through `mcp__pipeline__dispatch` with
+`purpose: delegated-rulings`. A prep gives `prep` and the slots of `kit/brief-delegated-rulings.md`, which
+`pipeline:collecting-owner-items` lists, and the module cuts the brief from that template. A walk of a lane, which holds
+no collection, gives `lane` and its own filled brief as `brief`, or its own template as `template` with its `slots`, and
+records each ruling with `mcp__pipeline__ruling_add`, since `mcp__pipeline__rulings_record` takes a prep alone. The
+prompt of the answer goes to the Agent tool with the agent type of the answer and no model, so the run takes the model
+that `runs.delegated-rulings` of the profile staffs.
 
 **For the owner's eye.** A ruling that changes something an operator sees or another program reads from the product, or
 that adds handling beyond a tiny change, carries the flag "for the owner's eye" and one sentence that names the change.
@@ -241,8 +238,8 @@ flag is recorded and not shown.
 
 **Escalation.** Where the read shows that the ruling of a delegated question changes a core decision of the product, or
 a contract that an outside party acts on, the controller does not rule it. Where `owner_mark` of `pipeline/project.yaml`
-holds the product's own definition, that definition takes the place of this general one. The question goes back into
-the owner's walk as an item, with the reason in the code's terms.
+holds the product's own definition, that definition takes the place of this general one. The question goes back into the
+owner's walk as an item, with the reason in the code's terms.
 
 **A question that hangs on one of the owner's.** The read prepares a ruling for each answer the owner can give. The
 controller records the matching one with `mcp__pipeline__ruling_add` once the owner has answered, since
@@ -260,11 +257,10 @@ says "This REVISES <the lane>'s default <number>".
 
 An answer to a glance group takes one call per question of the group. Where the item came from a held finding, its
 register item takes the ruling too: `mcp__pipeline__register_set` with its id as a list of one under `ids`, the ruling
-as `note`, and the `state`
-or the `target` that the ruling gives. A drop also takes the owner's words as `words`, the same words as the ruling,
-and a close takes the lane in `target` and the `commit`. Where several register items take one change, such as a drop
-on one sentence of the owner or the ruling of one glance group, one call of `mcp__pipeline__register_set` carries their
-ids under `ids`, with the one `note`.
+as `note`, and the `state` or the `target` that the ruling gives. A drop also takes the owner's words as `words`, the
+same words as the ruling, and a close takes the lane in `target` and the `commit`. Where several register items take one
+change, such as a drop on one sentence of the owner or the ruling of one glance group, one call of
+`mcp__pipeline__register_set` carries their ids under `ids`, with the one `note`.
 
 A ruling of the controller, code-only or delegated, takes `by: controller`, the reason in one or two sentences as
 `reason`, and this `text`:
@@ -273,11 +269,11 @@ A ruling of the controller, code-only or delegated, takes `by: controller`, the 
 
 A flagged ruling takes `eye: true`, and its `text` ends with "FOR THE OWNER'S EYE: <the change in one sentence>". The
 rows of the delegated read of a prep go on record in one call of `mcp__pipeline__rulings_record`, which writes each
-ruling in this form, as `pipeline:collecting-owner-items` describes. Its answer names the rows that it left out by
-their cause: each id under `left_out.named` takes your ruling at once, each id under `left_out.escalated` goes into the
-walk, and each id under `left_out.hangs_on` takes its ruling once the owner answered. Each of those rulings, and each
-other ruling of the controller, takes one call of `mcp__pipeline__ruling_add`. An escalated question takes no ruling of
-the controller. Its answer is recorded with the walk's answers.
+ruling in this form, as `pipeline:collecting-owner-items` describes. Its answer names the rows that it left out by their
+cause: each id under `left_out.named` takes your ruling at once, each id under `left_out.escalated` goes into the walk,
+and each id under `left_out.hangs_on` takes its ruling once the owner answered. Each of those rulings, and each other
+ruling of the controller, takes one call of `mcp__pipeline__ruling_add`. An escalated question takes no ruling of the
+controller. Its answer is recorded with the walk's answers.
 
 The record calls of one step that do not read each other's answer go out in one message, up to ten calls: the calls for
 the questions of one glance group, or the rulings of the controller for the ids under `left_out.named` of one prepared

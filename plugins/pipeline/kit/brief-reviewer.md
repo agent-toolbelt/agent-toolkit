@@ -48,8 +48,8 @@ Read the instruction files of the code repository before your work, since their 
 **`review`.** Judge the range against the entry and the rubric.
 
 **`rereview`.** Judge each finding of the task's newest review, listed below, by its title: fixed, or still open with
-the reason. Then judge the commits of the fix round for a new break. The `commits` of its report `fix-{{round}}.md`,
-in the folder of the task, list them.
+the reason. Then judge the commits of the fix round for a new break. The `commits` of its report `fix-{{round}}.md`, in
+the folder of the task, list them.
 
 {{findings}}
 
@@ -59,9 +59,9 @@ in the folder of the task, list them.
 
 ## Your limits
 
-Change no file and make no commit, since the implementer is the one writer of the worktree. Run no build, no test and
-no gate. Judge the evidence in the reports, and the code and the tests in the range. A doubt that only a run can
-settle goes into `questions` with the command, and the controller runs it.
+Change no file and make no commit, since the implementer is the one writer of the worktree. Run no build, no test and no
+gate. Judge the evidence in the reports, and the code and the tests in the range. A doubt that only a run can settle
+goes into `questions` with the command, and the controller runs it.
 
 ## Your report
 
@@ -76,7 +76,7 @@ is critical or important. A run of each other purpose hands in a report with its
 Give each finding its `severity`, its `title`, its `site` by symbol and its `fix`. A minor finding becomes a lane item
 and starts no fix round. The text holds the evidence for each finding and what you checked without a finding.
 
-A review or a rereview of a task has neither `blocked` nor `needs-ruling`. It names a point that changes the contract
-of its brief, or a refused command with the exact command, in `questions`. A failed check of the worktree is no such
+A review or a rereview of a task has neither `blocked` nor `needs-ruling`. It names a point that changes the contract of
+its brief, or a refused command with the exact command, in `questions`. A failed check of the worktree is no such
 command and ends the run as the first paragraph of this section says. In a run of each other purpose, such a point ends
 the run with `needs-ruling`, and a refused command ends it with `blocked`, with the exact command in the text.

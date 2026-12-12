@@ -23,11 +23,11 @@ At `spec`, `outline` and `plan`, call `mcp__pipeline__dispatch` with `lane` and 
 point 1 goes the same way.
 
 **A lane on its own.** A lane with no prep, and the one lane of a prep, has an author for each part. The first `spec`
-starts the spec author. The first `outline` resumes it where the model that the staffing gives `outline` is the model
-of that author by name or by rank, and starts a new author on the staffed model otherwise. The first `plan` and the
-first `fold` each start a new author on the model of their part, and a second run of a part resumes the author of that
-part. The reason: a resumed author carries the context of each part before it into each later run, and the outline
-reads what the spec author read, so the outline is the one part that continues the author of another part.
+starts the spec author. The first `outline` resumes it where the model that the staffing gives `outline` is the model of
+that author by name or by rank, and starts a new author on the staffed model otherwise. The first `plan` and the first
+`fold` each start a new author on the model of their part, and a second run of a part resumes the author of that part.
+The reason: a resumed author carries the context of each part before it into each later run, and the outline reads what
+the spec author read, so the outline is the one part that continues the author of another part.
 
 **The lanes of a prep that hands over several lanes.** One spec author writes the specs of the lanes that share their
 context, one lane after another: the `spec` dispatch of the first lane starts it, and the first `spec` dispatch of each
@@ -39,8 +39,8 @@ because the one author takes one run at a time, and start with the lane whose ch
 writes both sides of each seam. This author starts in the folder of the session and reaches the worktree of each lane by
 the path of its brief, since its later runs write the specs of lanes on other code repositories, while each other role
 agent of a lane starts in the worktree of its lane. Each lane then has its own authors for the outline, the plan and the
-folds: the first dispatch of a part starts its author, and a second run of the part resumes it. The authors of the
-lanes run side by side, since a plan reads the spec of its own lane and shares no read with the plan of another lane.
+folds: the first dispatch of a part starts its author, and a second run of the part resumes it. The authors of the lanes
+run side by side, since a plan reads the spec of its own lane and shares no read with the plan of another lane.
 
 **A lane that shares little context with the other lanes of its prep** gets a spec author of its own, and the owner
 decides that with the cost of one more author in view. Dispatch its `spec` with `fresh: true`, behind the specs of the
@@ -74,9 +74,9 @@ and the target of 40 KB, because earlier specs had a median of 148 KB and gained
 is in, check that the spec ends with `SPEC COMPLETE` and count it with `wc -c`. For a spec above the target, record a
 ruling with `mcp__pipeline__ruling_add`: the author shortens the spec to the target, or the spec stays above it with the
 reason and `eye: true`. The reason: you can rule on a target, the author goes on, and a stop at the owner makes the lane
-wait. An unfinished spec and a ruling to shorten go back to the author of the spec as a line under the first line of
-the prompt of one more `spec` dispatch, because the `spec` job of the author's brief covers the whole spec and its size.
-In a lane on its own that dispatch resumes the spec author of the lane, and in a lane of a prep with several lanes it
+wait. An unfinished spec and a ruling to shorten go back to the author of the spec as a line under the first line of the
+prompt of one more `spec` dispatch, because the `spec` job of the author's brief covers the whole spec and its size. In
+a lane on its own that dispatch resumes the spec author of the lane, and in a lane of a prep with several lanes it
 resumes the author of that lane's spec. Check and count the spec again when that report is in. Only a spec that ends
 with `SPEC COMPLETE` moves on, because the plan builds on it, and `mcp__pipeline__lane_stage` refuses the move until
 then, with or without `reason`. Call it with `to: outline`, which commits the folder of the lane.
@@ -84,9 +84,9 @@ then, with or without `reason`. Call it with `to: outline`, which commits the fo
 ## The outline
 
 The outline comes before the entries, and the owner approves the staffing between them. Dispatch `outline`, and the
-author writes the outline block at the head of `plan.md` with the classes of the tasks and the options. Read the
-classes against `staffing` of the profile `project.yaml`: the class of a row is a class of `staffing.classes`, or
-`general` for a task that fits none, which takes `runs` and `default` of the profile.
+author writes the outline block at the head of `plan.md` with the classes of the tasks and the options. Read the classes
+against `staffing` of the profile `project.yaml`: the class of a row is a class of `staffing.classes`, or `general` for
+a task that fits none, which takes `runs` and `default` of the profile.
 
 When the report is in, call `mcp__pipeline__staffing_propose` with `lane`. It writes the staffing of the lane as waiting
 and answers its table: under `tasks` the class of each task, the models of its implementer and its reviewer under
@@ -98,8 +98,8 @@ the approval is the `words` of the apply, and it applies `product-default` alone
 
 **A staffing that no option holds.** Where the owner answers the table with a staffing that no option of the outline
 holds, add that option in the owner's terms to `options` of the outline block of `plan.md` yourself, and call
-`mcp__pipeline__staffing_propose` again, because `mcp__pipeline__dispatch` refuses the outline author while the
-staffing waits. Then apply the new option with the owner's words.
+`mcp__pipeline__staffing_propose` again, because `mcp__pipeline__dispatch` refuses the outline author while the staffing
+waits. Then apply the new option with the owner's words.
 
 **The form of an option.** An option holds its `name` and its deviations, which map the roles to models by class under
 `classes` or by task id under `tasks`. An effort that the owner names goes under `efforts` of the option, by class under
@@ -113,16 +113,16 @@ dispatch of `outline`: an option with a model below the floor or of no known fam
 outline, since `mcp__pipeline__dispatch` refuses the author then, so repair that edit yourself and call
 `mcp__pipeline__staffing_propose` again. Where it names a model that the owner gave, below the floor or of no known
 family, take the model back to the owner, who names another model, or lowers the floor with `mcp__pipeline__profile_set`
-for a model that ranks below it. For a model of no known family the owner names another model, since no floor admits
-it. Once the staffing is applied, call `mcp__pipeline__lane_stage` with `to: plan`.
+for a model that ranks below it. For a model of no known family the owner names another model, since no floor admits it.
+Once the staffing is applied, call `mcp__pipeline__lane_stage` with `to: plan`.
 
 ## The entries
 
-Dispatch `plan`. Each test in an entry passes the gate of `conventions:writing-tests` with its break named, because
-the implementer writes each test that its entry names. An entry cites symbols and no line numbers and holds no command
+Dispatch `plan`. Each test in an entry passes the gate of `conventions:writing-tests` with its break named, because the
+implementer writes each test that its entry names. An entry cites symbols and no line numbers and holds no command
 transcript, because the module cuts a brief at the dispatch and a line list is stale by then.
-`mcp__pipeline__plan_check` reads neither the tests nor the citations, so you read the entries for them and send a
-fault back to the author with a dispatch of `plan`, the fault under the first line of the prompt.
+`mcp__pipeline__plan_check` reads neither the tests nor the citations, so you read the entries for them and send a fault
+back to the author with a dispatch of `plan`, the fault under the first line of the prompt.
 
 ## The plan check
 
@@ -132,17 +132,17 @@ task, and each fault goes back to the author by message: a dispatch of `plan` wi
 the prompt, then the check again. An edit of `plan.md` after a pass, the line `PLAN COMPLETE` included, takes the pass
 back, so the check runs again before the next task is dispatched. A change of the applied staffing takes back no pass.
 After a pass, call `mcp__pipeline__lane_stage` with the next stage. It refuses a move out of `plan` or past it until a
-pass of the check for the current text of `plan.md` is on record and the last line of `plan.md` is `PLAN COMPLETE`,
-and no `reason` lifts that refusal.
+pass of the check for the current text of `plan.md` is on record and the last line of `plan.md` is `PLAN COMPLETE`, and
+no `reason` lifts that refusal.
 
 ## A hotfix
 
 A `hotfix` lane has no stage `spec` or `outline` and no author. At `plan` you write `plan.md` in the folder of the lane
 in the form of the kit's `plan.md`: first the outline block with the one row and the option `product-default`, then
 `mcp__pipeline__staffing_propose`, then the one entry, then `mcp__pipeline__plan_check`. You call the proposal before
-the check because the lane has no stage `outline` and the check refuses while no staffing is applied. The proposal
-stops a hotfix until the owner's words reach `mcp__pipeline__staffing_apply`, as it stops a lane of the kind `plan`.
-Like the kit's `plan.md`, the plan ends with the line `PLAN COMPLETE` under a heading of level two of its own, because
+the check because the lane has no stage `outline` and the check refuses while no staffing is applied. The proposal stops
+a hotfix until the owner's words reach `mcp__pipeline__staffing_apply`, as it stops a lane of the kind `plan`. Like the
+kit's `plan.md`, the plan ends with the line `PLAN COMPLETE` under a heading of level two of its own, because
 `mcp__pipeline__lane_stage` refuses to move the lane out of `plan` without it.
 
 ## Stops
@@ -151,8 +151,8 @@ After the report of a part you go on in the same turn. The lane stops:
 
 - At the proposal, whose table is the final message of your turn, until the owner's words reach
   `mcp__pipeline__staffing_apply`, unless an order of the owner to skip the approval stands.
-- At a question that the owner alone can answer, which is the whole final message of a turn, as
-  `pipeline:running-lanes` orders.
+- At a question that the owner alone can answer, which is the whole final message of a turn, as `pipeline:running-lanes`
+  orders.
 
 This skill ends with the pass of `mcp__pipeline__plan_check`, after which the stage list hands the lane to the skill of
 its next stage.

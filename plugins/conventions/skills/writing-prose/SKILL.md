@@ -46,13 +46,13 @@ anyone will recognize later. Never let them leak out.
 
 - Use such an abbreviation verbatim only when it is already established in the codebase and grounded in committed
   documentation (an ADR, README, spec, or similar). When you do, reference that source so the reader can follow it.
-- If the symbol is not established, do not write it verbatim. Describe the thing itself - what it does and why -
-  instead of its planning label.
+- If the symbol is not established, do not write it verbatim. Describe the thing itself - what it does and why - instead
+  of its planning label.
 
-**No pointers to context the reader cannot reach.** Do not cite plans, decisions, splits, or discussions that exist
-only in our chat as if they were something the reader could look up. A cross-reference earns its place only when it
-points at something committed or linkable: an issue, a PR, an ADR, a file in the repo. Stating the substance is fine.
-Citing the private artifact is not.
+**No pointers to context the reader cannot reach.** Do not cite plans, decisions, splits, or discussions that exist only
+in our chat as if they were something the reader could look up. A cross-reference earns its place only when it points at
+something committed or linkable: an issue, a PR, an ADR, a file in the repo. Stating the substance is fine. Citing the
+private artifact is not.
 
 - OK: `Left out here to keep the diff reviewable. Tracked in #123.`
 - BAD: `Second PR of the split described in the plan.`
@@ -69,8 +69,8 @@ the thing it points at is actually reachable.
 - BAD: `Full notes are in ~/scratch/plan.md on my machine.`
 
 If that context genuinely matters to the reader, promote it rather than referencing it: write it out in full in the PR
-description or comment, link an issue that captures it, or push or share the artifact so the pointer actually
-resolves. Never leave the reader chasing something they have no way to find.
+description or comment, link an issue that captures it, or push or share the artifact so the pointer actually resolves.
+Never leave the reader chasing something they have no way to find.
 
 ## Use names and references that the reader can resolve
 

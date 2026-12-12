@@ -55,9 +55,9 @@ merge base, with no working tree noise. Run the size check from "Files over 5 MB
 untracked files included.
 
 `--diff-type` accepts `all`, `branch`, `last-commit`, `local-vs-remote`, `merge-base`, `since-base`, `staged`,
-`uncommitted` and `unstaged`. `--base` works with the base-relative types `branch`, `merge-base` and `since-base`
-alone. With any other type the command exits 1, for example with `--base has no effect with --diff-type last-commit.`
-Both flags set the opening view only. The owner can change diff type and base in the browser at any time.
+`uncommitted` and `unstaged`. `--base` works with the base-relative types `branch`, `merge-base` and `since-base` alone.
+With any other type the command exits 1, for example with `--base has no effect with --diff-type last-commit.` Both
+flags set the opening view only. The owner can change diff type and base in the browser at any time.
 
 **A branch that is checked out nowhere.** Create a detached worktree and review that:
 
@@ -136,14 +136,14 @@ git diff --name-only <base>...HEAD | xargs -r du -b
 ```
 
 Stay with the regular session when the files under the cap are what the owner needs to review: the Commits tab and the
-diff type switch keep working, and only the oversized file lacks hunks. Switch to a static patch only when the
-oversized file is the change itself.
+diff type switch keep working, and only the oversized file lacks hunks. Switch to a static patch only when the oversized
+file is the change itself.
 
-1. Produce the unified diff with session-only git options. `core.bigFileThreshold=64m` makes git diff the file as
-   text. The attributes file and `diff.<driver>.xfuncname` are optional: they copy the record's identifying line into
-   each hunk header (`@@ -2895,7 +2895,7 @@     "mnemonic": "pblendvb",`), which is the only way to tell which record
-   a hunk belongs to in a large data file. Match the path with the glob and the identifying line with the regex. For a
-   range, use `git diff <base>...HEAD -- <path>` with the same `-c` options, and `-U<n>` for more context lines.
+1. Produce the unified diff with session-only git options. `core.bigFileThreshold=64m` makes git diff the file as text.
+   The attributes file and `diff.<driver>.xfuncname` are optional: they copy the record's identifying line into each
+   hunk header (`@@ -2895,7 +2895,7 @@     "mnemonic": "pblendvb",`), which is the only way to tell which record a hunk
+   belongs to in a large data file. Match the path with the glob and the identifying line with the regex. For a range,
+   use `git diff <base>...HEAD -- <path>` with the same `-c` options, and `-U<n>` for more context lines.
 
    ```
    printf 'datafiles/*.json diff=json\n' > <scratchpad>/gitattributes
@@ -184,8 +184,8 @@ Review directory: <path>
 Plannotator appends a default instruction after the comments: treat the findings as unverified, check each against the
 code and give a verdict (Confirmed / Partly / Not a bug / Intended) with code evidence, say whether the current change
 introduced it, review only the submitted findings, and change no code until the verdicts are discussed. Follow it in
-that order: verdicts first, then the discussion, then fixes once the owner gives the go-ahead. The owner can replace
-the text with `prompts.review.denied` in `~/.plannotator/config.json`.
+that order: verdicts first, then the discussion, then fixes once the owner gives the go-ahead. The owner can replace the
+text with `prompts.review.denied` in `~/.plannotator/config.json`.
 
 **Approval.** Approve prints the configured approval prompt. `plannotator review --help` says the approval is printed
 either way, and `--gate` makes a bare Approve without notes reach hosts that would otherwise only log it. Pass `--gate`
@@ -220,7 +220,7 @@ through `gh`), and from that view the browser can post comments to GitHub. The p
 - Polling the output file in a loop of Bash calls instead of one bounded wait.
 - Prefixing the command with an environment variable, a `cd` or a wrapper, so the allow rule no longer matches.
 - Re-running a timed-out review without being asked.
-- Starting with the static patch when the regular session can show the change. The patch loses the Commits tab
-  and the full-file view.
+- Starting with the static patch when the regular session can show the change. The patch loses the Commits tab and the
+  full-file view.
 - Telling the owner to install the plugin or offering `/plannotator-review`.
 - Treating a closed session as approval.

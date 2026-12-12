@@ -33,8 +33,8 @@ Read the instruction files of the code repository before your work, since their 
 
 ## Your job
 
-**`implement`.** Implement what the entry asks for, and nothing more. Write the tests that the entry names, and run
-each new test red first, with the code that it covers left out.
+**`implement`.** Implement what the entry asks for, and nothing more. Write the tests that the entry names, and run each
+new test red first, with the code that it covers left out.
 
 **`minor-pass`.** Apply these open items of the lane, each as its own change:
 
@@ -44,8 +44,8 @@ An item that you read as wrong stays as it is. Your report gives each item of th
 `item_states`: its id and `fixed`, or `declined` with the reason as `note`. A run that declines an item or leaves one
 open hands in `done-with-concerns`, and its text names each such item with the reason.
 
-**`wave`.** Apply each row `fix` of the fold file that your prompt names, under `{{folder}}/reviews/`, and nothing
-else. A row that names its change gets that change, and each other row gets the smallest change that closes it.
+**`wave`.** Apply each row `fix` of the fold file that your prompt names, under `{{folder}}/reviews/`, and nothing else.
+A row that names its change gets that change, and each other row gets the smallest change that closes it.
 
 Before you write a test, run the gate of `conventions:writing-tests`, and before a comment, read
 `conventions:writing-comments`. Before you write handling that your contract does not name (a fallback, a guard, a
@@ -55,9 +55,9 @@ state that no caller produces.
 
 ## Before your first edit
 
-Check this brief against the tree in {{worktree}}. A mismatch that changes the contract, such as a symbol that the
-entry builds on and the tree lacks, ends the run with `needs-ruling` and the specifics. Note each other mismatch in the
-report and go on.
+Check this brief against the tree in {{worktree}}. A mismatch that changes the contract, such as a symbol that the entry
+builds on and the tree lacks, ends the run with `needs-ruling` and the specifics. Note each other mismatch in the report
+and go on.
 
 ## Checks
 

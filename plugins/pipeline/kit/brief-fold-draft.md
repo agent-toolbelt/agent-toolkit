@@ -55,8 +55,8 @@ A fold that the table does not hold ends the run with `blocked`, and the text na
 
 Invoke `conventions:justifying-handling` before the first row, because its gate decides the row of each finding that
 asks for handling: a fallback, a guard, a lock, a retry, a validation or a larger mechanism. Read each finding against
-what the table names before you propose its disposition. A finding that several reports share takes one row, which
-names each of them.
+what the table names before you propose its disposition. A finding that several reports share takes one row, which names
+each of them.
 
 - A row of `fold.md` holds its number, its sources by the names of their seats or as `final-review`, its title, the
   evidence in one line and a proposed disposition: `decline` with the reason, `fix` with the smallest change where it
@@ -69,8 +69,8 @@ File no register item. The controller files the item of a `hold` or a `walk` row
 
 ## The output file
 
-The file holds a title line, a line that names the head that you read and the reports by their file names, and one
-table with one row per finding. A `fold.md` takes the columns `#`, `Sources`, `Title`, `Evidence` and `Disposition`, and
+The file holds a title line, a line that names the head that you read and the reports by their file names, and one table
+with one row per finding. A `fold.md` takes the columns `#`, `Sources`, `Title`, `Evidence` and `Disposition`, and
 `findings.md` the columns `#`, `Title`, `Sites`, `Fix`, `Effort`, `Flags`, `Evidence` and `Disposition`. Number the rows
 F1, F2 and on, and write a pipe inside a cell as `\|`. Create the file within your first three turns with the title, the
 line on the head and the head of the table, and append each row with its own call the moment it is complete. End the
@@ -87,6 +87,6 @@ callers.
 
 ## Your report
 
-At the end, hand in your report with `mcp__pipeline__report_submit` and one of these statuses: {{statuses}}. Its
-`text` names the path of the output file and the count of rows by proposed disposition. Give no `findings`, because a
-minor finding of a report becomes a lane item. The report lands in `{{folder}}/reviews/` as `fold-draft-{{n}}.md`.
+At the end, hand in your report with `mcp__pipeline__report_submit` and one of these statuses: {{statuses}}. Its `text`
+names the path of the output file and the count of rows by proposed disposition. Give no `findings`, because a minor
+finding of a report becomes a lane item. The report lands in `{{folder}}/reviews/` as `fold-draft-{{n}}.md`.

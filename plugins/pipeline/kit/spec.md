@@ -6,12 +6,11 @@ code at the base. The spec binds the plan and each task of the lane, and a rulin
 ## The rules of the form
 
 **Size.** The target is 40 KB or less as `wc -c` counts it. A spec says what the lane must deliver and why, and leaves
-the how of each task to the plan. Plan text and copies of the code are the first cuts when a spec runs above the
-target.
+the how of each task to the plan. Plan text and copies of the code are the first cuts when a spec runs above the target.
 
-**Sections.** The sections come in the order of the skeleton below. A section with nothing to say for the lane holds
-one line that says so. A design part gets a numbered section of its own, so that the plan and a ruling can cite it as
-"spec 3.2".
+**Sections.** The sections come in the order of the skeleton below. A section with nothing to say for the lane holds one
+line that says so. A design part gets a numbered section of its own, so that the plan and a ruling can cite it as "spec
+3.2".
 
 **Code.** Cite code by symbol and by path, with no line numbers, because the lines move while the lane runs. An
 interface that the spec fixes stands as code, and the rest of the design stands as prose.

@@ -11,9 +11,9 @@ repositories. This skill writes the first profile `pipeline/project.yaml` throug
 
 ## What you read first
 
-**The code repository.** Take the repository of the working directory, or the one that the owner names. Read its
-default branch (the branch that `origin/HEAD` names, or the checked-out branch when it has no remote) and the command
-of its full gate from its documents: the README, the contributing guide, the instruction files and the build files.
+**The code repository.** Take the repository of the working directory, or the one that the owner names. Read its default
+branch (the branch that `origin/HEAD` names, or the checked-out branch when it has no remote) and the command of its
+full gate from its documents: the README, the contributing guide, the instruction files and the build files.
 
 **The profile template.** `kit/project.yaml` in the folder of this plugin, two levels above the folder of this skill,
 holds the start values and says what the keys of a repository take.
@@ -45,19 +45,19 @@ or for each.
 ## The confirmation
 
 Show the rest of the profile once, as the YAML that the call will hold, and ask for one confirmation: the code
-repositories with their names, paths, default branches, `worktrees`, `setup` and `resume`, and `guidance` for a row
-with a note, `gates.full`, `landing`, the seat matrix `seats` with one row per launcher, model and effort of the review
+repositories with their names, paths, default branches, `worktrees`, `setup` and `resume`, and `guidance` for a row with
+a note, `gates.full`, `landing`, the seat matrix `seats` with one row per launcher, model and effort of the review
 seats, the `staffing` block and the first lane number. Name the branch that the product checkout is on as
 `product_branch` in that YAML, since the call writes that branch and keeps the records on it. A code path is absolute,
-or relative to the product repository. `guidance` is the path of a file of notes for the code repository in the
-product repository, which each lane brief names, and a row without it names no such file. Propose
-`pipeline/guidance-<name>.md` for it, and the owner can change the path there. A change that the owner names goes into
-the YAML, and the owner confirms the result.
+or relative to the product repository. `guidance` is the path of a file of notes for the code repository in the product
+repository, which each lane brief names, and a row without it names no such file. Propose `pipeline/guidance-<name>.md`
+for it, and the owner can change the path there. A change that the owner names goes into the YAML, and the owner
+confirms the result.
 
-**The folder of the worktrees.** For `worktrees`, show the resolved path of the checkout with the suffix `.worktrees`,
-a folder beside the checkout, which the owner can change in the confirmation, and ask no question for it. A row with
-the path `.` gets `../<the name of the product folder>.worktrees`, because the path with the suffix would give
-`..worktrees` inside the checkout.
+**The folder of the worktrees.** For `worktrees`, show the resolved path of the checkout with the suffix `.worktrees`, a
+folder beside the checkout, which the owner can change in the confirmation, and ask no question for it. A row with the
+path `.` gets `../<the name of the product folder>.worktrees`, because the path with the suffix would give `..worktrees`
+inside the checkout.
 
 **The effort of a run.** The block `efforts` of `staffing` names the effort of the runs of the role agents, one of
 `low`, `medium`, `high`, `xhigh` and `max`, by `default`, by the keys of `runs` and by class and role under `classes`,
@@ -112,26 +112,26 @@ checkout calls `mcp__pipeline__project_use` first, as the section "The product o
 ## The product of a session
 
 A session in a checkout of the product repository finds the product by itself. A session in another folder, such as a
-checkout of a code repository, calls `mcp__pipeline__project_use` with the absolute path of the product repository
-after `mcp__pipeline__project_init` and before it calls the tool again that sent it here, and whenever a tool answers
-that the session has no product. The selection holds for the process of the session, so a `/clear` keeps it.
+checkout of a code repository, calls `mcp__pipeline__project_use` with the absolute path of the product repository after
+`mcp__pipeline__project_init` and before it calls the tool again that sent it here, and whenever a tool answers that the
+session has no product. The selection holds for the process of the session, so a `/clear` keeps it.
 
 A process holds lanes of one product at a time, so a `mcp__pipeline__project_use` of another product releases the lanes
 that the process holds in the first one. The call is refused while one of those lanes holds a run that has not ended.
 
 ## A change of the profile
 
-Show the owner the keys that change as YAML, with the path of the product repository, and ask for one confirmation.
-Then call `mcp__pipeline__profile_set` with `product`, the absolute path of that product repository, and those keys
-alone, in the forms of its description. The lists `setup` and `resume` of a code repository change through it too, and
-it replaces a list that it is given.
+Show the owner the keys that change as YAML, with the path of the product repository, and ask for one confirmation. Then
+call `mcp__pipeline__profile_set` with `product`, the absolute path of that product repository, and those keys alone, in
+the forms of its description. The lists `setup` and `resume` of a code repository change through it too, and it replaces
+a list that it is given.
 
 **Its answer.** It names the changed keys under `changed`, under `plan_check` the lanes whose pass it took back, and
 under `ended` the prepared task runs that a change under `staffing` ended. A change under `staffing` holds no lane and
-takes back no pass, so each open lane follows the changed profile under its applied option. The lanes under
-`plan_check` run `mcp__pipeline__plan_check` again. Dispatch the ended runs again, those of a lane under `plan_check`
-once that lane passes it. A change of `gates.full` makes `mcp__pipeline__lane_close` refuse the runs of the gate `full`
-under the earlier command, so each open lane that ran the gate before the change runs it again.
+takes back no pass, so each open lane follows the changed profile under its applied option. The lanes under `plan_check`
+run `mcp__pipeline__plan_check` again. Dispatch the ended runs again, those of a lane under `plan_check` once that lane
+passes it. A change of `gates.full` makes `mcp__pipeline__lane_close` refuse the runs of the gate `full` under the
+earlier command, so each open lane that ran the gate before the change runs it again.
 
 **A change of a code path.** A change of the `path` of a code repository is checked against the open lanes of that
 repository: the new path is the top of its checkout, that checkout holds the default branch of the row as well as the

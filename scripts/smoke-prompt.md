@@ -81,12 +81,11 @@ passes `lane: <lane>`.
    Give it the option product-default alone.
    ```
 
-   Then call `mcp__pipeline__staffing_propose`. Show the table of its answer, then call
-   `mcp__pipeline__staffing_apply` with `option: product-default` and the words
-   `Apply product-default for the smoke run.`
+   Then call `mcp__pipeline__staffing_propose`. Show the table of its answer, then call `mcp__pipeline__staffing_apply`
+   with `option: product-default` and the words `Apply product-default for the smoke run.`
 
-5. Call `mcp__pipeline__lane_stage` with `to: plan`. Call `mcp__pipeline__dispatch` with `purpose: plan`, and start
-   the author with these lines, with `<item>` filled in:
+5. Call `mcp__pipeline__lane_stage` with `to: plan`. Call `mcp__pipeline__dispatch` with `purpose: plan`, and start the
+   author with these lines, with `<item>` filled in:
 
    ```text
    The task block of task 1 has depends [], delivers [<item>] and touches ["NOTES.md"].

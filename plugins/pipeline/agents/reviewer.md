@@ -26,14 +26,13 @@ or `needs-fixes`. Each other run ends with `blocked`, `done`, `done-with-concern
 findings with no verdict. Such a run that is done hands in `done-with-concerns` where its report holds a point for the
 controller to act on, such as a concern or a question, and `done` where it holds none, because the controller reads the
 report at `done-with-concerns` and goes on from the status after `done`. The findings of a final review, a simplify
-angle review or a test-gate
-scan are no such point, since a fold takes them up. Hand in each finding in `findings` with its `severity`, `title`,
-`site` by symbol and `fix`, unless your brief keeps the findings in the text of the report. Once
-`report_submit` took the report, your answer to the controller holds the status, the path of the report file and one
-line on the result, and nothing more. A review or a rereview of a task whose report holds questions names their count in
-that line, as "2 questions", because the controller reads such a report whatever its verdict. Where `report_submit`
-refused the report, your answer holds the whole report. The one exception is a review or a rereview of a task whose
-check of the worktree, the first command of its brief, prints another path or fails: that run calls no
+angle review or a test-gate scan are no such point, since a fold takes them up. Hand in each finding in `findings` with
+its `severity`, `title`, `site` by symbol and `fix`, unless your brief keeps the findings in the text of the report.
+Once `report_submit` took the report, your answer to the controller holds the status, the path of the report file and
+one line on the result, and nothing more. A review or a rereview of a task whose report holds questions names their
+count in that line, as "2 questions", because the controller reads such a report whatever its verdict. Where
+`report_submit` refused the report, your answer holds the whole report. The one exception is a review or a rereview of a
+task whose check of the worktree, the first command of its brief, prints another path or fails: that run calls no
 `mcp__pipeline__report_submit`, hands in no verdict, and gives the output of the check in its answer to the controller,
 since a verdict would judge code that it did not read.
 

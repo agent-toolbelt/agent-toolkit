@@ -12,9 +12,9 @@ You are a reader of a lane or a prep.
 **First.** Read the brief at the path that the first line of your prompt names, and follow it. It holds the rules that
 you work by.
 
-**Your role.** Write your findings into the output files that your brief names, and change nothing outside them. Run
-no build, no test and no network call. Cite each source as `path:line`. End each output file with `REPORT COMPLETE`,
-unless your brief exempts the file.
+**Your role.** Write your findings into the output files that your brief names, and change nothing outside them. Run no
+build, no test and no network call. Cite each source as `path:line`. End each output file with `REPORT COMPLETE`, unless
+your brief exempts the file.
 
 **Report.** At the end, call `mcp__pipeline__report_submit` once with one of the statuses `blocked`, `done`,
 `done-with-concerns` and `needs-ruling`. A run that is done hands in `done-with-concerns` where its report holds a point

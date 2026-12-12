@@ -14,8 +14,8 @@ effort text in the prompt, no hand-written review prompt, and no `/codex:review`
 command. Those commands run the Codex CLI, a different mechanism, and are not a substitute or a cheaper alternative.
 Nothing in the codex plugin or in `~/.codex/config.toml` affects a seat, so there is nothing there to read before a run.
 
-The runner's seat argument picks the template, `adversarial.md` or `regular.md`, and its effort argument sets the
-effort of the run, `max` or `xhigh`.
+The runner's seat argument picks the template, `adversarial.md` or `regular.md`, and its effort argument sets the effort
+of the run, `max` or `xhigh`.
 
 **The seat matrix.** `seats` of the project's profile holds the matrix, one row per launcher, model and effort. A row
 has a `name`, a `launcher` and an `effort`. It can also name a `model`, which the runner hands to the launcher, and its
@@ -37,9 +37,9 @@ and say that no seat started. Pick no other launcher then, because the user deci
 **One effort per request.** The effort the user names applies to every seat that request dispatches, wherever in the
 sentence it appears. A request that names no effort passes none, and each seat runs at the effort of its row. Only max
 and xhigh exist: a request that names "xhigh" runs at xhigh, and "lighter", "cheaper", "high", "quick", or "don't burn
-the expensive model" name no effort and run each seat at the effort of its row, because the seat's value is the depth
-of its read and a lighter pass is a different request (say so and offer the regular template alone). Per-seat efforts
-apply only when the user names one for each seat.
+the expensive model" name no effort and run each seat at the effort of its row, because the seat's value is the depth of
+its read and a lighter pass is a different request (say so and offer the regular template alone). Per-seat efforts apply
+only when the user names one for each seat.
 
 **Which seats.** "Codex review" or "code review" is the template `regular`. "Adversarial review" is the template
 `adversarial`. "Both", "the review seats", or a bare "review it" runs both. Each template of the request runs on each
@@ -50,13 +50,13 @@ request in a single message so they run concurrently.
 
 Resolve the scope with read-only git before dispatching. When the user named no scope, tell them which one you picked.
 
-**Working tree diff** when the user asks about uncommitted, staged, or working-tree changes, or when they named no
-scope and `git status --porcelain --untracked-files=all` prints anything. It covers staged, unstaged and untracked
-files against HEAD.
+**Working tree diff** when the user asks about uncommitted, staged, or working-tree changes, or when they named no scope
+and `git status --porcelain --untracked-files=all` prints anything. It covers staged, unstaged and untracked files
+against HEAD.
 
-**Branch diff against a base** when the user names a branch, a base ref, or a range, or when they named no scope and
-the tree is clean. The base is the ref they named; otherwise it is the default branch: `origin/HEAD` where set, else
-`main`, `master`, or `trunk`, whichever exists.
+**Branch diff against a base** when the user names a branch, a base ref, or a range, or when they named no scope and the
+tree is clean. The base is the ref they named; otherwise it is the default branch: `origin/HEAD` where set, else `main`,
+`master`, or `trunk`, whichever exists.
 
 **Nothing** when the working tree is clean and the range is empty. Say so and dispatch nothing.
 
@@ -123,11 +123,11 @@ bash <plugin root>/seats/run-seat.sh <launcher> <regular|adversarial> <max|xhigh
 ```
 
 Run each command as printed, by its absolute path as the bare command, one call per command, with no leading `cd`, no
-`; echo` suffix and no `&&` chain, so its allow rule matches and the call never reaches the classifier. Where the
-answer calls `make-seat-blocks.sh`, run that call first and wait for it, then each seat with `run_in_background`.
+`; echo` suffix and no `&&` chain, so its allow rule matches and the call never reaches the classifier. Where the answer
+calls `make-seat-blocks.sh`, run that call first and wait for it, then each seat with `run_in_background`.
 
-**Intent stays with you.** The plan, the task list, what the change was meant to do, why an earlier attempt failed,
-and "I tested it by hand" are narrative. None of it goes into a dispatch, the focus line included. The diff defines the
+**Intent stays with you.** The plan, the task list, what the change was meant to do, why an earlier attempt failed, and
+"I tested it by hand" are narrative. None of it goes into a dispatch, the focus line included. The diff defines the
 review.
 
 ## Waiting and relaying
@@ -138,10 +138,10 @@ exits. Leave the working tree untouched while a working tree review runs, becaus
 A complete report ends with a line reading `REVIEW COMPLETE`, and the runner then exits 0. It exits 2 when it refuses
 the call and starts no CLI, 3 when the CLI ends with 0 and the report lacks that line, and 4 when the CLI ends with
 another code. A non-zero exit is a failed or truncated seat: say in the first line of your next message which seat
-failed, by its name, and what the runner printed, and start no new run on your own. A failed seat leaves the other
-seats as they are. After an exit 2 a report file at that path is from an earlier run. In each other case read the
-report file and say what it holds. Relay each complete report to the user as delivered, under the name of its seat,
-verdict first, and stop there. Fixing a finding is a separate request.
+failed, by its name, and what the runner printed, and start no new run on your own. A failed seat leaves the other seats
+as they are. After an exit 2 a report file at that path is from an earlier run. In each other case read the report file
+and say what it holds. Relay each complete report to the user as delivered, under the name of its seat, verdict first,
+and stop there. Fixing a finding is a separate request.
 
 ## A new run of a failed seat
 

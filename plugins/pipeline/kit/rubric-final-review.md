@@ -26,8 +26,8 @@ verdict, and the controller folds them.
   comment or a document that a later task left untrue.
 - The handling of the lane under the gate of `conventions:justifying-handling`, as a set: a value that two tasks each
   validate, or handling for a scenario that no part of the lane and of the tree produces.
-- The tests of the lane under the gate of `conventions:writing-tests`, as a set: two tests of different tasks that
-  fail for the same mutation, or a break of the spec that no test of the lane catches.
+- The tests of the lane under the gate of `conventions:writing-tests`, as a set: two tests of different tasks that fail
+  for the same mutation, or a break of the spec that no test of the lane catches.
 
 ## A finding that asks for handling
 

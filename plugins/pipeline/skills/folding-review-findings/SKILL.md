@@ -18,8 +18,8 @@ asks for handling.
 `fold.md` lies in the folder of the review: `reviews/point-1/` for point 1, `reviews/point-2/` for the seats of point 2
 together with the whole-branch review, whose report is in `reviews/final/`, and `reviews/test-gate/` for the scan. It
 holds one row per finding with its number, its sources, which for a finding of a seat is the name of the seat such as
-`regular-default` and for a finding that several reports share the name of each, its title, the evidence in one line
-and one of these dispositions:
+`regular-default` and for a finding that several reports share the name of each, its title, the evidence in one line and
+one of these dispositions:
 
 - `decline`, with the reason.
 - `fix`.
@@ -34,13 +34,13 @@ or a ruling contradicts gets `decline` with that evidence as the reason.
 
 **The gate before `fix` and `hold`.** A finding that asks for handling (a fallback, a guard, a lock, a retry, a
 validation or a larger mechanism), in the tree or in the spec, takes the gate of `conventions:justifying-handling`
-before its row: who or what produces its scenario in the product as it stands, what the scenario costs, and what
-already covers it. The trigger that a seat names is a claim to check against the tree, a seat that names none leaves
-the trigger to you, and the severity of a finding is the seat's guess at the cost. A scenario that fails the gate gets
-`decline` with the answer that failed. It is not held, because a held finding goes to a walk that would then rule on a
-case that no part of the product produces. Where that skill allows a tiny change, the row is `fix` and names that
-change as the whole fix. A scenario that passes gets `fix`, and the row names the smallest change that closes it, which
-can differ from the change that the seat recommends.
+before its row: who or what produces its scenario in the product as it stands, what the scenario costs, and what already
+covers it. The trigger that a seat names is a claim to check against the tree, a seat that names none leaves the trigger
+to you, and the severity of a finding is the seat's guess at the cost. A scenario that fails the gate gets `decline`
+with the answer that failed. It is not held, because a held finding goes to a walk that would then rule on a case that
+no part of the product produces. Where that skill allows a tiny change, the row is `fix` and names that change as the
+whole fix. A scenario that passes gets `fix`, and the row names the smallest change that closes it, which can differ
+from the change that the seat recommends.
 
 **Relay as delivered.** When you relay a seat's report to the owner, relay it as the seat delivered it, so the owner
 reads the findings in the seat's own words. A fix is a separate step, which the rows `fix` of the fold carry.
@@ -51,14 +51,14 @@ At review point 1 and at the stage `fold`, a reader drafts `fold.md` and you rul
 review is in, call `mcp__pipeline__dispatch` with `lane`, `purpose: fold-draft` and `slots` with `review`: `point-1` at
 review point 1, and `point-2` at the stage `fold`. The module cuts the brief from `kit/brief-fold-draft.md`. Pass the
 prompt of the answer to the Agent tool with the agent type of the answer and no model. The run takes the model that
-`staffing.runs.fold-draft` of the profile names, and `staffing.default` where the profile names no such key. The
-reader checks each finding under the rules of "The fold file" and proposes the disposition of its row: `decline` with
-the reason, `fix` with the smallest change where it differs from the change that the seat asks for, or `hold`.
+`staffing.runs.fold-draft` of the profile names, and `staffing.default` where the profile names no such key. The reader
+checks each finding under the rules of "The fold file" and proposes the disposition of its row: `decline` with the
+reason, `fix` with the smallest change where it differs from the change that the seat asks for, or `hold`.
 
 When the run is done, read the rows of `fold.md` and rule each one. A row whose proposal you take stays as it is, and a
 row that you rule otherwise gets its disposition and its reason. Open a report or a site only where the evidence of a
-row leaves a doubt. File the register item of a `hold` row once you ruled it, and put its id in the row. The fold of
-the test-gate scan has no draft, since it folds one report.
+row leaves a doubt. File the register item of a `hold` row once you ruled it, and put its id in the row. The fold of the
+test-gate scan has no draft, since it folds one report.
 
 ## Review point 1
 

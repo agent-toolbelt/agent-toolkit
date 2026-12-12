@@ -51,17 +51,17 @@ task stands. A close ends each prepared run of the task, which then can no longe
 
 **A plan that changed.** The spawn of a prepared run of a task is refused while `plan.md` has no pass of
 `mcp__pipeline__plan_check` for its current text, as after an edit of the plan. After an edit of the plan, a pass of
-`mcp__pipeline__plan_check` ends each prepared run of a task whose brief was cut from the text before and names it
-under `ended` in the answer. A task whose implement and fix runs never started goes back to `open`, and a fix round
-that never started gives its round back. Dispatch the ended runs again, so that their briefs come from the current
-plan. An ended run no longer counts as the writer of the worktree, so its new dispatch needs no `reason` for it.
+`mcp__pipeline__plan_check` ends each prepared run of a task whose brief was cut from the text before and names it under
+`ended` in the answer. A task whose implement and fix runs never started goes back to `open`, and a fix round that never
+started gives its round back. Dispatch the ended runs again, so that their briefs come from the current plan. An ended
+run no longer counts as the writer of the worktree, so its new dispatch needs no `reason` for it.
 
 A change of the staffing through `mcp__pipeline__profile_set`, `mcp__pipeline__staffing_apply` or
-`mcp__pipeline__staffing_propose` ends each prepared run of a task and names it under `ended` in the answer, because
-the run would otherwise start on the model of the old staffing. A task whose implement and fix runs never started goes
-back to `open`, and a fix round that never started gives its round back. Dispatch the ended runs again with no wait for
-a pass of `mcp__pipeline__plan_check`, since a change of the staffing takes back no pass. An ended run no longer counts
-as the writer of the worktree, so its new dispatch needs no `reason` for it.
+`mcp__pipeline__staffing_propose` ends each prepared run of a task and names it under `ended` in the answer, because the
+run would otherwise start on the model of the old staffing. A task whose implement and fix runs never started goes back
+to `open`, and a fix round that never started gives its round back. Dispatch the ended runs again with no wait for a
+pass of `mcp__pipeline__plan_check`, since a change of the staffing takes back no pass. An ended run no longer counts as
+the writer of the worktree, so its new dispatch needs no `reason` for it.
 
 A new dispatch of an ended run can take its reference again as its next attempt, so spawn the prompt of the new answer.
 Its first line names the attempt from attempt 2 on, and the spawn refuses the prompt of an earlier attempt, whose first
@@ -150,8 +150,8 @@ review or a rereview of a task answers with no report and the output in its answ
 worktree, and so does each task of an open lane whose `lane.yaml` names the same worktree, so each of their runs would
 fail the same check. Stop the task loop of the lane and of each such lane, and dispatch none of their runs until the
 owner repaired the worktree or the worktree that `lane.yaml` records. Name the output in the first line of your next
-message, and go on with work that does not run in that worktree, such as another lane or an owner item. Such a
-`blocked` report is no refused command for you to run.
+message, and go on with work that does not run in that worktree, such as another lane or an owner item. Such a `blocked`
+report is no refused command for you to run.
 
 ## The minor pass
 

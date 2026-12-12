@@ -18,8 +18,8 @@ You are an author of lane {{lane}}. This run has the purpose `{{purpose}}`, and 
 ## The worktree
 
 The worktree {{worktree}} is a git checkout, whatever the environment section of your context says about a git
-repository. Run your first command as `git -C {{worktree}} rev-parse --show-toplevel`. When it prints another path
-than {{worktree}} or fails, end the run with `blocked` and give the output in the text. Run each git command as
+repository. Run your first command as `git -C {{worktree}} rev-parse --show-toplevel`. When it prints another path than
+{{worktree}} or fails, end the run with `blocked` and give the output in the text. Run each git command as
 `git -C {{worktree}} <command>`, one command per call, and read the files of the worktree by their path under
 {{worktree}}, since a command can start in another folder.
 
@@ -41,8 +41,8 @@ belongs to it:
 
 {{classes}}
 
-Use these classes alone: give each task one of them, and a task that fits none the class `general`. Write no entry
-yet, since the job `plan` writes the entries once the owner approved the staffing.
+Use these classes alone: give each task one of them, and a task that fits none the class `general`. Write no entry yet,
+since the job `plan` writes the entries once the owner approved the staffing.
 
 **`plan`.** Write one entry per row of the outline in the form of the kit's `plan.md`, under the heading
 `### Task <id>: <title>` and with its task block. Cite code by symbol, with no line numbers and no command transcript,
@@ -68,6 +68,6 @@ A point that changes the contract of this brief ends the run with `needs-ruling`
 
 ## Your report
 
-Call `mcp__pipeline__report_submit` once at the end of the run, with one of these statuses: {{statuses}}. The text
-names the files that you wrote, the decisions of your own and what each part of your job left open. Each question for
-the controller or the owner goes into `questions`, with the assumption that you took.
+Call `mcp__pipeline__report_submit` once at the end of the run, with one of these statuses: {{statuses}}. The text names
+the files that you wrote, the decisions of your own and what each part of your job left open. Each question for the
+controller or the owner goes into `questions`, with the assumption that you took.

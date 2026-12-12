@@ -17,8 +17,8 @@ and dispatches the others. A lane is one stream of work that lands part of the b
    `origin: owner`, the owner's words as typed in `words`, a one-line `title`, and the controller's proposals in `body`:
    the batch's name, its lanes, its sources and what it leaves out. Each proposal stands until the owner cuts it. Then
    start the prep with `mcp__pipeline__prep_set`, the batch's name as `name` and the request's id as `scope_add`.
-2. **Collect.** One reader writes the sources of each part into `notes/sources.md`, then read-only collectors run at
-   the same time, one per part, and list what is still open (the section "The parts").
+2. **Collect.** One reader writes the sources of each part into `notes/sources.md`, then read-only collectors run at the
+   same time, one per part, and list what is still open (the section "The parts").
 3. **Index.** One agent merges the parts into an index and rules nothing (the section "The index").
 4. **Scope.** The owner cuts the scope from the index, before anything is ruled. Present the counts, the themes, what
    the controller proposes to leave out, and the plan for the questions: how many the owner walks one per message, how
@@ -36,9 +36,9 @@ and dispatches the others. A lane is one stream of work that lands part of the b
 
 The prep starts at the state `collect`. Each stage from the index to the walk starts with a call of
 `mcp__pipeline__prep_set` with the prep's `name`, the stage's state (`index`, `scope`, `rule` or `walk`) and the next
-step as `next`, so `mcp__pipeline__status` with `prep` names where the batch stands. While the walk runs beside the
-read of stage 5, the state is `walk`. The hand-over ends with its call, which sets `handed-over` with the rows of
-`lanes` (the section "The hand-over").
+step as `next`, so `mcp__pipeline__status` with `prep` names where the batch stands. While the walk runs beside the read
+of stage 5, the state is `walk`. The hand-over ends with its call, which sets `handed-over` with the rows of `lanes`
+(the section "The hand-over").
 
 ## The briefs
 
@@ -75,12 +75,12 @@ The call slots of `kit/brief-collect-common.md`:
 - `growing`: the records that other sessions add to while the collectors read. Add nothing to them during the
   collection, or tell the part what moved.
 - `lanes`: one `- ` line per lane, with its name, its task prefix of one capital letter and the files that it owns.
-- `overlap`: each branch in flight that lands before or beside the batch, with the command that lists its files, or
-  the words that no branch is in flight.
+- `overlap`: each branch in flight that lands before or beside the batch, with the command that lists its files, or the
+  words that no branch is in flight.
 - `parts`: one `- ` line per part, with its letter and its sources in one line.
-- `standing`: one `- ` line per ruling that stands, with its date, or `none`: the owner's standing rules and the
-  rulings of earlier batches that close a class of question. The template holds the ruling on production code that
-  only tests reach.
+- `standing`: one `- ` line per ruling that stands, with its date, or `none`: the owner's standing rules and the rulings
+  of earlier batches that close a class of question. The template holds the ruling on production code that only tests
+  reach.
 
 The call slots of `kit/brief-collect.md`:
 
@@ -92,15 +92,15 @@ The call slots of `kit/brief-collect.md`:
   why, or `none`.
 - `prefixes`: the task prefix of each lane with the letter of the part.
 - `sources`: the section `## Part <letter>` of `notes/sources.md` of the prep, by the absolute path of the file, and
-  then each row that you already know: an entry that needs a second record read with it, a row that another part
-  lists, a ruling that binds the part (the section "The parts").
+  then each row that you already know: an entry that needs a second record read with it, a row that another part lists,
+  a ruling that binds the part (the section "The parts").
 
 The call slots of `kit/brief-index.md`:
 
-- `changed`: one paragraph per change after the parts were written, or else the one sentence "Nothing changed." Write
-  it from `notes/status.md` and `rulings.yaml` of the prep: each item or task that left the batch and where it went,
-  each item that the owner added to the register since the first dispatch, with the ids it takes under a letter that no
-  part uses, and each question that the owner settled since then.
+- `changed`: one paragraph per change after the parts were written, or else the one sentence "Nothing changed." Write it
+  from `notes/status.md` and `rulings.yaml` of the prep: each item or task that left the batch and where it went, each
+  item that the owner added to the register since the first dispatch, with the ids it takes under a letter that no part
+  uses, and each question that the owner settled since then.
 - `themes`: three or four themes, which the brief names as examples only, since the index agent draws the themes from
   the parts.
 
@@ -118,8 +118,8 @@ The call slots of `kit/brief-delegated-rulings.md`:
   `rows <first> to <last> of section 5`.
 - `questions`: one `- ` line per theme, `<the theme> (<the lane or lanes>): <the question ids>`, in the order of the
   index's themes. Within a theme the ids stand in the order to rule them, with the questions that hang together next to
-  each other: the pairs that the index's section 4 names, the questions on one site, and a question whose answer
-  decides another.
+  each other: the pairs that the index's section 4 names, the questions on one site, and a question whose answer decides
+  another.
 - `reading`: what to read for one kind of question, for example for a question on a visible surface the component, its
   style rules, the mock or fixture that draws it and the page's sentence in the docs, or `none`.
 
@@ -226,10 +226,10 @@ other lane's tree too, it says which part keeps such a row and under which lane.
 can answer, with four lines: source, lane, ruling, today. A question is one sentence and its readings, the record's
 default first, with its marks: code-only or product, a product question's group (entry, visible or as built), and the
 owner mark that keeps a question with the owner. A question with a reading that adds handling also names the trigger of
-its scenario, as measured at the head. The `pipeline:presenting-owner-items` skill defines the marks. A
-candidate task is one row in its lane's table, with the tests it needs named under the `conventions:writing-tests` gate.
-The inventory lists what each item touches. The common brief also lists the rulings that stand, so that no question
-asks a ruled one again.
+its scenario, as measured at the head. The `pipeline:presenting-owner-items` skill defines the marks. A candidate task
+is one row in its lane's table, with the tests it needs named under the `conventions:writing-tests` gate. The inventory
+lists what each item touches. The common brief also lists the rulings that stand, so that no question asks a ruled one
+again.
 
 ## The index
 
@@ -250,9 +250,9 @@ their line counts in the brief. The index gives:
 ## The delegated read
 
 Every question without the owner mark goes to the read: the delegated ones, and the code-only ones of the same themes.
-The read is one dispatch: one read-only agent takes every one of these questions, whatever their count and however
-many themes they span. Each further agent would pay again for the brief, the index, the part files and the code around
-its questions. A theme that the owner cut into a session of its own is not in the read.
+The read is one dispatch: one read-only agent takes every one of these questions, whatever their count and however many
+themes they span. Each further agent would pay again for the brief, the index, the part files and the code around its
+questions. A theme that the owner cut into a session of its own is not in the read.
 
 The brief lists the questions in one order, theme by theme, with the questions that hang together (one site, one
 mechanism, one answer that decides another) next to each other, so that code read once serves the questions beside it.
@@ -273,21 +273,21 @@ for each answer the owner can give.
 
 When the run is done, read the rows file, one line per entry. Open the entry of a question in
 `notes/delegated-rulings.md` where its row leaves a doubt or names an escalation. Then call
-`mcp__pipeline__rulings_record` once with `prep`, and with the id of each row that you rule otherwise under `except`.
-It records each other row as a ruling of the controller in the form that `pipeline:presenting-owner-items` gives, with
-the reason of the row and with `eye` for a row flagged for the owner's eye, and it leaves out each escalated row and
-each row that hangs on a question of the owner. Where it refuses the rows file, correct the file from the entries and
-call again, since a refusal records nothing. A batch whose questions all stay with the owner runs no delegated read,
-and you make no call, since the tool refuses an absent or empty rows file.
+`mcp__pipeline__rulings_record` once with `prep`, and with the id of each row that you rule otherwise under `except`. It
+records each other row as a ruling of the controller in the form that `pipeline:presenting-owner-items` gives, with the
+reason of the row and with `eye` for a row flagged for the owner's eye, and it leaves out each escalated row and each
+row that hangs on a question of the owner. Where it refuses the rows file, correct the file from the entries and call
+again, since a refusal records nothing. A batch whose questions all stay with the owner runs no delegated read, and you
+make no call, since the tool refuses an absent or empty rows file.
 
 The answer names each row that the call left out under its cause, and the tool puts `escalate` and `hangs_on` ahead of
 `except`, so go by the answer. Record your own ruling for each id under `left_out.named` at once with
 `mcp__pipeline__ruling_add`: `prep`, `by: controller`, the ruling as `text`, its reason as `reason`, and `eye` for a
 ruling for the owner's eye. Move each id under `left_out.escalated` into the walk, record the ruling of each id under
 `left_out.hangs_on` with `mcp__pipeline__ruling_add` once the owner answered, and keep the rulings flagged for the
-owner's eye for the list the walk shows after its last item. Record the rulings of a follow-up read with a brief of
-your own with `mcp__pipeline__ruling_add`, since `rulings_record` reads the rows of the kit's read alone and refuses a
-row whose question has a ruling on record.
+owner's eye for the list the walk shows after its last item. Record the rulings of a follow-up read with a brief of your
+own with `mcp__pipeline__ruling_add`, since `rulings_record` reads the rows of the kit's read alone and refuses a row
+whose question has a ruling on record.
 
 ## The records
 

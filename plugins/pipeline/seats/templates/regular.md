@@ -60,18 +60,17 @@ At the end of your findings, output an "overall correctness" verdict of whether 
 Correct implies that existing code and tests will not break, and the patch is free of bugs and other blocking issues.
 Ignore non-blocking issues such as style, formatting, typos, documentation, and other nits.
 
-FORMATTING GUIDELINES:
-The finding description should be one paragraph.
+FORMATTING GUIDELINES: The finding description should be one paragraph.
 
 ## Scope
 
-The dispatch names a repository path. For a branch or a working tree target it also names a base ref, a merge-base
-SHA and a head SHA, or says "uncommitted". Agent Bash calls do not keep a working directory, so run every git command
-as `git -C <repository path> ...`, or as `git -C <product path> ...` for a document read, with the path unquoted as the
+The dispatch names a repository path. For a branch or a working tree target it also names a base ref, a merge-base SHA
+and a head SHA, or says "uncommitted". Agent Bash calls do not keep a working directory, so run every git command as
+`git -C <repository path> ...`, or as `git -C <product path> ...` for a document read, with the path unquoted as the
 dispatch gives it, because the allow rules match the path as written.
 
-In this environment the project instruction files named above are `CLAUDE.md` files, and an `AGENTS.md`, where
-present, is a symlink to the same content.
+In this environment the project instruction files named above are `CLAUDE.md` files, and an `AGENTS.md`, where present,
+is a symlink to the same content.
 
 For a branch or a working tree target, inspect `git diff <merge-base> <head>` (or the staged, unstaged and untracked
 changes) plus enough surrounding code to judge each changed path.

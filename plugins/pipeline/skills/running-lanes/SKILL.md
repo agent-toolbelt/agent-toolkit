@@ -12,9 +12,9 @@ stage list names for it.
 
 ## First acts
 
-**`status` first.** In a new session, call `mcp__pipeline__status` before anything else. With no input it lists the
-open lanes, the preps and the open register items. With `lane` it binds the session to the lane, takes up the lane's
-new inbox notes and names the next step. A session knows of a lane only what its records hold. Where the answer holds
+**`status` first.** In a new session, call `mcp__pipeline__status` before anything else. With no input it lists the open
+lanes, the preps and the open register items. With `lane` it binds the session to the lane, takes up the lane's new
+inbox notes and names the next step. A session knows of a lane only what its records hold. Where the answer holds
 `resume`, run each of its commands in the worktree of the lane in your own shell, in the order of the list, before the
 next step of the lane, because a command such as the update of a code index needs the commits of the session before.
 
@@ -26,11 +26,11 @@ ended without a release. Then spawn each run under `released` again with the `pr
 dispatch each run under `ended` again. A `fix`, an `implement`, a `rereview` or a `review` whose task closed in the
 meantime needs no new dispatch, since `mcp__pipeline__dispatch` refuses these purposes for a task that is complete or
 dropped. Dispatch a `read` of such a task again where its report is still needed. A process holds lanes of one product
-at a time. A tool that refuses a lane of a second product names `mcp__pipeline__project_use`, and that call releases
-the lanes that the process holds in the first product.
+at a time. A tool that refuses a lane of a second product names `mcp__pipeline__project_use`, and that call releases the
+lanes that the process holds in the first product.
 
-**No product.** When a tool answers that the session has no product, call `mcp__pipeline__project_use` with the path
-of the product repository, or follow `pipeline:init` where none is set up, then call the tool again.
+**No product.** When a tool answers that the session has no product, call `mcp__pipeline__project_use` with the path of
+the product repository, or follow `pipeline:init` where none is set up, then call the tool again.
 
 **A moved worktree.** When the owner moves the worktree of an open lane, or `mcp__pipeline__dispatch` names
 `mcp__pipeline__lane_set` after a change of the path of the lane's code repository, call `mcp__pipeline__lane_set` with
@@ -40,8 +40,8 @@ the branch of the lane in the new worktree first, because the call refuses a wor
 branch.
 
 **REQUIRED SUB-SKILLS:** Use `conventions:writing-comments`, `conventions:writing-markdown`, `conventions:writing-prose`
-and `conventions:writing-tests`, because you write the folds, the rulings, the entry of a hotfix and the messages to
-the owner, and you rule on the tests of a lane.
+and `conventions:writing-tests`, because you write the folds, the rulings, the entry of a hotfix and the messages to the
+owner, and you rule on the tests of a lane.
 
 ## The stage list
 
@@ -60,8 +60,8 @@ skips `plan` before `plan.md` ends with `PLAN COMPLETE` and `mcp__pipeline__plan
 worktree against the lane's base, through `mcp__pipeline__seat_commands` with `point: 2`. The whole-branch review runs
 beside them as a `mcp__pipeline__dispatch` of the purpose `final-review`.
 
-**`close-out`.** `pipeline:closing-out-lanes` calls `mcp__pipeline__lane_close` at the landed commit and gives the
-owner the close-out lines.
+**`close-out`.** `pipeline:closing-out-lanes` calls `mcp__pipeline__lane_close` at the landed commit and gives the owner
+the close-out lines.
 
 **`final-gate`.** This skill, in the section on its two stages.
 
@@ -71,21 +71,21 @@ owner the close-out lines.
 **`landing`.** `pipeline:closing-out-lanes` merges the branch as `landing` of `project.yaml` orders, after a rebase and
 a new full gate when the base moved.
 
-**`minor-pass`.** `pipeline:driving-task-loops` has one implementer apply the open lane items, through a dispatch of
-the purpose `minor-pass`.
+**`minor-pass`.** `pipeline:driving-task-loops` has one implementer apply the open lane items, through a dispatch of the
+purpose `minor-pass`.
 
 **`open`.** This skill calls `mcp__pipeline__create_worktree` with `code` and the name of the lane, then
 `mcp__pipeline__lane_open` with `name`, `kind` (`hotfix` or `plan`), `code` and `worktree` of that answer, and with
 `prep` for a lane that a prep handed over, then runs the setup. A hotfix skips the stages that the list marks for it.
 Run each command of `setup` of the answer of `mcp__pipeline__create_worktree` in the worktree in your own shell, in the
-order of the list, as a background command as you run the full gate, because a command such as the first build of a
-code index runs for minutes. Record the run with `mcp__pipeline__check_record`, `kind: setup`, `name: setup` and the
-result, and a `fail` names the failed command in `note`. An empty list takes no run and no record. A failed setup holds
-the lane at `open` until a pass or a `reason`. For a lane that `status` shows at the stage `open`, the worktree and the
-lane exist, so call no `mcp__pipeline__create_worktree`: run the setup of its code row in `project.yaml` where the list
-holds a command and the lane holds no pass of it, record the run and move the lane on. A pass of the setup is on record
-in `checks` of `ledger/state.yaml` in the folder of the lane, since the answer of `status` holds no check and its next
-step names a check only while the check failed.
+order of the list, as a background command as you run the full gate, because a command such as the first build of a code
+index runs for minutes. Record the run with `mcp__pipeline__check_record`, `kind: setup`, `name: setup` and the result,
+and a `fail` names the failed command in `note`. An empty list takes no run and no record. A failed setup holds the lane
+at `open` until a pass or a `reason`. For a lane that `status` shows at the stage `open`, the worktree and the lane
+exist, so call no `mcp__pipeline__create_worktree`: run the setup of its code row in `project.yaml` where the list holds
+a command and the lane holds no pass of it, record the run and move the lane on. A pass of the setup is on record in
+`checks` of `ledger/state.yaml` in the folder of the lane, since the answer of `status` holds no check and its next step
+names a check only while the check failed.
 
 **`outline`.** `pipeline:authoring-specs-and-plans` has the author write the outline block of `plan.md` with the
 staffing options, and `mcp__pipeline__staffing_propose` writes a waiting staffing whose table the owner approves. The
@@ -179,8 +179,8 @@ so the gate and the branch review read the tree without the removed tests. It ex
 duplicate tests landed in earlier lanes.
 
 **`final-gate`.** Read `gates.full` of `project.yaml` before the run, and run that command in the worktree yourself,
-because a command that the module starts ends after ten minutes, and run it as a background command so your turn goes
-on beside it. Then call `mcp__pipeline__check_record` with `kind: gate`, `name: full`, the command that you read as
+because a command that the module starts ends after ten minutes, and run it as a background command so your turn goes on
+beside it. Then call `mcp__pipeline__check_record` with `kind: gate`, `name: full`, the command that you read as
 `command`, the `result` and `head` at the commit that the gate ran on. A `mcp__pipeline__profile_set` can change
 `gates.full` while the gate runs, so the record holds the command that ran. `mcp__pipeline__lane_close` reads the newest
 run of the gate at the landed commit under the command that `gates.full` of `project.yaml` holds at the close, which

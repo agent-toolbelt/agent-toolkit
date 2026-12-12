@@ -6,12 +6,12 @@ description: Use before you write any text that names a test that does not exist
 # Writing tests
 
 A test exists to catch one concrete break. Most tests an agent writes unasked catch nothing: they restate the data or
-the constant they read, recompute the expected value with the code under test, or confirm that a mock was called.
-This skill is the gate that keeps those out, then the rules for the tests that pass it.
+the constant they read, recompute the expected value with the code under test, or confirm that a mock was called. This
+skill is the gate that keeps those out, then the rules for the tests that pass it.
 
-**REQUIRED SUB-SKILLS:** Use `conventions:writing-prose` and `humanizer:humanizer` before you write the prose this
-skill leads you to (a review verdict, a tests section, a written justification), and run the humanizer draft check on
-the result. Keep every claim the draft made: the skill edits wording and never adds or drops a fact.
+**REQUIRED SUB-SKILLS:** Use `conventions:writing-prose` and `humanizer:humanizer` before you write the prose this skill
+leads you to (a review verdict, a tests section, a written justification), and run the humanizer draft check on the
+result. Keep every claim the draft made: the skill edits wording and never adds or drops a fact.
 
 ## The gate: justify the test or do not write it
 
@@ -20,21 +20,21 @@ them: in the plan when there is one, and in the final report always. A test with
 written.
 
 **Name the break.** State the production mistake the test catches and the input that exposes it, in one sentence:
-"catches a retry loop that makes a sixth attempt after five failures", "catches a parser that accepts an empty name".
-A break is a realistic mutation, one a careless edit makes: an off-by-one, a flipped comparison, a wrong branch, a
-missing check, a swallowed error, an empty return. A break is also a contract a caller relies on, when the docstring,
-the specification, the API documentation, or a caller in the repository states that contract. A decision is not a
-break: the value of a constant, the wording of a message, the layout of a private structure, the row a table holds, a
-tolerance nobody documented. A test that only a decision can fail is a change detector, and it is not written.
+"catches a retry loop that makes a sixth attempt after five failures", "catches a parser that accepts an empty name". A
+break is a realistic mutation, one a careless edit makes: an off-by-one, a flipped comparison, a wrong branch, a missing
+check, a swallowed error, an empty return. A break is also a contract a caller relies on, when the docstring, the
+specification, the API documentation, or a caller in the repository states that contract. A decision is not a break: the
+value of a constant, the wording of a message, the layout of a private structure, the row a table holds, a tolerance
+nobody documented. A test that only a decision can fail is a change detector, and it is not written.
 
 **Name what else catches it.** The compiler, a type, an exhaustive match, a generator that fails on bad input, an
 existing test, a test you plan in the same change, the regression harness. When something else already catches the
-break, the test is not written, and the report names what covers the change instead. Two new tests that fail for
-the same mutation are one test too many: keep the one at the boundary. An existing test that a new test makes
-redundant stays in place and is reported, because removing tests is a separate task.
+break, the test is not written, and the report names what covers the change instead. Two new tests that fail for the
+same mutation are one test too many: keep the one at the boundary. An existing test that a new test makes redundant
+stays in place and is reported, because removing tests is a separate task.
 
-**Answers that fail the gate.** When the honest answer to "what does this test catch?" is one of these, the test is
-not written:
+**Answers that fail the gate.** When the honest answer to "what does this test catch?" is one of these, the test is not
+written:
 
 | Answer | Why it fails |
 |---|---|
@@ -64,31 +64,30 @@ redundant, both stay, and the report says so.
 
 ## Do not write these
 
-**Change detectors.** A test that only an intentional decision can break: the exact wording of a message, the value
-of a constant, the shape of a private structure, a snapshot nobody read before committing it, a grep over the source
-text. It fires on every redesign and sleeps through every bug. Test the behavior that depends on the decision, "the
-sixth attempt never happens" instead of "the retry limit is 5".
+**Change detectors.** A test that only an intentional decision can break: the exact wording of a message, the value of a
+constant, the shape of a private structure, a snapshot nobody read before committing it, a grep over the source text. It
+fires on every redesign and sleeps through every bug. Test the behavior that depends on the decision, "the sixth attempt
+never happens" instead of "the retry limit is 5".
 
 **Constants and generated code.** A test that asserts an enum member exists, that a constant has its value, or that a
 generated table holds the row the generator just wrote proves the file compiled. The compiler already did that.
 
 **Coverage padding.** A test added so that a change "has tests", or to move a coverage number, pins nothing. A data
-change with no new behavior needs no new unit test, and the report says so instead. A test-only change needs an
-explicit request.
+change with no new behavior needs no new unit test, and the report says so instead. A test-only change needs an explicit
+request.
 
-**Data restated.** A parameterized test that feeds every row of a mapping table through the reader and asserts the
-value the table holds copies the table into the test, and so does a loop that checks every row against the code. It
-can only fail when someone edits the table and the rows differently. Cover the table once, through the pipeline that
-consumes it.
+**Data restated.** A parameterized test that feeds every row of a mapping table through the reader and asserts the value
+the table holds copies the table into the test, and so does a loop that checks every row against the code. It can only
+fail when someone edits the table and the rows differently. Cover the table once, through the pipeline that consumes it.
 
 **Duplicates.** A test for a behavior an existing test already guards adds a second place to maintain and no second
-chance to catch anything. Two tests that fail for the same realistic mutation are duplicates, the plain case beside
-the boundary case included. Extend the existing test or its case table instead. The rule governs the tests you add.
-An existing duplicate is reported, not removed.
+chance to catch anything. Two tests that fail for the same realistic mutation are duplicates, the plain case beside the
+boundary case included. Extend the existing test or its case table instead. The rule governs the tests you add. An
+existing duplicate is reported, not removed.
 
 **Framework mechanics.** A test that the router calls a registered handler, that the ORM writes a row, or that the
-serializer round-trips its own types checks the dependency, and its maintainers already did. Test the contract your
-code makes at the boundary: the route you register, the query you emit, the payload you produce.
+serializer round-trips its own types checks the dependency, and its maintainers already did. Test the contract your code
+makes at the boundary: the route you register, the query you emit, the payload you produce.
 
 **Hollow assertions.** A test with no assertion, an assertion that cannot fail, a check that "an error was thrown"
 without its type or message, a not-null check where a value was expected, an assertion that is never awaited, a
@@ -96,33 +95,33 @@ commented-out assertion. Each passes on broken code. Assert the specific value, 
 state change.
 
 **Logic in the test.** Loops, conditionals, arithmetic, string building, or an expected value computed with the same
-formula as the code under test hide what the test checks and carry the same bug as the code. Write inputs and
-expected outputs as literals the reader can verify by eye. A helper that holds real logic gets its own test.
+formula as the code under test hide what the test checks and carry the same bug as the code. Write inputs and expected
+outputs as literals the reader can verify by eye. A helper that holds real logic gets its own test.
 
-**Mock echoes and over-mocking.** A test that asserts a mock was called with the arguments the test itself passed in,
-or that asserts on the mock's presence, call count, or call order, pins the current wiring. Nothing about the behavior
-is checked. Never mock the module under test. Mock only a real boundary: the clock, the filesystem, the network, a
-paid API, a slow service. Keep every side effect the test depends on real. When mock setup is more than half the
-test, write an integration test with real components instead.
+**Mock echoes and over-mocking.** A test that asserts a mock was called with the arguments the test itself passed in, or
+that asserts on the mock's presence, call count, or call order, pins the current wiring. Nothing about the behavior is
+checked. Never mock the module under test. Mock only a real boundary: the clock, the filesystem, the network, a paid
+API, a slow service. Keep every side effect the test depends on real. When mock setup is more than half the test, write
+an integration test with real components instead.
 
 **Nondeterminism.** A sleep, a wall-clock read, unseeded randomness, a dependency on test order, or a fixture another
-test mutates produces a test that fails without a code change and gets ignored. Inject the clock and the seed, own
-the data the test creates, and make each test pass alone and in any order.
+test mutates produces a test that fails without a code change and gets ignored. Inject the clock and the seed, own the
+data the test creates, and make each test pass alone and in any order.
 
 **Side channels.** A test that reaches around the interface to check the result, by querying the database behind a
 repository or a private field behind a method, breaks on refactors that keep the behavior. Verify through the same
 interface callers use: create, then retrieve.
 
-**Test-only production code.** A branch that exists for tests, a method only tests call, an internal exported only so
-a test can reach it. The section "No production code for tests" below holds the rule and the seams that replace it.
+**Test-only production code.** A branch that exists for tests, a method only tests call, an internal exported only so a
+test can reach it. The section "No production code for tests" below holds the rule and the seams that replace it.
 
 **Trivial logic.** A getter, a pass-through, a constructor that stores its arguments, a one-arm switch: a test of these
 costs more to read than the code it covers. They earn a test only when they validate, normalize, default, derive, or
 cause a side effect.
 
-**What the build already proves.** An exhaustive switch that throws on an unknown member, a type the compiler checks,
-a generator step that fails loudly on the first run: a unit test that repeats the check adds a second place to
-maintain and no second chance to catch anything.
+**What the build already proves.** An exhaustive switch that throws on an unknown member, a type the compiler checks, a
+generator step that fails loudly on the first run: a unit test that repeats the check adds a second place to maintain
+and no second chance to catch anything.
 
 ## No production code for tests
 
@@ -163,8 +162,8 @@ with the production reason it serves.
 ## Never do these to get a green suite
 
 A failing test is evidence about the code, and the fix goes in the code. When the test encoded a wrong expectation,
-change the expectation and say why in the commit message. When a failure repeats without an explanation, stop and
-report it. Do not:
+change the expectation and say why in the commit message. When a failure repeats without an explanation, stop and report
+it. Do not:
 
 - Delete or skip a failing test.
 - Loosen a matcher or widen a tolerance.
@@ -176,31 +175,30 @@ report it. Do not:
 
 **Boundaries and rejections.** The first value out of range, the empty input, the malformed input, the unauthorized
 caller, the mode where the feature does not exist. Put one positive case next to each negative one, so a test that
-rejects everything cannot pass. Choose an input the code must transform, so a no-op implementation cannot pass
-either.
+rejects everything cannot pass. Choose an input the code must transform, so a no-op implementation cannot pass either.
 
-**Entry points.** Test the behavior through the path callers use: this input to the public function, this request to
-the handler, this file to the parser. A private helper in between is covered by the same test and needs no test of
-its own. A test must survive a refactor that keeps the behavior.
+**Entry points.** Test the behavior through the path callers use: this input to the public function, this request to the
+handler, this file to the parser. A private helper in between is covered by the same test and needs no test of its own.
+A test must survive a refactor that keeps the behavior.
 
 **Expected values from the source.** Derive the expected output from the specification, the data sheet or a hand
-computation, and write it as a literal in the test. Running the code and pasting its output into the assertion only
-pins today's behavior, bugs included.
+computation, and write it as a literal in the test. Running the code and pasting its output into the assertion only pins
+today's behavior, bugs included.
 
 **Minimal fixtures.** Give a fixture the fields the behavior needs and nothing else, so the test still reads in a year
 and a change to an unrelated field does not break it. Keep the setup next to the assertion it explains.
 
 **One behavior per test, one test per break.** Name the test after the behavior and the condition, and keep the
-assertions to that behavior. A test that checks five things fails with one message and hides four. Each decision in
-the code gets one pair, the last input that passes and the first that fails. The passing side is the ordinary case,
-so no second ordinary case joins it on the same branch. Add the failure path when the code has one, such as an error
-that must propagate.
+assertions to that behavior. A test that checks five things fails with one message and hides four. Each decision in the
+code gets one pair, the last input that passes and the first that fails. The passing side is the ordinary case, so no
+second ordinary case joins it on the same branch. Add the failure path when the code has one, such as an error that must
+propagate.
 
-**Regression tests.** Every fixed bug gets one test with the input that failed and a name that says what broke. This
-is the one kind of test that is never filler.
+**Regression tests.** Every fixed bug gets one test with the input that failed and a name that says what broke. This is
+the one kind of test that is never filler.
 
-**State over interactions.** Assert the result a caller can observe: the return value, or the record read back
-through the interface. Assert a call only when the call itself is the contract, such as an outbound notification.
+**State over interactions.** Assert the result a caller can observe: the return value, or the record read back through
+the interface. Assert a call only when the call itself is the contract, such as an outbound notification.
 
 ## Prove the tests before you finish
 
@@ -222,8 +220,8 @@ pipeline, which a unit test of the mapping cannot.
 **Logic changes.** A new filter, a new rule, a change to an ordering: unit test the function that makes the decision,
 with the cases from "Write these" above.
 
-**No new test.** When the existing harness already exercises a change, say so in the report. An honest "covered by
-the regression cases" beats a test file that restates the diff.
+**No new test.** When the existing harness already exercises a change, say so in the report. An honest "covered by the
+regression cases" beats a test file that restates the diff.
 
 ## The report
 

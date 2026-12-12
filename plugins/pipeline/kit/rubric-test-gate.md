@@ -1,8 +1,8 @@
 # Rubric of the test-gate scan
 
-The scan judges each test that the lane added, from its base to its head, under the gate of
-`conventions:writing-tests`. Tests that existed at the base are out of its scope. It hands in a report with no
-verdict, and the controller folds its findings.
+The scan judges each test that the lane added, from its base to its head, under the gate of `conventions:writing-tests`.
+Tests that existed at the base are out of its scope. It hands in a report with no verdict, and the controller folds its
+findings.
 
 ## One disposition per test
 
@@ -19,8 +19,8 @@ Judge a test as the tree holds it at the head, since a later task can have made 
 
 ## Test-only production code
 
-A production item that only the added tests reach, such as an export, a flag or a helper, goes with the tests that
-read it into one disposition: remove the item and those tests together, or name the seam that takes its place.
+A production item that only the added tests reach, such as an export, a flag or a helper, goes with the tests that read
+it into one disposition: remove the item and those tests together, or name the seam that takes its place.
 
 ## The report
 

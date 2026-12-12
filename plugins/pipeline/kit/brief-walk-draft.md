@@ -23,9 +23,9 @@ The code, read-only. The notes of a draft name the head that you read:
 
 {{code}}
 
-Run git as `git -C <path>` with the path of the checkout or the worktree above, one command per call. Start no build,
-no test and no subagent. A code graph, an LSP server or a similar code intelligence tool of the session, or grep, finds
-a symbol's source and its callers.
+Run git as `git -C <path>` with the path of the checkout or the worktree above, one command per call. Start no build, no
+test and no subagent. A code graph, an LSP server or a similar code intelligence tool of the session, or grep, finds a
+symbol's source and its callers.
 
 ## The drafts
 
@@ -33,8 +33,7 @@ Invoke `conventions:writing-prose` before the first draft.
 
 Take the items in the walk's order. For each item, read the code paths that it touches, then append to
 `{{notes}}/walk-drafts-{{n}}.md` the notes on the code, with file and line, the three answers of the gate for the
-scenario of the item, and then the item. Append each draft with
-its own call the moment it is complete.
+scenario of the item, and then the item. Append each draft with its own call the moment it is complete.
 
 The file holds what is done when a long run summarizes your context. Where you are not sure which item comes next, read
 the file and go on with the first item of the list that has no draft in it.

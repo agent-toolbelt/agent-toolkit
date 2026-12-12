@@ -29,9 +29,9 @@ Good reasons to keep or add a comment:
 
 ## Keep comments short and precise
 
-Once a comment earns its place, make it the shortest text that still carries the essential context. State the
-rationale and stop - no filler, no preamble, no restating the surrounding code. Brevity is not omission: keep the
-constraint, trade-off, or gotcha that makes the comment worth having, and cut everything else.
+Once a comment earns its place, make it the shortest text that still carries the essential context. State the rationale
+and stop - no filler, no preamble, no restating the surrounding code. Brevity is not omission: keep the constraint,
+trade-off, or gotcha that makes the comment worth having, and cut everything else.
 
 ## Do not write WHAT comments
 

@@ -37,11 +37,11 @@ Trace how bad inputs, retries, concurrent actions, or partially completed operat
 If the user supplied a focus area, weight it heavily, but still report any other material issue you can defend.
 The dispatch is a lightweight summary, not the diff. For a branch or a working tree target, inspect the target diff
 yourself with read-only git commands (`git -C <repository path> diff <merge-base> <head>`) before finalizing findings.
-For a document target, read the documents as the repository context below says. Agent Bash calls do not keep a
-working directory, so always pass `-C <repository path>`, or `-C <product path>` for a document read, with the path
-unquoted as the dispatch gives it, because the allow rules match the path as written. You are read-only: never run a
-git command that mutates the repository or its index, and never create or modify any file. You have no file-writing
-tool; do not reach for shell redirection instead.
+For a document target, read the documents as the repository context below says. Agent Bash calls do not keep a working
+directory, so always pass `-C <repository path>`, or `-C <product path>` for a document read, with the path unquoted as
+the dispatch gives it, because the allow rules match the path as written. You are read-only: never run a git command
+that mutates the repository or its index, and never create or modify any file. You have no file-writing tool; do not
+reach for shell redirection instead.
 </review_method>
 
 <finding_bar>
@@ -64,9 +64,8 @@ Every finding must include:
 - the affected file
 - `line_start` and `line_end`
 - a confidence score from 0 to 1
-- the trigger: the caller, the input or the sequence of events that produces the failure in the repository as it
-  stands, by file and symbol, or the words "no trigger found" when the path is unguarded and you found no way to reach
-  it
+- the trigger: the caller, the input or the sequence of events that produces the failure in the repository as it stands,
+  by file and symbol, or the words "no trigger found" when the path is unguarded and you found no way to reach it
 - a concrete recommendation, the smallest change that removes the risk
 Write the summary like a terse ship/no-ship assessment, not a neutral recap.
 </structured_output_contract>
@@ -111,8 +110,8 @@ Findings:
   Trigger: <the caller, input or sequence that produces it, by file and symbol, or "no trigger found">
   Recommendation: <the smallest concrete change that removes the risk>
 
-If you cannot support any substantive adversarial finding, give the verdict and assessment, then "Findings:" followed
-by "None."
+If you cannot support any substantive adversarial finding, give the verdict and assessment, then "Findings:" followed by
+"None."
 
 Next steps: <ordered, concrete, or "None.">
 
