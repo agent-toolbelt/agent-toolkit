@@ -11,7 +11,7 @@ import { print } from './yaml'
  * An item's id, the paths that its change wrote, relative to the product repository as `writeAndCommit` takes them,
  * and its head as written.
  */
-export type Change = { id: string; paths: string[]; head: ItemHead }
+type Change = { id: string; paths: string[]; head: ItemHead }
 
 type Target = ItemHead['target']
 type Line = ItemHead['history'][number]
