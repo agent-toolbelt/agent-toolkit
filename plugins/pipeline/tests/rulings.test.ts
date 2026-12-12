@@ -345,3 +345,27 @@ test('rulings_record refuses the entries file of QF3 and QF4 that does not end w
   expect(await refusalOf(ports)).toContain('REPORT COMPLETE')
   expect(await loadRulings(ports, RULINGS)).toEqual([])
 })
+
+// A checkout with no .gitattributes holds the entries file with CRLF. Catches a split on LF alone, which reads the
+// section Escalated and the closing line with a carriage return and refuses a file that holds both.
+test('rulings_record of batch-15 reads the entries file in CRLF and leaves out the escalated QA2', async () => {
+  const world = batch15()
+  world.put(
+    ROWS,
+    '- {id: "QA2", question: "the format of the export", ruling: "CSV.", lands: "The API lane.", reason: "The ' +
+      'console reads CSV.", escalate: "The format of the export is a decision of the product."}\n' +
+      QF4,
+  )
+  world.put(
+    ENTRIES,
+    entriesOf(['QA2', 'QF4'], '- QA2: the format of the export is a decision of the product.\n').replaceAll('\n', '\r\n'),
+  )
+  const ports = world.ports()
+
+  const answer = await recordRulings(ports, PROJECT, CALL, { prep: 'batch-15' })
+
+  expect(parse(answer)).toEqual({
+    recorded: { QF4: 'P-001' },
+    left_out: { escalated: ['QA2'], hangs_on: [], named: [] },
+  })
+})

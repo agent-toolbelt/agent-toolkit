@@ -344,11 +344,12 @@ function checkEntries(rows: readonly Row[], entries: { headed: string[]; escalat
 }
 
 /**
- * The lines of notes/delegated-rulings.md, once they show a read that finished. The agent writes the section Escalated
- * and the line REPORT COMPLETE last, so a read that stopped early leaves rows that match a part of the batch alone.
+ * The lines of notes/delegated-rulings.md without their closing spaces, once they show a read that finished. A product
+ * with no .gitattributes can hold the file with CRLF. The agent writes the section Escalated and the line REPORT
+ * COMPLETE last, so a read that stopped early leaves rows that match a part of the batch alone.
  */
 function finishedLines(text: string | undefined, notes: Notes): string[] {
-  const lines = (text ?? '').split('\n')
+  const lines = (text ?? '').split(/\r?\n/).map(line => line.trimEnd())
   refuseFaults(
     [
       ...(lines.includes(ESCALATED) ? [] : [`It holds no section ${ESCALATED}.`]),
