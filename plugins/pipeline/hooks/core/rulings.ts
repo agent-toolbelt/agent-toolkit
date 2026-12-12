@@ -192,7 +192,7 @@ export async function recordRulings(ports: Ports, project: Project, _call: Call,
     if (again.length > 0) {
       throw new Refusal(
         `Rulings of ${file} head with the ids of the rows ${again.map(row => row.id).join(', ')}.`,
-        `The rows of ${notes.rows} are on record. Record the rulings of a later read with mcp__pipeline__ruling_add.`,
+        `The rows of ${notes.rows} are on record. Record the rulings of a later read with ruling_add.`,
       )
     }
 
