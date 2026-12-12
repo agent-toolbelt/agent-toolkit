@@ -1,9 +1,10 @@
 import { writeAndCommit } from './commit'
+import { namesOf } from './patch'
 import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { joinHead, nextId, numberText, readText, splitHead, stamp, writeText } from './records'
 import { Refusal } from './refusal'
-import { neededText, textOf, textsOf } from './schema'
+import { neededText, textOf } from './schema'
 import type { ItemHead } from './types'
 import { print } from './yaml'
 
@@ -161,7 +162,7 @@ function newItemOf(call: Call, input: Input): NewItem {
 }
 
 export async function setItem(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
-  const ids = [...new Set(textsOf(input['ids'], 'ids'))]
+  const ids = namesOf(input['ids'], 'ids')
   return writeAndCommit(ports, project, async ports => {
     const changes: Change[] = []
     for (const named of ids) {

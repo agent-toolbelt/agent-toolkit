@@ -82,14 +82,17 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
     return { check, laneStage: state.stage, gate }
   })
   const next =
-    command !== undefined && gate !== undefined && gate !== command
-      ? rerunStep(command, gate)
-      : await stepAfterCheck(ports, lane, laneStage, check)
+    (gate === undefined ? undefined : rerunStep(check, gate)) ?? (await stepAfterCheck(ports, lane, laneStage, check))
   return print({ check, next })
 }
 
-/** The step after a pass of the gate full under `ran` while gates.full holds `gate`, which lane_close counts alone. */
-export function rerunStep(ran: string, gate: string): string {
+/**
+ * The step after `check`, a run of the gate full, where it passed under another command than `gate`, the command that
+ * gates.full holds and lane_close counts alone, and undefined for each other check.
+ */
+export function rerunStep(check: Check | undefined, gate: string): string | undefined {
+  const ran = check?.command
+  if (check?.result !== 'pass' || ran === undefined || ran === gate) return undefined
   return (
     `The pass of ${ran} counts at no close, since gates.full holds ${gate} now, so run ${gate} and record the run ` +
     'with check_record.'

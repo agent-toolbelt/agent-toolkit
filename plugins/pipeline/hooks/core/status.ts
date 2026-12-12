@@ -459,10 +459,8 @@ async function nextStep(
   if (failed !== undefined) return stepAfterCheck(ports, lane, state.stage, failed)
   // lane_close reads the runs of the gate full at each stage and counts none under another command, so the newest run
   // of any stage decides, also for a lane that passed at final-gate and waits at landing.
-  const full = state.checks.findLast(isFullGate)
-  if (full?.result === 'pass' && full.command !== undefined && full.command !== gate) {
-    return rerunStep(full.command, gate)
-  }
+  const rerun = rerunStep(state.checks.findLast(isFullGate), gate)
+  if (rerun !== undefined) return rerun
   const stage = stages.find(entry => entry.id === state.stage)
   if (stage === undefined) return `Move ${label} to a stage of its kind with lane_stage.`
   return `Follow the skill ${stage.skill} at the stage ${stage.id}.`
