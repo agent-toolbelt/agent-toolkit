@@ -18,7 +18,7 @@ import { dropLeaseNote, isHolder } from './lease'
 import type { Locked } from './lock'
 import { INHERIT, startFloorFault } from './models'
 import type { Call, Ports } from './ports'
-import { changePrep, changePrepWith } from './preps'
+import { changePrep, changePrepWith, prepOf } from './preps'
 import { type Project, projectAt, projectIn } from './project'
 import { AGENT_PREFIX } from './purposes'
 import { branchOf, digestOf, fromRecord, numberText, readText, stampToSecond } from './records'
@@ -31,10 +31,12 @@ import type { Dispatch, Effort, Profile } from './types'
  * `product` is the checkout of the records in which the decision claimed the dispatch. The record and the release of
  * the start go there, since a project_use of the session can run while the engine starts the agent. `start.cwd` is the
  * folder that the start of the agent runs in, the worktree of its lane. `effort` is the effort of the run, which the
- * step hook sets on each request of its agent, for a start and for a resume alike.
+ * step hook sets on each request of its agent, for a start and for a resume alike. `goesOn` is the reference of the run
+ * on record that a resume with no dispatch line continues, which claims nothing.
  */
 type SpawnDecision =
   | { deny: string }
+  | { goesOn: string }
   | { ref: string; attempt: number; product: string; effort?: Effort; start?: { model: string; cwd?: string } }
 
 /**
@@ -45,7 +47,7 @@ type SpawnDecision =
  */
 export type Recorded = { project: Project; lane?: LaneRef }
 
-type Started = Exclude<SpawnDecision, { deny: string }>
+type Started = Exclude<SpawnDecision, { deny: string } | { goesOn: string }>
 /** A spawn of a pipeline agent, with the role that its agent type names. */
 type Spawn = { ref: string; role: string; prompt: string; resumeAgentId: string | undefined; parentModel: string }
 /** What the checks of a spawn write for its dispatch: the claim of the start, or the end of a run that cannot start. */
@@ -94,6 +96,8 @@ export async function decideSpawn(
   try {
     const ref = refOf(e.prompt)
     if (ref === undefined) {
+      const goesOn = e.resumeAgentId === undefined ? undefined : await runGoingOn(ports, call, e.resumeAgentId)
+      if (goesOn !== undefined) return { goesOn }
       throw new Refusal(
         'The first line of the prompt of a pipeline agent names no dispatch.',
         'Call dispatch, and pass the prompt of its answer to the Agent tool as it stands.',
@@ -106,6 +110,26 @@ export async function decideSpawn(
     if (error instanceof Refusal) return { deny: error.message }
     throw error
   }
+}
+
+/**
+ * The reference of the run of `agentId` where the records hold it as started with no report, which a resume with no
+ * dispatch line continues. The engine wakes an agent that parked on a background command of its own by such a resume,
+ * and a message of the controller to the agent arrives as the same event. A report ends the dispatch, so a resume
+ * behind it gets no run. The read takes no lease and writes nothing, since the resume gives the agent nothing that it
+ * did not have before it parked.
+ */
+async function runGoingOn(ports: Ports, call: Call, agentId: string): Promise<string | undefined> {
+  const project = await projectOfCall(ports, call)
+  const run = await runOf(ports, agentId, project.product)
+  if (run === undefined) return undefined
+  const record = await withRecords(ports, project, async locked => {
+    const holder = await holderOf(locked, project, run.ref)
+    if ('prep' in holder) return (await prepOf(locked, project, holder.prep)).dispatches?.[run.ref]
+    return (await readState(locked, holder.lane)).dispatches[run.ref]
+  })
+  const isOn = record?.state === 'started' && record.agent === agentId && attemptOf(record) === run.attempt
+  return isOn ? run.ref : undefined
 }
 
 /**

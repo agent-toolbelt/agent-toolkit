@@ -1030,3 +1030,55 @@ test('a step of a1 resumed for fix/1, which records the effort low, goes down at
 
   expect(efforts).toEqual(['low'])
 })
+
+/** The notice with which the engine wakes a subagent that parked on a background command of its own. */
+const NOTICE = [
+  '<task-notification>',
+  '<task-id>b7f3k2q9</task-id>',
+  '<status>completed</status>',
+  '<summary>Background command "Run the plugin tests" completed (exit code 0)</summary>',
+  '</task-notification>',
+].join('\n')
+
+/** Lane 012 of `laneWith`, with a1 started for 012/07/implement/1, and the count of the starts beneath the plugin. */
+async function startedA1($: Engine, on: On): Promise<{ world: World; spawns: () => number }> {
+  const world = await laneWith('applied')
+  let spawns = 0
+  on('agent.spawn', () => {
+    spawns += 1
+    return { model: 'claude-opus-5-5', agentId: 'a1' }
+  })
+  beneath(on, world)
+  await $.agent.spawn(IMPLEMENT)
+  return { world, spawns: () => spawns }
+}
+
+// Catches a hook that denies the wake, which leaves a1 parked with no report to come, and a hook that claims
+// implement/1 as starting for the wake, which no record of a start then releases.
+test('the wake of a1 by the notice of its background command reaches the engine and leaves 012/07/implement/1 started', async (
+  $,
+  on,
+) => {
+  const { world, spawns } = await startedA1($, on)
+
+  const woken = await $.agent.spawn({ ...IMPLEMENT, prompt: NOTICE, resume: { agentId: 'a1' } })
+
+  expect(woken).toEqual({ model: 'claude-opus-5-5', agentId: 'a1' })
+  expect(spawns()).toBe(2)
+  const state = parse(await world.files.read(STATE)) as State
+  expect(state.dispatches['012/07/implement/1']).toMatchObject({ state: 'started', agent: 'a1' })
+})
+
+// The report of a1 ended implement/1 and left the store key of a1 in place. Catches a hook that passes each resume with
+// no dispatch line, which runs an agent whose run the records hold as ended.
+test('the wake of a1 behind the report of implement/1 is denied and starts no run', async ($, on) => {
+  const { world, spawns } = await startedA1($, on)
+  const state = parse(await world.files.read(STATE)) as State
+  const reported = { ...state.dispatches['012/07/implement/1'], state: 'ended' }
+  world.put(STATE, print({ ...state, dispatches: { ...state.dispatches, '012/07/implement/1': reported } }))
+
+  const woken = await $.agent.spawn({ ...IMPLEMENT, prompt: NOTICE, resume: { agentId: 'a1' } })
+
+  expect(woken.deny).toContain('names no dispatch')
+  expect(spawns()).toBe(1)
+})

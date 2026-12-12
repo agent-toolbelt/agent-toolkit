@@ -514,6 +514,9 @@ export const register: Register = on => {
         })
       })
       if ('deny' in decision) return { deny: decision.deny }
+      // The run goes on as the records hold it, so nothing is claimed, released or recorded, and the map keeps the
+      // effort of the agent from its start.
+      if ('goesOn' in decision) return next(e)
 
       // A resume keeps the model and the folder of its agent's first start, and the engine ignores a rewrite of either.
       const { ref, attempt, product, start, effort } = decision
