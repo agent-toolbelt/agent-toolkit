@@ -30,9 +30,12 @@ import type { Dispatch, Finding, ItemHead, LaneItem, ReportHead, Role, State } f
 import { print } from './yaml'
 
 export const ITEM_STATES: ReadonlyArray<LaneItem['state']> = ['declined', 'filed', 'fixed', 'open']
+/** The states that the report of a minor pass gives a lane item of its brief. */
+export const PASS_STATES: ReadonlyArray<LaneItem['state']> = ['declined', 'fixed']
 export const SEVERITIES: ReadonlyArray<Finding['severity']> = ['critical', 'important', 'minor']
 
 const CONTROLLER = 'controller'
+const MINOR_PASS = 'minor-pass'
 /** The folder of the report of a run of the lane outside a task, by purpose, and `reviews` for each other purpose. */
 const REVIEW_FOLDERS: Readonly<Record<string, string>> = {
   'final-review': 'reviews/final',
@@ -46,6 +49,8 @@ type TaskState = State['tasks'][number]['state']
 type Point = Omit<LaneItem, 'id'>
 /** The fields of a lane item that a call of `item_set` gives. A null clears the key. */
 type Fields = { task?: number | null; title?: string; site?: string; state?: LaneItem['state']; note?: string | null }
+/** An entry of item_states that passed its parse. */
+type ItemState = { id: string; state: LaneItem['state']; note?: string }
 /** A report whose input passed its checks, before the module knows its dispatch. */
 type Report = {
   ref: string
@@ -53,6 +58,7 @@ type Report = {
   status: ReportHead['status']
   commits: string[]
   findings: Finding[]
+  itemStates: ItemState[]
   text: string
   questions: string[]
 }
@@ -68,6 +74,13 @@ export async function submitReport(ports: Ports, project: Project, call: Call, i
       `Call again with one of ${statuses.join(', ')}.`,
     )
   }
+  if (input['item_states'] !== undefined && purpose !== MINOR_PASS) {
+    throw new Refusal(
+      `A report of the purpose ${purpose} takes no item_states, which a report of ${MINOR_PASS} gives.`,
+      'Call again without item_states, and set a lane item with item_set.',
+    )
+  }
+  const itemStates = itemStatesOf(input['item_states'])
   const text = neededText(input, 'text', 'A report')
   const findings = findingsOf(input['findings'])
   if (status === 'needs-fixes' && !findings.some(isBlocking)) {
@@ -82,6 +95,7 @@ export async function submitReport(ports: Ports, project: Project, call: Call, i
     status,
     commits: textsOf(input['commits'], 'commits'),
     findings,
+    itemStates,
     text,
     questions: textsOf(input['questions'], 'questions'),
   }
@@ -143,7 +157,7 @@ export async function fileOpenItems(
 }
 
 async function laneReport(ports: Ports, project: Project, call: Call, lane: LaneRef, report: Report): Promise<string> {
-  const { ref, status, commits, findings } = report
+  const { ref, status, commits, findings, itemStates } = report
   const { task, purpose, n } = parseRef(ref)
   const nextStep =
     call.agentId === undefined
@@ -155,7 +169,14 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
   return withRecords(ports, project, async locked => {
     // A role agent takes no lease, so its report lands whatever process holds the lane.
     const state = await openLeased(locked, project, call, lane, nextStep)
-    const recorded = await writeReport(locked, project, call, state.dispatches[ref], report, path)
+    // Both checks come ahead of the write of the report file, since a refusal inside the lock leaves each file that the
+    // call wrote as it stands. The check of the dispatch comes first, so that a second call of a report on record,
+    // whose items the first call set, gets the refusal that names the report.
+    const opened = openDispatch(project, call, state.dispatches[ref], report)
+    const passed =
+      itemStates.length === 0 ? undefined : passedItems(lane, await readLaneItems(locked, lane), itemStates)
+    const recorded = await writeReport(locked, project, call, opened, report, path)
+    if (passed !== undefined) await writeLaneItems(locked, lane, passed)
 
     const minor = findings.filter(finding => finding.severity === 'minor')
     const points = minor.map(
@@ -193,6 +214,7 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
     const ids = items.length === 0 ? undefined : items.map(item => item.id)
     const late = isLate && commits.length > 0 ? commits : undefined
     await journal(locked, lane, { event: 'report', ref, status, file, items: ids, commits: late })
+    for (const entry of itemStates) await journal(locked, lane, { event: 'item', id: entry.id, state: entry.state })
     return print({ path, items: ids })
   })
 }
@@ -203,7 +225,8 @@ async function prepReport(ports: Ports, project: Project, call: Call, name: stri
   const { purpose, n } = parseRef(ref)
   const path = `${prepPath(project, name)}/${NOTES}/${reportName(purpose, n)}`
   await changePrep(ports, project, name, async file => {
-    const recorded = await writeReport(ports, project, call, file.dispatches?.[ref], report, path)
+    const opened = openDispatch(project, call, file.dispatches?.[ref], report)
+    const recorded = await writeReport(ports, project, call, opened, report, path)
     return { ...file, dispatches: { ...file.dispatches, [ref]: recorded } }
   })
   return print({ path })
@@ -213,11 +236,10 @@ async function writeReport(
   ports: Ports,
   project: Project,
   call: Call,
-  dispatch: Dispatch | undefined,
+  opened: Dispatch,
   report: Report,
   path: string,
 ): Promise<Dispatch> {
-  const opened = openDispatch(project, call, dispatch, report)
   await writeText(ports, path, await reportOf(ports, call, opened, report))
   return { ...opened, state: 'ended' as const, report: toRecord(project.product, path) }
 }
@@ -353,6 +375,27 @@ async function changedItem(locked: Locked, lane: LaneRef, id: string, fields: Fi
 }
 
 /**
+ * The lane items with the state of each entry of `itemStates` on its item, and the note of the entry where it gives
+ * one, or a refusal for an entry whose id names no open item. The check goes by the open items, so a report does not
+ * write over an item that item_set declined or fixed.
+ */
+function passedItems(lane: LaneRef, items: readonly LaneItem[], itemStates: readonly ItemState[]): LaneItem[] {
+  const unopen = itemStates.find(entry => !items.some(item => item.id === entry.id && item.state === 'open'))
+  if (unopen !== undefined) {
+    throw new Refusal(
+      `The lane ${numberText(lane.number)} has no open item ${unopen.id}, and a report of ${MINOR_PASS} sets the ` +
+        'open items of its brief.',
+      `Leave ${unopen.id} out of item_states, or give the id of the open item of your brief that you meant, and call ` +
+        'again.',
+    )
+  }
+  return items.map(item => {
+    const entry = itemStates.find(({ id }) => id === item.id)
+    return entry === undefined ? item : { ...item, state: entry.state, note: entry.note ?? item.note }
+  })
+}
+
+/**
  * Adds the points as lane items, each with the next id, and answers them. The lock of the caller covers the allocation,
  * so that two calls cannot hand out the same id.
  */
@@ -406,4 +449,36 @@ function findingsOf(value: unknown): Finding[] {
     }
     return { severity: severity as Finding['severity'], title, site, fix }
   })
+}
+
+function itemStatesOf(value: unknown): ItemState[] {
+  if (value === undefined) return []
+  const entries = (value as unknown[]).map((entry): ItemState => {
+    const fields: Record<string, unknown> = isMapping(entry) ? entry : {}
+    const { id, state, note, ...rest } = fields
+    const isState = PASS_STATES.some(known => known === state)
+    if (!isText(id) || !isState || !(note === undefined || isText(note)) || Object.keys(rest).length > 0) {
+      throw new Refusal(
+        `The entry ${JSON.stringify(entry)} of item_states does not fit, and an entry takes an id, a state and a ` +
+          'note where it gives one.',
+        'Call again with entries of id, state (declined or fixed) and, where one is given, a note that is not blank.',
+      )
+    }
+    if (state === 'declined' && note === undefined) {
+      throw new Refusal(
+        `The entry of ${id} in item_states declines it with no note, and a declined item keeps its reason.`,
+        `Call again with the reason of the decline as the note of ${id}.`,
+      )
+    }
+    return { id, state: state as LaneItem['state'], note }
+  })
+  const ids = entries.map(entry => entry.id)
+  const twice = ids.find((id, index) => ids.indexOf(id) !== index)
+  if (twice !== undefined) {
+    throw new Refusal(
+      `Two entries of item_states name ${twice}, and an entry names one item.`,
+      'Give each item of your brief once, by its own id, and call again.',
+    )
+  }
+  return entries
 }

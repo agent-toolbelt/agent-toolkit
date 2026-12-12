@@ -13,7 +13,7 @@ import { PURPOSES, ROLES } from './purposes'
 import { REPO_FORM } from './records'
 import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
 import { REPORT_STATUSES, statusesOf } from './reportform'
-import { ITEM_STATES, SEVERITIES, setLaneItem, submitReport } from './reports'
+import { ITEM_STATES, PASS_STATES, SEVERITIES, setLaneItem, submitReport } from './reports'
 import { addRuling, recordRulings, RULERS } from './rulings'
 import { NAME_FORM } from './schema'
 import { POINTS, SEAT_CHOICES, seatCommands } from './seats'
@@ -789,7 +789,11 @@ export const TOOLS: ToolDef[] = [
       `rereview rereview-<round>.md. A review and a rereview take ${joinWith(statusesOf('review'), 'or')}, and ` +
       'needs-fixes needs a critical or important finding. Each other run takes ' +
       `${joinWith(statusesOf('implement'), 'or')}. Each ` +
-      'minor finding of a lane run becomes a lane item. Marks the dispatch ended and records the commits on the ' +
+      'minor finding of a lane run becomes a lane item. A report of minor-pass gives each lane item of its brief ' +
+      'under item_states, and the module sets the state and the note of each named item with a journal line per ' +
+      'item, as item_set does. It refuses item_states in a report of another purpose, an entry declined with no ' +
+      'note, an id that two entries share, and an id that names no open item of the lane, before it writes the ' +
+      'report. Marks the dispatch ended and records the commits on the ' +
       'task. A report of an implement, fix, review or rereview sets the state of its task (approved after approved, ' +
       'fixes after needs-fixes, waiting after blocked or needs-ruling, and review after done or done-with-concerns ' +
       'of an implementer), unless a later implement, fix, review or rereview of the task followed it. A report of ' +
@@ -815,6 +819,20 @@ export const TOOLS: ToolDef[] = [
               fix: { type: 'string' },
             },
             required: ['severity', 'title', 'site', 'fix'],
+          },
+        },
+        item_states: {
+          type: 'array',
+          description:
+            'For a report of minor-pass: each lane item of the brief, fixed, or declined with the reason as note.',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', description: 'The id of the lane item, as M-03.' },
+              state: { type: 'string', enum: [...PASS_STATES] },
+              note: { type: 'string', description: 'The reason of a decline, which the item keeps.' },
+            },
+            required: ['id', 'state'],
           },
         },
         questions: { ...STRINGS, description: 'The questions for the controller.' },

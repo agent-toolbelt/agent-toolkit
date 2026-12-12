@@ -670,8 +670,8 @@ test('item_set with task null and note null clears both on M-01, keeps its title
   expect(parse(answer)).toEqual({ id: 'M-01', state: 'open' })
 })
 
-// A minor pass closes each lane item with id and state alone. Catches a change that reads an absent key as null and so
-// clears the task and the note of each item that it closes.
+// The controller corrects a lane item with id and state alone. Catches a change that reads an absent key as null and so
+// clears the task and the note of the item that it corrects.
 test('item_set with id and state fixed keeps the task and the note of M-01', async () => {
   const world = laneAt('stage: tasks\ntasks: {}\n')
   world.put(
@@ -706,4 +706,106 @@ test('item_set with a blank note clears the note of M-01', async () => {
   expect(parse(await world.files.read(`${LANE}/ledger/open-items.yaml`))).toEqual([
     { id: 'M-01', task: 7, source: 'controller', title: 'Name the sort key', site: 'orders::sort_key', state: 'open' },
   ])
+})
+
+const PASS = '012/-/minor-pass/1'
+const LANE_ITEMS = `${LANE}/ledger/open-items.yaml`
+const PASS_REPORT = `${LANE}/reviews/minor-pass-1.md`
+const M_01 = '- {id: M-01, source: review, title: Name the sort key, site: orders::sort_key, state: open, note: Ask Ann}\n'
+const M_02 = '- {id: M-02, source: review, title: Sort by id too, site: orders::list, state: open}\n'
+const M_03 = '- {id: M-03, source: review, title: Drop the old key, site: orders::legacy_key, state: open}\n'
+
+/** Lane 012 at minor-pass with the started run 012/-/minor-pass/1 of the implementer and `items` as its lane items. */
+function minorPass(items: string): World {
+  const world = laneAt(
+    `stage: minor-pass\ntasks: {}\ndispatches:\n  ${PASS}: {state: started, role: implementer, model: opus, brief: ${LANE}/b.md}\n`,
+  )
+  world.put(LANE_ITEMS, items)
+  return world
+}
+
+/** The report of 012/-/minor-pass/1 that the main loop hands in, with `states` as its item_states. */
+function passReport(status: string, states: readonly unknown[]): Record<string, unknown> {
+  return { ref: PASS, attempt: 1, status, text: 'The pass is done.', item_states: states }
+}
+
+/** The reason of the refusal of `report`, which the main loop hands in for lane 012. */
+async function refusedReason(world: World, report: Record<string, unknown>): Promise<string> {
+  const refused = await submitReport(world.ports(), PROJECT, CALL, report).catch((error: unknown) => error)
+  expect(refused).toBeInstanceOf(Refusal)
+  return (refused as Refusal).reason
+}
+
+// M-01 keeps a note on record, and its entry gives none. Catches states that do not reach the lane items, a note that
+// the record drops, and a report that sets the items with no journal line.
+test('the report of 012/-/minor-pass/1 sets M-01 to fixed and M-02 to declined with its note, and leaves M-03 open', async () => {
+  const world = minorPass(`${M_01}${M_02}${M_03}`)
+  const states = [{ id: 'M-01', state: 'fixed' }, { id: 'M-02', state: 'declined', note: 'The id ties no order' }]
+
+  await submitReport(world.ports(), PROJECT, CALL, passReport('done-with-concerns', states))
+
+  expect(parse(await world.files.read(LANE_ITEMS))).toEqual([
+    { id: 'M-01', source: 'review', title: 'Name the sort key', site: 'orders::sort_key', state: 'fixed', note: 'Ask Ann' },
+    { id: 'M-02', source: 'review', title: 'Sort by id too', site: 'orders::list', state: 'declined', note: 'The id ties no order' },
+    { id: 'M-03', source: 'review', title: 'Drop the old key', site: 'orders::legacy_key', state: 'open' },
+  ])
+  const journal = parse(await world.files.read(`${LANE}/ledger/journal.yaml`)) as unknown[]
+  expect(journal.slice(-3)).toMatchObject([
+    { event: 'report', ref: PASS },
+    { event: 'item', id: 'M-01', state: 'fixed' },
+    { event: 'item', id: 'M-02', state: 'declined' },
+  ])
+})
+
+// Catches a decline on record without its reason, and a check that runs behind the write of the report file.
+test('the report of 012/-/minor-pass/1 that declines M-02 with no note is refused and writes no report', async () => {
+  const world = minorPass(M_02)
+  expect(await refusedReason(world, passReport('done-with-concerns', [{ id: 'M-02', state: 'declined' }]))).toContain('M-02')
+  expect(await world.files.exists(PASS_REPORT)).toBe(false)
+  expect(await world.files.read(LANE_ITEMS)).toBe(M_02)
+})
+
+// Catches a check of the id alone, which writes over an item that is no longer open, and a check of the open items that
+// runs behind the write of the report file.
+test('the report of 012/-/minor-pass/1 that names M-01, which item_set declined, is refused', async () => {
+  const declined = '- {id: M-01, source: review, title: Name the sort key, site: orders::sort_key, state: declined, note: No}\n'
+  const world = minorPass(`${declined}${M_02}`)
+  expect(await refusedReason(world, passReport('done', [{ id: 'M-01', state: 'fixed' }]))).toContain('M-01')
+  expect(await world.files.read(LANE_ITEMS)).toBe(`${declined}${M_02}`)
+  expect(await world.files.exists(PASS_REPORT)).toBe(false)
+})
+
+// Catches a run of another purpose that sets lane items.
+test('the report of 012/07/implement/1 with item_states is refused', async () => {
+  const world = laneAt(
+    [
+      'stage: tasks',
+      'tasks: {7: {state: running, class: design, round: 0, commits: []}}',
+      'dispatches:',
+      `  012/07/implement/1: {state: started, role: implementer, model: opus, brief: ${LANE}/tasks/07/brief.md}`,
+      '',
+    ].join('\n'),
+  )
+  world.put(LANE_ITEMS, M_01)
+  const report = { ...passReport('done', [{ id: 'M-01', state: 'fixed' }]), ref: '012/07/implement/1' }
+  await expect(submitReport(world.ports(), PROJECT, CALL, report)).rejects.toThrow(Refusal)
+  expect(await world.files.read(LANE_ITEMS)).toBe(M_01)
+})
+
+// Catches a parse that trusts the schema of the adapter below its top level, so that an item reads filed with no
+// register item and lane_close files it as no residual.
+test('the report of 012/-/minor-pass/1 that gives M-01 the state filed is refused and leaves M-01 open', async () => {
+  const world = minorPass(M_01)
+  expect(await refusedReason(world, passReport('done', [{ id: 'M-01', state: 'filed' }]))).toContain('M-01')
+  expect(await world.files.read(LANE_ITEMS)).toBe(M_01)
+})
+
+// The run fixed M-03 and typed its id as M-02. Catches a repeated id that hides the item the run meant, which then stays
+// open and is filed as a residual.
+test('the report of 012/-/minor-pass/1 that names M-02 twice is refused and leaves M-01, M-02 and M-03 open', async () => {
+  const world = minorPass(`${M_01}${M_02}${M_03}`)
+  const states = [{ id: 'M-01', state: 'fixed' }, { id: 'M-02', state: 'fixed' }, { id: 'M-02', state: 'fixed' }]
+  expect(await refusedReason(world, passReport('done', states))).toContain('M-02')
+  expect(await world.files.exists(PASS_REPORT)).toBe(false)
+  expect(await world.files.read(LANE_ITEMS)).toBe(`${M_01}${M_02}${M_03}`)
 })
