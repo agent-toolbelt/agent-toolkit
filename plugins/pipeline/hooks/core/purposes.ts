@@ -5,7 +5,7 @@ import type { Role } from './types'
  * controller's.
  */
 export const WALK_DRAFT = 'walk-draft'
-export const ROLE_OF: Readonly<Record<string, Role>> = {
+const PURPOSE_ROLES = {
   collect: 'reader',
   'delegated-rulings': 'reader',
   'final-review': 'reviewer',
@@ -26,7 +26,10 @@ export const ROLE_OF: Readonly<Record<string, Role>> = {
   'test-gate-scan': 'reviewer',
   [WALK_DRAFT]: 'reader',
   wave: 'implementer',
-}
+} satisfies Readonly<Record<string, Role>>
+export type Purpose = keyof typeof PURPOSE_ROLES
+/** Under string keys, since a dispatch looks up the purpose of its call, which is a free string. */
+export const ROLE_OF: Readonly<Record<string, Role>> = PURPOSE_ROLES
 /** A run of this purpose takes its role from the call. */
 export const OTHER = 'other'
 export const PURPOSES: readonly string[] = [...Object.keys(ROLE_OF), OTHER].sort()

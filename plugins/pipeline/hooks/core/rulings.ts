@@ -9,6 +9,7 @@ import {
   appendLine,
   appendLines,
   firstLineOf,
+  joinWith,
   nextId,
   NOTES,
   numberText,
@@ -141,7 +142,7 @@ export async function addRuling(ports: Ports, project: Project, call: Call, inpu
     }
     const row = state !== undefined && lane !== undefined && task !== undefined ? taskRow(state, lane, task) : undefined
 
-    const id = nextId(rulings.map(ruling => ruling.id), lane === undefined ? 'P-' : 'K-', 3, 1)
+    const id = nextRulingId(rulings, lane === undefined ? 'P-' : 'K-')
     const ruling: Ruling = {
       id,
       at: stamp(await locked.clock.now()),
@@ -203,7 +204,7 @@ export async function recordRulings(ports: Ports, project: Project, _call: Call,
       else if (row.hangs_on !== undefined) leftOut.hangs_on.push(row.id)
       else if (except.includes(row.id)) leftOut.named.push(row.id)
       else {
-        const id = nextId([...rulings, ...added].map(ruling => ruling.id), 'P-', 3, 1)
+        const id = nextRulingId([...rulings, ...added], 'P-')
         const closing = row.eye === undefined ? '' : ` FOR THE OWNER'S EYE: ${row.eye}`
         added.push({
           id,
@@ -221,6 +222,10 @@ export async function recordRulings(ports: Ports, project: Project, _call: Call,
   })
 }
 
+function nextRulingId(used: readonly Ruling[], prefix: 'K-' | 'P-'): string {
+  return nextId(used.map(ruling => ruling.id), prefix, 3, 1)
+}
+
 /** The rows file of the delegated read of a prep and its entries file. */
 type Notes = { rows: string; entries: string }
 
@@ -236,12 +241,12 @@ type Row = {
   hangs_on?: string
 }
 
-const NEEDED = ['id', 'question', 'ruling', 'lands', 'reason'] as const
-const MARKS = ['eye', 'escalate', 'hangs_on'] as const
+export const NEEDED = ['id', 'question', 'ruling', 'lands', 'reason'] as const
+export const MARKS = ['eye', 'escalate', 'hangs_on'] as const
 const ROW_KEYS: readonly string[] = [...NEEDED, ...MARKS]
 // The entries of the same agent answer the questions of these keys with words such as no, which a row in double
 // quotes holds as a text.
-const ANSWER_WORDS: readonly string[] = ['false', 'no', 'none', 'true', 'yes']
+export const ANSWER_WORDS: readonly string[] = ['false', 'no', 'none', 'true', 'yes']
 
 function fixRows(notes: Notes): string {
   return `Correct ${notes.rows} from the entries in ${notes.entries} and call again.`
@@ -261,8 +266,8 @@ function rowsOf(text: string | undefined, notes: Notes): Row[] {
   }
   refuseFaults(
     value.flatMap((entry, index) => rowFaults(entry, index + 1)),
-    `Rows of ${notes.rows} do not fit the form of a row: the texts id, question, ruling, lands and reason, and ` +
-      'where they apply eye, escalate and hangs_on.',
+    `Rows of ${notes.rows} do not fit the form of a row: the texts ${joinWith(NEEDED, 'and')}, and where they ` +
+      `apply ${joinWith(MARKS, 'and')}.`,
     fixRows(notes),
   )
   const rows = value as Row[]

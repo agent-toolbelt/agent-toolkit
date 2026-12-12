@@ -178,6 +178,10 @@ export function bullets(lines: readonly string[]): string {
   return lines.map(line => `- ${line}`).join('\n')
 }
 
+export function joinWith(items: readonly string[], conjunction: 'and' | 'or'): string {
+  return `${items.slice(0, -1).join(', ')} ${conjunction} ${items.at(-1)}`
+}
+
 export function numberText(number: number): string {
   return String(number).padStart(3, '0')
 }

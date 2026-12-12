@@ -5,7 +5,7 @@ import type { Call, Input, Ports } from './ports'
 import { linkLane } from './preps'
 import { bind, type Code, codePathOf, type Project, projectIn } from './project'
 import {
-  appendLine,
+  appendLines,
   branchOf,
   digestOf,
   entryLine,
@@ -129,8 +129,14 @@ export async function writeState(locked: Locked, lane: LaneRef, state: State): P
   await writeYaml(locked, `${lane.folder}/${STATE}`, state)
 }
 
-export async function journal(locked: Locked, lane: LaneRef, entry: Record<string, unknown>): Promise<void> {
-  await appendLine(locked, `${lane.folder}/${JOURNAL}`, { at: stamp(await locked.clock.now()), ...entry })
+export async function journal(
+  locked: Locked,
+  lane: LaneRef,
+  ...entries: ReadonlyArray<Record<string, unknown>>
+): Promise<void> {
+  const lines: Array<Record<string, unknown>> = []
+  for (const entry of entries) lines.push({ at: stamp(await locked.clock.now()), ...entry })
+  await appendLines(locked, `${lane.folder}/${JOURNAL}`, lines)
 }
 
 export async function readJournal(locked: Locked, lane: LaneRef): Promise<Array<Record<string, unknown>>> {

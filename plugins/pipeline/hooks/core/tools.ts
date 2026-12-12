@@ -10,11 +10,11 @@ import { PREP_STATES, setPrep } from './preps'
 import { setProfile } from './profile'
 import { boundOf, initProject, type Project } from './project'
 import { PURPOSES, ROLES } from './purposes'
-import { REPO_FORM } from './records'
+import { joinWith, REPO_FORM } from './records'
 import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
 import { REPORT_STATUSES, statusesOf } from './reportform'
 import { ITEM_STATES, PASS_STATES, SEVERITIES, setLaneItem, submitReport } from './reports'
-import { addRuling, recordRulings, RULERS } from './rulings'
+import { addRuling, ANSWER_WORDS, MARKS, NEEDED, recordRulings, RULERS } from './rulings'
 import { NAME_FORM } from './schema'
 import { POINTS, SEAT_CHOICES, seatCommands } from './seats'
 import { projectOfCall, useProduct } from './selection'
@@ -51,10 +51,6 @@ async function laneOfCall(ports: Ports, project: Project, call: Call): Promise<n
   }
   const bound = await boundOf(ports, call, project)
   return bound !== undefined && 'lane' in bound ? bound.lane : null
-}
-
-function joinWith(items: readonly string[], conjunction: 'and' | 'or'): string {
-  return `${items.slice(0, -1).join(', ')} ${conjunction} ${items.at(-1)}`
 }
 
 const LANE = { type: 'integer' }
@@ -885,8 +881,8 @@ export const TOOLS: ToolDef[] = [
     name: 'rulings_record',
     description:
       'Records the rows of the delegated read of a prep as rulings of the controller, in one call. Reads ' +
-      'notes/delegated-rows.yaml of the prep, a YAML list with one flow mapping per row: the texts id, question, ' +
-      'ruling, lands and reason, and where they apply eye, escalate and hangs_on. Adds one line per row to ' +
+      'notes/delegated-rows.yaml of the prep, a YAML list with one flow mapping per row: the texts ' +
+      `${joinWith(NEEDED, 'and')}, and where they apply ${joinWith(MARKS, 'and')}. Adds one line per row to ` +
       'rulings.yaml of the prep, in the order of the rows, with the next P- id, by controller, the reason of the row ' +
       'and the text ' +
       "<id> (<question>): <ruling> <lands>, which a row with eye closes with FOR THE OWNER'S EYE: <eye> and marks with " +
@@ -895,10 +891,10 @@ export const TOOLS: ToolDef[] = [
       'notes/delegated-rulings.md and the rulings on record. Checks them and except before its one write, so a ' +
       'refusal records nothing: no rows file or no row, a file that does not parse, a row that is no mapping, that ' +
       'lacks one of the five texts, that holds a key outside the eight or a value that is no text or a blank one, an ' +
-      'eye, escalate or hangs_on that reads false, no, none, true or yes, an id that two rows share, an id of except ' +
-      'that no row has, a row whose id no heading has, a heading with no row, a row whose escalate and the section ' +
-      'Escalated disagree, and a row whose id heads the text of a ruling on record. Makes no commit, and the next ' +
-      'prep_set commits the rulings. ' +
+      `${joinWith(MARKS, 'or')} that reads ${joinWith(ANSWER_WORDS, 'or')}, an id that two rows share, an id of ` +
+      'except that no row has, a row whose id no heading has, a heading with no row, a row whose escalate and the ' +
+      'section Escalated disagree, and a row whose id heads the text of a ruling on record. Makes no commit, and the ' +
+      'next prep_set commits the rulings. ' +
       'Answers recorded, the id of the ruling by the id of each recorded row, and left_out, the ids of the rows that ' +
       'it left out under escalated, hangs_on and named.',
     inputSchema: {

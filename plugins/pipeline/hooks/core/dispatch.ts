@@ -42,7 +42,7 @@ import { type Option, optionOfStaffing, type Plan, RECOMMENDED, readPlan, unmetD
 import type { Call, Input, Ports } from './ports'
 import { changePrepWith, checkPrepName, loadPrep, prepPath } from './preps'
 import { bind, GUIDANCE, type Project, projectIn } from './project'
-import { agentTypeOf, OTHER, ROLE_OF, ROLES, WALK_DRAFT } from './purposes'
+import { agentTypeOf, OTHER, type Purpose, ROLE_OF, ROLES, WALK_DRAFT } from './purposes'
 import { fromRecord, kitOf, numberText, readText, toRecord, writeText } from './records'
 import { Refusal } from './refusal'
 import { newestDispatch, numberedName, TASK_PURPOSES } from './reportform'
@@ -73,7 +73,7 @@ const LANE_TEMPLATES: Readonly<Record<string, string>> = {
   'test-gate-scan': 'brief-reviewer.md',
   [WALK_DRAFT]: 'brief-walk-draft.md',
   wave: 'brief-implementer.md',
-}
+} satisfies Partial<Record<Purpose, string>>
 /** The kit's brief template of each purpose of a prep run that the module cuts with no template of the call. */
 const PREP_TEMPLATES: Readonly<Record<string, string>> = {
   collect: 'brief-collect.md',
@@ -81,7 +81,7 @@ const PREP_TEMPLATES: Readonly<Record<string, string>> = {
   index: 'brief-index.md',
   sources: 'brief-sources.md',
   [WALK_DRAFT]: 'brief-walk-draft.md',
-}
+} satisfies Partial<Record<Purpose, string>>
 /** The purposes of a lane run that the kit has a template for. */
 export const LANE_KIT_PURPOSES = Object.keys(LANE_TEMPLATES)
 /** The purposes of a prep run that the kit has a template for. */
@@ -929,7 +929,7 @@ const NEXT = 'After the launch, end the turn with one line.'
  * The walk can open in the turn that launches either run, the walk-draft with its first item and the delegated read
  * beside the walk, and the line would hold back an item that the turn owes the owner.
  */
-const WALK_PURPOSES: ReadonlySet<string> = new Set([WALK_DRAFT, 'delegated-rulings'])
+const WALK_PURPOSES: ReadonlySet<string> = new Set<Purpose>([WALK_DRAFT, 'delegated-rulings'])
 
 /**
  * `record` is the record of the run as written, so the prompt matches the first line that the spawn rebuilds from the

@@ -21,7 +21,8 @@ import type { Locked } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { changePrep, prepPath } from './preps'
 import type { Project } from './project'
-import { fromRecord, NOTES, nextId, numberText, stamp, toRecord, writeText } from './records'
+import type { Purpose } from './purposes'
+import { fromRecord, joinWith, NOTES, nextId, numberText, stamp, toRecord, writeText } from './records'
 import { Refusal } from './refusal'
 import { type NewItem, putItem } from './registry'
 import { isBlocking, isDone, reportName, reportText, statusesOf, TASK_PURPOSES } from './reportform'
@@ -35,7 +36,7 @@ export const PASS_STATES: ReadonlyArray<LaneItem['state']> = ['declined', 'fixed
 export const SEVERITIES: ReadonlyArray<Finding['severity']> = ['critical', 'important', 'minor']
 
 const CONTROLLER = 'controller'
-const MINOR_PASS = 'minor-pass'
+const MINOR_PASS: Purpose = 'minor-pass'
 /** The folder of the report of a run of the lane outside a task, by purpose, and `reviews` for each other purpose. */
 const REVIEW_FOLDERS: Readonly<Record<string, string>> = {
   'final-review': 'reviews/final',
@@ -213,8 +214,12 @@ async function laneReport(ports: Ports, project: Project, call: Call, lane: Lane
     const file = path.slice(lane.folder.length + 1)
     const ids = items.length === 0 ? undefined : items.map(item => item.id)
     const late = isLate && commits.length > 0 ? commits : undefined
-    await journal(locked, lane, { event: 'report', ref, status, file, items: ids, commits: late })
-    for (const entry of itemStates) await journal(locked, lane, { event: 'item', id: entry.id, state: entry.state })
+    await journal(
+      locked,
+      lane,
+      { event: 'report', ref, status, file, items: ids, commits: late },
+      ...itemStates.map(entry => ({ event: 'item', id: entry.id, state: entry.state })),
+    )
     return print({ path, items: ids })
   })
 }
@@ -362,7 +367,13 @@ async function changedItem(locked: Locked, lane: LaneRef, id: string, fields: Fi
       'Find the id among the items of the lane, which its status lists while they are open, and call again.',
     )
   }
-  const item: LaneItem = {
+  const item = withFields(earlier, fields)
+  await writeLaneItems(locked, lane, items.map(entry => (entry.id === id ? item : entry)))
+  return item
+}
+
+function withFields(earlier: LaneItem, fields: Fields): LaneItem {
+  return {
     ...earlier,
     title: fields.title ?? earlier.title,
     site: fields.site ?? earlier.site,
@@ -370,8 +381,6 @@ async function changedItem(locked: Locked, lane: LaneRef, id: string, fields: Fi
     task: fields.task === null ? undefined : (fields.task ?? earlier.task),
     note: fields.note === null ? undefined : (fields.note ?? earlier.note),
   }
-  await writeLaneItems(locked, lane, items.map(entry => (entry.id === id ? item : entry)))
-  return item
 }
 
 /**
@@ -391,7 +400,7 @@ function passedItems(lane: LaneRef, items: readonly LaneItem[], itemStates: read
   }
   return items.map(item => {
     const entry = itemStates.find(({ id }) => id === item.id)
-    return entry === undefined ? item : { ...item, state: entry.state, note: entry.note ?? item.note }
+    return entry === undefined ? item : withFields(item, { state: entry.state, note: entry.note })
   })
 }
 
@@ -461,7 +470,8 @@ function itemStatesOf(value: unknown): ItemState[] {
       throw new Refusal(
         `The entry ${JSON.stringify(entry)} of item_states does not fit, and an entry takes an id, a state and a ` +
           'note where it gives one.',
-        'Call again with entries of id, state (declined or fixed) and, where one is given, a note that is not blank.',
+        `Call again with entries of id, state (${joinWith(PASS_STATES, 'or')}) and, where one is given, a note that ` +
+          'is not blank.',
       )
     }
     if (state === 'declined' && note === undefined) {
