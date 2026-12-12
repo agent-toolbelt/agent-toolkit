@@ -230,6 +230,9 @@ function nextRulingId(used: readonly Ruling[], prefix: 'K-' | 'P-'): string {
 /** The rows file of the delegated read of a prep and its entries file. */
 type Notes = { rows: string; entries: string }
 
+/** The ids of the ### headings of the entries file, and those of its sections Escalated and For the owner's eye. */
+type Entries = { headed: string[]; escalated: string[]; eye: string[] }
+
 /** A row of notes/delegated-rows.yaml of a prep, which the agent of the delegated read appends for each entry. */
 type Row = {
   id: string
@@ -250,6 +253,7 @@ const ROW_KEYS: readonly string[] = [...NEEDED, ...MARKS]
 export const ANSWER_WORDS: readonly string[] = ['false', 'no', 'none', 'true', 'yes']
 const COMPLETE = 'REPORT COMPLETE'
 const ESCALATED = '## Escalated'
+const EYE = "## For the owner's eye"
 
 function fixRows(notes: Notes): string {
   return `Correct ${notes.rows} from the entries in ${notes.entries} and call again.`
@@ -316,9 +320,8 @@ function isAnswerWord(value: string | undefined): boolean {
   return value !== undefined && ANSWER_WORDS.includes(value.trim().replace(/\.$/, '').toLowerCase())
 }
 
-function checkEntries(rows: readonly Row[], entries: { headed: string[]; escalated: string[] }, notes: Notes): void {
-  const { headed, escalated } = entries
-  const idsOf = (chosen: readonly Row[]): string[] => chosen.map(row => row.id)
+function checkEntries(rows: readonly Row[], entries: Entries, notes: Notes): void {
+  const { headed, escalated, eye } = entries
   refuseFaults(
     [
       ...faultOver(
@@ -329,22 +332,39 @@ function checkEntries(rows: readonly Row[], entries: { headed: string[]; escalat
         headed.filter(id => !rows.some(row => row.id === id)),
         ids => `No row answers the headings ${ids}.`,
       ),
-      ...faultOver(
-        idsOf(rows.filter(row => row.escalate === undefined && escalated.includes(row.id))),
-        ids => `The section Escalated lists ${ids}, whose rows hold no escalate.`,
-      ),
-      ...faultOver(
-        idsOf(rows.filter(row => row.escalate !== undefined && !escalated.includes(row.id))),
-        ids => `The rows ${ids} hold escalate, which the section Escalated does not list.`,
-      ),
-      ...faultOver(
-        escalated.filter(id => !rows.some(row => row.id === id)),
-        ids => `The section Escalated lists ${ids}, which no row has.`,
-      ),
+      ...sectionFaults(rows, escalated, 'escalate', 'Escalated'),
+      ...sectionFaults(rows, eye, 'eye', "For the owner's eye"),
     ],
     `The rows of ${notes.rows} disagree with the entries of ${notes.entries}.`,
     fixRows(notes),
   )
+}
+
+/** The faults of the rows against the ids that the section `section` of the entries file lists for the mark `key`. */
+function sectionFaults(
+  rows: readonly Row[],
+  listed: readonly string[],
+  key: 'escalate' | 'eye',
+  section: string,
+): string[] {
+  return [
+    ...faultOver(
+      idsOf(rows.filter(row => row[key] === undefined && listed.includes(row.id))),
+      ids => `The section ${section} lists ${ids}, whose rows hold no ${key}.`,
+    ),
+    ...faultOver(
+      idsOf(rows.filter(row => row[key] !== undefined && !listed.includes(row.id))),
+      ids => `The rows ${ids} hold ${key}, which the section ${section} does not list.`,
+    ),
+    ...faultOver(
+      listed.filter(id => !rows.some(row => row.id === id)),
+      ids => `The section ${section} lists ${ids}, which no row has.`,
+    ),
+  ]
+}
+
+function idsOf(rows: readonly Row[]): string[] {
+  return rows.map(row => row.id)
 }
 
 /**
@@ -366,21 +386,20 @@ function finishedLines(text: string | undefined, notes: Notes): string[] {
   return lines
 }
 
-/** The ids of the entries of notes/delegated-rulings.md by their ### headings, and those of its section Escalated. */
-function entryIdsOf(lines: readonly string[]): { headed: string[]; escalated: string[] } {
-  const headed: string[] = []
-  const escalated: string[] = []
-  let isEscalated = false
+/** The ids of the entries of notes/delegated-rulings.md by their ### headings, and those that its sections list. */
+function entryIdsOf(lines: readonly string[]): Entries {
+  const entries: Entries = { headed: [], escalated: [], eye: [] }
+  let section: 'escalated' | 'eye' | undefined
   for (const line of lines) {
     if (line.startsWith('#')) {
-      isEscalated = line === ESCALATED
+      section = line === ESCALATED ? 'escalated' : line === EYE ? 'eye' : undefined
       // The form `### <the question's id>, <the item's id>: <the question>` of kit/brief-delegated-rulings.md.
-      if (line.startsWith('### ')) headed.push(line.slice('### '.length).split(',', 1)[0] ?? '')
-    } else if (isEscalated && line.startsWith('- ')) {
-      escalated.push(line.slice('- '.length).split(':', 1)[0] ?? '')
+      if (line.startsWith('### ')) entries.headed.push(line.slice('### '.length).split(',', 1)[0] ?? '')
+    } else if (section !== undefined && line.startsWith('- ')) {
+      entries[section].push(line.slice('- '.length).split(':', 1)[0] ?? '')
     }
   }
-  return { headed, escalated }
+  return entries
 }
 
 /** The one sentence that `say` makes of the names that fail a check, or none where no name fails it. */

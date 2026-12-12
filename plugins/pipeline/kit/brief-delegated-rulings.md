@@ -134,11 +134,12 @@ What to read for one kind of question: {{reading}}
 Two files, which you write side by side.
 
 `{{notes}}/delegated-rulings.md`: a title line, a line that names the head you read, one entry per question in the
-list's order, then a section `## For the owner's eye` that lists the yes entries in one line each, then a section
-`## Escalated` that lists each YES entry as one bullet `- <the question's id>: <the sentence>` or reads `none`. Each
-`###` line of the file heads an entry, since `rulings_record` takes the questions of the read from those lines. Create
-the file within your first three turns and append each entry with its own call the moment it is complete. End it with a
-last line that reads exactly REPORT COMPLETE.
+list's order, then a section `## For the owner's eye` that lists each yes entry as one bullet
+`- <the question's id>: <the sentence>` or reads `none`, then a section `## Escalated` that lists each YES entry in the
+same form or reads `none`. Each `###` line of the file heads an entry, since `rulings_record` takes the questions of the
+read from those lines, and it checks the `eye` and the `escalate` of each row against the bullets of the two sections.
+Create the file within your first three turns and append each entry with its own call the moment it is complete. End it
+with a last line that reads exactly REPORT COMPLETE.
 
 `{{notes}}/delegated-rows.yaml`: one row per entry, which the controller reads in place of the entry. Append the row
 of a question with its own call the moment its entry is complete. A row is one line: a list item that holds a mapping

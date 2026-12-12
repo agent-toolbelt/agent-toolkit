@@ -26,6 +26,8 @@ const QF3 =
   '- {id: "QF3", question: "the audit row of a sweep that deletes nothing", ruling: "The sweep writes its row with ' +
   'the count 0.", lands: "The service lane, the task SF2.", reason: "Every quiet night reads as a missed run.", ' +
   'eye: "The audit page lists a row for every night."}\n'
+/** The line of QF3 in the section For the owner's eye. */
+const QF3_EYE = '- QF3: The audit page lists a row for every night.\n'
 const QF4 =
   '- {id: "QF4", question: "two sweeps in one night", ruling: "As built.", lands: "No change, closes as a record.", ' +
   'reason: "The lock of the scheduler covers a second start."}\n'
@@ -45,10 +47,14 @@ function batch15(): World {
   return world
 }
 
-/** The entries file of a delegated read with one entry for each id of `ids` and the section Escalated `escalated`. */
-function entriesOf(ids: readonly string[], escalated = 'none\n'): string {
+/**
+ * The entries file of a delegated read with one entry for each id of `ids`, the section Escalated `escalated` and the
+ * section For the owner's eye `eye`.
+ */
+function entriesOf(ids: readonly string[], escalated = 'none\n', eye = 'none\n'): string {
   const entries = ids.map(id => `### ${id}, M-01: the question ${id}\n\n- Today: the code at 7652c3e.\n\n`).join('')
-  return `# Delegated rulings of batch-15\n\n${entries}## Escalated\n\n${escalated}\nREPORT COMPLETE\n`
+  const sections = `## For the owner's eye\n\n${eye}\n## Escalated\n\n${escalated}\n`
+  return `# Delegated rulings of batch-15\n\n${entries}${sections}REPORT COMPLETE\n`
 }
 
 /** The message of the refusal that rulings_record answers for `input`. */
@@ -114,7 +120,7 @@ test('the first ruling of the prep batch-15 takes P-001 beside lane 012, whose r
 test('rulings_record of batch-15 records QF3 with its sentence for the eye and QF4 as P-001 and P-002', async () => {
   const world = batch15()
   world.put(ROWS, `${QF3}${QF4}`)
-  world.put(ENTRIES, entriesOf(['QF3', 'QF4']))
+  world.put(ENTRIES, entriesOf(['QF3', 'QF4'], 'none\n', QF3_EYE))
   const ports = world.ports()
 
   const answer = await recordRulings(ports, PROJECT, CALL, { prep: 'batch-15' })
@@ -171,7 +177,7 @@ test('rulings_record refuses the rows file whose third row QF5 lacks its reason,
     ROWS,
     `${QF3}${QF4}- {id: "QF5", question: "the order of the audit rows", ruling: "By date.", lands: "No change."}\n`,
   )
-  world.put(ENTRIES, entriesOf(['QF3', 'QF4', 'QF5']))
+  world.put(ENTRIES, entriesOf(['QF3', 'QF4', 'QF5'], 'none\n', QF3_EYE))
   const ports = world.ports()
 
   expect(await refusalOf(ports)).toContain('QF5')
@@ -209,7 +215,7 @@ test('rulings_record refuses the row QF7 whose eye is true', async () => {
 test('rulings_record refuses a rows file that holds QF3 twice', async () => {
   const world = batch15()
   world.put(ROWS, `${QF3}${QF3}`)
-  world.put(ENTRIES, entriesOf(['QF3']))
+  world.put(ENTRIES, entriesOf(['QF3'], 'none\n', QF3_EYE))
   const ports = world.ports()
 
   expect(await refusalOf(ports)).toContain('QF3')
@@ -219,7 +225,7 @@ test('rulings_record refuses a rows file that holds QF3 twice', async () => {
 test('rulings_record refuses except QX9, which no row has', async () => {
   const world = batch15()
   world.put(ROWS, `${QF3}${QF4}`)
-  world.put(ENTRIES, entriesOf(['QF3', 'QF4']))
+  world.put(ENTRIES, entriesOf(['QF3', 'QF4'], 'none\n', QF3_EYE))
   const ports = world.ports()
 
   expect(await refusalOf(ports, { prep: 'batch-15', except: ['QX9'] })).toContain('QX9')
@@ -259,7 +265,7 @@ test('rulings_record refuses the row QB4, which no entry heads', async () => {
     `${QF3}${QF4}- {id: "QB4", question: "the owner of the export", ruling: "The API lane.", lands: "No change.", ` +
       'reason: "The API lane holds the route."}\n',
   )
-  world.put(ENTRIES, entriesOf(['QF3', 'QF4']))
+  world.put(ENTRIES, entriesOf(['QF3', 'QF4'], 'none\n', QF3_EYE))
   const ports = world.ports()
 
   expect(await refusalOf(ports)).toContain('QB4')
@@ -269,7 +275,7 @@ test('rulings_record refuses the row QB4, which no entry heads', async () => {
 test('rulings_record refuses the entry QF4, which has no row', async () => {
   const world = batch15()
   world.put(ROWS, QF3)
-  world.put(ENTRIES, entriesOf(['QF3', 'QF4']))
+  world.put(ENTRIES, entriesOf(['QF3', 'QF4'], 'none\n', QF3_EYE))
   const ports = world.ports()
 
   expect(await refusalOf(ports)).toContain('QF4')
@@ -311,10 +317,27 @@ test('rulings_record refuses the section Escalated that lists QA2, MA2 beside th
   expect(await loadRulings(ports, RULINGS)).toEqual([])
 })
 
+// The entry of QF3 reads "For the owner's eye: yes", and its row dropped the sentence. Catches a record of QF3 with no
+// mark, which the owner never sees in the list after the walk.
+test("rulings_record refuses the row QF3 without eye, which the section For the owner's eye lists", async () => {
+  const world = batch15()
+  world.put(
+    ROWS,
+    '- {id: "QF3", question: "the audit row of a sweep that deletes nothing", ruling: "The sweep writes its row with ' +
+      'the count 0.", lands: "The service lane, the task SF2.", reason: "Every quiet night reads as a missed run."}\n' +
+      QF4,
+  )
+  world.put(ENTRIES, entriesOf(['QF3', 'QF4'], 'none\n', QF3_EYE))
+  const ports = world.ports()
+
+  expect(await refusalOf(ports)).toContain('QF3')
+  expect(await loadRulings(ports, RULINGS)).toEqual([])
+})
+
 test('rulings_record of batch-15 called a second time is refused and names QF3 and QF4', async () => {
   const world = batch15()
   world.put(ROWS, `${QF3}${QF4}`)
-  world.put(ENTRIES, entriesOf(['QF3', 'QF4']))
+  world.put(ENTRIES, entriesOf(['QF3', 'QF4'], 'none\n', QF3_EYE))
   const ports = world.ports()
   await recordRulings(ports, PROJECT, CALL, { prep: 'batch-15' })
 

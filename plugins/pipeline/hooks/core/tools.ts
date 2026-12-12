@@ -887,15 +887,16 @@ export const TOOLS: ToolDef[] = [
       'and the text ' +
       "<id> (<question>): <ruling> <lands>, which a row with eye closes with FOR THE OWNER'S EYE: <eye> and marks with " +
       'eye true. Leaves out each row with escalate or hangs_on and each row whose id except names, which the ' +
-      'controller rules with ruling_add. Also reads the ### headings, the section Escalated and the last line of ' +
-      'notes/delegated-rulings.md and the rulings on record. Checks them and except before its one write, so a ' +
+      "controller rules with ruling_add. Also reads the ### headings, the sections For the owner's eye and " +
+      'Escalated and the last line of notes/delegated-rulings.md and the rulings on record. Checks them and except ' +
+      'before its one write, so a ' +
       'refusal records nothing: an entries file with no section Escalated or whose last line is not REPORT ' +
       'COMPLETE, no rows file or no row, a file that does not parse, a row that is no mapping, that ' +
       'lacks one of the five texts, that holds a key outside the eight or a value that is no text or a blank one, an ' +
       `${joinWith(MARKS, 'or')} that reads ${joinWith(ANSWER_WORDS, 'or')}, an id that two rows share, an id of ` +
       'except that no row has, a row whose id no heading has, a heading with no row, a row whose escalate and the ' +
-      'section Escalated disagree, an id of the section Escalated that no row has, and a row whose id heads the ' +
-      'text of a ruling on record. Makes no commit, and the ' +
+      "section Escalated disagree or whose eye and the section For the owner's eye disagree, an id of either " +
+      'section that no row has, and a row whose id heads the text of a ruling on record. Makes no commit, and the ' +
       'next prep_set commits the rulings. ' +
       'Answers recorded, the id of the ruling by the id of each recorded row, and left_out, the ids of the rows that ' +
       'it left out under escalated, hangs_on and named.',
