@@ -25,7 +25,8 @@ gate of `conventions:writing-tests`. Change no file.
 or `needs-fixes`. Each other run ends with `blocked`, `done`, `done-with-concerns` or `needs-ruling`, and hands in its
 findings with no verdict. Such a run that is done hands in `done-with-concerns` where its report holds a point for the
 controller to act on, such as a concern or a question, and `done` where it holds none, because the controller reads the
-report at `done-with-concerns` and goes on from the status after `done`. The findings of a final review or a test-gate
+report at `done-with-concerns` and goes on from the status after `done`. The findings of a final review, a simplify
+angle review or a test-gate
 scan are no such point, since a fold takes them up. Hand in each finding in `findings` with its `severity`, `title`,
 `site` by symbol and `fix`, unless your brief keeps the findings in the text of the report. Once
 `report_submit` took the report, your answer to the controller holds the status, the path of the report file and one
