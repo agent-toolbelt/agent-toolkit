@@ -169,6 +169,17 @@ test('status at tasks after a pass of the gate full under make gate-old at revie
   expect(afterRerun.next).toBe('Follow the skill b at the stage tasks.')
 })
 
+// make gate-old failed at review-point-1 while gates.full holds make gate, and the owner moved the lane to tasks with a
+// reason. Catches a rerun after each run of the gate full under another command, which calls the failed run a pass.
+test('status at tasks after a failed run of the gate full under make gate-old at review-point-1 answers the step of the stage tasks', async () => {
+  const ports = (await laneAtPointOne()).ports()
+  const failed = { lane: 12, kind: 'gate', name: 'full', result: 'fail', command: 'make gate-old' }
+  await recordCheck(ports, PROJECT, CALL, failed)
+  await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'tasks', reason: 'The owner runs the gate at final-gate.' })
+  const status = parse(await statusText(ports, PROJECT, CALL, { lane: 12 })) as { next: string }
+  expect(status.next).toBe('Follow the skill b at the stage tasks.')
+})
+
 // The seat regular failed its run at review-point-1, and the owner moved the lane to tasks with a reason.
 // Catches a failure of one stage that names the retry for the rest of the lane, and a step from a stage lookup that
 // misses, which asks for a move to a stage of the kind.
