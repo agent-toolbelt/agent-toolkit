@@ -16,12 +16,13 @@ Take the tasks in the order of the task table of `mcp__pipeline__plan_check`. Fo
 1. Call `mcp__pipeline__dispatch` with `lane`, `purpose: implement` and `task`. Pass the prompt of the answer to the
    Agent tool with the agent type of the answer and no model, because the module took the model from the applied
    staffing.
-2. Read the implementer's report from the file that `mcp__pipeline__report_submit` wrote in the folder of the task,
-   since the agent's answer holds the status, the path of that file and one line. With `done` or `done-with-concerns`
-   go on, and for `blocked` and `needs-ruling` follow the section on stopped tasks.
+2. With `done`, go on from the status, since the agent's answer holds the status, the path of the report file and one
+   line. With `done-with-concerns`, read the report from the file that `mcp__pipeline__report_submit` wrote in the
+   folder of the task first, then go on. For `blocked` and `needs-ruling`, follow the section on stopped tasks.
 3. Call `mcp__pipeline__dispatch` with `purpose: review` and the task, and pass its prompt the same way.
-4. Read the review's report from its file in the folder of the task. With `approved`, call `mcp__pipeline__task_close`
-   with `outcome: complete`. With `needs-fixes`, start a fix round.
+4. With `approved`, call `mcp__pipeline__task_close` with `outcome: complete`. With `needs-fixes`, start a fix round.
+   Where the answer of the review names questions, read its report from its file in the folder of the task first, as the
+   section on stopped tasks says for a refused command.
 
 **One line at no stop.** A turn that reaches no stop ends with one line that names what you wait for, as "Waiting for
 the review of task 4." The band shows the owner each lane with its stage, its tasks and its runs, so the line repeats

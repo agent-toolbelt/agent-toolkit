@@ -232,6 +232,13 @@ the review of task 4." The band shows the owner each lane with its stage, its ta
 none of it. Write more only at a stop of the lane, for a question that the owner alone can answer, for a refused
 command, or with a report that the owner asked for.
 
+**Read a report at a status that hands something over.** Read the report of a run at `blocked`, `done-with-concerns` and
+`needs-ruling`, and go on from the status alone after `approved`, `done` and `needs-fixes`, because the answer of the
+agent holds the status, the path of the report and one line, and a review judges each report of an implementer. Read the
+report of a review or a rereview of a task whose answer names a question, whatever its verdict, and the report of the
+test-gate scan at each status, since you fold it yourself. When you take up a lane with a task at `approved` or `fixes`,
+your session holds no answer of the agent, so read the report of the newest review of that task for its questions.
+
 **A standing order on a role goes to the profile.** When the owner gives a standing order on the model of a role, such
 as each review on opus, name to the owner the key of `staffing` in `project.yaml` that changes, and call
 `mcp__pipeline__profile_set` with it on the owner's word, because each open lane follows the profile under its applied

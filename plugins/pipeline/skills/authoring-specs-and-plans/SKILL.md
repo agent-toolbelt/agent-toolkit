@@ -58,12 +58,14 @@ the Agent tool.
 ## Questions and decisions
 
 The author ends each run with `mcp__pipeline__report_submit`, and its report in `reviews/` of the lane names its
-decisions and its questions with the assumption of each. Rule what you can with `mcp__pipeline__ruling_add`,
-`by: controller` and the `reason`. Take the rest to the owner with `pipeline:presenting-owner-items`, and record each
-answer with `by: owner` and the owner's `words` as typed. The reason: the module cuts each ruling in force into the
-next brief of the author, so a ruling on record reaches it at its next run. A decision that the author marks
-`FOR THE OWNER'S EYE` gets a ruling with `eye: true` and does not stop the lane, because `mcp__pipeline__status` lists
-each ruling for the owner's eye and the close-out lines of `mcp__pipeline__lane_close` name it.
+decisions and its questions with the assumption of each. An author hands in `done-with-concerns` where its report holds
+a question or a decision marked for the owner's eye, so read the report at that status, and go on from the status after
+`done`, as `pipeline:running-lanes` rules. Rule what you can with `mcp__pipeline__ruling_add`, `by: controller` and the
+`reason`. Take the rest to the owner with `pipeline:presenting-owner-items`, and record each answer with `by: owner` and
+the owner's `words` as typed. The reason: the module cuts each ruling in force into the next brief of the author, so a
+ruling on record reaches it at its next run. A decision that the author marks `FOR THE OWNER'S EYE` gets a ruling with
+`eye: true` and does not stop the lane, because `mcp__pipeline__status` lists each ruling for the owner's eye and the
+close-out lines of `mcp__pipeline__lane_close` name it.
 
 ## The spec
 

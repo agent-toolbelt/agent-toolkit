@@ -91,9 +91,10 @@ Once you ruled its rows, run the rows `fix`:
 2. **One scoped review.** Call `mcp__pipeline__dispatch` with `purpose: other`, `role: reviewer` and `brief`, the
    absolute path of a brief file that you write under `scratch/briefs/` of the lane. The brief names the rows `fix`, the
    range of the wave's commits in the worktree, the spec as the contract and the statuses that a run of `other` takes.
-   The reviewer judges each row as fixed or still open and the wave's commits for a new break. A dispatch of `rereview`
-   needs a task, and `final-review` reads the whole range of the lane, so `other` carries this review. Its report lands
-   in `reviews/` of the lane.
+   The brief asks for `done` where each row is fixed and no commit of the wave breaks, and for `done-with-concerns`
+   otherwise, with each row still open and each break in the report. The reviewer judges each row as fixed or still open
+   and the wave's commits for a new break. A dispatch of `rereview` needs a task, and `final-review` reads the whole
+   range of the lane, so `other` carries this review. Its report lands in `reviews/` of the lane.
 3. **The full gate again.** Run `gates.full` and record it with `mcp__pipeline__check_record`, as the stage `final-gate`
    of `pipeline:running-lanes` orders, because the wave changed the tree after the last pass.
 

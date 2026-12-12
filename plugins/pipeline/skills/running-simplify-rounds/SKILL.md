@@ -81,7 +81,8 @@ one disposition:
   what it does.
 - A row that turns out to change behavior when applied is reverted inside the chunk and moved to `walk` with the
   reason. A row the implementer cannot apply for a permission reason is noted once, never retried, and the
-  controller lands it.
+  controller lands it. A wave that reverted a row or could not apply one hands in `done-with-concerns`, so that you
+  read its report.
 - No per-chunk review beyond the implementer's report: the whole-branch review and the second review point read the
   wave's commits as part of the plan's range.
 - After the wave: the test-gate scan, the final gate, the whole-branch review and the second review point, in the
