@@ -21,8 +21,8 @@ out.
 
 **Code-only: the controller rules it.** A reader of the code can settle the question without a product decision: a
 comment's wording, a duplicated helper, a test's name, the layout of an internal structure. The controller (the agent
-that runs the walk) rules it, records the ruling with its reason through `mcp__pipeline__ruling_add` (the section "The
-record of each answer"), and does not walk it.
+that runs the walk) rules it, records the ruling with its reason (the section "The record of each answer"), and does not
+walk it.
 
 **Product.** The answer changes what a client, an operator or a user sees, or how the product behaves: what it prices,
 records, refuses or sends. A product question goes to one of the next two places, and the controller applies the owner
