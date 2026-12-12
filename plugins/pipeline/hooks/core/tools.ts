@@ -755,21 +755,24 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'register_set',
     description:
-      'Changes a register item. Adds a history line with the time, the state and the note, and sets the state and ' +
-      "the target that the call gives. A key of target replaces the item's value, and null clears it. The state " +
-      'closed needs a lane in the target. Writes the index again, commits the item and the index and answers the ' +
-      'id, the state and the target.',
+      'Changes one register item, or several that take one change. The call names the items under id, under ids or ' +
+      'under both, and an id that it names twice changes once. Adds a history line with the time, the state and the ' +
+      'note to each item, and sets the state and the target that the call gives. A key of target replaces the ' +
+      "item's value, and null clears it. The state closed needs a lane in the target. Writes the index once, commits " +
+      'the items and the index in one commit, and a refusal for one item changes none. Answers the id, the state and ' +
+      'the target, and for a call with ids items, one row per item with its id, its state and its target.',
     inputSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'The id of the item, as R-0412.' },
-        note: { type: 'string', description: 'Why the item changes. The history line holds it.' },
+        id: { type: 'string', description: 'The id of an item, as R-0412.' },
+        ids: { ...STRINGS, description: 'The ids of the items that take the change, as [R-0412, R-0413].' },
+        note: { type: 'string', description: 'Why the items change. The history line of each holds it.' },
         state: { type: 'string', enum: [...STATES] },
         target: TARGET,
-        commit: { type: 'string', description: 'The commit that delivered the item. Needed with state closed.' },
+        commit: { type: 'string', description: 'The commit that delivered the items. Needed with state closed.' },
         words: { type: 'string', description: "The owner's words as typed. Needed with state dropped." },
       },
-      required: ['id', 'note'],
+      required: ['note'],
     },
     isForRoleAgents: false,
     run: inProject(setItem),

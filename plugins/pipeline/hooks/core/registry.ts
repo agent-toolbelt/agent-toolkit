@@ -3,7 +3,7 @@ import type { Call, Input, Ports } from './ports'
 import type { Project } from './project'
 import { joinHead, nextId, numberText, readText, splitHead, stamp, writeText } from './records'
 import { Refusal } from './refusal'
-import { neededText, textOf } from './schema'
+import { neededText, textOf, textsOf } from './schema'
 import type { ItemHead } from './types'
 import { print } from './yaml'
 
@@ -161,14 +161,25 @@ function newItemOf(call: Call, input: Input): NewItem {
 }
 
 export async function setItem(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  const id = textOf(input, 'id')
+  const listed = textsOf(input['ids'], 'ids')
+  const ids = [...new Set([...(id === undefined ? [] : [id]), ...listed])]
+  if (ids.length === 0) throw new Refusal('The call names no register item.', 'Call again with id or ids.')
   return writeAndCommit(ports, project, async ports => {
-    const named = input['id'] as string
-    // Read before the parse, so that an id that the register lacks is refused ahead of the faults of the other fields.
-    const item = await itemOf(ports, project, named)
-    const { id, paths, head } = await applyChange(ports, project, named, item, changeOf(input, named))
+    const changes: Change[] = []
+    for (const named of ids) {
+      // Read before the parse, so that an id that the register lacks is refused ahead of the faults of the other
+      // fields.
+      const item = await itemOf(ports, project, named)
+      changes.push(await applyChange(ports, project, named, item, changeOf(input, named)))
+    }
     const index = await writeIndex(ports, project)
-    const answer = print({ id, state: head.state, target: head.target })
-    return { paths: [...paths, index], subject: `Change register item ${id}`, answer }
+    const rows = changes.map(({ head }) => ({ id: head.id, state: head.state, target: head.target }))
+    return {
+      paths: [...changes.flatMap(change => change.paths), index],
+      subject: `Change register ${ids.length === 1 ? 'item' : 'items'} ${ids.join(', ')}`,
+      answer: listed.length === 0 ? print(rows[0]) : print({ items: rows }),
+    }
   })
 }
 

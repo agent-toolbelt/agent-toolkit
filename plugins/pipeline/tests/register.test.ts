@@ -113,6 +113,64 @@ test('register_set answers the id, the state and the target of R-0001 and not it
   expect(parse(answer)).toEqual({ id: 'R-0001', state: 'open', target: { prep: null, lane: 12 } })
 })
 
+// Catches a loop that changes the first id alone, a list that changes R-0001 twice because the call names it under id
+// and under ids, and an answer that names one item of two.
+test('register_set with id R-0001 and the ids R-0001 and R-0002 drops each once on the words of the owner', async () => {
+  const world = new World(Date.parse('2026-11-17T02:00Z'))
+  productAt(world)
+  const ports = world.ports()
+  const item = { kind: 'idea', body: 'They sort by date.', origin: 'controller' } as const
+  await putItem(ports, PROJECT, { ...item, title: 'Sort the orders by price' }, null)
+  await putItem(ports, PROJECT, { ...item, title: 'Sort the orders by name' }, null)
+
+  const answer = await setItem(ports, PROJECT, CALL, {
+    id: 'R-0001',
+    ids: ['R-0001', 'R-0002'],
+    note: 'The owner dropped both',
+    state: 'dropped',
+    words: 'leave the sorts',
+  })
+
+  const line = { at: '2026-11-17T02:00Z', state: 'dropped', note: 'The owner dropped both', words: 'leave the sorts' }
+  expect((await loadHeads(ports, PROJECT)).map(head => [head.id, head.state, head.history])).toEqual([
+    ['R-0001', 'dropped', [line]],
+    ['R-0002', 'dropped', [line]],
+  ])
+  expect(parse(answer)).toEqual({
+    items: [
+      { id: 'R-0001', state: 'dropped', target: { prep: null, lane: null } },
+      { id: 'R-0002', state: 'dropped', target: { prep: null, lane: null } },
+    ],
+  })
+})
+
+// Catches a list that commits each item on its own, so that a refusal behind the first item leaves half of the change
+// on record.
+test('register_set with the ids R-0001 and R-0009, which the register lacks, is refused and leaves R-0001 open', async () => {
+  const world = new World(Date.parse('2026-11-17T02:00Z'))
+  productAt(world)
+  const ports = world.ports()
+  const item = {
+    kind: 'idea',
+    title: 'Sort the orders by price',
+    body: 'They sort by date.',
+    origin: 'controller',
+  } as const
+  await putItem(ports, PROJECT, item, null)
+
+  const refused = await setItem(ports, PROJECT, CALL, {
+    ids: ['R-0001', 'R-0009'],
+    note: 'The owner dropped both',
+    state: 'dropped',
+    words: 'leave the sorts',
+  }).catch((error: unknown) => error)
+
+  expect(refused).toBeInstanceOf(Refusal)
+  expect((refused as Refusal).message).toContain('R-0009')
+  const [head] = await loadHeads(ports, PROJECT)
+  expect(head).toMatchObject({ state: 'open', history: [] })
+})
+
 test('the register index lists the open item and leaves the closed and the dropped one out of the table', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
   productAt(world)
