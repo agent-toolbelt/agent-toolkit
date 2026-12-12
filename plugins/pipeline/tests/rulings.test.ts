@@ -144,6 +144,8 @@ test('rulings_record of batch-15 records QF3 with its sentence for the eye and Q
   ])
 })
 
+// The call names QA2 and QB7 under except as well. Catches an order of the causes that puts except ahead of escalate
+// and hangs_on, which hides the escalation of QA2 and the question of the owner that QB7 waits for.
 test('rulings_record of batch-15 leaves out the escalated QA2, QB7, which hangs on a question of the owner, and QC1, which the call names', async () => {
   const world = batch15()
   world.put(
@@ -162,7 +164,7 @@ test('rulings_record of batch-15 leaves out the escalated QA2, QB7, which hangs 
   )
   const ports = world.ports()
 
-  const answer = await recordRulings(ports, PROJECT, CALL, { prep: 'batch-15', except: ['QC1'] })
+  const answer = await recordRulings(ports, PROJECT, CALL, { prep: 'batch-15', except: ['QA2', 'QB7', 'QC1'] })
 
   expect(parse(answer)).toEqual({
     recorded: { QF4: 'P-001' },
