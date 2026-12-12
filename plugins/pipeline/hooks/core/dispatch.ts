@@ -924,7 +924,7 @@ export function promptOf(product: string, ref: string, record: Dispatch): string
  * The launch result of the Agent tool, which comes after this answer, tells the model to respond to the user, so the
  * last text of the pipeline ahead of the end of the turn names how the turn ends.
  */
-const NEXT = 'After the launch, end the turn with one line.'
+const NEXT = 'After the launch of a background run, end the turn with one line.'
 /**
  * The walk can open in the turn that launches either run, the walk-draft with its first item and the delegated read
  * beside the walk, and the line would hold back an item that the turn owes the owner.
