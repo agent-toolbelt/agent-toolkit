@@ -543,8 +543,8 @@ test('a role agent is denied lane_close and answered by status', async ($, on) =
   expect(status.result).toContain('name: batch-15-api')
 })
 
-// The tests of setItem reach no schema. Catches a schema that leaves ids optional, under which the call under id changes
-// no item and answers items: [], and a schema that refuses each call of register_set.
+// The tests of setItem reach no schema. Catches a schema that leaves ids optional, under which the call under id
+// changes no item and answers items: [], and a schema that refuses each call of register_set.
 test('register_set of R-0001 under id is denied for the field ids, and under ids answers the row of R-0001', async ($, on) => {
   const world = await laneWith('applied')
   beneath(on, world)
