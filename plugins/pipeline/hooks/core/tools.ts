@@ -786,7 +786,7 @@ export const TOOLS: ToolDef[] = [
       'write report.md and review.md, later ones report-<n>.md and review-<n>.md, a fix fix-<round>.md and a ' +
       `rereview rereview-<round>.md. A review and a rereview take ${joinWith(statusesOf('review'), 'or')}, and ` +
       'needs-fixes needs a critical or important finding. Each other run takes ' +
-      `${joinWith(statusesOf('implement'), 'or')}. Each ` +
+      `${joinWith(statusesOf('implement'), 'or')}, and done takes no question. Each ` +
       'minor finding of a lane run becomes a lane item. A report of minor-pass gives each lane item of its brief ' +
       'that the run fixed or declined under item_states, and the module sets the state and the note of each named ' +
       'item with a journal line per item, as item_set does. It refuses item_states in a report of another purpose, ' +

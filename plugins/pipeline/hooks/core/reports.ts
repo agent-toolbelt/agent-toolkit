@@ -90,6 +90,13 @@ export async function submitReport(ports: Ports, project: Project, call: Call, i
       'Call again with approved, or mark the finding that needs a fix as critical or important.',
     )
   }
+  const questions = textsOf(input['questions'], 'questions')
+  if (status === 'done' && questions.length > 0) {
+    throw new Refusal(
+      'A report of done holds no question, since the controller reads no report at done.',
+      'Call again with done-with-concerns.',
+    )
+  }
   const report: Report = {
     ref,
     attempt,
@@ -98,7 +105,7 @@ export async function submitReport(ports: Ports, project: Project, call: Call, i
     findings,
     itemStates,
     text,
-    questions: textsOf(input['questions'], 'questions'),
+    questions,
   }
 
   if (lane === undefined) return prepReport(ports, project, call, scope, report)

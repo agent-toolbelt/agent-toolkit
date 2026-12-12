@@ -81,6 +81,19 @@ test('the report of a7 with the blank text "  " is refused and writes no report'
   expect(await world.files.exists(`${LANE}/tasks/07/report.md`)).toBe(false)
 })
 
+// The controller reads no report at done. Catches a question that lands in a report at done, where no reader reaches it,
+// and a check that refuses a question at done-with-concerns as well.
+test('the report of a7 at done with a question is refused and writes no report, and the same report at done-with-concerns lands', async () => {
+  const world = await twoRuns()
+  const call = { ...CALL, agentId: 'a7' }
+  const report = { text: 'Task 7 is done.', questions: ['Does the export keep the old column order?'] }
+
+  await expect(submitReport(world.ports(), PROJECT, call, { ...report, status: 'done' })).rejects.toThrow(Refusal)
+  expect(await world.files.exists(`${LANE}/tasks/07/report.md`)).toBe(false)
+  await submitReport(world.ports(), PROJECT, call, { ...report, status: 'done-with-concerns' })
+  expect(await world.files.read(`${LANE}/tasks/07/report.md`)).toContain('Does the export keep the old column order?')
+})
+
 test('a second report for the dispatch of a7 is refused by the report on record, which keeps its text', async () => {
   const world = await twoRuns()
   const call = { ...CALL, agentId: 'a7' }
