@@ -38,6 +38,9 @@ const QF4_RULING = {
   text: 'QF4 (two sweeps in one night): As built. No change, closes as a record.',
   reason: 'The lock of the scheduler covers a second start.',
 }
+const QA2 =
+  '- {id: "QA2", question: "the format of the export", ruling: "CSV.", lands: "The API lane.", reason: "The ' +
+  'console reads CSV.", escalate: "The format of the export is a decision of the product."}\n'
 
 /** The prep batch-15 at 08:00 with no rulings on record. */
 function batch15(): World {
@@ -391,15 +394,51 @@ test('rulings_record refuses the entries file of QF3 and QF4 that does not end w
 // return, which find neither the section Escalated nor the closing line and refuse a file that holds both.
 test('rulings_record of batch-15 reads the entries file in CRLF and leaves out the escalated QA2', async () => {
   const world = batch15()
-  world.put(
-    ROWS,
-    '- {id: "QA2", question: "the format of the export", ruling: "CSV.", lands: "The API lane.", reason: "The ' +
-      'console reads CSV.", escalate: "The format of the export is a decision of the product."}\n' +
-      QF4,
-  )
+  world.put(ROWS, `${QA2}${QF4}`)
   world.put(
     ENTRIES,
     entriesOf(['QA2', 'QF4'], '- QA2: the format of the export is a decision of the product.\n').replaceAll('\n', '\r\n'),
+  )
+  const ports = world.ports()
+
+  const answer = await recordRulings(ports, PROJECT, CALL, { prep: 'batch-15' })
+
+  expect(parse(answer)).toEqual({
+    recorded: { QF4: 'P-001' },
+    left_out: { escalated: ['QA2'], hangs_on: [], named: [] },
+  })
+})
+
+// The read wrote its closing line and no section Escalated. Catches a check of the closing line alone, under which the
+// rows agree with the rest of the file and both go on record.
+test('rulings_record refuses the entries file of QF3 and QF4 that ends with REPORT COMPLETE and holds no section Escalated, and records nothing', async () => {
+  const world = batch15()
+  world.put(ROWS, `${QF3}${QF4}`)
+  world.put(
+    ENTRIES,
+    '# Delegated rulings of batch-15\n\n' +
+      '### QF3, M-01: the audit row of a sweep that deletes nothing\n\n- Escalate: no.\n\n' +
+      '### QF4, M-02: two sweeps in one night\n\n- Escalate: no.\n\n' +
+      "## For the owner's eye\n\n- QF3: The audit page lists a row for every night.\n\n" +
+      'REPORT COMPLETE\n',
+  )
+  const ports = world.ports()
+
+  expect(await refusalOf(ports)).toContain('## Escalated')
+  expect(await loadRulings(ports, RULINGS)).toEqual([])
+})
+
+// Catches lines compared with their closing spaces, which find no section Escalated and refuse the file. The CRLF test
+// passes under a split on CRLF that keeps those spaces.
+test('rulings_record of batch-15 reads the entries file whose line ## Escalated ends with a space and leaves out the escalated QA2', async () => {
+  const world = batch15()
+  world.put(ROWS, `${QA2}${QF4}`)
+  world.put(
+    ENTRIES,
+    entriesOf(['QA2', 'QF4'], '- QA2: the format of the export is a decision of the product.\n').replace(
+      '## Escalated\n',
+      '## Escalated \n',
+    ),
   )
   const ports = world.ports()
 
