@@ -7,7 +7,7 @@ import type {
   PipelineTask,
   PipelineWait,
 } from '../../types'
-import { stepAfterCheck } from './closes'
+import { isFullGate, rerunStep, stepAfterCheck } from './closes'
 import { checkLedger } from './commit'
 import { promptOf } from './dispatch'
 import { senderLabel } from './inbox'
@@ -158,7 +158,7 @@ async function laneDetail(
     code: lane.file.code,
     project: project.profile.project,
     stages: stages.map(stage => stage.id),
-    next: await nextStep(locked, lane, state, stages),
+    next: await nextStep(locked, lane, state, stages, project.profile.gates.full),
     taskRows: await taskRowsOf(locked, lane, state),
     inbox,
     items: (await openLaneItems(locked, lane)).map(({ id, title }) => ({ id, title })),
@@ -283,7 +283,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     items,
     use,
     ...marks,
-    next: await nextStep(ports, lane, state, stages),
+    next: await nextStep(ports, lane, state, stages, project.profile.gates.full),
     stages: stageList(stages),
   })
 }
@@ -434,7 +434,14 @@ function runsOf(state: State): PipelineRun[] {
   })
 }
 
-async function nextStep(ports: Ports, lane: LaneRef, state: State, stages: readonly Stage[]): Promise<string> {
+/** The next step of `lane`, where `gate` is the command that gates.full holds in the profile of the call. */
+async function nextStep(
+  ports: Ports,
+  lane: LaneRef,
+  state: State,
+  stages: readonly Stage[],
+  gate: string,
+): Promise<string> {
   const label = `lane ${numberText(lane.number)}`
   if (state.closed !== undefined) return `None, since ${label} closed at ${state.closed.at}.`
   if (state.staffing?.state === 'waiting') {
@@ -450,6 +457,12 @@ async function nextStep(ports: Ports, lane: LaneRef, state: State, stages: reado
   const [failed] = failedChecks(state.checks, state.stage)
   // A session that takes the lane up again never saw the answer of check_record, so the status gives the same step.
   if (failed !== undefined) return stepAfterCheck(ports, lane, state.stage, failed)
+  // lane_close reads the runs of the gate full at each stage and counts none under another command, so the newest run
+  // of any stage decides, also for a lane that passed at final-gate and waits at landing.
+  const full = state.checks.findLast(isFullGate)
+  if (full?.result === 'pass' && full.command !== undefined && full.command !== gate) {
+    return rerunStep(full.command, gate)
+  }
   const stage = stages.find(entry => entry.id === state.stage)
   if (stage === undefined) return `Move ${label} to a stage of its kind with lane_stage.`
   return `Follow the skill ${stage.skill} at the stage ${stage.id}.`

@@ -149,6 +149,26 @@ test('status answers the next step that check_record gave for the failed run of 
   expect(status.next).toBe(recorded.next)
 })
 
+// profile_set of another session changed gates.full to make gate while make gate-old ran at review-point-1, and the
+// session that takes the lane up after the move to tasks never saw the answer of check_record. Catches a step of the
+// stage after a pass that lane_close counts at no close, a lookup of the runs at the stage of the lane alone, a rerun
+// after each pass of the gate full, and a lookup that takes an older pass for the newest run.
+test('status at tasks after a pass of the gate full under make gate-old at review-point-1 answers the run of make gate that check_record gave, and after a pass under make gate the step of the stage tasks', async () => {
+  const world = await laneAtPointOne()
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
+  const ports = world.ports()
+  const pass = { lane: 12, kind: 'gate', name: 'full', result: 'pass' }
+
+  const stale = await recordCheck(ports, PROJECT, CALL, { ...pass, command: 'make gate-old' })
+  await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'tasks' })
+  const afterStale = parse(await statusText(ports, PROJECT, CALL, { lane: 12 })) as { next: string }
+  await recordCheck(ports, PROJECT, CALL, { ...pass, command: 'make gate' })
+  const afterRerun = parse(await statusText(ports, PROJECT, CALL, { lane: 12 })) as { next: string }
+
+  expect(afterStale.next).toBe((parse(stale) as { next: string }).next)
+  expect(afterRerun.next).toBe('Follow the skill b at the stage tasks.')
+})
+
 // The seat regular failed its run at review-point-1, and the owner moved the lane to tasks with a reason.
 // Catches a failure of one stage that names the retry for the rest of the lane, and a step from a stage lookup that
 // misses, which asks for a move to a stage of the kind.

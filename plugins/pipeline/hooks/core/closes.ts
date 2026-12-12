@@ -82,11 +82,18 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
     return { check, laneStage: state.stage, gate }
   })
   const next =
-    gate !== undefined && gate !== command
-      ? `The pass of ${command} counts at no close, since gates.full holds ${gate} now, so run ${gate} and record ` +
-        'the run with check_record.'
+    command !== undefined && gate !== undefined && gate !== command
+      ? rerunStep(command, gate)
       : await stepAfterCheck(ports, lane, laneStage, check)
   return print({ check, next })
+}
+
+/** The step after a pass of the gate full under `ran` while gates.full holds `gate`, which lane_close counts alone. */
+export function rerunStep(ran: string, gate: string): string {
+  return (
+    `The pass of ${ran} counts at no close, since gates.full holds ${gate} now, so run ${gate} and record the run ` +
+    'with check_record.'
+  )
 }
 
 export async function closeTask(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
@@ -433,10 +440,11 @@ function isFullAt(check: Check, landed: string, command: string): boolean {
 }
 
 /**
- * Whether `check` is a run of the gate full. `recordCheck` needs the command that ran only for such a run, and
- * `isFullAt` counts a run only under its command, so the two have to agree on the test.
+ * Whether `check` is a run of the gate full. `recordCheck` needs the command that ran only for such a run, `isFullAt`
+ * counts a run only under its command, and `nextStep` of the status asks for a run under gates.full after a pass under
+ * another command, so the three have to agree on the test.
  */
-function isFullGate(check: Pick<Check, 'kind' | 'name'>): boolean {
+export function isFullGate(check: Pick<Check, 'kind' | 'name'>): boolean {
   return check.kind === 'gate' && check.name === FULL
 }
 
