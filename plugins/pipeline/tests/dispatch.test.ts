@@ -1878,6 +1878,15 @@ test('a walk-draft of lane 012 records a wrapper brief under scratch/wrappers', 
   expect(await world.files.read(wrapper)).toBe(`/work/shop-api\n${LANE}/scratch/briefs/012---walk-draft-1.md\n`)
 })
 
+// The key and not its text, which only a decision changes. Catches a condition that gives the answer of a walk-draft
+// the line as well, and an answer that leaves the key out for each purpose.
+test('the answer of dispatch names the end of the turn for 012/07/implement/1 and not for the walk-draft of lane 012', async () => {
+  const implement = await dispatchIn(await laneAt(CHECKED_7), { purpose: 'implement', task: 7 })
+  const walk = await dispatchIn(await walkAt(), ON_LANE)
+  expect(implement).toHaveProperty('next')
+  expect(walk).not.toHaveProperty('next')
+})
+
 /** PLAN_7_AND_8 with the option low-7, which runs the implementer of task 7 at the effort low. */
 const LOW_7_PLAN = PLAN_7_AND_8.replace(
   '    - {name: product-default}',

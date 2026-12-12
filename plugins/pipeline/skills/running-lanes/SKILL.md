@@ -227,6 +227,11 @@ delegated read in `pipeline:collecting-owner-items`, `review` of a fold-draft in
 
 ## Your rules
 
+**One line at no stop.** A turn that reaches no stop ends with one line that names what you wait for, as "Waiting for
+the review of task 4." The band shows the owner each lane with its stage, its tasks and its runs, so the line repeats
+none of it. Write more only at a stop of the lane, for a question that the owner alone can answer, for a refused
+command, or with a report that the owner asked for.
+
 **A standing order on a role goes to the profile.** When the owner gives a standing order on the model of a role, such
 as each review on opus, name to the owner the key of `staffing` in `project.yaml` that changes, and call
 `mcp__pipeline__profile_set` with it on the owner's word, because each open lane follows the profile under its applied
@@ -236,13 +241,6 @@ option.
 from the default of the other lane, because the owner wants a note only where the lanes differ.
 
 **No new session.** Ask for no new session and continue the work, because the records hold the state of each lane.
-
-**Short output.** Write one to three lines per message unless the owner asks for more, because short messages save
-tokens.
-
-**No unasked message.** Send the owner a message only at a stop of the lane, for a question that the owner alone can
-answer, for a refused command, or with a report that the owner asked for, because the owner asked for no update that
-leaves nothing to act on.
 
 **A blocking question ends the turn.** A question whose default costs hours is the whole final message of a turn, so the
 owner sees it. A question that did not block cost about seven hours.

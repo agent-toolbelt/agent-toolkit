@@ -23,6 +23,11 @@ Take the tasks in the order of the task table of `mcp__pipeline__plan_check`. Fo
 4. Read the review's report from its file in the folder of the task. With `approved`, call `mcp__pipeline__task_close`
    with `outcome: complete`. With `needs-fixes`, start a fix round.
 
+**One line at no stop.** A turn that reaches no stop ends with one line that names what you wait for, as "Waiting for
+the review of task 4." The band shows the owner each lane with its stage, its tasks and its runs, so the line repeats
+none of it. Write more only at a stop of the lane, for a question that the owner alone can answer, for a refused
+command, or with a report that the owner asked for.
+
 When a run of the loop ended with no report on record, its agent's answer holds the whole report where
 `mcp__pipeline__report_submit` refused it. Hand in that report with `mcp__pipeline__report_submit`, the `ref` and the
 `attempt` of its dispatch, or dispatch the run again when the answer holds none. An answer that gives the output of a

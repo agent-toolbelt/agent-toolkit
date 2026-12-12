@@ -921,6 +921,17 @@ export function promptOf(product: string, ref: string, record: Dispatch): string
 }
 
 /**
+ * The launch result of the Agent tool, which comes after this answer, tells the model to respond to the user, so the
+ * last text of the pipeline ahead of the end of the turn names how the turn ends.
+ */
+const NEXT = 'After the launch, end the turn with one line.'
+/**
+ * The walk can open in the turn that launches either run, the walk-draft with its first item and the delegated read
+ * beside the walk, and the line would hold back an item that the turn owes the owner.
+ */
+const WALK_PURPOSES: ReadonlySet<string> = new Set([WALK_DRAFT, 'delegated-rulings'])
+
+/**
  * `record` is the record of the run as written, so the prompt matches the first line that the spawn rebuilds from the
  * record. `common` is the path of the common brief of the collectors, for the dispatch that wrote it.
  */
@@ -935,5 +946,6 @@ function answerOf(run: Prepared, record: Dispatch, product: string, common?: str
     prompt: promptOf(product, run.ref, record),
     agent: run.agent,
     common,
+    next: WALK_PURPOSES.has(parseRef(run.ref).purpose) ? undefined : NEXT,
   })
 }

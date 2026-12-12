@@ -241,8 +241,10 @@ export const TOOLS: ToolDef[] = [
       'rereview for the report of the newest implement or fix of its task, where one is on record. Answers the ' +
       'reference, the attempt, the ' +
       'action (resume or start), the agent type, the model, the effort where the staffing names one, which the ' +
-      'pipeline sets on each request of the agent, the one-line prompt, for a resume the agent, and for a ' +
-      'collect that wrote collector-common.md its path as common. Pass the prompt to the Agent tool with the agent ' +
+      'pipeline sets on each request of the agent, the one-line prompt, for a resume the agent, for a collect that ' +
+      'wrote collector-common.md its path as common, and last next, the line that ends the turn after the launch, ' +
+      'which the answers of a walk-draft and of a delegated-rulings dispatch leave out, since the walk can open in ' +
+      'that turn. Pass the prompt to the Agent tool with the agent ' +
       'type and no model, or for a resume to that agent with SendMessage. Lines that a caller adds go under the ' +
       'first line, since the spawn checks that line against the dispatch on record. The spawn starts a run of a lane ' +
       'in the worktree of the lane, and a resume keeps the folder of its first start, but the spec of a lane of a ' +
