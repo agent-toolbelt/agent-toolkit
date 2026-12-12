@@ -161,10 +161,7 @@ function newItemOf(call: Call, input: Input): NewItem {
 }
 
 export async function setItem(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
-  const id = textOf(input, 'id')
-  const listed = textsOf(input['ids'], 'ids')
-  const ids = [...new Set([...(id === undefined ? [] : [id]), ...listed])]
-  if (ids.length === 0) throw new Refusal('The call names no register item.', 'Call again with id or ids.')
+  const ids = [...new Set(textsOf(input['ids'], 'ids'))]
   return writeAndCommit(ports, project, async ports => {
     const changes: Change[] = []
     for (const named of ids) {
@@ -178,7 +175,7 @@ export async function setItem(ports: Ports, project: Project, call: Call, input:
     return {
       paths: [...changes.flatMap(change => change.paths), index],
       subject: `Change register ${ids.length === 1 ? 'item' : 'items'} ${ids.join(', ')}`,
-      answer: listed.length === 0 ? print(rows[0]) : print({ items: rows }),
+      answer: print({ items: rows }),
     }
   })
 }

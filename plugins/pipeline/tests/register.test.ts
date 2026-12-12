@@ -36,7 +36,7 @@ test('setItem refuses closed without both a lane and a commit, and with both wri
     },
     null,
   )
-  const close = { id, note: 'Landed with lane 012', state: 'closed' }
+  const close = { ids: [id], note: 'Landed with lane 012', state: 'closed' }
 
   await expect(setItem(ports, PROJECT, CALL, close)).rejects.toBeInstanceOf(Refusal)
   await expect(setItem(ports, PROJECT, CALL, { ...close, target: { lane: 12 } })).rejects.toBeInstanceOf(Refusal)
@@ -61,13 +61,13 @@ test('setItem refuses to take the lane from a closed item and takes a note that 
     origin: 'controller',
   } as const
   const { id } = await putItem(ports, PROJECT, item, null)
-  const close = { id, note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' }
+  const close = { ids: [id], note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' }
   await setItem(ports, PROJECT, CALL, close)
 
-  await expect(setItem(ports, PROJECT, CALL, { id, note: 'Moved', target: { lane: null } })).rejects.toBeInstanceOf(
-    Refusal,
-  )
-  await setItem(ports, PROJECT, CALL, { id, note: 'Checked again' })
+  await expect(
+    setItem(ports, PROJECT, CALL, { ids: [id], note: 'Moved', target: { lane: null } }),
+  ).rejects.toBeInstanceOf(Refusal)
+  await setItem(ports, PROJECT, CALL, { ids: [id], note: 'Checked again' })
 
   const [head] = await loadHeads(ports, PROJECT)
   expect(head).toMatchObject({ state: 'closed', target: { lane: 12 } })
@@ -84,7 +84,7 @@ test("setItem refuses a drop without the owner's words and drops the item with t
     origin: 'controller',
   } as const
   const { id } = await putItem(ports, PROJECT, item, null)
-  const drop = { id, note: 'The owner dropped it', state: 'dropped' }
+  const drop = { ids: [id], note: 'The owner dropped it', state: 'dropped' }
 
   await expect(setItem(ports, PROJECT, CALL, drop)).rejects.toBeInstanceOf(Refusal)
   await setItem(ports, PROJECT, CALL, { ...drop, words: 'leave the price sort' })
@@ -93,7 +93,8 @@ test("setItem refuses a drop without the owner's words and drops the item with t
   expect(head).toMatchObject({ state: 'dropped' })
 })
 
-// Catches an answer that prints the head with its history, which grows with each change of the item.
+// Catches an answer that prints the one row of a list of one without items, and one that prints the head with its
+// history, which grows with each change of the item.
 test('register_set answers the id, the state and the target of R-0001 and not its history', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
   productAt(world)
@@ -106,16 +107,16 @@ test('register_set answers the id, the state and the target of R-0001 and not it
   } as const
   await putItem(ports, PROJECT, item, null)
   const answer = await setItem(ports, PROJECT, CALL, {
-    id: 'R-0001',
+    ids: ['R-0001'],
     note: 'Taken up by lane 012',
     target: { lane: 12 },
   })
-  expect(parse(answer)).toEqual({ id: 'R-0001', state: 'open', target: { prep: null, lane: 12 } })
+  expect(parse(answer)).toEqual({ items: [{ id: 'R-0001', state: 'open', target: { prep: null, lane: 12 } }] })
 })
 
-// Catches a loop that changes the first id alone, a list that changes R-0001 twice because the call names it under id
-// and under ids, and an answer that names one item of two.
-test('register_set with id R-0001 and the ids R-0001 and R-0002 drops each once on the words of the owner', async () => {
+// Catches a loop that changes the first id alone, a list that changes R-0001 twice because ids names it twice, and an
+// answer that names one item of two.
+test('register_set with the ids R-0001, R-0002 and R-0001 drops each once on the words of the owner', async () => {
   const world = new World(Date.parse('2026-11-17T02:00Z'))
   productAt(world)
   const ports = world.ports()
@@ -124,8 +125,7 @@ test('register_set with id R-0001 and the ids R-0001 and R-0002 drops each once 
   await putItem(ports, PROJECT, { ...item, title: 'Sort the orders by name' }, null)
 
   const answer = await setItem(ports, PROJECT, CALL, {
-    id: 'R-0001',
-    ids: ['R-0001', 'R-0002'],
+    ids: ['R-0001', 'R-0002', 'R-0001'],
     note: 'The owner dropped both',
     state: 'dropped',
     words: 'leave the sorts',
@@ -179,9 +179,9 @@ test('the register index lists the open item and leaves the closed and the dropp
   await putItem(ports, PROJECT, { ...item, title: 'Totals round twice' }, null)
   await putItem(ports, PROJECT, { ...item, title: 'The tax line is blank' }, null)
   await putItem(ports, PROJECT, { ...item, title: 'The date is off by one' }, null)
-  const close = { id: 'R-0002', note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' }
+  const close = { ids: ['R-0002'], note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' }
   await setItem(ports, PROJECT, CALL, close)
-  await setItem(ports, PROJECT, CALL, { id: 'R-0003', note: 'Dropped', state: 'dropped', words: 'leave it' })
+  await setItem(ports, PROJECT, CALL, { ids: ['R-0003'], note: 'Dropped', state: 'dropped', words: 'leave it' })
 
   const index = await world.files.read('/product/pipeline/register/INDEX.md')
 
@@ -279,7 +279,7 @@ test('register_add, register_set, ruling_add and inbox_send refuse a text of spa
 
   await expect(addItem(ports, PROJECT, CALL, { ...item, title: blank }, null)).rejects.toBeInstanceOf(Refusal)
   await expect(addItem(ports, PROJECT, CALL, { ...item, body: blank }, null)).rejects.toBeInstanceOf(Refusal)
-  await expect(setItem(ports, PROJECT, CALL, { id: 'R-0001', note: blank })).rejects.toBeInstanceOf(Refusal)
+  await expect(setItem(ports, PROJECT, CALL, { ids: ['R-0001'], note: blank })).rejects.toBeInstanceOf(Refusal)
   const ruling = { lane: 12, by: 'controller', text: blank, reason: 'r' }
   await expect(addRuling(ports, PROJECT, CALL, ruling)).rejects.toBeInstanceOf(Refusal)
   await expect(sendInbox(ports, PROJECT, CALL, { to: 12, text: blank })).rejects.toBeInstanceOf(Refusal)

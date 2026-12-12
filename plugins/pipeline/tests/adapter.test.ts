@@ -543,6 +543,29 @@ test('a role agent is denied lane_close and answered by status', async ($, on) =
   expect(status.result).toContain('name: batch-15-api')
 })
 
+// The tests of setItem reach no schema. Catches a schema that leaves ids optional, under which the call under id changes
+// no item and answers items: [], and a schema that refuses each call of register_set.
+test('register_set of R-0001 under id is denied for the field ids, and under ids answers the row of R-0001', async ($, on) => {
+  const world = await laneWith('applied')
+  beneath(on, world)
+  await $.session.start(START)
+  await $.tool.call({
+    tool: 'mcp__pipeline__register_add',
+    kind: 'defect',
+    title: 'Totals round twice',
+    body: 'The cart and the invoice differ by a cent.',
+    origin: 'controller',
+  })
+
+  const named = await $.tool.call({ tool: 'mcp__pipeline__register_set', id: 'R-0001', note: 'Checked again' })
+  const listed = await $.tool.call({ tool: 'mcp__pipeline__register_set', ids: ['R-0001'], note: 'Checked again' })
+
+  expect(named.deny).toContain('the field ids')
+  expect(parse(String(listed.result))).toEqual({
+    items: [{ id: 'R-0001', state: 'open', target: { prep: null, lane: null } }],
+  })
+})
+
 /** The engine answers an offer that no hook refuses with the tool offered, which a hook beneath the plugin stands for. */
 function engineOffers(on: On): void {
   on('tool.offer', () => ({ isOffered: true }))

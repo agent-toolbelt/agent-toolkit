@@ -31,7 +31,8 @@ them, because a later walk rules on what the owner said and a paraphrase changes
 defers a part, the words are those of the ruling. For a ruling of yours, the origin is `controller` and the body names
 the id of the ruling.
 
-**A note on an existing item.** Call `mcp__pipeline__register_set` with `id` and the new point as `note`, which the
+**A note on an existing item.** Call `mcp__pipeline__register_set` with the id of the item as a list of one under `ids`
+and the new point as `note`, which the
 item's history keeps with the time. Add `words` when the owner raised the point. Change no `state` and no `target`
 here, because a change of either is a ruling of its own.
 
@@ -40,7 +41,7 @@ Each of the two tools writes the item and the index and commits both, so the rec
 ## Answer
 
 Answer the owner in one line with the id and the target, as `R-0412, target: none`. The tool answers the id for a new
-item and the id, the state and the target for a note.
+item, and for a note the row of the item under `items`, with its id, its state and its target.
 
 ## What stays out
 

@@ -86,7 +86,7 @@ test('setPrep keeps a closed item of its scope and refuses a closed item that en
   }
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0001'] })
   const close = { note: 'Landed', state: 'closed', target: { lane: 12 }, commit: 'd8da15bc7' }
-  for (const id of ['R-0001', 'R-0003']) await setItem(ports, PROJECT, CALL, { ...close, id })
+  for (const id of ['R-0001', 'R-0003']) await setItem(ports, PROJECT, CALL, { ...close, ids: [id] })
 
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0002'] })
   const closed = { name: 'batch-15', scope_add: ['R-0003'] }
@@ -124,7 +124,7 @@ test('setPrep keeps R-0001 assigned to lane 12 when it leaves the scope, and ope
   await putItem(ports, PROJECT, { ...item, title: 'The tax line is blank' }, null)
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0001', 'R-0002'] })
 
-  await setItem(ports, PROJECT, CALL, { id: 'R-0001', note: 'taken up by lane 012', target: { lane: 12 } })
+  await setItem(ports, PROJECT, CALL, { ids: ['R-0001'], note: 'taken up by lane 012', target: { lane: 12 } })
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_remove: ['R-0001', 'R-0002'] })
   expect((await loadHeads(ports, PROJECT)).map(head => [head.state, head.target])).toEqual([
     ['assigned', { prep: null, lane: 12 }],
@@ -143,7 +143,7 @@ test('setPrep refuses scope_remove of R-0001, which lane 12 holds, with lane 012
   const item = { kind: 'defect', title: 'Totals round twice', body: 'The invoice differs.', origin: 'controller' } as const
   await putItem(ports, PROJECT, item, null)
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0001'] })
-  await setItem(ports, PROJECT, CALL, { id: 'R-0001', note: 'taken up by lane 012', target: { lane: 12 } })
+  await setItem(ports, PROJECT, CALL, { ids: ['R-0001'], note: 'taken up by lane 012', target: { lane: 12 } })
   world.put(`${LANE_12}/ledger/state.yaml`, 'stage: [tasks\n')
   await expect(setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_remove: ['R-0001'] })).rejects.toThrow('lane 012')
   expect((await loadHeads(ports, PROJECT)).map(head => head.state)).toEqual(['assigned'])
@@ -166,7 +166,7 @@ test('setPrep opens R-0001 with no target when it leaves the scope and lane 12, 
   } as const
   await putItem(ports, PROJECT, item, null)
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_add: ['R-0001'] })
-  await setItem(ports, PROJECT, CALL, { id: 'R-0001', note: 'taken up by lane 012', target: { lane: 12 } })
+  await setItem(ports, PROJECT, CALL, { ids: ['R-0001'], note: 'taken up by lane 012', target: { lane: 12 } })
 
   await setPrep(ports, PROJECT, CALL, { name: 'batch-15', scope_remove: ['R-0001'] })
   expect((await loadHeads(ports, PROJECT)).map(head => [head.state, head.target])).toEqual([
