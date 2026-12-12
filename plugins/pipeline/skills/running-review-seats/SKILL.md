@@ -50,9 +50,9 @@ each seat of a point on record the lane goes on: at `review-point-1` with the fo
 
 **A failed seat waits for the owner.** A seat that reports exceeded usage limits, a malfunction, a crash, no verdict, or
 a truncated report goes to `mcp__pipeline__check_record` with `lane`, `kind: seat`, its `name` and `result: failed-run`,
-and into the first line of your next message to the owner. Never let the failure pass silently.
-Follow the answer of the tool: the seat runs again when the owner says so. The new run takes the place of the failed one
-and is no third pass. The seats of the other rows stay as they are.
+and into the first line of your next message to the owner. Never let the failure pass silently. Follow the answer of the
+tool: the seat runs again when the owner says so. The new run takes the place of the failed one and is no third pass.
+The seats of the other rows stay as they are.
 
 **The new run** (`pipeline:running-codex-reviews`, "A new run of a failed seat") takes its commands from
 `mcp__pipeline__seat_commands` with each input of the first call (`lane`, `point`, and `effort` and `focus` where it had
