@@ -258,8 +258,8 @@ The brief lists the questions in one order, theme by theme, with the questions t
 mechanism, one answer that decides another) next to each other, so that code read once serves the questions beside it.
 
 Call `mcp__pipeline__dispatch` once, with `prep`, `purpose: delegated-rulings` and the slots of
-`kit/brief-delegated-rulings.md` (the section "The briefs"), and record the counts of the agent's file in
-`notes/status.md` of the prep when it lands.
+`kit/brief-delegated-rulings.md` (the section "The briefs"), and record the counts of `notes/delegated-rulings.md` in
+`notes/status.md` of the prep when the run is done.
 
 The agent runs on the model that `runs.delegated-rulings` of the profile staffs and writes one entry per question into
 `notes/delegated-rulings.md`: today, the recorded readings, the scenario under the gate of
