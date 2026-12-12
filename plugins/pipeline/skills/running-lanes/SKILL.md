@@ -47,8 +47,8 @@ the owner, and you rule on the tests of a lane.
 
 `kit/stages.yaml` in the folder of this plugin, two levels above the folder of this skill, is the one list of the
 stages: their order, the skill of each and the kinds that skip one. The module reads it at each stage move, and
-`mcp__pipeline__lane_open`, `mcp__pipeline__lane_stage` and `mcp__pipeline__status` print it. This skill holds no copy
-of the order, because a copy would drift from the file, so the paragraphs below go by id in alphabetical order.
+`mcp__pipeline__lane_open` and `mcp__pipeline__status` print it. This skill holds no copy of the order, because a copy
+would drift from the file, so the paragraphs below go by id in alphabetical order.
 
 `mcp__pipeline__lane_stage` moves the lane and answers the stage, its skill and the new inbox notes. A move to another
 stage than the next one needs `reason`, and so does a move out of a stage whose newest run of a gate, a scan, a seat or

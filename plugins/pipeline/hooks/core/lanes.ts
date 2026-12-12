@@ -367,7 +367,7 @@ export async function moveStage(ports: Ports, project: Project, call: Call, inpu
     return {
       paths: [pathOf(lane)],
       subject: `Move lane ${numberText(lane.number)} to ${to}`,
-      answer: print({ stage: to, skill: stage.skill, stages: stageList(stages), inbox, ...passed }),
+      answer: print({ stage: to, skill: stage.skill, inbox, ...passed }),
     }
   })
 }

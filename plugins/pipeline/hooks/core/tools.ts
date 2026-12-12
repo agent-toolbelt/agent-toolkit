@@ -467,8 +467,8 @@ export const TOOLS: ToolDef[] = [
       'last line of spec.md that is not blank is SPEC COMPLETE, and one that leaves or skips plan before plan_check ' +
       'passed for the current text of plan.md and its last such line is PLAN COMPLETE. A move with a reason gets a ' +
       "journal line for the owner's eye, and the line and the answer name each failed check that the reason passed " +
-      'under failed_checks. Answers the stage, its skill, the stages of the kind and the unseen inbox entries, each ' +
-      'with a journal line.' +
+      'under failed_checks. Answers the stage, its skill and the unseen inbox entries, each with a journal line. ' +
+      'lane_open and status answer the stages of the kind.' +
       HELD,
     inputSchema: {
       type: 'object',
