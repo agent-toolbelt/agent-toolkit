@@ -1,7 +1,7 @@
 # Brief: the delegated rulings of {{prep}}, one read-only read
 
-You read the code and prepare rulings, and change nothing outside your one output file. You take every question of the
-list below.
+You read the code and prepare rulings, and change nothing outside your two output files. You take every question of
+the list below.
 
 ## The ground
 
@@ -22,8 +22,8 @@ The paths that another session works in, where you read nothing:
 
 {{avoid}}
 
-The product repository `{{product}}`, which holds the records, is read-only outside your output file. Every relative
-path below is a path in it.
+The product repository `{{product}}`, which holds the records, is read-only outside your two output files. Every
+relative path below is a path in it.
 
 Start no subagent.
 
@@ -131,19 +131,49 @@ What to read for one kind of question: {{reading}}
 
 ## The output
 
-One file, `{{notes}}/delegated-rulings.md`: a title line, a line that names the head you read, one entry per question
-in the list's order, then a section "For the owner's eye" that lists the yes entries in one line each, then a section
-"Escalated" that lists the YES entries or reads "none". Create the file within your first three turns and append each
-entry with its own call the moment it is complete. End it with a last line that reads exactly REPORT COMPLETE.
+Two files, which you write side by side.
 
-The list is long, and a long run summarizes your context. The file is your record of what is done: where you are not
-sure which question comes next, read the file's `###` lines and go on with the first question of the list that has
-none.
+`{{notes}}/delegated-rulings.md`: a title line, a line that names the head you read, one entry per question in the
+list's order, then a section `## For the owner's eye` that lists the yes entries in one line each, then a section
+`## Escalated` that lists each YES entry as one bullet `- <the question's id>: <the sentence>` or reads `none`. Each
+`###` line of the file heads an entry, since `rulings_record` takes the questions of the read from those lines. Create
+the file within your first three turns and append each entry with its own call the moment it is complete. End it with a
+last line that reads exactly REPORT COMPLETE.
 
-Hard-wrap every line at 120 columns (paths exempt). Write no em-dash or en-dash and no semicolon between sentences, and
-say nothing about who or what wrote the text.
+`{{notes}}/delegated-rows.yaml`: one row per entry, which the controller reads in place of the entry. Append the row
+of a question with its own call the moment its entry is complete. A row is one line: a list item that holds a mapping
+in flow form, with each text in double quotes, so that a colon or a quote inside a text does not end it. Write a double
+quote inside a text as `\"` and a backslash as `\\`. The file holds rows alone, with no title and no closing line.
+
+| Key | What it holds | Needed |
+|---|---|---|
+| `id` | The id of the question, as `QF4` | yes |
+| `question` | The question as a noun phrase, as the heading of its entry names it | yes |
+| `ruling` | The most correct ruling in one line | yes |
+| `lands` | What lands, in one line | yes |
+| `reason` | The reason in one or two sentences | yes |
+| `eye` | For a ruling for the owner's eye, the sentence that names the change | no |
+| `escalate` | For an escalated question, the sentence that says why | no |
+| `hangs_on` | The id of the question of the owner that the answer hangs on | no |
+
+A row holds `eye` where its entry reads "For the owner's eye: yes" and `escalate` where it reads "Escalate: YES", each
+with the sentence of the entry. Where the entry reads "no", the row leaves the key out: no key holds a word such as
+`no`, `none` or `yes` alone, which `rulings_record` refuses. A row with `hangs_on` gives the ruling for each answer of
+the owner in its `ruling`. The rows of the two entries above, whose lines run past 120 columns as each row does:
+
+```yaml
+- {id: "QF3", question: "the audit row of a sweep that deletes nothing", ruling: "The sweep writes its row with the count 0.", lands: "The service lane, task SF2, which stays small: sweep/run.py.", reason: "Under (a) every quiet night reads as a missed run, and under (b) the page can no longer show a run that failed to start.", eye: "The audit page lists a row for every night, the quiet ones included, where it showed \"missed\"."}
+- {id: "QF4", question: "two sweeps in one night", ruling: "As built, with no claim per upload.", lands: "The service lane, no change, closes as a record.", reason: "No second sweep can start, since the scheduler is the one caller and its lock covers a second start."}
+```
+
+The list is long, and a long run summarizes your context. The entries file is your record of what is done: where you
+are not sure which question comes next, read its `###` lines and go on with the first question of the list that has
+none. Where the last entry has no row in the rows file, append that row first.
+
+Hard-wrap every line of the entries file at 120 columns (paths exempt). Write no em-dash or en-dash and no semicolon
+between sentences, and say nothing about who or what wrote the text.
 
 At the end, hand in your report with `mcp__pipeline__report_submit` and its status. Its `text` stays under 8 lines: the
-path, the count of entries, how many keep the landed code, how many change it, how many scenarios failed the gate, the
-count for the owner's eye and the escalated count with their ids. The report lands in `{{notes}}/` as
-`delegated-rulings-<n>.md`, a file of its own beside your output file.
+paths of the two files, the count of entries, how many keep the landed code, how many change it, how many scenarios
+failed the gate, the count for the owner's eye and the escalated count with their ids. The report lands in `{{notes}}/`
+as `delegated-rulings-<n>.md`, a file of its own beside your output files.
