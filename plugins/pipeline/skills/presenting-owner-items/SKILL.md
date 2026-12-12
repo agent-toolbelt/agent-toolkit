@@ -222,13 +222,15 @@ the recorded readings miss it.
 
 **The read.** One read-only agent reads the code paths and prepares one entry per question, for every delegated
 question of the walk, whatever their count. Each further agent would pay again for the brief, the records and the code
-around its questions. The kit template `kit/brief-delegated-rulings.md` holds the brief and the entry's shape. A
+around its questions. The kit template `kit/brief-delegated-rulings.md` holds the brief and the entry's shape, and it
+orders one row per entry in `notes/delegated-rows.yaml`, which the controller reads in place of the entries. A
 code-only question rides in the same read, beside the questions of its theme. The agent starts through
 `mcp__pipeline__dispatch` with `purpose: delegated-rulings`. A prep gives `prep` and the slots of
 `kit/brief-delegated-rulings.md`, which `pipeline:collecting-owner-items` lists, and the module cuts the brief from that
 template. A walk of a lane, which holds no collection, gives `lane` and its own filled brief as `brief`, or its own
-template as `template` with its `slots`. The prompt of the answer goes to the Agent tool with the agent type of the
-answer and no model, so the run takes the model that `runs.delegated-rulings` of the profile staffs.
+template as `template` with its `slots`, and records each ruling with `mcp__pipeline__ruling_add`, since
+`mcp__pipeline__rulings_record` takes a prep alone. The prompt of the answer goes to the Agent tool with the agent type
+of the answer and no model, so the run takes the model that `runs.delegated-rulings` of the profile staffs.
 
 **For the owner's eye.** A ruling that changes something an operator sees or another program reads from the product, or
 that adds handling beyond a tiny change, carries the flag "for the owner's eye" and one sentence that names the change.
@@ -243,7 +245,8 @@ holds the product's own definition, that definition takes the place of this gene
 the owner's walk as an item, with the reason in the code's terms.
 
 **A question that hangs on one of the owner's.** The read prepares a ruling for each answer the owner can give. The
-controller records the matching one once the owner has answered.
+controller records the matching one with `mcp__pipeline__ruling_add` once the owner has answered, since
+`mcp__pipeline__rulings_record` leaves its row out.
 
 ## The record of each answer
 
@@ -260,16 +263,22 @@ register item takes the ruling too: `mcp__pipeline__register_set` with its `id`,
 or the `target` that the ruling gives. A drop also takes the owner's words as `words`, the same words as the ruling,
 and a close takes the lane in `target` and the `commit`.
 
-A ruling of the controller, code-only or delegated, takes one call of `mcp__pipeline__ruling_add` with `by: controller`,
-the reason in one or two sentences as `reason`, and this `text`:
+A ruling of the controller, code-only or delegated, takes `by: controller`, the reason in one or two sentences as
+`reason`, and this `text`:
 
 `<the question> (<title>): <the ruling>. <Where it lands>.`
 
-A flagged ruling takes `eye: true`, and its `text` ends with "FOR THE OWNER'S EYE: <the change in one sentence>". An
-escalated question takes no ruling of the controller. Its answer is recorded with the walk's answers.
+A flagged ruling takes `eye: true`, and its `text` ends with "FOR THE OWNER'S EYE: <the change in one sentence>". The
+rows of the delegated read of a prep go on record in one call of `mcp__pipeline__rulings_record`, which writes each
+ruling in this form, as `pipeline:collecting-owner-items` describes. Its answer names the rows that it left out by
+their cause: each id under `left_out.named` takes your ruling at once, each id under `left_out.escalated` goes into the
+walk, and each id under `left_out.hangs_on` takes its ruling once the owner answered. Each of those rulings, and each
+other ruling of the controller, takes one call of `mcp__pipeline__ruling_add`. An escalated question takes no ruling of
+the controller. Its answer is recorded with the walk's answers.
 
 The record calls of one step that do not read each other's answer go out in one message, up to ten calls: the calls for
-the questions of one glance group, or the rulings of the controller from one prepared read.
+the questions of one glance group, or the rulings of the controller for the ids under `left_out.named` of one prepared
+read.
 
 ## Telling a running lane
 

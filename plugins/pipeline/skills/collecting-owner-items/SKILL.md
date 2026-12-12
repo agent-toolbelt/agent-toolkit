@@ -261,17 +261,33 @@ Call `mcp__pipeline__dispatch` once, with `prep`, `purpose: delegated-rulings` a
 `kit/brief-delegated-rulings.md` (the section "The briefs"), and record the counts of the agent's file in
 `notes/status.md` of the prep when it lands.
 
-The agent runs on the model that `runs.delegated-rulings` of the profile staffs and writes one file with one entry per
-question: today, the recorded readings, the scenario under the gate of `conventions:justifying-handling`, the most
-correct ruling, what lands, for the owner's eye, escalate. A scenario that fails the gate gets the ruling that adds no
-handling. The agent appends each entry the moment the entry is complete, so the file holds every finished ruling when a
-long run summarizes the agent's context. For a question that hangs on one of the owner's, the entry gives a ruling for
-each answer the owner can give.
+The agent runs on the model that `runs.delegated-rulings` of the profile staffs and writes one entry per question into
+`notes/delegated-rulings.md`: today, the recorded readings, the scenario under the gate of
+`conventions:justifying-handling`, the most correct ruling, what lands, for the owner's eye, escalate. A scenario that
+fails the gate gets the ruling that adds no handling. The agent appends each entry the moment the entry is complete, so
+the file holds every finished ruling when a long run summarizes the agent's context, and with each entry it appends one
+row to `notes/delegated-rows.yaml`: the question, the ruling in one line, what lands, the reason, the sentence for the
+owner's eye, the escalation and the question of the owner that the answer hangs on, in the form of
+`kit/brief-delegated-rulings.md`. For a question that hangs on one of the owner's, the entry and the row give a ruling
+for each answer the owner can give.
 
-When the file lands, the controller reads every entry and records each ruling with `mcp__pipeline__ruling_add`: `prep`,
-`by: controller`, the entry's most correct ruling as `text`, its reason as `reason`, and `eye` for an entry flagged for
-the owner's eye. It moves each escalated question into the walk, and it keeps the entries flagged for the owner's eye
-for the list the walk shows after its last item.
+When the run is done, read the rows file, one line per entry. Open the entry of a question in
+`notes/delegated-rulings.md` where its row leaves a doubt or names an escalation. Then call
+`mcp__pipeline__rulings_record` once with `prep`, and with the id of each row that you rule otherwise under `except`.
+It records each other row as a ruling of the controller in the form that `pipeline:presenting-owner-items` gives, with
+the reason of the row and with `eye` for a row flagged for the owner's eye, and it leaves out each escalated row and
+each row that hangs on a question of the owner. Where it refuses the rows file, correct the file from the entries and
+call again, since a refusal records nothing. A batch whose questions all stay with the owner runs no delegated read,
+and you make no call, since the tool refuses an absent or empty rows file.
+
+The answer names each row that the call left out under its cause, and the tool puts `escalate` and `hangs_on` ahead of
+`except`, so go by the answer. Record your own ruling for each id under `left_out.named` at once with
+`mcp__pipeline__ruling_add`: `prep`, `by: controller`, the ruling as `text`, its reason as `reason`, and `eye` for a
+ruling for the owner's eye. Move each id under `left_out.escalated` into the walk, record the ruling of each id under
+`left_out.hangs_on` with `mcp__pipeline__ruling_add` once the owner answered, and keep the rulings flagged for the
+owner's eye for the list the walk shows after its last item. Record the rulings of a follow-up read with a brief of
+your own with `mcp__pipeline__ruling_add`, since `rulings_record` reads the rows of the kit's read alone and refuses a
+row whose question has a ruling on record.
 
 ## The records
 
@@ -280,12 +296,12 @@ The prep is the folder `pipeline/preps/<name>/` of the product repository. It ho
 1. `prep.yaml`, which `mcp__pipeline__prep_set` writes: the state, the scope, the next step and at the end the lanes.
    Beside it, `notes/status.md` holds dated paragraphs: what was dispatched, what landed with its counts, what went
    wrong and what comes next.
-2. `rulings.yaml` with every decision, which `mcp__pipeline__ruling_add` writes: the owner's rulings with the owner's
-   words as typed, and the controller's rulings with their reasons.
+2. `rulings.yaml` with every decision, which `mcp__pipeline__ruling_add` and `mcp__pipeline__rulings_record` write: the
+   owner's rulings with the owner's words as typed, and the controller's rulings with their reasons.
 3. The sources of the parts, `notes/sources.md`.
 4. One file per part, `notes/requirements-<letter>.md`.
 5. The index, `notes/requirements.md`.
-6. The one file of the delegated rulings, `notes/delegated-rulings.md`.
+6. The one file of the delegated rulings, `notes/delegated-rulings.md`, and its rows, `notes/delegated-rows.yaml`.
 
 The module writes the briefs that it cuts into `briefs/` of the prep and the common brief of the collectors beside
 `prep.yaml` as `collector-common.md`, and the next call of `mcp__pipeline__prep_set` commits them. The reports of the
