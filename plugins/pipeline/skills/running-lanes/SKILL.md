@@ -245,8 +245,8 @@ where the status is `done-with-concerns`.
 **A report with questions goes to a ruling draft.** Two kinds of report of a lane run start one drafting run each: a
 report of an author, of the purpose `spec`, `outline`, `plan` or `fold`, whose file holds the section `## Questions`, at
 any status, and a report at `needs-ruling`, whatever the role of its run. A report of a drafting run starts none, and no
-other report starts one, so you rule the points of each other report yourself, such as those of an implementer, a fix or
-a reader at `done-with-concerns` or `blocked`, of a review or a rereview of a task, and of an author report that holds
+other report starts one, so you rule the points of each other report yourself, such as those of a fix, an implementer or
+a reader at `blocked` or `done-with-concerns`, of a review or a rereview of a task, and of an author report that holds
 decisions marked for the owner's eye and no question. The rule is fixed, so you make no choice between a draft and a
 ruling of your own.
 
