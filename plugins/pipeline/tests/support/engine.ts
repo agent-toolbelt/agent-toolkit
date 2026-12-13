@@ -20,10 +20,28 @@ function found(world: World, path: string): { kind: 'file' | 'dir'; size: number
 
 /**
  * Answers the calls of the pipeline module on `$` from `world`, standing where the engine stands beneath the plugin:
- * `clock.*`, `command.register`, `fs.*`, `process.run`, `session.*`, `store.*`, `tool.register`, `ui.close`, `ui.log`,
- * `ui.open` and `ui.panes`.
+ * `agent.list`, `clock.*`, `command.register`, `fs.*`, `process.run`, `session.*`, `store.*`, `tool.register`,
+ * `ui.close`, `ui.log`, `ui.open` and `ui.panes`.
  */
 export function beneath(on: On, world: World): void {
+  // The module reads the id and the status of an agent alone, so the other fields hold fixed values.
+  on('agent.list', () => ({
+    value: world.agents.map(agent => ({
+      id: agent.id,
+      description: agent.id,
+      type: 'general-purpose',
+      status: agent.status,
+      kind: 'local_agent',
+      taskStatus: 'completed',
+      label: agent.id,
+      startTime: 0,
+      cwd: world.cwd,
+      tokenCount: 0,
+      tokenSamples: [],
+      hasRow: false,
+    })),
+  }))
+
   on('clock.now', () => settle(() => world.clock.now()))
   on('clock.sleep', (_, e) => settle(() => world.clock.sleep(e.ms)))
 

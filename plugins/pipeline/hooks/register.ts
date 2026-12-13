@@ -408,6 +408,17 @@ async function tellUncounted($: EngineInterface, error: unknown): Promise<void> 
   await tell($, `${reasonOf(error)} Tell the owner that the usage figures of the pipeline miss this turn.`)
 }
 
+/**
+ * Whether the engine parks `agentId` on background work of its own behind the turn that ends. At the `turn.complete` of
+ * an agent, the engine lists it as `completed` where its run is over and as `running` where it parks the agent, which
+ * turns within seconds to `waiting`, the status that the engine's type file gives an agent held on its own background
+ * work.
+ */
+async function isParked($: EngineInterface, agentId: string): Promise<boolean> {
+  const status = (await $.agent.list()).find(agent => agent.id === agentId)?.status
+  return status === 'running' || status === 'waiting'
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const { value: kept } = await $.state.get(TOKEN)
@@ -597,11 +608,14 @@ export const register: Register = on => {
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
     const ports = portsOf($)
-    const call = await callOf($)
     const turn: Turn = { durationMs: e.durationMs, reason: e.reason }
     // recordTurn reads the agent of a turn from the turn alone, so a run of a role agent counts under its role.
     if (e.agentId !== undefined) turn.agentId = e.agentId
+    // The list is read ahead of the queue, since a record that waits there behind other calls would read the list of a
+    // later moment, at which the engine may have woken the agent.
+    if (e.agentId !== undefined && (await isParked($, e.agentId))) turn.isParked = true
     if (e.usage !== undefined) turn.usage = e.usage
+    const call = await callOf($)
     await queued(async () => {
       let project: Project | undefined
       // A product that does not read, as while the checkout of the records is off the product branch, leaves the turn

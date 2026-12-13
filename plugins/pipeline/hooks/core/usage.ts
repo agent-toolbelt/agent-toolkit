@@ -13,6 +13,8 @@ import type { Dispatch, State, Usage } from './types'
 export type Turn = {
   agentId?: string
   durationMs: number
+  /** Whether the engine parks the agent behind the turn on background work of its own, so that its run goes on. */
+  isParked?: boolean
   reason: string
   usage?: {
     input_tokens: number
@@ -45,12 +47,13 @@ type Source = { ref: string; attempt: number } | { counter: 'controller' | 'othe
 /**
  * Counts the tokens of a turn in the lane or the prep of the newest dispatch of `turn.agentId`, or else in the lane or
  * the prep that the session of `call` is bound to, a lane only while the process of the session holds its lease, and
- * ends that dispatch while it is still started as the attempt of the run key. The turn counts its tokens whichever
- * attempt the dispatch holds now. A lane gets a journal line and its totals, and the time of its lease moves to now
- * where the process of the turn holds it. A prep gets its totals. It makes no commit, so the next commit of the folder
- * takes the records along, except for the first turn of the main loop after the close of its lane, which commits them
- * itself. A turn outside a project, whose `project` is undefined, counts nowhere. A count that fails names the turn and
- * its lane or prep in its fault.
+ * ends that dispatch while it is still started as the attempt of the run key. A turn that parks its agent ends no
+ * dispatch, since the run goes on when the engine wakes the agent. The turn counts its tokens whichever attempt the
+ * dispatch holds now. A lane gets a journal line and its totals, and the time of its lease moves to now where the
+ * process of the turn holds it. A prep gets its totals. It makes no commit, so the next commit of the folder takes the
+ * records along, except for the first turn of the main loop after the close of its lane, which commits them itself. A
+ * turn outside a project, whose `project` is undefined, counts nowhere. A count that fails names the turn and its lane
+ * or prep in its fault.
  */
 export async function recordTurn(ports: Ports, project: Project | undefined, call: Call, turn: Turn): Promise<void> {
   if (project === undefined) return
@@ -118,7 +121,7 @@ async function countInLane(ports: Ports, project: Project, number: number, sourc
     const counter = counterOf(source, state.dispatches)
     const next: State = {
       ...state,
-      dispatches: endedByTurn(state.dispatches, source),
+      dispatches: endedByTurn(state.dispatches, source, turn),
       usage: added(state.usage, counter, turn.usage),
     }
     // An owner reads the time of the lease to tell a holder that ended from one that works, and a controller that only
@@ -134,7 +137,7 @@ async function countInLane(ports: Ports, project: Project, number: number, sourc
 async function countInPrep(ports: Ports, project: Project, name: string, source: Source, turn: Turn): Promise<void> {
   await changePrep(ports, project, name, file => {
     const counter = counterOf(source, file.dispatches)
-    const dispatches = file.dispatches && endedByTurn(file.dispatches, source)
+    const dispatches = file.dispatches && endedByTurn(file.dispatches, source, turn)
     return { ...file, dispatches, usage: added(file.usage, counter, turn.usage) }
   })
 }
@@ -146,10 +149,11 @@ function counterOf(source: Source, dispatches: Dispatches | undefined): Counter 
 /**
  * A run that hands in no report, as one that the owner interrupts, ends with its turn all the same. The run key is read
  * before the lock, so another call can take the reference again while the turn waits, and the turn then ends no
- * dispatch.
+ * dispatch. A turn that parks the agent on background work of its own ends none, since the engine wakes the agent into
+ * the same run, and the spawn hook passes that wake only while the dispatch reads started.
  */
-function endedByTurn(dispatches: Dispatches, source: Source): Dispatches {
-  if (!('ref' in source)) return dispatches
+function endedByTurn(dispatches: Dispatches, source: Source, turn: Turn): Dispatches {
+  if (!('ref' in source) || turn.isParked === true) return dispatches
   return ended(
     dispatches,
     (ref, record) => ref === source.ref && record.state === 'started' && attemptOf(record) === source.attempt,

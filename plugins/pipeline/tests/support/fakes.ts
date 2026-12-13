@@ -1,3 +1,4 @@
+import type { AgentStatus } from 'claude-code'
 import type { Clock, Files, Host, Ports, Ran, Session, Store } from '../../hooks/core/ports'
 
 type Entry = { kind: 'file' | 'folder'; text: string; modified: number }
@@ -28,6 +29,8 @@ export class World {
   sessionId = 'session-1'
   sessionModel = 'opus'
   process = 'process-1'
+  /** The agents that the engine lists, by id and status, none where a test names none. */
+  readonly agents: Array<{ id: string; status: AgentStatus }> = []
   /**
    * The panes that the plugin opened, in the order of their first open, as the engine records them. `isShown: false`
    * marks a pane that stands behind another pane.

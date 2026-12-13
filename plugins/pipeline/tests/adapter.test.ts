@@ -1084,3 +1084,42 @@ test('the wake of a1 behind the report of implement/1 is denied and starts no ru
   expect(woken.deny).toContain('names no dispatch')
   expect(spawns()).toBe(1)
 })
+
+// The engine parks a1 on its background command at the end of its turn. Catches a record of the turn that ends the run
+// of a parked agent, after which the hook denies the wake and a1 stays parked with no report to come.
+test('the wake of a1 behind the turn that parked it reaches the engine', async ($, on) => {
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  const { world, spawns } = await startedA1($, on)
+  world.agents.push({ id: 'a1', status: 'running' })
+
+  await $.turn.complete(TURN_OF_A1)
+  const woken = await $.agent.spawn({ ...IMPLEMENT, prompt: NOTICE, resume: { agentId: 'a1' } })
+
+  expect(woken).toEqual({ model: 'claude-opus-5-5', agentId: 'a1' })
+  expect(spawns()).toBe(2)
+})
+
+// Catches a hook that takes each turn of an agent for a park, under which a run that ended with no report reads started
+// for good and holds the writer slot of its worktree up to a dispatch with reason.
+test('a turn of a1 that the engine lists as completed ends 012/07/implement/1', async ($, on) => {
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  const { world } = await startedA1($, on)
+  world.agents.push({ id: 'a1', status: 'completed' })
+
+  await $.turn.complete(TURN_OF_A1)
+
+  const state = parse(await world.files.read(STATE)) as State
+  expect(state.dispatches['012/07/implement/1']).toMatchObject({ state: 'ended' })
+})
+
+// Catches a record that skips a parked turn whole, which leaves the tokens of such turns out of the use of the lane.
+test('the turn that parks a1 counts under usage.implementer of lane 012', async ($, on) => {
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  const { world } = await startedA1($, on)
+  world.agents.push({ id: 'a1', status: 'running' })
+
+  await $.turn.complete(TURN_OF_A1)
+
+  const state = parse(await world.files.read(STATE)) as State
+  expect(state.usage.implementer).toEqual({ runs: 1, in: 4, cache_write: 23_865, cache_read: 37_679, out: 563 })
+})
