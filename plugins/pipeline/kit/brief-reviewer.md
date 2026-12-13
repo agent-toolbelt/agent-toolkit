@@ -53,7 +53,8 @@ the folder of the task, list them.
 
 {{findings}}
 
-**`final-review`.** Judge the whole range of the lane against the spec and the rubric.
+**`final-review`.** Judge the whole range of the lane against the spec, the plan `{{folder}}/plan.md` and the rubric.
+The spec binds over the plan.
 
 **`test-gate-scan`.** Judge each test that the range adds under the rubric.
 

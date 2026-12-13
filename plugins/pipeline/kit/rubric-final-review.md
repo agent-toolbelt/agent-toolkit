@@ -1,14 +1,16 @@
 # Rubric of the final review
 
-The final review judges the whole range of the lane, from its base to its head, against the spec. Each task passed its
-own review against its entry, so this review looks for what no task review could see. It hands in its findings with no
-verdict, and the controller folds them.
+The final review judges the whole range of the lane, from its base to its head, against the spec and the plan, and the
+spec binds over the plan. Each task passed its own review against its entry, so this review looks for what no task
+review could see. It hands in its findings with no verdict, and the controller folds them.
 
-## The spec against the range
+## The spec and the plan against the range
 
 - Each decision of the author that the owner ruled reads in the code as the ruling says.
 - Each section of the spec is in the range, or in a ruling of the lane that moved it out.
-- The range holds no behavior that the spec does not name.
+- Each entry of the plan is in the range, or in a ruling of the lane that moved it out.
+- The range holds no behavior that neither the spec nor the plan names.
+- Where an entry of the plan departs from the spec, the code follows the spec.
 
 ## What lies between the tasks
 
