@@ -18,7 +18,8 @@ Take the tasks in the order of the task table of `mcp__pipeline__plan_check`. Fo
    staffing.
 2. With `done`, go on from the status, since the agent's answer holds the status, the path of the report file and one
    line. With `done-with-concerns`, read the report from the file that `mcp__pipeline__report_submit` wrote in the
-   folder of the task first, then go on. For `blocked` and `needs-ruling`, follow the section on stopped tasks.
+   folder of the task first, then go on. For `blocked` and `needs-ruling`, follow the section on stopped tasks, where a
+   report at `needs-ruling` takes a ruling draft first.
 3. Call `mcp__pipeline__dispatch` with `purpose: review` and the task, and pass its prompt the same way.
 4. With `approved`, call `mcp__pipeline__task_close` with `outcome: complete`. With `needs-fixes`, start a fix round.
    Where the answer of the review names questions, read its report from its file in the folder of the task first, as the
@@ -130,11 +131,13 @@ started, and never in the third round, so follow the `action` of the answer.
 
 ## Stopped tasks
 
-**`needs-ruling`.** The implementer found a point that changes the contract of its brief. Rule on it with
-`mcp__pipeline__ruling_add`, `task`, the ruling as `text`, `by: controller` and the `reason`, or take it to the owner
-and record `by: owner` with the owner's `words` as typed. Then dispatch the run of the task again. The new dispatch cuts
-the brief again with the ruling in it, because the module cuts each ruling in force into the brief. A question that only
-the owner can answer is the whole final message of your turn.
+**`needs-ruling`.** The implementer found a point that changes the contract of its brief. Its report takes a ruling
+draft, as "A report with questions goes to a ruling draft" of `pipeline:running-lanes` orders: a dispatch of the purpose
+`ruling-draft` with `task` where the report is of a task and the path of the report as the slot `report`, then one call
+of `mcp__pipeline__ruling_add` with that `task` per row of the draft, or the owner's answer with `by: owner` and the
+owner's `words` as typed for a row that the draft escalates. Then dispatch the run of the task again. The new dispatch
+cuts the brief again with the rulings in it, because the module cuts each ruling in force into the brief. A question
+that only the owner can answer is the whole final message of your turn.
 
 **A refused command.** An implementer hands it in as `blocked` with the command in the text. Run the command yourself,
 or hand it to the owner in the first line of your next message, and go on with the next task that does not depend on the

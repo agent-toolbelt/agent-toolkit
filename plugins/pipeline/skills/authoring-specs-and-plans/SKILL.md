@@ -60,12 +60,17 @@ the Agent tool.
 The author ends each run with `mcp__pipeline__report_submit`, and its report in `reviews/` of the lane names its
 decisions and its questions with the assumption of each. An author hands in `done-with-concerns` where its report holds
 a question or a decision marked for the owner's eye, so read the report at that status, and go on from the status after
-`done`, as `pipeline:running-lanes` rules. Rule what you can with `mcp__pipeline__ruling_add`, `by: controller` and the
-`reason`. Take the rest to the owner with `pipeline:presenting-owner-items`, and record each answer with `by: owner` and
-the owner's `words` as typed. The reason: the module cuts each ruling in force into the next brief of the author, so a
-ruling on record reaches it at its next run. A decision that the author marks `FOR THE OWNER'S EYE` gets a ruling with
-`eye: true` and does not stop the lane, because `mcp__pipeline__status` lists each ruling for the owner's eye and the
-close-out lines of `mcp__pipeline__lane_close` name it.
+`done`, as `pipeline:running-lanes` rules. Each report whose file holds the section `## Questions`, and each report at
+`needs-ruling`, takes a ruling draft with no `task`, as "A report with questions goes to a ruling draft" of
+`pipeline:running-lanes` orders: a reader drafts one row per question, you record each row with
+`mcp__pipeline__ruling_add` and `by: controller`, and a row that the reader escalates goes to the owner with
+`pipeline:presenting-owner-items`, whose answer you record with `by: owner` and the owner's `words` as typed. The
+reason: the module cuts each ruling in force into the next brief of the author, so a ruling on record reaches it at its
+next run. For a report of `outline`, the draft, the record of its rows and a dispatch of `outline` that a ruling orders
+come before `mcp__pipeline__staffing_propose`, because `mcp__pipeline__dispatch` refuses each run of the lane while the
+staffing waits. A decision that the author marks `FOR THE OWNER'S EYE` is no question and takes no draft: it gets your
+ruling with `eye: true` and does not stop the lane, because `mcp__pipeline__status` lists each ruling for the owner's
+eye and the close-out lines of `mcp__pipeline__lane_close` name it.
 
 ## The spec
 

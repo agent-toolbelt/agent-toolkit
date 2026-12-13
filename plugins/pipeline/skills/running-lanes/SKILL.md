@@ -222,7 +222,8 @@ worktree of the agent. A slot that neither the records nor `slots` fill refuses 
 
 The call slots of a kit template are in the skill of its stage: those of a sources run, a collect, an index and a
 delegated read in `pipeline:collecting-owner-items`, `review` of a fold-draft in `pipeline:folding-review-findings`,
-`walk_items` of a walk-draft in `pipeline:presenting-owner-items`, and `chunk` and `angle` of a simplify angle in
+`walk_items` of a walk-draft in `pipeline:presenting-owner-items`, `report` of a ruling draft in this skill, under "A
+report with questions goes to a ruling draft", and `chunk` and `angle` of a simplify angle in
 `pipeline:running-simplify-rounds`.
 
 ## Your rules
@@ -240,6 +241,50 @@ test-gate scan at each status, since you fold it yourself. When you take up a la
 your session holds no answer of the agent, so read the report of the newest review of that task for its questions. With
 a task at `review`, read the status in the head of the newest implement or fix report of that task, and read that report
 where the status is `done-with-concerns`.
+
+**A report with questions goes to a ruling draft.** Two kinds of report of a lane run start one drafting run each: a
+report of an author, of the purpose `spec`, `outline`, `plan` or `fold`, whose file holds the section `## Questions`, at
+any status, and a report at `needs-ruling`, whatever the role of its run. A report of a drafting run starts none, and no
+other report starts one, so you rule the points of each other report yourself, such as those of an implementer, a fix or
+a reader at `done-with-concerns` or `blocked`, of a review or a rereview of a task, and of an author report that holds
+decisions marked for the owner's eye and no question. The rule is fixed, so you make no choice between a draft and a
+ruling of your own.
+
+Read the report first, as the rule above orders, since its other points stay yours: a concern, and a decision marked for
+the owner's eye, which takes a ruling with `eye: true`. Then call `mcp__pipeline__dispatch` with `lane`,
+`purpose: ruling-draft`, `task` where the reference of the report names a task, and `slots` with `report`, the absolute
+path of the report file. The module cuts the brief from `kit/brief-ruling-draft.md`. Pass the prompt of the answer to
+the Agent tool with the agent type of the answer and no model. The run takes the model that `staffing.runs.ruling-draft`
+of the profile names, and `staffing.default` where the profile names no such key, while a run with `task` takes a
+deviation of the applied staffing option, or a class of its task that staffs the reader, ahead of the key. The reader
+writes one entry per question into `delegated-rulings.md` and one row per entry into `delegated-rows.yaml`, both in the
+folder `ruling-draft-<n>` beside the report, where `<n>` ends the reference of the drafting run.
+
+When the report of the drafting run is in, read its rows whatever status it names, since the rows of a run that stopped
+at `blocked` or `needs-ruling` go on record as those of a finished run, and open the entry of a row where the row leaves
+a doubt or names an escalation. Record each row with one call of `mcp__pipeline__ruling_add`: `lane`, `task` where the
+report is of a task, `by: controller`, the `reason` of the row, `eye: true` for a row with `eye`, `revises` with the id
+of a ruling in force that the `ruling` of the row names as the one it replaces, and a `text` in the form that
+`pipeline:presenting-owner-items` gives a ruling of the controller, with the report beside the id of the row, as
+`Q2 of reviews/spec-1.md (<the question>): <the ruling> <what lands>`. The `text` of a row with `eye` closes with
+`FOR THE OWNER'S EYE:` and the sentence of the row. The calls of one report go out in one message, up to ten. A row that
+you rule otherwise goes on record with your ruling and your reason. A row with `escalate` takes no ruling of yours: its
+question goes to the owner under `pipeline:presenting-owner-items`, and the answer goes on record with `by: owner` and
+the owner's `words` as typed. A row with `hangs_on` takes the ruling that matches the owner's answer, once the owner
+gave it.
+
+After the record, go on as `mcp__pipeline__status` names the next step. A task at `waiting` takes its next run under the
+purpose of the run that stopped: an `implement` starts a new implementer, and a `fix` follows the `action` of the
+answer, as the fix ladder of `pipeline:driving-task-loops` orders, so it resumes the implementer of the task in the
+rounds 1 and 2. The module cuts the brief of either run again with each ruling in force. An author part that a ruling
+changes takes one more dispatch of the part, which resumes its author, and a lane whose rulings keep what the author
+wrote moves on. Each other run that stopped at `needs-ruling`, such as a final review, a fold draft or a read, takes one
+more dispatch of its purpose with the slots of its first call before the stage goes on, and a drafting run takes none.
+The report of a drafting run starts no run, and you read it at `blocked`, `done-with-concerns` and `needs-ruling` as
+each report. Each question of the first report that the run left without a row, whether it handed in no rows or stopped
+behind part of them, stays yours as at the base: rule what you can, and take the rest to the owner with
+`pipeline:presenting-owner-items`. The reason: the reasoning behind each ruling runs on the model that the profile
+staffs for the draft, and you read its rows and open an entry only where a row leaves a doubt.
 
 **A standing order on a role goes to the profile.** When the owner gives a standing order on the model of a role, such
 as each review on opus, name to the owner the key of `staffing` in `project.yaml` that changes, and call
