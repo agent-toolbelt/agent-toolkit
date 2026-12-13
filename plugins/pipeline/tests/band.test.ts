@@ -97,8 +97,9 @@ test('the runs of lane 012 hold its started fix of task 4 and its prepared imple
   ])
 })
 
-// The profile of /product lost a bracket in a hand edit. Catches a build that resolves the product of the session before
-// it reads the lease notes, which fails on that profile and so shows the fault line to a session that holds no lane.
+// The profile of /product lost a bracket in a hand edit. Catches a build that resolves the product of the session
+// before it reads the lease notes, which fails on that profile and so shows the fault line to a session that holds no
+// lane.
 test('the band of process-1, which selected /product and holds no lane, is undefined while the profile of /product does not parse', async () => {
   const { world, one } = twoLanes()
   await useProduct(one, SESSION_1, { product: '/product' })

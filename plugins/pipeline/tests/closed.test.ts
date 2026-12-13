@@ -147,8 +147,8 @@ test('the spawn of the prepared implementer of task 7 is denied once task 7 is d
 })
 
 // The controller drops task 7 while the start of its implementer waits for the engine, and the engine then denies the
-// start. Catches a release that sets the dispatch of the dropped task back to prepared, from which the next spawn starts
-// its implementer, since task_close ends prepared runs alone.
+// start. Catches a release that sets the dispatch of the dropped task back to prepared, from which the next spawn
+// starts its implementer, since task_close ends prepared runs alone.
 test('a start of implement/1 that the engine denies after the drop of task 7 ends the dispatch, and its prompt is denied', async () => {
   const { world, ports } = await lane012()
   world.put(STATE, PREPARED_7)

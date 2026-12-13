@@ -457,9 +457,9 @@ test('status of lane 12 from process-2 answers while /product holds MERGE_HEAD a
   expect(parse(await statusText(two, PROJECT, SESSION_2, { lane: 12 }))).toMatchObject({ lane: 12, stage: 'a' })
 })
 
-// The owner selects /product through its linked worktree /work/product-wt on the branch notes, and removes that worktree
-// later. Catches a selection that keeps the path of the input, after which each call of the process refuses that the
-// selected product holds no profile now.
+// The owner selects /product through its linked worktree /work/product-wt on the branch notes, and removes that
+// worktree later. Catches a selection that keeps the path of the input, after which each call of the process refuses
+// that the selected product holds no profile now.
 test('project_use with a linked worktree of the product repository keeps working after that worktree is removed', async () => {
   const { world, one } = lane012()
   const worktree = '/work/product-wt'

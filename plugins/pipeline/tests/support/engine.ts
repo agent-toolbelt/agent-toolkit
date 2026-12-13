@@ -70,8 +70,8 @@ export function beneath(on: On, world: World): void {
   on('store.keys', () => settle(() => world.store.keys()))
 
   on('tool.register', (_, e) => ({ value: { tool: `mcp__pipeline__${e.name}` } }))
-  // The test engine answers no pane call beneath a plugin, so the world keeps the record that the engine keeps: one pane
-  // per id, which a later open retitles.
+  // The test engine answers no pane call beneath a plugin, so the world keeps the record that the engine keeps: one
+  // pane per id, which a later open retitles.
   on('ui.open', (_, e) => {
     const { id, title, focus } = e
     world.opened.push({ id, ...(title === undefined ? {} : { title }), ...(focus === undefined ? {} : { focus }) })

@@ -69,8 +69,8 @@ test('the turn of a1 before a take-back of the pass of lane 012 that follows its
 })
 
 // The turn of a1 read its run key, attempt 1 of implement/1, and waited for the lock while another call dispatched
-// implement/1 again with reason as attempt 2 and started a2. Catches a turn that ends a dispatch by its reference alone,
-// which marks the run of a2 ended while a2 works, so that the lane reads idle and a second writer can enter.
+// implement/1 again with reason as attempt 2 and started a2. Catches a turn that ends a dispatch by its reference
+// alone, which marks the run of a2 ended while a2 works, so that the lane reads idle and a second writer can enter.
 test('a late turn of a1 for attempt 1 of implement/1 leaves attempt 2, which a2 runs, started', async () => {
   const world = await laneWithRun()
   const state = await laneState(world, LANE)
@@ -175,10 +175,10 @@ test('a turn of a1 with ephemeral_1h_input_tokens 700 writes cache_write_1h 700 
 })
 
 // The status takes the free lane for session-1, so the turn of the main loop counts in it. The turns of a1 come before
-// the turn of the main loop in the journal and name no lifetime, as a line from before the lifetimes, and the spawn line
-// of a2, started on another model than its staffing, names claude-opus-5-5 too. Catches a sum that drops the model, as
-// one row of the three turns or a row per role, rows in the order of the journal, a missing lifetime that sums to NaN,
-// and a sum that counts a line of another event.
+// the turn of the main loop in the journal and name no lifetime, as a line from before the lifetimes, and the spawn
+// line of a2, started on another model than its staffing, names claude-opus-5-5 too. Catches a sum that drops the
+// model, as one row of the three turns or a row per role, rows in the order of the journal, a missing lifetime that
+// sums to NaN, and a sum that counts a line of another event.
 test('two turns of a1 on claude-opus-5-5 and one of the main loop on claude-fable-5-2 give two rows under use.models of status', async () => {
   const world = await laneWithRun()
   world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: tasks, skill: "pipeline:driving-task-loops"}\n')

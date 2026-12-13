@@ -81,8 +81,8 @@ test('the report of a7 with the blank text "  " is refused and writes no report'
   expect(await world.files.exists(`${LANE}/tasks/07/report.md`)).toBe(false)
 })
 
-// The controller reads no report at done. Catches a question that lands in a report at done, where no reader reaches it,
-// and a check that refuses a question at done-with-concerns as well.
+// The controller reads no report at done. Catches a question that lands in a report at done, where no reader reaches
+// it, and a check that refuses a question at done-with-concerns as well.
 test('the report of a7 at done with a question is refused and writes no report, and the same report at done-with-concerns lands', async () => {
   const world = await twoRuns()
   const call = { ...CALL, agentId: 'a7' }
@@ -831,8 +831,8 @@ test('the report of 012/-/minor-pass/1 that gives M-01 the state filed is refuse
   expect(await world.files.read(LANE_ITEMS)).toBe(M_01)
 })
 
-// The run fixed M-03 and typed its id as M-02. Catches a repeated id that hides the item the run meant, which then stays
-// open and is filed as a residual.
+// The run fixed M-03 and typed its id as M-02. Catches a repeated id that hides the item the run meant, which then
+// stays open and is filed as a residual.
 test('the report of 012/-/minor-pass/1 that names M-02 twice is refused and leaves M-01, M-02 and M-03 open', async () => {
   const world = minorPass(`${M_01}${M_02}${M_03}`)
   const states = [{ id: 'M-01', state: 'fixed' }, { id: 'M-02', state: 'fixed' }, { id: 'M-02', state: 'fixed' }]

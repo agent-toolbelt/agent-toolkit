@@ -219,8 +219,8 @@ test('create_worktree for web, the second of the code rows api and web, makes it
 })
 
 // A folder read against the session gives /elsewhere/shop-api.worktrees, which a session in /elsewhere would not show,
-// since both readings give /shop-api.worktrees there. Catches a folder read against the folder of the session, or handed
-// to git as it stands, which git reads against the checkout of the code.
+// since both readings give /shop-api.worktrees there. Catches a folder read against the folder of the session, or
+// handed to git as it stands, which git reads against the checkout of the code.
 test('create_worktree resolves the worktrees folder ../shop-api.worktrees against /product for a session in /elsewhere/session', async () => {
   const world = new World()
   const adds = worktreeAdds(world, '/work/shop-api')

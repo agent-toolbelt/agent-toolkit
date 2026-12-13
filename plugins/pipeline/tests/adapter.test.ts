@@ -566,7 +566,9 @@ test('register_set of R-0001 under id is denied for the field ids, and under ids
   })
 })
 
-/** The engine answers an offer that no hook refuses with the tool offered, which a hook beneath the plugin stands for. */
+/**
+ * The engine answers an offer that no hook refuses with the tool offered, which a hook beneath the plugin stands for.
+ */
 function engineOffers(on: On): void {
   on('tool.offer', () => ({ isOffered: true }))
 }
@@ -893,8 +895,8 @@ test('a turn of a1 whose record a merge in the checkout of the records refuses t
   ])
 })
 
-// The checkout of the records has a detached HEAD, as in a rebase, when a1 ends its turn, so the product of its run does
-// not read. Catches a hook that resolves the product outside the record of the turn and so drops the turn with no
+// The checkout of the records has a detached HEAD, as in a rebase, when a1 ends its turn, so the product of its run
+// does not read. Catches a hook that resolves the product outside the record of the turn and so drops the turn with no
 // note, while the same turn during a merge gets one.
 test('a turn of a1 while the checkout of the records has a detached HEAD tells the controller that the turn is uncounted', async ($, on) => {
   const world = await laneWith('applied')

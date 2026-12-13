@@ -100,7 +100,8 @@ const PREPARED_RUNS = [
 
 // Catches a staffing change that leaves a run prepared under the old staffing to start on its old model once
 // plan_check passes the same text, also where no pass is on record, an ended first implement that leaves task 7 at
-// running, where next_task passes it over, and an ended fix that uses up round 2 of task 8 on the way to the escalation.
+// running, where next_task passes it over, and an ended fix that uses up round 2 of task 8 on the way to the
+// escalation.
 test('staffing_apply of fable-on-7 ends the prepared runs of tasks 7 and 8 of lane 014, sets task 7 back to open and task 8 back to round 1', async () => {
   const world = worldWithPlan([RECOMMENDED, FABLE_ON_7], PREPARED_RUNS)
   await apply(portsUnder(world, PROJECT), PROJECT, CALL, { lane: 14, option: 'fable-on-7', words: 'go' })

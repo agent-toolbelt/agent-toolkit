@@ -677,7 +677,8 @@ test('a fresh fix takes its round again while the resume of the round is prepare
     action: 'start',
     model: 'opus',
   })
-  // Catches an override that leaves the crashed fix/1 started, so that each later writer of the worktree needs a reason.
+  // Catches an override that leaves the crashed fix/1 started, so that each later writer of the worktree needs a
+  // reason.
   const crashed = await laneAt(afterFix1('started'))
   const reason = 'The resume of fix/1 ended without its record.'
   expect(await dispatchIn(crashed, { ...fresh, reason })).toMatchObject({ ref: '012/07/fix/2', action: 'start' })
@@ -700,9 +701,9 @@ const FIX_2_PREPARED = [
   '',
 ].join('\n')
 
-// The resume of fix/2 will not start, and the controller dispatches a fix with reason, as the refusal of a second writer
-// says. Catches a reason that takes round 3 for a round 2 that never ran, so the escalation model and the ruling of
-// later rounds come one round early.
+// The resume of fix/2 will not start, and the controller dispatches a fix with reason, as the refusal of a second
+// writer says. Catches a reason that takes round 3 for a round 2 that never ran, so the escalation model and the ruling
+// of later rounds come one round early.
 test('a fix with reason that replaces the prepared fix round 2 of task 7 records round 2 again', async () => {
   const world = await laneAt(FIX_2_PREPARED)
   const reason = 'The resume of fix/2 will not start.'
@@ -876,9 +877,9 @@ test('an implement of task 7 behind a move of lane 012 to /work/api-2 cuts its b
   expect(await world.files.read(`${LANE}/tasks/07/brief.md`)).toBe('/work/api-2\n')
 })
 
-// profile_set of another session staffs the reader on claude-fable-5-2 while this dispatch waits for the lock. Catches a
-// dispatch that takes the model of its run from the profile that it read before the lock, so a run starts on the model
-// that the owner just replaced.
+// profile_set of another session staffs the reader on claude-fable-5-2 while this dispatch waits for the lock. Catches
+// a dispatch that takes the model of its run from the profile that it read before the lock, so a run starts on the
+// model that the owner just replaced.
 test('a read of lane 012 behind a profile_set that staffs the reader on claude-fable-5-2 records the run on claude-fable-5-2', async () => {
   const world = await laneAt('stage: open\ntasks: {}\n')
   world.put('/product-briefs/read.md', 'Read the order list.\n')
@@ -891,10 +892,10 @@ test('a read of lane 012 behind a profile_set that staffs the reader on claude-f
 /** PROFILE with the floor claude-sonnet-5, which a profile_set raises to the floor opus of PROFILE. */
 const LOW_FLOOR = print({ ...PROFILE, staffing: { ...PROFILE.staffing, floor: 'claude-sonnet-5' } })
 
-// read/1 of lane 012 was prepared on claude-sonnet-5 under the floor claude-sonnet-5, and profile_set of another session
-// raises the floor to opus while its spawn waits for the lock. A run of no task purpose stays prepared through a change
-// of the staffing, so the floor check of the spawn alone holds it. Catches a spawn of a lane run that holds the model to
-// the profile that it read before the lock.
+// read/1 of lane 012 was prepared on claude-sonnet-5 under the floor claude-sonnet-5, and profile_set of another
+// session raises the floor to opus while its spawn waits for the lock. A run of no task purpose stays prepared through
+// a change of the staffing, so the floor check of the spawn alone holds it. Catches a spawn of a lane run that holds
+// the model to the profile that it read before the lock.
 test('the spawn of read/1 of lane 012 behind a profile_set that raises the floor above its model is denied', async () => {
   const world = await laneAt(
     'stage: open\ntasks: {}\n' +
@@ -984,7 +985,9 @@ test('a fix of task 7 with no implement of the task on record is refused', async
   await expect(dispatchIn(await laneAt(CHECKED_7), { purpose: 'fix', task: 7 })).rejects.toThrow('no implement')
 })
 
-/** CHECKED_PLAN with a second option, whose deviation for task 7 makes staffing_apply of it a change of the staffing. */
+/**
+ * CHECKED_PLAN with a second option, whose deviation for task 7 makes staffing_apply of it a change of the staffing.
+ */
 const TWO_OPTIONS_PLAN = CHECKED_PLAN.replace(
   '    - {name: product-default}',
   '    - {name: product-default}\n    - {name: opus-review, tasks: {7: {reviewer: opus}}}',
@@ -1481,7 +1484,8 @@ const OTHER_COLLECT =
   'prep: batch-15\nstate: collect\nscope: []\nlanes: []\nnext: null\n' +
   'dispatches: {batch-15/-/collect/1: {state: prepared, role: reader, model: opus, brief: /product/other.md}}\n'
 
-// Catches a reference taken before the lock, which gives both sessions collect/1, so that one record replaces the other.
+// Catches a reference taken before the lock, which gives both sessions collect/1, so that one record replaces the
+// other.
 test('a dispatch of the prep batch-15 takes collect/2 when another session recorded collect/1 before the lock', async () => {
   const world = await laneAt('stage: open\ntasks: {}\n')
   world.put(`${PREP}/prep.yaml`, 'prep: batch-15\nstate: collect\nscope: []\nlanes: []\nnext: null\n')

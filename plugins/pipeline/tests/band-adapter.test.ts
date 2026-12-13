@@ -406,8 +406,8 @@ test('once the state of lane 012 is gone, a turn of the main loop leaves the fau
   }
 })
 
-// The kit holds the stages a and b alone. Catches the throw of a bar of negative width, after which the engine draws its
-// own pane.
+// The kit holds the stages a and b alone. Catches the throw of a bar of negative width, after which the engine draws
+// its own pane.
 test('the pane of lane 012 at the stage retired, which the kit lacks, draws the stage with no count of the stages', async (
   $,
   on,
@@ -505,8 +505,8 @@ test('a session.start after process-2 took lane 012 clears the line of lane 012 
 // character more than the one new note of lane 012, so the full line of lane 013 is 60 characters and fits from 69
 // columns, while the full line of lane 012 is 59. The lines of lane 012 at the next fits are 46, 35, 29 and 28
 // characters. Each pair of widths around a bound of a step puts the last width that keeps a cell next to the first that
-// leaves it out. Catches at 69 a name that is not padded, so that the stage stands at another offset in the two lines, a
-// cell 3 that a lane with no task leaves out, a cell in another order and a gap of another width. Catches at 68 a fit
+// leaves it out. Catches at 69 a name that is not padded, so that the stage stands at another offset in the two lines,
+// a cell 3 that a lane with no task leaves out, a cell in another order and a gap of another width. Catches at 68 a fit
 // picked for each line alone, which keeps the note of lane 012. Catches at each pair a step out of its order or a bound
 // one column off, at 37 a name column that does not narrow and a cut that does not end in …, and at 20 a row that draws
 // no line below the narrowest fit. The chip of the failed setup of lane 012 and its gap add 17 characters to each full
@@ -670,8 +670,8 @@ test('the line of lane 012 with a failed gate, a failed seat, two waiting tasks 
 
 const USE_LABELS = '               in    out   cache read   cache write   of it 1h'
 
-// The counts of the two lines differ in each column. Catches a count in the column of another class, a column of another
-// width, a model that keeps its lead claude- and a line of the labels that is not dim.
+// The counts of the two lines differ in each column. Catches a count in the column of another class, a column of
+// another width, a model that keeps its lead claude- and a line of the labels that is not dim.
 test('the pane of lane 012 draws one line per model with each count under its label', async ($, on) => {
   const world = shopWorld(on)
   world.put(

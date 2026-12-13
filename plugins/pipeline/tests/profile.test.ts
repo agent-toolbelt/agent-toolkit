@@ -332,7 +332,8 @@ const MOVE_API = { code: [{ name: 'api', path: '/moved/shop-api' }] }
 
 // Catches a move of the code repository of open lane 012 to a checkout that lacks the base commit of the lane, after
 // which each range of the lane fails in git, and an answer that hands the token in the origin URL to the transcript,
-// also where the URL takes the form <transport>::<address> of a remote helper, as https::https://..., which git accepts.
+// also where the URL takes the form <transport>::<address> of a remote helper, as https::https://..., which git
+// accepts.
 test('profile_set refuses the path /moved/shop-api of api without the base 7652c3e of open lane 012, and moves api there with it, answering its origin with no credentials', async () => {
   const lacking = await setUp()
   withLanes(lacking)
@@ -409,9 +410,9 @@ test('profile_set keeps the pass of open lane 012 for landing.push and a new imp
   ])
 })
 
-// The flow mapping of task 7 in the state of lane 012 never closes, as after a hand edit gone wrong. Catches a change of
-// gates.full that skips the lane and commits, so that its pass of plan_check under make gate holds again once the file
-// reads, and a refusal of a change that reaches no lane.
+// The flow mapping of task 7 in the state of lane 012 never closes, as after a hand edit gone wrong. Catches a change
+// of gates.full that skips the lane and commits, so that its pass of plan_check under make gate holds again once the
+// file reads, and a refusal of a change that reaches no lane.
 test('profile_set refuses gates.full make gate-all while the state of open lane 012 does not parse, keeps make gate, and takes landing.push', async () => {
   const world = await setUp({ ...SET_UP, code: [API, WEB] })
   withLanes(world)

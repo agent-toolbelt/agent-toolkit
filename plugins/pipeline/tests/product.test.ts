@@ -46,7 +46,8 @@ test('register_add is refused while /product holds MERGE_HEAD, and writes no ite
 })
 
 // The owner checks out the branch feature in /product while the work of a call writes the register index. Catches a
-// check of the checkout before the work alone, whose commit by path then lands on the branch that the owner checked out.
+// check of the checkout before the work alone, whose commit by path then lands on the branch that the owner checked
+// out.
 test('writeAndCommit refuses with the product branch main named and commits nothing when /product left main during its work', async () => {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   let head = 'refs/heads/main\n'
@@ -68,8 +69,8 @@ test('writeAndCommit refuses with the product branch main named and commits noth
   expect(committed).toEqual([])
 })
 
-// git rebase -i keeps HEAD on the branch while its todo list waits in the editor, and then replays the todo that it read
-// before. Catches a check of the branch and MERGE_HEAD alone, whose commit the rebase then drops from main.
+// git rebase -i keeps HEAD on the branch while its todo list waits in the editor, and then replays the todo that it
+// read before. Catches a check of the branch and MERGE_HEAD alone, whose commit the rebase then drops from main.
 test('register_add is refused while /product holds rebase-merge with its HEAD on main, and writes no item', async () => {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   productAt(world)
@@ -210,8 +211,8 @@ test('project_init on main refuses while origin/main holds pipeline/project.yaml
   expect(await world.files.exists('/product/pipeline/project.yaml')).toBe(false)
 })
 
-// The same clone as above, selected with project_use. Catches a refusal that skips the comparison with the branch of the
-// checkout, whose step sends the session to check out main, the branch that the checkout is on already.
+// The same clone as above, selected with project_use. Catches a refusal that skips the comparison with the branch of
+// the checkout, whose step sends the session to check out main, the branch that the checkout is on already.
 test('project_use of /product on main is refused with a merge step while origin/main holds pipeline/project.yaml', async () => {
   const world = new World()
   productAt(world)

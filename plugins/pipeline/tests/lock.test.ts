@@ -204,8 +204,8 @@ test('withLock leaves a lock that was made again before its takeover guard and r
   expect(world.stat(LOCK)?.kind).toBe('folder')
 })
 
-// A session ended inside a takeover. Catches a waiter that removes a stale guard by its path, which can remove the guard
-// that another waiter made in its place, so that both take over the lock.
+// A session ended inside a takeover. Catches a waiter that removes a stale guard by its path, which can remove the
+// guard that another waiter made in its place, so that both take over the lock.
 test('withLock refuses a stale lock whose takeover guard is 121 seconds old, names the guard and leaves both folders', async () => {
   const world = new World(1_000_000)
   world.folder(LOCK, 879_000)
