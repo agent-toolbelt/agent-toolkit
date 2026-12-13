@@ -9,7 +9,7 @@ import { numberText, STATE, stamp } from './records'
 import { reasonOf } from './refusal'
 import type { Dispatch, State, Usage } from './types'
 
-/** The end of a turn of the main loop, or of a run of the agent `agentId`, as the engine reports it. */
+/** The end of a turn of the main loop or of the agent `agentId`, as the engine reports it. */
 export type Turn = {
   agentId?: string
   durationMs: number
