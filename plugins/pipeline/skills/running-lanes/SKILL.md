@@ -285,9 +285,9 @@ read, takes one more dispatch of its purpose before the stage goes on, with the 
 first line of the prompt of that dispatch names each new ruling. A drafting run takes no such dispatch. The report of a
 drafting run starts no run, and you read it at `blocked`, `done-with-concerns` and `needs-ruling` as each report. Each
 question of the first report that the run left without a row, whether it handed in no rows or stopped behind part of
-them, stays yours as at the base: rule what you can, and take the rest to the owner with
-`pipeline:presenting-owner-items`. The reason: the reasoning behind each ruling runs on the model that the profile
-staffs for the draft, and you read its rows and open an entry only where a row leaves a doubt.
+them, stays yours: rule what you can, and take the rest to the owner with `pipeline:presenting-owner-items`. The reason:
+the reasoning behind each ruling runs on the model that the profile staffs for the draft, and you read its rows and open
+an entry only where a row leaves a doubt.
 
 **A standing order on a role goes to the profile.** When the owner gives a standing order on the model of a role, such
 as each review on opus, name to the owner the key of `staffing` in `project.yaml` that changes, and call
