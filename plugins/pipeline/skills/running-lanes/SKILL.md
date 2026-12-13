@@ -278,13 +278,13 @@ After the record, go on as `mcp__pipeline__status` names the next step. A task a
 purpose of the run that stopped: an `implement` starts a new implementer, and a `fix` follows the `action` of the
 answer, as the fix ladder of `pipeline:driving-task-loops` orders, so it resumes the implementer of the task in the
 rounds 1 and 2. The module cuts the brief of either run again with each ruling in force. An author part that a ruling
-changes takes one more dispatch of the part, which resumes its author, and a lane whose rulings keep what the author
-wrote moves on. Each other run that stopped at `needs-ruling`, such as a final review, a fold draft or a read, takes one
-more dispatch of its purpose with the slots of its first call before the stage goes on, and a drafting run takes none.
-The report of a drafting run starts no run, and you read it at `blocked`, `done-with-concerns` and `needs-ruling` as
-each report. Each question of the first report that the run left without a row, whether it handed in no rows or stopped
-behind part of them, stays yours as at the base: rule what you can, and take the rest to the owner with
-`pipeline:presenting-owner-items`. The reason: the reasoning behind each ruling runs on the model that the profile
+changes or that its report names as left open takes one more dispatch of the part, which resumes its author, and a lane
+with no such part moves on. Each other run that stopped at `needs-ruling`, such as a final review, a fold draft or a
+read, takes one more dispatch of its purpose with the slots of its first call before the stage goes on, and a drafting
+run takes none. The report of a drafting run starts no run, and you read it at `blocked`, `done-with-concerns` and
+`needs-ruling` as each report. Each question of the first report that the run left without a row, whether it handed in
+no rows or stopped behind part of them, stays yours as at the base: rule what you can, and take the rest to the owner
+with `pipeline:presenting-owner-items`. The reason: the reasoning behind each ruling runs on the model that the profile
 staffs for the draft, and you read its rows and open an entry only where a row leaves a doubt.
 
 **A standing order on a role goes to the profile.** When the owner gives a standing order on the model of a role, such
