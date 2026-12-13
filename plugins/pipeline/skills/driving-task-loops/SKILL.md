@@ -134,10 +134,11 @@ started, and never in the third round, so follow the `action` of the answer.
 **`needs-ruling`.** The implementer found a point that changes the contract of its brief. Its report takes a ruling
 draft, as "A report with questions goes to a ruling draft" of `pipeline:running-lanes` orders: a dispatch of the purpose
 `ruling-draft` with `task` where the report is of a task and the path of the report as the slot `report`, then one call
-of `mcp__pipeline__ruling_add` with that `task` per row of the draft, or the owner's answer with `by: owner` and the
-owner's `words` as typed for a row that the draft escalates. Then dispatch the run of the task again. The new dispatch
-cuts the brief again with the rulings in it, because the module cuts each ruling in force into the brief. A question
-that only the owner can answer is the whole final message of your turn.
+of `mcp__pipeline__ruling_add` per row of the draft, with that `task` unless the row replaces a ruling that names no
+task, or the owner's answer with `by: owner` and the owner's `words` as typed for a row that the draft escalates. Then
+dispatch the run of the task again. The new dispatch cuts the brief again with the rulings in it, because the module
+cuts each ruling in force into the brief. A question that only the owner can answer is the whole final message of your
+turn.
 
 **A refused command.** An implementer hands it in as `blocked` with the command in the text. Run the command yourself,
 or hand it to the owner in the first line of your next message, and go on with the next task that does not depend on the

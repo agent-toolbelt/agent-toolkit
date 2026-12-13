@@ -266,12 +266,13 @@ a doubt or names an escalation. Record each row with one call of `mcp__pipeline_
 report is of a task, `by: controller`, the `reason` of the row, `eye: true` for a row with `eye`, `revises` with the id
 of a ruling in force that the `ruling` of the row names as the one it replaces, and a `text` in the form that
 `pipeline:presenting-owner-items` gives a ruling of the controller, with the report beside the id of the row, as
-`Q2 of reviews/spec-1.md (<the question>): <the ruling> <what lands>`. The `text` of a row with `eye` closes with
-`FOR THE OWNER'S EYE:` and the sentence of the row. The calls of one report go out in one message, up to ten. A row that
-you rule otherwise goes on record with your ruling and your reason. A row with `escalate` takes no ruling of yours: its
-question goes to the owner under `pipeline:presenting-owner-items`, and the answer goes on record with `by: owner` and
-the owner's `words` as typed. A row with `hangs_on` takes the ruling that matches the owner's answer, once the owner
-gave it.
+`Q2 of reviews/spec-1.md (<the question>): <the ruling> <what lands>`. Leave `task` out where `revises` names a ruling
+that `ledger/rulings.yaml` holds with no task, so the new ruling reaches each task as the one it replaces did. The
+`text` of a row with `eye` closes with `FOR THE OWNER'S EYE:` and the sentence of the row. The calls of one report go
+out in one message, up to ten. A row that you rule otherwise goes on record with your ruling and your reason. A row with
+`escalate` takes no ruling of yours: its question goes to the owner under `pipeline:presenting-owner-items`, and the
+answer goes on record with `by: owner` and the owner's `words` as typed. A row with `hangs_on` takes the ruling that
+matches the owner's answer, once the owner gave it.
 
 After the record, go on as `mcp__pipeline__status` names the next step. A task at `waiting` takes its next run under the
 purpose of the run that stopped: an `implement` starts a new implementer, and a `fix` follows the `action` of the
