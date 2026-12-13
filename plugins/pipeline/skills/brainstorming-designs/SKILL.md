@@ -78,6 +78,13 @@ to choose. A part of the design that handles one scenario (a fallback, a retry, 
 of `conventions:justifying-handling` or stays out of the design. Propose with the design the name of each lane that will
 build it.
 
+A design whose spec would run far above the size target of the kit's `spec.md` gets more than one lane where it splits
+into parts that share no seam, which run side by side, or at a seam where the first part lands on its own with its tests
+and the next part builds on the landed code. A lane at such a seam opens once the lane before it has landed, so its base
+holds the earlier code and its reviews and seats read the seam in code. Two lanes that run side by side meet only at the
+rebase of their landing, where the full gate alone checks a seam between them. A design that splits neither way stays
+one lane, and its spec stays above the target with a ruling.
+
 ## Stops
 
 **At the ruled design.** The brainstorm ends when each product decision of the design has a ruling and `notes/design.md`

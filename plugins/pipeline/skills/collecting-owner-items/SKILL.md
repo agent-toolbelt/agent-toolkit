@@ -315,6 +315,13 @@ ruling, a dispatch, a report, a brief, a note and a file of an agent wait in the
 
 ## The hand-over
 
+A lane whose rows in the index would need a spec far above the size target of the kit's `spec.md` becomes more than one
+lane where its rows split into parts that share no seam, which run side by side, or at a seam where the first part lands
+on its own with its tests and the next part builds on the landed code. A lane at such a seam opens once the lane before
+it has landed, so its base holds the earlier code and its reviews and seats read the seam in code. Two lanes that run
+side by side meet only at the rebase of their landing, where the full gate alone checks a seam between them. A lane that
+splits neither way stays one lane, and its spec stays above the target with a ruling.
+
 One spec author writes the specs of the lanes of a batch, one lane after another, where one controller runs the lanes
 and the lanes form one unit or share most of their context: the index, the rulings, a seam. The reason is the cost of
 that shared context: one author reads it once, and each further author would read it again. The lanes of one collection
