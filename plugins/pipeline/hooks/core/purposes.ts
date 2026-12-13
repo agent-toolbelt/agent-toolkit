@@ -20,6 +20,7 @@ const PURPOSE_ROLES = {
   read: 'reader',
   rereview: 'reviewer',
   review: 'reviewer',
+  'ruling-draft': 'reader',
   'simplify-angle': 'reviewer',
   sources: 'reader',
   spec: 'author',

@@ -68,6 +68,7 @@ const LANE_TEMPLATES: Readonly<Record<string, string>> = {
   plan: 'brief-author.md',
   rereview: 'brief-reviewer.md',
   review: 'brief-reviewer.md',
+  'ruling-draft': 'brief-ruling-draft.md',
   'simplify-angle': 'brief-simplify-angle.md',
   spec: 'brief-author.md',
   'test-gate-scan': 'brief-reviewer.md',
