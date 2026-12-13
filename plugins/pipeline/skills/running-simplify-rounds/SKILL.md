@@ -20,10 +20,10 @@ that cadence. This skill holds the mechanics: the range, the chunks, the reviewe
   which names each changed file that the head holds by its path at the head, so a deleted file and the former path of a
   renamed file stay out of the chunks, as they stay out of `files`. It leaves the tests, the documents and the generated
   files out of that list before it groups, because the reviewer leaves them out. Where no other file is left, the
-  controller starts no reviewer and no reader of the fold, and writes in `findings.md` that the range changed no
-  production file. It groups the rest by folder up to about 3,000 changed lines for one chunk, joins small folders into
-  one chunk and splits a larger folder by naming folders or files below it. The module computes no groups. One reviewer
-  reads one chunk under one angle.
+  controller starts no reviewer and no reader of the fold, and writes in `fold.md` that the range changed no production
+  file. It groups the rest by folder up to about 3,000 changed lines for one chunk, joins small folders into one chunk
+  and splits a larger folder by naming folders or files below it. The module computes no groups. One reviewer reads one
+  chunk under one angle.
 - The module lists the files of the chunk that the range changed and that the head holds, and the reviewer leaves the
   tests, the documents and the generated files of that list out. The tests the branch added belong to the test-gate
   scan, which runs after the round.
@@ -50,8 +50,8 @@ that cadence. This skill holds the mechanics: the range, the chunks, the reviewe
 
 ## The fold
 
-A reader merges the reports into `reviews/simplify/findings.md` of the lane, beside the reports, and you rule its rows.
-Once each report of the round is in, call `mcp__pipeline__dispatch` with `lane`, `purpose: fold-draft` and `slots` with
+A reader merges the reports into `reviews/simplify/fold.md` of the lane, beside the reports, and you rule its rows. Once
+each report of the round is in, call `mcp__pipeline__dispatch` with `lane`, `purpose: fold-draft` and `slots` with
 `review: simplify`, and pass the prompt of the answer to the Agent tool with the agent type of the answer and no model,
 as `pipeline:folding-review-findings` says for the other folds. The file holds one row per finding with its number,
 title, sites, fix, effort and flags, the evidence in one line and a proposed disposition, two reports' findings on the
@@ -73,7 +73,7 @@ one disposition:
 
 - One implementer per chunk, dispatched in sequence through `mcp__pipeline__dispatch` with `lane` and `purpose: wave`,
   on the model that the profile staffs, at or above the floor of opus. Pass the prompt to the Agent tool, and add one
-  line under its first line that names `reviews/simplify/findings.md` and the chunk whose `fix` rows the wave applies,
+  line under its first line that names `reviews/simplify/fold.md` and the chunk whose `fix` rows the wave applies,
   because no slot of a brief holds them and the spawn hook reads the first line of a prompt alone. Each implementer runs
   the gate of `conventions:writing-tests` before any test edit, and the relevant tests of the chunk after it (never the
   full gate, which runs once after the round). One commit per chunk, staged by path, whose subject names what it does.
@@ -89,9 +89,9 @@ one disposition:
 
 - The ledger entries are the journal lines that the tools add: `mcp__pipeline__dispatch` adds one for each dispatch of a
   reviewer and of a wave, and `mcp__pipeline__report_submit` one for each report with its file. The report of each wave
-  names its commit, and `findings.md` gives the counts per disposition.
-- The reports, `findings.md` and the dispositions are in `reviews/simplify/` of the lane from the start, and the `walk`
-  rows are register items of the kind `residual`.
+  names its commit, and `fold.md` gives the counts per disposition.
+- The reports, `fold.md` and the dispositions are in `reviews/simplify/` of the lane from the start, and the `walk` rows
+  are register items of the kind `residual`.
 
 ## Common mistakes
 

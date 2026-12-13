@@ -40,7 +40,7 @@ Each path below is a path in the folder of the lane, {{folder}}.
 |---|---|---|---|
 | `point-1` | Each seat report in `reviews/point-1/` | The spec and the plan, and the code at the base `{{base}}` where a finding names code | `reviews/point-1/fold.md` |
 | `point-2` | Each seat report in `reviews/point-2/`, and the whole-branch review in `reviews/final/` | The worktree at its head `{{head}}` | `reviews/point-2/fold.md` |
-| `simplify` | Each `simplify-angle-<n>.md` in `reviews/simplify/` | The worktree at its head `{{head}}` | `reviews/simplify/findings.md` |
+| `simplify` | Each `simplify-angle-<n>.md` in `reviews/simplify/` | The worktree at its head `{{head}}` | `reviews/simplify/fold.md` |
 
 A seat report takes the name of its seat: a seat template, `adversarial` or `regular`, a hyphen and the name of a row of
 the seat matrix, as `regular-default.md`. The other files of the folder, such as the blocks `point1-regular-seat.md`
@@ -58,11 +58,12 @@ asks for handling: a fallback, a guard, a lock, a retry, a validation or a large
 what the table names before you propose its disposition. A finding that several reports share takes one row, which names
 each of them.
 
-- A row of `fold.md` holds its number, its sources by the names of their seats or as `final-review`, its title, the
-  evidence in one line and a proposed disposition: `decline` with the reason, `fix` with the smallest change where it
-  differs from the change that the report asks for, or `hold`. The evidence says what the tree or the document shows,
-  with the site, and for a finding that asks for handling it gives the trigger, the cost and the cover of the gate.
-- A row of `findings.md` holds its number, title, sites, fix, effort and flags as the report gives them, then the
+- A row of the folds `point-1` and `point-2` holds its number, its sources by the names of their seats or as
+  `final-review`, its title, the evidence in one line and a proposed disposition: `decline` with the reason, `fix` with
+  the smallest change where it differs from the change that the report asks for, or `hold`. The evidence says what the
+  tree or the document shows, with the site, and for a finding that asks for handling it gives the trigger, the cost and
+  the cover of the gate.
+- A row of the fold `simplify` holds its number, title, sites, fix, effort and flags as the report gives them, then the
   evidence in one line and a proposed disposition: `decline` with the reason, `fix`, or `walk`.
 
 File no register item. The controller files the item of a `hold` or a `walk` row once it ruled the row.
@@ -70,11 +71,11 @@ File no register item. The controller files the item of a `hold` or a `walk` row
 ## The output file
 
 The file holds a title line, a line that names the head that you read and the reports by their file names, and one table
-with one row per finding. A `fold.md` takes the columns `#`, `Sources`, `Title`, `Evidence` and `Disposition`, and
-`findings.md` the columns `#`, `Title`, `Sites`, `Fix`, `Effort`, `Flags`, `Evidence` and `Disposition`. Number the rows
-F1, F2 and on, and write a pipe inside a cell as `\|`. Create the file within your first three turns with the title, the
-line on the head and the head of the table, and append each row with its own call the moment it is complete. End the
-file with a last line that reads exactly REPORT COMPLETE.
+with one row per finding. The folds `point-1` and `point-2` take the columns `#`, `Sources`, `Title`, `Evidence` and
+`Disposition`, and the fold `simplify` the columns `#`, `Title`, `Sites`, `Fix`, `Effort`, `Flags`, `Evidence` and
+`Disposition`. Number the rows F1, F2 and on, and write a pipe inside a cell as `\|`. Create the file within your first
+three turns with the title, the line on the head and the head of the table, and append each row with its own call the
+moment it is complete. End the file with a last line that reads exactly REPORT COMPLETE.
 
 Hard-wrap every line outside the table at 120 columns (paths exempt). Write no em-dash or en-dash and no semicolon
 between sentences, and say nothing about who or what wrote the text.
