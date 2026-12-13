@@ -199,8 +199,9 @@ export type Profile = {
     }
   }
   /**
-   * The product's own definition, in words, of the questions that stay with the owner. The collectors and the
-   * controller of an owner walk read it in place of the general definition of the owner mark.
+   * The product's own definition, in words, of the questions that stay with the owner. The collectors, the controller
+   * of an owner walk and the reader of a ruling draft of a lane read it in place of the general definition of the owner
+   * mark.
    */
   owner_mark?: string
 }

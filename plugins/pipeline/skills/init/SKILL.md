@@ -65,10 +65,10 @@ as the comment in `kit/project.yaml` shows. Put it into the YAML only where the 
 named effort writes no block, and a run that no rule gives an effort goes at the effort of the session.
 
 **The owner mark.** In the same message, ask for the optional key `owner_mark`: the product's own definition, in words,
-of the questions that stay with the owner. The collectors of open items and the controller of an owner walk read it in
-place of the general definition, by which the owner keeps a question whose answer changes a core decision of the
-product, or a contract that an outside party acts on. When the owner gives none, the profile holds no `owner_mark`, and
-the general definition applies.
+of the questions that stay with the owner. The collectors of open items, the controller of an owner walk and the reader
+of a ruling draft of a lane read it in place of the general definition, by which the owner keeps a question whose answer
+changes a core decision of the product, or a contract that an outside party acts on. When the owner gives none, the
+profile holds no `owner_mark`, and the general definition applies.
 
 ## The call
 

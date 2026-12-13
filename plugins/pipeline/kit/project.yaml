@@ -45,7 +45,8 @@ staffing:
   # the block. A run that no rule gives an effort goes at the effort of the session, so a product that names no effort
   # writes no block. A block reads:
   #   efforts: {default: high, runs: {review: xhigh}, classes: {docs: {implementer: low}}}
-# The product's own definition, in words, of the questions that stay with the owner, which the collectors and the
-# controller of an owner walk read in place of the general one: the owner keeps a question whose answer changes a core
-# decision of the product, or a contract that an outside party acts on. Without the key the general definition holds.
+# The product's own definition, in words, of the questions that stay with the owner, which the collectors, the
+# controller of an owner walk and the reader of a ruling draft of a lane read in place of the general one: the owner
+# keeps a question whose answer changes a core decision of the product, or a contract that an outside party acts on.
+# Without the key the general definition holds.
 # owner_mark: "<the questions that stay with the owner, in words>"
