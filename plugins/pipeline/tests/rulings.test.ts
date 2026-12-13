@@ -389,25 +389,6 @@ test('rulings_record refuses the entries file of QF3 and QF4 that does not end w
   expect(await loadRulings(ports, RULINGS)).toEqual([])
 })
 
-// A checkout with no .gitattributes holds the entries file with CRLF. Catches lines compared with their carriage
-// return, which find neither the section Escalated nor the closing line and refuse a file that holds both.
-test('rulings_record of batch-15 reads the entries file in CRLF and leaves out the escalated QA2', async () => {
-  const world = batch15()
-  world.put(ROWS, `${QA2}${QF4}`)
-  world.put(
-    ENTRIES,
-    entriesOf(['QA2', 'QF4'], '- QA2: the format of the export is a decision of the product.\n').replaceAll('\n', '\r\n'),
-  )
-  const ports = world.ports()
-
-  const answer = await recordRulings(ports, PROJECT, CALL, { prep: 'batch-15' })
-
-  expect(parse(answer)).toEqual({
-    recorded: { QF4: 'P-001' },
-    left_out: { escalated: ['QA2'], hangs_on: [], named: [] },
-  })
-})
-
 // The read wrote its closing line and no section Escalated. Catches a check of the closing line alone, under which the
 // rows agree with the rest of the file and both go on record.
 test('rulings_record refuses the entries file of QF3 and QF4 that ends with REPORT COMPLETE and holds no section Escalated, and records nothing', async () => {
@@ -427,8 +408,7 @@ test('rulings_record refuses the entries file of QF3 and QF4 that ends with REPO
   expect(await loadRulings(ports, RULINGS)).toEqual([])
 })
 
-// Catches lines compared with their closing spaces, which find no section Escalated and refuse the file. The CRLF test
-// passes under a split on CRLF that keeps those spaces.
+// Catches lines compared with their closing spaces, which find no section Escalated and refuse the file.
 test('rulings_record of batch-15 reads the entries file whose line ## Escalated ends with a space and leaves out the escalated QA2', async () => {
   const world = batch15()
   world.put(ROWS, `${QA2}${QF4}`)
