@@ -89,6 +89,33 @@ test("addRuling refuses an owner's ruling with no words and records one line wit
   ])
 })
 
+// Catches a dump that writes a colon before a flow indicator plain in the flow mapping of a ruling, a line that the
+// loader then refuses as a missed comma.
+test("addRuling records the owner's words keep the flag value:} and loadRulings reads them back", async () => {
+  const world = new World(Date.parse('2026-11-17T08:00Z'))
+  productAt(world)
+  world.put('/product/pipeline/lanes/012-batch-15-api/lane.yaml', 'lane: 12\nkind: plan\n')
+  world.put('/product/pipeline/lanes/012-batch-15-api/ledger/state.yaml', laneStateText('stage: open\ntasks: {}\n'))
+  const ports = world.ports()
+
+  await addRuling(ports, PROJECT, CALL, {
+    lane: 12,
+    by: 'owner',
+    text: 'Keep the CSV export beside the new one',
+    words: 'keep the flag value:}',
+  })
+
+  expect(await loadRulings(ports, '/product/pipeline/lanes/012-batch-15-api/ledger/rulings.yaml')).toEqual([
+    {
+      id: 'K-001',
+      at: '2026-11-17T08:00Z',
+      by: 'owner',
+      text: 'Keep the CSV export beside the new one',
+      words: 'keep the flag value:}',
+    },
+  ])
+})
+
 // Catches a home that falls back to the prefix of a lane, so that the first ruling of a prep takes K-001.
 test('the first ruling of the prep batch-15 takes P-001 beside lane 012, whose rulings hold K-001', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))

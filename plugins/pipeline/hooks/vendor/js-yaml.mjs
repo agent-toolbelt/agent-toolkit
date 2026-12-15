@@ -2532,7 +2532,10 @@ function requireDumper() {
       c !== CHAR_SHARP && // false on '#'
       !(prev === CHAR_COLON && !cIsNsChar) || // false on ': '
       isNsCharOrWhitespace(prev) && !isWhitespace(prev) && c === CHAR_SHARP || // change to true on '[^ ]#'
-      prev === CHAR_COLON && cIsNsChar
+      // Differs from js-yaml 4.3.2, which passes a flow indicator after a colon in a flow collection and so writes a
+      // plain scalar that its own loader refuses. Keep this clause when vendoring a new release unless upstream has it.
+      prev === CHAR_COLON && cIsNsChar && (inblock || c !== CHAR_COMMA && c !== CHAR_LEFT_SQUARE_BRACKET &&
+        c !== CHAR_RIGHT_SQUARE_BRACKET && c !== CHAR_LEFT_CURLY_BRACKET && c !== CHAR_RIGHT_CURLY_BRACKET)
     );
   }
   function isPlainSafeFirst(c) {
