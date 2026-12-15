@@ -62,13 +62,15 @@ test-gate scan has no draft, since it folds one report.
 
 ## Review point 1
 
-Once you ruled the rows of the draft, the author of the fold applies the rows `fix` to the spec and the plan. Call
-`mcp__pipeline__dispatch` with `lane` and `purpose: fold`, which starts a new author for the first fold of the lane and
-resumes the author of the fold before it for a later one, and follow `action` of the answer: pass the prompt of
-`action: start` to the Agent tool, and send the prompt of `action: resume` to the agent of the answer with the
-SendMessage tool. Under the first line of the prompt, add one line that names `reviews/point-1/fold.md`, because the
-author's brief takes the fold file from your message. When the author cannot be resumed, make the same call with
-`fresh: true` and pass its prompt to the Agent tool.
+Once you ruled the rows of the draft, the author of the fold applies the rows `fix` to the spec and the plan and writes
+each ruled change of the two texts that no author wrote yet, as "The author runs that a ruling starts" of
+`pipeline:running-lanes` orders. Call `mcp__pipeline__dispatch` with `lane` and `purpose: fold`, which starts a new
+author for the first fold of the lane and resumes the author of the fold before it for a later one, and follow `action`
+of the answer: pass the prompt of `action: start` to the Agent tool, and send the prompt of `action: resume` to the
+agent of the answer with the SendMessage tool. Under the first line of the prompt, add one line that names
+`reviews/point-1/fold.md`, and where a ruled change waits for the fold, one more line that names the ruling of each such
+change by its id, because the author's brief takes the fold file and the ruled changes from your message. When the
+author cannot be resumed, make the same call with `fresh: true` and pass its prompt to the Agent tool.
 
 The amended plan gets no second pass, because point 2 catches what the fold missed. When the fold changed `plan.md`,
 call `mcp__pipeline__plan_check` again. An edit of `plan.md` after a pass of the check takes that pass back, so

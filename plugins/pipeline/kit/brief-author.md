@@ -49,8 +49,13 @@ since the job `plan` writes the entries once the owner approved the staffing.
 because the module cuts the brief of a task later and a line list is stale by then. End the file with the line
 `PLAN COMPLETE`, under a heading of level two of its own after the last entry.
 
-**`fold`.** Apply each row `fix` of the `fold.md` that the controller's message names to the spec and the plan, and
-nothing else. Keep the two blocks of `plan.md` in their form, so that `mcp__pipeline__plan_check` still reads them.
+**`fold`.** Apply each row `fix` of the `fold.md` that the controller's message names to the spec and the plan, write
+each ruled change that the message names as the next paragraph says, and change nothing else. Keep the two blocks of
+`plan.md` in their form, so that `mcp__pipeline__plan_check` still reads them.
+
+**A ruled change.** In the jobs `outline`, `plan` and `fold`, the controller's message can name rulings that change the
+spec or the plan. Write each of them into the text that it changes, the spec included, and change no other part of the
+spec, because the seats of review point 1 read the two texts without the rulings.
 
 Each test that a spec or an entry names passes the gate of `conventions:writing-tests`: write the break that it catches
 and the input that shows it, or leave the test out. Each case that a spec or an entry handles passes the gate of

@@ -277,17 +277,35 @@ matches the owner's answer, once the owner gave it.
 After the record, go on as `mcp__pipeline__status` names the next step. A task at `waiting` takes its next run under the
 purpose of the run that stopped: an `implement` starts a new implementer, and a `fix` follows the `action` of the
 answer, as the fix ladder of `pipeline:driving-task-loops` orders, so it resumes the implementer of the task in the
-rounds 1 and 2. The module cuts the brief of either run again with each ruling in force. An author part that a ruling
-changes or that its report names as left open takes one more dispatch of the part, which resumes its author, and a lane
-with no such part moves on. Each other run that stopped at `needs-ruling`, such as a final review, a fold draft or a
-read, takes one more dispatch of its purpose before the stage goes on, with the inputs that its first call gave: its
-`brief` or its `template`, its `role`, its `task` and its slots. Where its brief holds no rulings, a line under the
-first line of the prompt of that dispatch names each new ruling. A drafting run takes no such dispatch. The report of a
-drafting run starts no run, and you read it at `blocked`, `done-with-concerns` and `needs-ruling` as each report. Each
-question of the first report that the run left without a row, whether it handed in no rows or stopped behind part of
-them, stays yours: rule what you can, and take the rest to the owner with `pipeline:presenting-owner-items`. The reason:
-the reasoning behind each ruling runs on the model that the profile staffs for the draft, and you read its rows and open
-an entry only where a row leaves a doubt.
+rounds 1 and 2. The module cuts the brief of either run again with each ruling in force. An author part takes one more
+dispatch where "The author runs that a ruling starts" below orders one, and a lane with no such part moves on. Each
+other run that stopped at `needs-ruling`, such as a final review, a fold draft or a read, takes one more dispatch of its
+purpose before the stage goes on, with the inputs that its first call gave: its `brief` or its `template`, its `role`,
+its `task` and its slots. Where its brief holds no rulings, a line under the first line of the prompt of that dispatch
+names each new ruling. A drafting run takes no such dispatch. The report of a drafting run starts no run, and you read
+it at `blocked`, `done-with-concerns` and `needs-ruling` as each report. Each question of the first report that the run
+left without a row, whether it handed in no rows or stopped behind part of them, stays yours: rule what you can, and
+take the rest to the owner with `pipeline:presenting-owner-items`. The reason: the reasoning behind each ruling runs on
+the model that the profile staffs for the draft, and you read its rows and open an entry only where a row leaves a
+doubt.
+
+**The author runs that a ruling starts.** At `spec`, the spec author runs again for its own part: for a spec that is not
+finished, for a spec above its size target, and for a ruling on a question of its own report that changes the spec.
+
+From `outline` to the fold of review point 1, the author of the part that is open writes each ruled change, in the spec
+as well as in the plan: the outline author at `outline`, the plan author at `plan` and the author of the fold at the
+fold. The spec author runs for none of them. Name each such ruling by its id in a line under the first line of the
+prompt of the dispatch of the part, because the author's brief has it write the ruled changes that your message names. A
+part whose report names a piece of its job as left open takes one more dispatch of the part as well. The reason: the
+seats of review point 1 read the spec and the plan without the rulings, so both texts hold each ruling when the seats
+read them, and the open part runs at its stage anyway, where a resume of the spec author more than an hour after its
+last run writes its whole context to the prompt cache again.
+
+After the fold of review point 1, a ruling stands on record alone, and no author runs for it, because the module cuts
+each ruling in force into the brief of each later run and no later run reads the spec or the plan without the rulings.
+Two kinds of ruling still take a dispatch of the part. A ruling that adds a task or changes a row of the outline goes to
+the plan author, because the task table and `mcp__pipeline__plan_check` read `plan.md`. A rework of the design that the
+owner orders goes to the author of the part that it reworks.
 
 **A standing order on a role goes to the profile.** When the owner gives a standing order on the model of a role, such
 as each review on opus, name to the owner the key of `staffing` in `project.yaml` that changes, and call
