@@ -431,6 +431,79 @@ test('lane_set to the worktree /work/api-2 keeps the pull request of lane 012', 
   expect(status.pull_request?.url).toBe('https://github.com/shop/api/pull/7')
 })
 
+// The controller restacked lane 012 onto 4ceddc98c632. Catches a call with base that still needs a worktree, and a
+// write of lane.yaml from a fixed list of keys that drops pull_request.
+test('lane_set records the base 4ceddc98c632 of lane 012 and keeps its pull request', async () => {
+  const world = await laneToMove(onBranch('batch-15-api'))
+  const ports = world.ports()
+  await setLane(ports, STATUS_PROJECT, CALL, { lane: 12, pull_request: 'https://github.com/shop/api/pull/7' })
+  world.script(['git', '-C', WORKTREE, 'symbolic-ref'], onBranch('batch-15-api'))
+  const ancestor = ['git', '-C', WORKTREE, 'merge-base', '--is-ancestor', '4ceddc98c632', 'HEAD']
+  world.script(ancestor, { exitCode: 0, stdout: '', stderr: '' })
+  await setLane(ports, STATUS_PROJECT, CALL, { lane: 12, base: '4ceddc98c632' })
+  expect(await readYaml(ports, `${LANE_FOLDER}/lane.yaml`)).toMatchObject({
+    base: '4ceddc98c632',
+    pull_request: 'https://github.com/shop/api/pull/7',
+  })
+})
+
+// The restack onto 4ceddc98c632 stopped on a conflict and the controller aborted it, so HEAD stands on the earlier
+// base. Catches a record with no check of the ancestor, after which each range <base>..HEAD holds commits of another
+// lane.
+test('lane_set refuses the base 4ceddc98c632 of lane 012, which the HEAD of its worktree does not descend from, and leaves lane.yaml as it was', async () => {
+  const world = await laneToMove(onBranch('batch-15-api'))
+  const before = await world.files.read(`${LANE_FOLDER}/lane.yaml`)
+  world.script(['git', '-C', WORKTREE, 'symbolic-ref'], onBranch('batch-15-api'))
+  const ancestor = ['git', '-C', WORKTREE, 'merge-base', '--is-ancestor', '4ceddc98c632', 'HEAD']
+  world.script(ancestor, { exitCode: 1, stdout: '', stderr: '' })
+  const set = setLane(world.ports(), STATUS_PROJECT, CALL, { lane: 12, base: '4ceddc98c632' })
+  await expect(set).rejects.toThrow('4ceddc98c632')
+  expect(await world.files.read(`${LANE_FOLDER}/lane.yaml`)).toBe(before)
+})
+
+// The worktree is on the branch of the lane and git takes main as an ancestor, so the check of the form alone can
+// refuse. Catches a record of a branch name, whose ranges change when the branch gains a commit.
+test('lane_set refuses the base main of lane 012 and leaves lane.yaml as it was', async () => {
+  const world = await laneToMove(onBranch('batch-15-api'))
+  const before = await world.files.read(`${LANE_FOLDER}/lane.yaml`)
+  world.script(['git', '-C', WORKTREE, 'symbolic-ref'], onBranch('batch-15-api'))
+  const ancestor = ['git', '-C', WORKTREE, 'merge-base', '--is-ancestor', 'main', 'HEAD']
+  world.script(ancestor, { exitCode: 0, stdout: '', stderr: '' })
+  await expect(setLane(world.ports(), STATUS_PROJECT, CALL, { lane: 12, base: 'main' })).rejects.toThrow('main')
+  expect(await world.files.read(`${LANE_FOLDER}/lane.yaml`)).toBe(before)
+})
+
+// MOVED is a worktree that the move takes, and the worktree of the lane takes the base, so a call with both inputs that
+// runs either branch changes lane.yaml. Catches a count that still compares worktree and pull_request alone, so that a
+// call with base and worktree runs one branch and drops the other input, and a count that lets a call with no input
+// through.
+test('lane_set refuses a base beside the worktree /work/api-2 and a call with none of base, pull_request and worktree, and leaves lane.yaml as it was', async () => {
+  const world = await laneToMove(onBranch('batch-15-api'))
+  const ports = world.ports()
+  const before = await world.files.read(`${LANE_FOLDER}/lane.yaml`)
+  world.script(['git', '-C', WORKTREE, 'symbolic-ref'], onBranch('batch-15-api'))
+  const ancestor = ['git', '-C', WORKTREE, 'merge-base', '--is-ancestor', '4ceddc98c632', 'HEAD']
+  world.script(ancestor, { exitCode: 0, stdout: '', stderr: '' })
+  const both = { lane: 12, base: '4ceddc98c632', worktree: MOVED }
+  await expect(setLane(ports, STATUS_PROJECT, CALL, both)).rejects.toBeInstanceOf(Refusal)
+  await expect(setLane(ports, STATUS_PROJECT, CALL, { lane: 12 })).rejects.toBeInstanceOf(Refusal)
+  expect(await world.files.read(`${LANE_FOLDER}/lane.yaml`)).toBe(before)
+})
+
+// The restack onto 4ceddc98c632 stopped on a conflict, which leaves a detached HEAD on top of it. Catches a record
+// inside that rebase, which the check of the ancestor lets through, after which the next restack from the earlier base
+// replays the upstream commits.
+test('lane_set refuses the base 4ceddc98c632 of lane 012 while its worktree has a detached HEAD, and leaves lane.yaml as it was', async () => {
+  const world = await laneToMove(onBranch('batch-15-api'))
+  const before = await world.files.read(`${LANE_FOLDER}/lane.yaml`)
+  world.script(['git', '-C', WORKTREE, 'symbolic-ref'], { exitCode: 1, stdout: '', stderr: '' })
+  const ancestor = ['git', '-C', WORKTREE, 'merge-base', '--is-ancestor', '4ceddc98c632', 'HEAD']
+  world.script(ancestor, { exitCode: 0, stdout: '', stderr: '' })
+  const set = setLane(world.ports(), STATUS_PROJECT, CALL, { lane: 12, base: '4ceddc98c632' })
+  await expect(set).rejects.toThrow('detached')
+  expect(await world.files.read(`${LANE_FOLDER}/lane.yaml`)).toBe(before)
+})
+
 test('moveStage lets a plan lane skip b only with its reason on record and moves a hotfix lane past b', async () => {
   const world = new World(Date.parse('2026-11-17T08:00Z'))
   productAt(world)

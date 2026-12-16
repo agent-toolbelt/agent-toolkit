@@ -433,8 +433,9 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'lane_set',
     description:
-      'Moves a lane to another worktree of its code repository, or records the pull request that lands the lane. A ' +
-      'call names worktree or pull_request. On an open lane, a call with the worktree on ' +
+      'Moves a lane to another worktree of its code repository, records the pull request that lands the lane, or ' +
+      'records the base of the lane after a restack. A call names one of base, pull_request and worktree. On an open ' +
+      'lane, a call with the worktree on ' +
       'record answers changed as an empty list before the lease and the checks of the move, and writes nothing. ' +
       'Refuses a lane with a run that is prepared, starting or started. Writes the worktree into lane.yaml, and its ' +
       'branch where lane.yaml holds none, so each later move keeps that branch. Adds a journal line with both ' +
@@ -444,7 +445,12 @@ export const TOOLS: ToolDef[] = [
       'A call with pull_request reads no run of the lane. It refuses a closed lane and a text that is no ' +
       `${PULL_REQUEST_FORM}, writes the URL into lane.yaml beside the keys that the file holds, adds a journal line ` +
       'with the URL and commits the lane folder. It answers changed and pull_request with url and the commands read ' +
-      'and watch, as status does. A second call replaces the URL.' +
+      'and watch, as status does. A second call replaces the URL. ' +
+      'A call with base reads no run of the lane. It refuses a closed lane, a text that is no commit of ' +
+      `${COMMIT_DIGITS}, a worktree of the lane with a detached HEAD or on another branch than the one of the lane, ` +
+      'and a base that the HEAD of that worktree does not descend from. It writes the base into lane.yaml beside the ' +
+      'keys that the file holds, adds a journal line with the base and the base before it, commits the lane folder ' +
+      'and answers changed and base.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -461,6 +467,11 @@ export const TOOLS: ToolDef[] = [
           description:
             `The URL of the pull request that lands the lane, a ${PULL_REQUEST_FORM}, as gh pr create printed ` +
             'it.',
+        },
+        base: {
+          type: 'string',
+          description:
+            `The commit that the lane stands on after a restack, of ${COMMIT_DIGITS}, as git rev-parse prints it.`,
         },
       },
       required: ['lane'],

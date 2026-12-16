@@ -1,3 +1,4 @@
+import { COMMIT, COMMIT_DIGITS } from './closes'
 import { writeAndCommit } from './commit'
 import { checkPullRequest, pullRequestOf } from './landing'
 import {
@@ -143,17 +144,24 @@ export async function checkCodeMove(
 
 /**
  * The operation of lane_set: moves the worktree of a lane to another worktree of its code repository, as after the
- * owner moved the worktree or profile_set moved the code repository, or records the pull request that lands the lane.
+ * owner moved the worktree or profile_set moved the code repository, records the pull request that lands the lane, or
+ * records the base of the lane, as after the restack of a stacked lane. A base is a commit, since a branch name on
+ * record moves with its branch. The worktree is on the branch of the lane, since a rebase that stopped on a conflict
+ * leaves a detached HEAD on top of the target, and its HEAD descends from the base, since each range from the base to
+ * the head would otherwise hold commits of another lane. The call with a base answers changed and the base.
  */
 export async function setLane(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const url = textOf(input, 'pull_request')
-  if ((input['worktree'] !== undefined) === (url !== undefined)) {
+  const base = textOf(input, 'base')
+  if ([base, url, input['worktree']].filter(value => value !== undefined).length !== 1) {
     throw new Refusal(
-      'A lane_set moves the worktree of a lane or records its pull request, and the call names both or neither.',
-      'Call again with worktree or pull_request.',
+      'A lane_set moves the worktree of a lane, records its pull request or records its base, and the call names ' +
+        'none of them or more than one.',
+      'Call again with one of base, pull_request and worktree.',
     )
   }
   if (url !== undefined) return setPullRequest(ports, project, call, input['lane'] as number, url)
+  if (base !== undefined) return setBase(ports, project, call, input['lane'] as number, base)
   const worktree = worktreeOfInput(input)
   const given = await laneOf(ports, project, input['lane'] as number)
   const subject = `Move the worktree of lane ${numberText(given.number)}`
@@ -218,6 +226,57 @@ async function setPullRequest(
       paths: [pathOf(lane)],
       subject: `Record the pull request of lane ${numberText(lane.number)}`,
       answer: print({ changed: ['pull_request'], pull_request: pullRequestOf(locked, { ...lane, file }) }),
+    }
+  })
+}
+
+/** The call of lane_set that records the base of lane `number`. It reads no run, since the rebase moved the commits. */
+async function setBase(ports: Ports, project: Project, call: Call, number: number, base: string): Promise<string> {
+  if (!COMMIT.test(base)) {
+    throw new Refusal(
+      `The base ${base} of lane ${numberText(number)} is no commit of ${COMMIT_DIGITS}.`,
+      'Call again with base as git rev-parse prints the commit of the target of the restack.',
+    )
+  }
+  const given = await laneOf(ports, project, number)
+
+  return writeAndCommit(ports, project, async locked => {
+    const lane = await laneFileIn(locked, given)
+    const state = await openLeased(locked, project, call, lane)
+    const { worktree, base: from } = lane.file
+    const label = `lane ${numberText(lane.number)}`
+    const recorded = lane.file.branch ?? undefined
+    const next =
+      `Finish or abort the rebase in ${worktree}, check out ${recorded ?? 'the branch of the lane'} there, then call ` +
+      'again.'
+    const branch = await branchOf(locked, worktree)
+    if (branch === undefined) {
+      throw new Refusal(
+        `The worktree ${worktree} of ${label} has a detached HEAD, as inside a rebase that stopped on a conflict.`,
+        next,
+      )
+    }
+    if (recorded !== undefined && branch !== recorded) {
+      throw new Refusal(
+        `The worktree ${worktree} is on the branch ${branch}, and ${label} works on the branch ${recorded}.`,
+        next,
+      )
+    }
+    if (!(await isHeld(locked, worktree, base, 'ancestor'))) {
+      throw new Refusal(
+        `The HEAD of ${worktree} does not descend from the commit ${base}, the base of ${label} that the call names.`,
+        `Finish the restack onto ${base} in ${worktree}, then call again.`,
+      )
+    }
+
+    const file: LaneFile = { ...lane.file, base }
+    await writeYaml(locked, `${lane.folder}/lane.yaml`, file)
+    await writeState(locked, lane, state)
+    await journal(locked, lane, { event: 'lane', base, from })
+    return {
+      paths: [pathOf(lane)],
+      subject: `Record the base of ${label}`,
+      answer: print({ changed: ['base'], base }),
     }
   })
 }

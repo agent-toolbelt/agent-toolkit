@@ -45,8 +45,9 @@ export const OUTCOMES: readonly Outcome[] = ['complete', 'dropped']
 const FULL = 'full'
 /** The shortest abbreviation of a commit that a check or a close can name, as git prints it. */
 const SHORT = 7
-// A branch or a tag name moves while it keeps its name, so a landed commit takes the digits of a commit alone.
-const COMMIT = new RegExp(`^[0-9a-f]{${SHORT},40}$`)
+// A branch or a tag name moves while it keeps its name, so a landed commit and the base of a lane take the digits of a
+// commit alone.
+export const COMMIT = new RegExp(`^[0-9a-f]{${SHORT},40}$`)
 /** `COMMIT` in words, for a refusal or a tool description. */
 export const COMMIT_DIGITS = `${SHORT} to 40 lowercase hex digits`
 
