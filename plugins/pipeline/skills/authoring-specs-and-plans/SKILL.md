@@ -44,14 +44,23 @@ agent of a lane starts in the worktree of its lane. Each lane then has its own a
 folds: the first dispatch of a part starts its author, and a second run of the part resumes it. The authors of the lanes
 run side by side, since a plan reads the spec of its own lane and shares no read with the plan of another lane.
 
+**A lane that reads another lane of its prep** opens later than the lane that it reads, its upstream lane, as "The lanes
+of one design" of `pipeline:running-lanes` orders. Once it opens, its first `spec` dispatch resumes the spec author of
+the prep, as for each further lane. That author wrote the upstream spec before review point 1 of the upstream lane, so
+its context holds the spec as it stood before the fold of that review point. The ruling of the order, which you record
+in the lane at its open as `pipeline:running-lanes` says, is part of the brief of that dispatch. It names the reviewed
+spec and the rulings in force of the upstream lane, and the author reads both again before it writes.
+
 **A lane that shares little context with the other lanes of its prep** gets a spec author of its own, and the owner
 decides that with the cost of one more author in view. Dispatch its `spec` with `fresh: true`, behind the specs of the
 lanes that share their context, because the first `spec` dispatch of a lane resumes the newest spec author of the prep.
 A session that runs one lane of a prep while another session runs the others does the same for that lane, since the rule
 holds where one controller runs the lanes. It reads the other lanes of the prep from `lanes` of `mcp__pipeline__status`
 with `prep`, a call that keeps the session bound to its lane, and dispatches that `spec` only once each other row there
-has a lane at a stage past `spec`. A fresh spec that starts earlier becomes the newest spec author of the prep, and the
-other session's next first `spec` dispatch of a lane would resume it.
+has a lane at a stage past `spec`, apart from a row that the hand-over names as a lane that reads this lane, since such
+a lane opens after review point 1 of this one, as "The lanes of one design" of `pipeline:running-lanes` orders. A fresh
+spec that starts earlier becomes the newest spec author of the prep, and the other session's next first `spec` dispatch
+of a lane would resume it.
 
 When an author cannot be resumed, make the same call with `fresh: true`. It starts a new author on the model of the old
 one, or on the model of the staffing where that model ranks below the floor of the profile, and you pass its prompt to

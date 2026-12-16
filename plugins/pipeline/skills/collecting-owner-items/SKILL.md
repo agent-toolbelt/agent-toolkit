@@ -316,16 +316,12 @@ ruling, a dispatch, a report, a brief, a note and a file of an agent wait in the
 ## The hand-over
 
 A lane whose rows in the index would need a spec far above the size target of the kit's `spec.md` becomes more than one
-lane where its rows split into parts that share no seam, which run side by side, or at a seam where the first part lands
-on its own with its tests and the next part builds on the landed code. A lane at such a seam opens once the lane before
-it has landed, so its base holds the earlier code and its reviews and seats read the seam in code. Two lanes that run
-side by side meet only at the rebase of their landing, where the full gate checks a seam between them, and one scoped
-review reads a conflict that an implementer resolved. A lane that builds on the output of another lane, as generated
-tables build on a generator in another code repository, runs beside that lane and lands after it. Its hand-over names
-the lane that it lands after, what it builds on and its sync step, the step that brings the lane onto the state of the
-other lane, such as a run of a generator or a move of a submodule. A lane whose base must hold the code of another lane
-stays a lane at a seam, because the branch of a lane starts from the default branch of its code repository. A lane that
-splits neither way stays one lane, and its spec stays above the target with a ruling.
+lane where its rows split into parts that share no seam, or at a seam where one part builds on what another part defines
+or builds. The lanes run as "The lanes of one design" of `pipeline:running-lanes` orders, by what each lane reads of
+another: nothing, its contract, the output of its code, or its code in its own base. That section gives the lines of the
+hand-over for each lane that reads another and for each register item that several lanes build, and the hand-over note
+`handover-<lane name>.md` of each lane holds each block of those lines and each line of an item that names the lane. A
+lane that splits neither way stays one lane, and its spec stays above the target with a ruling.
 
 One spec author writes the specs of the lanes of a batch, one lane after another, where one controller runs the lanes
 and the lanes form one unit or share most of their context: the index, the rulings, a seam. The reason is the cost of
