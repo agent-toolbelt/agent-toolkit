@@ -136,16 +136,17 @@ rule for its history. A pull request that a person merged on the host takes no m
 
 **5. The landed commit.** Once the view shows `state MERGED`, fetch with `git -C <code path> fetch <remote>`, run
 `git -C <code path> merge --ff-only <remote>/<default branch>` with the default branch checked out there, and take the
-commit of the line `state MERGED` as `landed`. Compare the `head` line of the view with what
-`git -C <worktree> rev-parse HEAD` prints. Where they differ, as after a merge on the host before a push of the lane,
-the merge left commits of the lane out, so the case goes to the owner as a question and the branch stays. Otherwise note
-the lane branch as `git -C <worktree> branch --show-current` prints it, because the checkout below detaches the worktree
-from it and "Close-out" deletes it. Then check the merge commit out with `git -C <worktree> switch --detach <landed>`,
-run `gates.full` there as the stage `final-gate` of `pipeline:running-lanes` orders, record it with
-`mcp__pipeline__check_record`, `kind: gate`, `name: full`, the command as `command` and `head` at that commit, and move
-the lane with `mcp__pipeline__lane_stage` and `to: close-out`. The gate runs in the worktree of the lane, because it
-judges a clean checkout of that one commit, and the checkout at `<code path>` can stand on a later commit of the default
-branch or hold work of the owner.
+commit of the line `state MERGED` as `landed`. Where `git -C <worktree> rev-parse HEAD` prints `<landed>` already, an
+earlier session made the comparison and the detach below, so go on at the run of `gates.full`. Compare the `head` line
+of the view with what `git -C <worktree> rev-parse HEAD` prints. Where they differ, as after a merge on the host before
+a push of the lane, the merge left commits of the lane out, so the case goes to the owner as a question and the branch
+stays. Otherwise note the lane branch as `git -C <worktree> branch --show-current` prints it, because the checkout below
+detaches the worktree from it and "Close-out" deletes it. Then check the merge commit out with
+`git -C <worktree> switch --detach <landed>`, run `gates.full` there as the stage `final-gate` of
+`pipeline:running-lanes` orders, record it with `mcp__pipeline__check_record`, `kind: gate`, `name: full`, the command
+as `command` and `head` at that commit, and move the lane with `mcp__pipeline__lane_stage` and `to: close-out`. The gate
+runs in the worktree of the lane, because it judges a clean checkout of that one commit, and the checkout at
+`<code path>` can stand on a later commit of the default branch or hold work of the owner.
 
 **6. After the close.** "Close-out" names the merge commit as `landed`, and its paragraph "The worktree and the branch"
 says how the lane branch goes after a pull request.
