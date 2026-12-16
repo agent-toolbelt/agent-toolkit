@@ -43,6 +43,30 @@ async function laneAtPointOne(): Promise<World> {
   return world
 }
 
+const PULL_REQUEST = 'https://github.com/shop/api/pull/7'
+
+/**
+ * Lane 012 at `stage` of the stages landing and close-out, with `pullRequest` in its lane.yaml where the call gives
+ * one, and the profile on record that a run of the gate full reads.
+ */
+function laneAt(stage: string, pullRequest?: string): World {
+  const world = new World(Date.parse('2026-11-17T09:00Z'))
+  productAt(world)
+  world.put(
+    '/plugin/kit/stages.yaml',
+    'stages:\n  - {id: landing, skill: "pipeline:closing-out-lanes"}\n' +
+      '  - {id: close-out, skill: "pipeline:closing-out-lanes"}\n',
+  )
+  world.put(
+    `${LANE}/lane.yaml`,
+    'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n' +
+      (pullRequest === undefined ? '' : `pull_request: ${pullRequest}\n`),
+  )
+  world.put(`${LANE}/ledger/state.yaml`, laneStateText(`stage: ${stage}\ntasks: {}\ndispatches: {}\ninbox_seen: []\n`))
+  world.put('/product/pipeline/project.yaml', print(PROFILE))
+  return world
+}
+
 /**
  * The prep batch-15 with lane 012 at spec, lane 013 closed at close-out, lane 014 with no state file and the row
  * batch-15-web with no lane, in that order, the prep's rulings K-001 for the owner's eye and K-002, and the git folder
@@ -208,6 +232,43 @@ test('a failed run with no stage, followed by a pass at review-point-1, leaves n
   await moveStage(ports, PROJECT, CALL, { lane: 12, to: 'tasks' })
   const status = parse(await statusText(ports, PROJECT, CALL, { lane: 12 })) as { next: string }
   expect(status.next).toBe('Follow the skill b at the stage tasks.')
+})
+
+// Catches a status that tells a session nothing of the pull request that its lane waits for, a step that names a pull
+// request for a lane with none, and a wait that the status still names after the move to close-out.
+test('status of lane 012 at landing names its pull request in the next step, and gives the step of the stage with no pull request on record and at close-out', async () => {
+  const nextOf = async (world: World): Promise<string> =>
+    (parse(await statusText(world.ports(), PROJECT, CALL, { lane: 12 })) as { next: string }).next
+
+  expect(await nextOf(laneAt('landing', PULL_REQUEST))).toContain(PULL_REQUEST)
+  expect(await nextOf(laneAt('landing'))).toBe('Follow the skill pipeline:closing-out-lanes at the stage landing.')
+  expect(await nextOf(laneAt('close-out', PULL_REQUEST))).toBe(
+    'Follow the skill pipeline:closing-out-lanes at the stage close-out.',
+  )
+})
+
+// The full gate passes at landing after a rebase before the merge or the push, and after each fix wave of an open pull
+// request. Catches an answer that orders the move to close-out while the pull request is open, and one that orders it
+// for a lane with no pull request on record, after which lane_close takes a head that never landed.
+test('check_record of a pass of the gate full at landing answers the pull request step for lane 012 with a pull request on record, and the step of the stage landing with none', async () => {
+  const pass = { lane: 12, kind: 'gate', name: 'full', result: 'pass', command: 'make gate' }
+  const nextOf = async (world: World): Promise<string> =>
+    (parse(await recordCheck(world.ports(), PROJECT, CALL, pass)) as { next: string }).next
+
+  const withPullRequest = await nextOf(laneAt('landing', PULL_REQUEST))
+  expect(withPullRequest).toContain(PULL_REQUEST)
+  expect(withPullRequest).not.toContain('lane_stage')
+  expect(await nextOf(laneAt('landing'))).toBe('Follow the skill pipeline:closing-out-lanes at the stage landing.')
+})
+
+// Catches the step of the pull request ranked above the step of a failed check, after which a session that takes the
+// lane up reads the pull request and not the failed gate.
+test('status of lane 012 at landing with a pull request on record answers the fix of the failed gate full first', async () => {
+  const ports = laneAt('landing', PULL_REQUEST).ports()
+  await recordCheck(ports, PROJECT, CALL, { lane: 12, kind: 'gate', name: 'full', result: 'fail', command: 'make gate' })
+  const status = parse(await statusText(ports, PROJECT, CALL, { lane: 12 })) as { next: string }
+  expect(status.next).toContain('Have what failed in full fixed')
+  expect(status.next).not.toContain(PULL_REQUEST)
 })
 
 test('status of lane 12 answers the marked journal line of a start on another model, not the stage line', async () => {

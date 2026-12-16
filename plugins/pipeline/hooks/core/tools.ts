@@ -145,10 +145,11 @@ export const TOOLS: ToolDef[] = [
     name: 'check_record',
     description:
       "Records a run of a gate, a scan, a seat or the setup of a lane in the checks of the lane's state, with its " +
-      'time and the stage at which it ran, and in the journal, and answers the check and the next step. status and ' +
-      'lane_stage weigh the checks of the current stage. A check with no stage counts at each stage until a later ' +
-      'run of the same kind and name replaces it. A run of the gate full needs command, which the check records. ' +
-      'Makes no commit, and the next commit of the lane takes the records.' +
+      'time and the stage at which it ran, and in the journal, and answers the check and the next step. A pass at ' +
+      'landing answers no move to close-out: the step of the pull request where lane.yaml names one, and the step ' +
+      'of the stage otherwise. status and lane_stage weigh the checks of the current stage. A check with no stage ' +
+      'counts at each stage until a later run of the same kind and name replaces it. A run of the gate full needs ' +
+      'command, which the check records. Makes no commit, and the next commit of the lane takes the records.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -1067,6 +1068,7 @@ export const TOOLS: ToolDef[] = [
       'shell of the controller), tasks by state, fix_rounds, ' +
       "what waits for a ruling or the owner's words, the new inbox notes, open lane items, use, the rulings and " +
       "journal lines for the owner's eye under eye and eye_journal, the next step and the stages of its kind. The " +
+      'next step of a lane at landing with a pull request names the pull request. The ' +
       'use holds the totals by role from the state under roles, and under models the sums of the run lines of the ' +
       'journal by model in the order of the model names, each with its runs, the four token classes in, out, ' +
       'cache_read and cache_write, and the parts of the cache writes for five minutes and for one hour under ' +

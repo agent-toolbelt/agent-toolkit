@@ -11,7 +11,7 @@ import { isFullGate, rerunStep, stepAfterCheck } from './closes'
 import { checkLedger } from './commit'
 import { promptOf } from './dispatch'
 import { senderLabel } from './inbox'
-import { pullRequestOf } from './landing'
+import { pullRequestOf, pullRequestStep } from './landing'
 import {
   codeOf,
   endedOf,
@@ -463,6 +463,8 @@ async function nextStep(
   // of any stage decides, also for a lane that passed at final-gate and waits at landing.
   const rerun = rerunStep(state.checks.findLast(isFullGate), gate)
   if (rerun !== undefined) return rerun
+  const pullRequest = pullRequestStep(lane, state.stage)
+  if (pullRequest !== undefined) return pullRequest
   const stage = stages.find(entry => entry.id === state.stage)
   if (stage === undefined) return `Move ${label} to a stage of its kind with lane_stage.`
   return `Follow the skill ${stage.skill} at the stage ${stage.id}.`

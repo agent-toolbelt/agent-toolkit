@@ -16,6 +16,7 @@ import {
   taskRow,
   writeState,
 } from './lanes'
+import { LANDING, pullRequestStep } from './landing'
 import { leased } from './lease'
 import type { Locked } from './lock'
 import { planOf, unmetDependencies } from './plan'
@@ -305,9 +306,16 @@ export async function stepAfterCheck(ports: Ports, lane: LaneRef, stage: string,
     return `Wait for each other seat of the review point, then go on as the skill of the stage ${stage} orders.`
   }
   if (check.result === 'pass') {
-    const ids = stagesOf(await loadStages(ports), lane.file.kind).map(entry => entry.id)
-    const at = ids.indexOf(stage)
-    const next = at === -1 ? undefined : ids[at + 1]
+    const stages = stagesOf(await loadStages(ports), lane.file.kind)
+    const at = stages.findIndex(entry => entry.id === stage)
+    const current = stages[at]
+    // The full gate passes at landing after a rebase before the merge or the push, and after each fix wave of an open
+    // pull request, at a head that has not landed. A move to close-out would end in a lane_close at that head, which
+    // closeLane takes because the gate passed there.
+    if (current?.id === LANDING) {
+      return pullRequestStep(lane, stage) ?? `Follow the skill ${current.skill} at the stage ${stage}.`
+    }
+    const next = at === -1 ? undefined : stages[at + 1]?.id
     if (next !== undefined) return `Move ${label} to the stage ${next} with lane_stage.`
     return at === -1 ? `Move ${label} to its next stage with lane_stage.` : `Close ${label} with lane_close.`
   }
