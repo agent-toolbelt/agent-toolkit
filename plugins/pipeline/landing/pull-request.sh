@@ -10,8 +10,6 @@
 # Exit codes: 0 read wrote the view or watch found a new line, 2 a mode other than read and watch, a missing argument
 # or a view file that watch cannot read, and the status of gh where a read of the pull request failed.
 set -euo pipefail
-# The status of a failed gh has to survive the command substitution that takes the view.
-shopt -s inherit_errexit
 
 if [ "$#" -lt 3 ] || [[ "$1" != read && "$1" != watch ]]; then
   echo "pull-request.sh takes the mode read or watch, the URL of a pull request and a view file, not \"$*\"." >&2
@@ -38,8 +36,10 @@ program='
 view() {
   local lines rereads=0
   while :; do
+    # Bash runs the command substitution that takes the view without set -e, so the status of a failed gh leaves view
+    # here, and the assignment of the view ends the script with it.
     lines="$(gh pr view "$url" --json state,mergeCommit,headRefOid,mergeStateStatus,statusCheckRollup,comments,reviews \
-      --jq "$program")"
+      --jq "$program")" || return $?
     # GitHub answers UNKNOWN until it has computed the merge state after a push, and a watch that ended on that line
     # would tell the controller nothing.
     if ! grep -Fxq 'state OPEN' <<<"$lines" || ! grep -Fxq 'merge-state UNKNOWN' <<<"$lines"; then
