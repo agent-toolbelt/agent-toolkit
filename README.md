@@ -144,6 +144,7 @@ The rules go into `permissions.allow` of `~/.claude/settings.json`:
 ```json
 "permissions": {
   "allow": [
+    "Bash(bash <plugin root>/landing/pull-request.sh *)",
     "Bash(bash <plugin root>/seats/make-seat-blocks.sh *)",
     "Bash(bash <plugin root>/seats/run-seat.sh *)",
     "mcp__pipeline__*"
@@ -151,17 +152,19 @@ The rules go into `permissions.allow` of `~/.claude/settings.json`:
 }
 ```
 
-`mcp__pipeline__seat_commands` answers each seat command as `bash <plugin root>/seats/<script> <arguments>`. An allow
-rule matches the bare command alone, so the controller runs each command as the tool printed it, one per call, with no
-leading `cd`, no `&&` chain and no suffix. `<plugin root>` is the absolute folder that the session loaded `pipeline`
-from, and it depends on how the plugin got there:
+`mcp__pipeline__seat_commands` answers each seat command as `bash <plugin root>/seats/<script> <arguments>`.
+`mcp__pipeline__status` and `mcp__pipeline__lane_set` answer the two commands of the pull request of a lane in the same
+form, as `read` and `watch` under `pull_request`: `bash <plugin root>/landing/pull-request.sh <mode> <url> <view file>`.
+An allow rule matches the bare command alone, so the controller runs each command as the tool printed it, one per call,
+with no leading `cd`, no `&&` chain and no suffix. `<plugin root>` is the absolute folder that the session loaded
+`pipeline` from, and it depends on how the plugin got there:
 
 - **A plugin folder.** With `--plugin-dir` or `CLAUDE_CODE_PLUGIN_DIRS` the root is `<repository>/plugins/pipeline`.
 - **An install from a clone.** A plugin whose marketplace was added from a folder runs from that folder itself and not
   from a copy, so the root is `<clone>/plugins/pipeline`. `claude plugin list` shows it after `Read from:`.
 - **An install from GitHub.** The plugin runs from the copy that the install made under `~/.claude/plugins/cache/`, and
   `installPath` in `~/.claude/plugins/installed_plugins.json` records that folder. Its path holds the version, so an
-  update of the plugin changes the two rules. Take the exact path from the first answer of
+  update of the plugin changes the three rules. Take the exact path from the first answer of
   `mcp__pipeline__seat_commands`.
 
 ## The gate
@@ -173,7 +176,7 @@ claude plugin validate .
 claude plugin validate plugins/<plugin>
 bash scripts/typecheck.sh [<type file>]
 claude plugin test plugins/<plugin>
-shellcheck plugins/pipeline/seats/*.sh scripts/*.sh
+shellcheck plugins/pipeline/landing/*.sh plugins/pipeline/seats/*.sh scripts/*.sh
 bash scripts/check-references.sh
 ```
 
@@ -188,7 +191,7 @@ bash scripts/check-references.sh
    `plugin-authoring/types/claude-code.d.ts`. With neither `.claude-plugin/types/` nor an argument, the script names the
    newest of those files for the argument and still fails. The line needs `tsc`.
 4. `claude plugin test plugins/<plugin>` runs the tests of `conventions` and of `pipeline`. It needs the CLI.
-5. `shellcheck` checks the seat scripts and the scripts in `scripts/`. It needs `shellcheck`.
+5. `shellcheck` checks the landing script, the seat scripts and the scripts in `scripts/`. It needs `shellcheck`.
 6. `check-references.sh` fails on a `<plugin>:<name>` that names no skill and no agent of that plugin, on a bare name of
    a skill of the bundle in a Markdown file of the plugins or in this README, on a stage id of `kit/stages.yaml` that
    the root skill does not name in a code span, and on a `kit/<path>` that a skill of `pipeline` names and the kit
