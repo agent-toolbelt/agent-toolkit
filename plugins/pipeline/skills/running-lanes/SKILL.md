@@ -86,7 +86,19 @@ at `open` until a pass or a `reason`. For a lane that `status` shows at the stag
 exist, so call no `mcp__pipeline__create_worktree`: run the setup of its code row in `project.yaml` where the list holds
 a command and the lane holds no pass of it, record the run and move the lane on. A pass of the setup is on record in
 `checks` of `ledger/state.yaml` in the folder of the lane, since the answer of `status` holds no check and its next step
-names the setup only while its run failed.
+names the setup only while its run failed. For a lane whose hand-over names a lane that it lands after, record the order
+when you open the lane, before the dispatch of its spec, as one ruling through `mcp__pipeline__ruling_add` with `lane`
+and `eye: true`: `by: controller` with the hand-over as its `reason`, or `by: owner` with the `words` where the owner
+gave the order for the lane. Its `text` names the lane that this lane lands after, what the lane builds on and its sync
+step. It says that the tasks that read the output of the other lane wait until each task of that lane is complete, and
+that a run that reads that output reads one commit, of the branch of the other lane in the local repository or of the
+default branch once that lane has landed, through an export of the commit, and names that commit in its report. The
+ruling carries these rules because `mcp__pipeline__status` prints it at each take-up and the module puts it into each
+brief that it cuts from a template of the kit. So the spec names the commands of the sync step, the plan puts the tasks
+that read the output of the other lane last, and the implementer of such a task reads the rule on the export. Read the
+stage of the other lane with `mcp__pipeline__status` with no input, and its tasks and `closed.landed` in
+`ledger/state.yaml` in the folder of that lane, because a `mcp__pipeline__status` that names that lane takes its lease
+and its new inbox notes and binds the session to it.
 
 **`outline`.** `pipeline:authoring-specs-and-plans` has the author write the outline block of `plan.md` with the
 staffing options, and `mcp__pipeline__staffing_propose` writes a waiting staffing whose table the owner approves. The
@@ -148,10 +160,10 @@ whole default branch starts from a clean base.
 review judges that evidence. Your own run for a task, where one is needed, is the same subset.
 `mcp__pipeline__plan_check` refuses a check that is the full gate, so an author writes the subset. The full gate,
 `gates.full` of `project.yaml`, runs once at `final-gate` and again only after a change to the tree that follows it (a
-fix wave, the fix of a failed gate, or a rebase at `landing`) or after a change of `gates.full`. It also runs at the
-merge commit of a pull request, which no earlier run names. The reason: a run of the full gate per task costs more time
-than the task, a review needs the evidence for the code that changed, and `mcp__pipeline__lane_close` counts no run
-under an earlier `gates.full`.
+fix wave, the fix of a failed gate, or a rebase at `landing`) or after a change of `gates.full`. It also runs after a
+sync step that changed the tree, in a lane that lands after another lane, and at the merge commit of a pull request,
+which no earlier run names. The reason: a run of the full gate per task costs more time than the task, a review needs
+the evidence for the code that changed, and `mcp__pipeline__lane_close` counts no run under an earlier `gates.full`.
 
 **The model floor.** Each subagent of a lane, as author, implementer, reader or reviewer, runs on opus or a stronger
 model, and you pass no model to the Agent tool. The module holds each run to the floor of the profile. It refuses a
