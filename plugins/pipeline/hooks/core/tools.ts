@@ -1,6 +1,7 @@
 import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, COMMIT_DIGITS, OUTCOMES, recordCheck } from './closes'
 import { dispatch, LANE_KIT_PURPOSES, PREP_KIT_PURPOSES, runOf } from './dispatch'
 import { sendInbox } from './inbox'
+import { PULL_REQUEST_FORM } from './landing'
 import { createWorktree, LANE_KINDS, moveStage, openLane, parseRef } from './lanes'
 import { EFFORTS, LANDING_MERGES, MODEL_FORM, rowFields, TEMPLATES } from './models'
 import { setLane } from './moves'
@@ -431,13 +432,18 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'lane_set',
     description:
-      'Moves a lane to another worktree of its code repository. On an open lane, a call with the worktree on ' +
+      'Moves a lane to another worktree of its code repository, or records the pull request that lands the lane. A ' +
+      'call names worktree or pull_request. On an open lane, a call with the worktree on ' +
       'record answers changed as an empty list before the lease and the checks of the move, and writes nothing. ' +
       'Refuses a lane with a run that is prepared, starting or started. Writes the worktree into lane.yaml, and its ' +
       'branch where lane.yaml holds none, so each later move keeps that branch. Adds a journal line with both ' +
       'worktrees and commits the lane folder. ' +
       'Answers the changed keys under changed and the origin URL of the worktree under origin, with the user, the ' +
-      'password, the query and the fragment of a URL with a scheme taken out, or null where git names no origin.' +
+      'password, the query and the fragment of a URL with a scheme taken out, or null where git names no origin. ' +
+      'A call with pull_request reads no run of the lane. It refuses a closed lane and a text that is no ' +
+      `${PULL_REQUEST_FORM}, writes the URL into lane.yaml beside the keys that the file holds, adds a journal line ` +
+      'with the URL and commits the lane folder. It answers changed and pull_request with url and the commands read ' +
+      'and watch, as status does. A second call replaces the URL.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -449,8 +455,14 @@ export const TOOLS: ToolDef[] = [
             `The absolute path of the new worktree, a ${REPO_FORM}, at the top of its checkout, as lane_open takes ` +
             'it.',
         },
+        pull_request: {
+          type: 'string',
+          description:
+            `The URL of the pull request that lands the lane, a ${PULL_REQUEST_FORM}, as gh pr create printed ` +
+            'it.',
+        },
       },
-      required: ['lane', 'worktree'],
+      required: ['lane'],
       additionalProperties: false,
     },
     isForRoleAgents: false,
@@ -1050,7 +1062,9 @@ export const TOOLS: ToolDef[] = [
     name: 'status',
     description:
       'Answers where a lane, a prep or the project stands. For a lane: its stage, head (of its worktree), code_path ' +
-      '(the absolute path of its code repository, null where the profile names none), tasks by state, fix_rounds, ' +
+      '(the absolute path of its code repository, null where the profile names none), pull_request where lane.yaml ' +
+      'names one (its url and the commands read and watch of landing/pull-request.sh, each a bare command for the ' +
+      'shell of the controller), tasks by state, fix_rounds, ' +
       "what waits for a ruling or the owner's words, the new inbox notes, open lane items, use, the rulings and " +
       "journal lines for the owner's eye under eye and eye_journal, the next step and the stages of its kind. The " +
       'use holds the totals by role from the state under roles, and under models the sums of the run lines of the ' +

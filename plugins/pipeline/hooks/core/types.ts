@@ -98,6 +98,8 @@ export type LaneFile = {
   base: string
   worktree: string
   branch: string | null
+  /** The URL of the pull request that lands the lane, once lane_set recorded it. */
+  pull_request?: string
 }
 
 /** A line of `ledger/open-items.yaml` of a lane: a minor finding of a report, or a point that the controller added. */

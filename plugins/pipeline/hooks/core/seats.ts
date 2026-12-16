@@ -410,6 +410,6 @@ function command(ports: Ports, script: string, args: readonly string[]): string 
 }
 
 // A word with a space or a quote would split or break the command, so it goes into single quotes.
-function shellWord(word: string): string {
+export function shellWord(word: string): string {
   return /^[\w%+,./:=@-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`
 }

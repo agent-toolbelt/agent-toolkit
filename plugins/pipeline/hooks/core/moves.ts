@@ -1,4 +1,5 @@
 import { writeAndCommit } from './commit'
+import { checkPullRequest, pullRequestOf } from './landing'
 import {
   checkTop,
   checkWorktree,
@@ -20,6 +21,7 @@ import type { Call, Input, Ports } from './ports'
 import { type Project, projectIn } from './project'
 import { branchOf, gitLine, HEADS, numberText, revParse, writeYaml } from './records'
 import { Refusal } from './refusal'
+import { textOf } from './schema'
 import type { LaneFile, Profile, State } from './types'
 import { print } from './yaml'
 
@@ -140,9 +142,17 @@ export async function checkCodeMove(
 
 /**
  * The operation of lane_set: moves the worktree of a lane to another worktree of its code repository, as after the
- * owner moved the worktree or profile_set moved the code repository.
+ * owner moved the worktree or profile_set moved the code repository, or records the pull request that lands the lane.
  */
 export async function setLane(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
+  const url = textOf(input, 'pull_request')
+  if ((input['worktree'] !== undefined) === (url !== undefined)) {
+    throw new Refusal(
+      'A lane_set moves the worktree of a lane or records its pull request, and the call names both or neither.',
+      'Call again with worktree or pull_request.',
+    )
+  }
+  if (url !== undefined) return setPullRequest(ports, project, call, input['lane'] as number, url)
   const worktree = worktreeOfInput(input)
   const given = await laneOf(ports, project, input['lane'] as number)
   const subject = `Move the worktree of lane ${numberText(given.number)}`
@@ -182,5 +192,32 @@ export async function setLane(ports: Ports, project: Project, call: Call, input:
     await journal(locked, lane, { event: 'lane', worktree, from })
     const changed = recorded === undefined ? ['branch', 'worktree'] : ['worktree']
     return { paths: [pathOf(lane)], subject, answer: print({ changed, origin: await originOf(locked, worktree) }) }
+  })
+}
+
+/** The call of lane_set that records the pull request of lane `number`. It reads no run, since it moves no folder. */
+async function setPullRequest(
+  ports: Ports,
+  project: Project,
+  call: Call,
+  number: number,
+  url: string,
+): Promise<string> {
+  checkPullRequest(url)
+  const given = await laneOf(ports, project, number)
+
+  return writeAndCommit(ports, project, async locked => {
+    const lane = await laneFileIn(locked, given)
+    const read = await openState(locked, lane)
+    const state = await leased(locked, project.product, call, lane, read)
+    const file: LaneFile = { ...lane.file, pull_request: url }
+    await writeYaml(locked, `${lane.folder}/lane.yaml`, file)
+    await writeState(locked, lane, state)
+    await journal(locked, lane, { event: 'lane', pull_request: url })
+    return {
+      paths: [pathOf(lane)],
+      subject: `Record the pull request of lane ${numberText(lane.number)}`,
+      answer: print({ changed: ['pull_request'], pull_request: pullRequestOf(locked, { ...lane, file }) }),
+    }
   })
 }

@@ -11,6 +11,7 @@ import { isFullGate, rerunStep, stepAfterCheck } from './closes'
 import { checkLedger } from './commit'
 import { promptOf } from './dispatch'
 import { senderLabel } from './inbox'
+import { pullRequestOf } from './landing'
 import {
   codeOf,
   endedOf,
@@ -270,6 +271,7 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
     stage: state.stage,
     head: (await revParse(ports, lane.file.worktree, ['--short', 'HEAD'])) ?? null,
     code_path: code === undefined ? null : codePathOf(project, code),
+    pull_request: pullRequestOf(ports, lane),
     closed: state.closed,
     lease: lease === undefined ? null : { session: lease.session, at: lease.at, yours: lease.token === ports.process },
     ...(resume.length > 0 ? { resume } : {}),
