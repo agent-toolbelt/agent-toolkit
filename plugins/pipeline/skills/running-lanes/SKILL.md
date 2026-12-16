@@ -86,19 +86,9 @@ at `open` until a pass or a `reason`. For a lane that `status` shows at the stag
 exist, so call no `mcp__pipeline__create_worktree`: run the setup of its code row in `project.yaml` where the list holds
 a command and the lane holds no pass of it, record the run and move the lane on. A pass of the setup is on record in
 `checks` of `ledger/state.yaml` in the folder of the lane, since the answer of `status` holds no check and its next step
-names the setup only while its run failed. For a lane whose hand-over names a lane that it lands after, record the order
-when you open the lane, before the dispatch of its spec, as one ruling through `mcp__pipeline__ruling_add` with `lane`
-and `eye: true`: `by: controller` with the hand-over as its `reason`, or `by: owner` with the `words` where the owner
-gave the order for the lane. Its `text` names the lane that this lane lands after, what the lane builds on and its sync
-step. It says that the tasks that read the output of the other lane wait until each task of that lane is complete, and
-that a run that reads that output reads one commit, of the branch of the other lane in the local repository or of the
-default branch once that lane has landed, through an export of the commit, and names that commit in its report. The
-ruling carries these rules because `mcp__pipeline__status` prints it at each take-up and the module puts it into each
-brief that it cuts from a template of the kit. So the spec names the commands of the sync step, the plan puts the tasks
-that read the output of the other lane last, and the implementer of such a task reads the rule on the export. Read the
-stage of the other lane with `mcp__pipeline__status` with no input, and its tasks and `closed.landed` in
-`ledger/state.yaml` in the folder of that lane, because a `mcp__pipeline__status` that names that lane takes its lease
-and its new inbox notes and binds the session to it.
+names the setup only while its run failed. For a lane whose hand-over holds a line in the form of "The lanes of one
+design" below that names it, as a dependent lane, as a lane that builds a part of a register item or as an upstream
+lane, record the rulings of that section before the dispatch of its spec, and open a stacked lane as that section says.
 
 **`outline`.** `pipeline:authoring-specs-and-plans` has the author write the outline block of `plan.md` with the
 staffing options, and `mcp__pipeline__staffing_propose` writes a waiting staffing whose table the owner approves. The
@@ -204,6 +194,124 @@ pass under a command that `gates.full` no longer holds, it names a run of the ga
 record with `mcp__pipeline__check_record` as well. After a fail it asks for the fix and a new run of the gate, and
 `status` repeats that step until a pass is on record. A fix goes to an implementer through a dispatch of the purpose
 `other` with `role: implementer` and a brief file that names the failure.
+
+## The lanes of one design
+
+These rules hold for the lanes of one design where one lane reads the work of another lane. The upstream lane is the
+lane whose work the other lane reads, and the dependent lane is the lane that reads it.
+
+**The rule.** The upstream lane reaches three states that another lane can read, in this order.
+
+1. The reviewed spec: `spec.md` of the upstream lane with the rulings in force in its `ledger/rulings.yaml`, once the
+   fold of its review point 1 is complete. The upstream lane then stands at the stage `tasks` or a later one, which
+   `mcp__pipeline__status` with no input shows. This state holds the contract: the anchors of a page, the names, a
+   schema, the shape of an answer.
+2. The built code: the head of the upstream branch. A task that reads output reads it once each task of the upstream
+   lane is complete, as one commit through an export. A stacked lane takes it as its base once the upstream lane stands
+   at the stage `landing`, where its full gate has passed and its reviews are folded.
+3. The landed commit: the default branch of the upstream repository once the upstream lane has landed.
+
+Each step of the dependent lane waits for the state that it reads, and for no later one.
+
+**What a dependent lane reads.** What the lane reads of the upstream lane decides when it opens and how far it runs
+before the upstream lane has landed.
+
+| The dependent lane reads | It opens | It runs beside the upstream lane | What waits for the landing of the upstream lane |
+|---|---|---|---|
+| Nothing of another lane | At once | Each stage | Nothing. In one repository the lanes meet at the rebase of the landing |
+| The contract alone | Once the upstream spec is reviewed | Each stage up to its hold point, which "A lane that lands after another lane" of `pipeline:closing-out-lanes` names | A full gate that reads the default branch of the upstream repository, and the landing |
+| Output of the upstream code, in another repository | Once the upstream spec is reviewed | The tasks that read no output. Once each task of the upstream lane is complete: the tasks that read the output, the full gate, the branch review and the fold, up to its hold point, which "A lane that lands after another lane" of `pipeline:closing-out-lanes` names | The last sync step, the full gate after it or one that reads the default branch of the upstream repository, and the landing |
+| The upstream code in its own base, in one repository: a stacked lane | Once the upstream lane stands at the stage `landing`, as "A stacked lane at `open`" below says | Each stage up to `landing` | The restack onto the default branch, the full gate after it, and the landing |
+
+A link from a page of the dependent lane to an anchor that the upstream lane adds is a read of the contract, because the
+upstream spec names the anchor. A gate that checks the link against the default branch of the upstream repository reads
+the landed commit, so that gate waits.
+
+**Telling the rows apart.** What the code of the dependent lane needs in its own tree decides the row, and the count of
+repositories does not. A lane whose code builds and whose checks pass without the upstream code reads the contract, also
+where both lanes work in one repository, and its tests stand on the names of the upstream spec. A lane whose tree takes
+in a product of the upstream code through a step of its own, such as a move of a submodule or a run of a generator,
+reads output. A lane whose code cannot build without the upstream code in its base is a stacked lane. A lane can read
+more than one lane, as a lane that stacks on one lane and reads output of another, and each rule then holds for its own
+upstream lane.
+
+**The open.** A dependent lane that reads the contract or output opens once the fold of review point 1 of the upstream
+lane is complete, because its spec reads the contract and that review point changes the contract. A stacked lane opens
+once its upstream lane stands at `landing`, as "A stacked lane at `open`" below says. Where both lanes come from one
+prep, the first `spec` dispatch of the dependent lane resumes the spec author of the prep, as
+`pipeline:authoring-specs-and-plans` says. Read the stage of the upstream lane with `mcp__pipeline__status` with no
+input, and its tasks and `closed.landed` in `ledger/state.yaml` in the folder of that lane, because a
+`mcp__pipeline__status` that names that lane takes its lease and its new inbox notes and binds the session to it.
+
+**The hand-over.** In the design note of a prep, `notes/design.md`, the section on the lanes holds a block of five lines
+for each dependent lane, once per upstream lane that it reads:
+
+```
+- Dependent lane: <the name of its row in the prep>
+- Hold point: <final-gate or landing>, and what the full gate of the product reads
+- Reads: <the contract alone, output, or the code in its base>, and what: the names, the files, the code
+- Sync step: <the step in words, the restack for a stacked lane, or none>
+- Upstream lane: <the name of its row in the prep, or the number and the name of a lane of another prep>
+```
+
+The section holds one line for each register item that several lanes build:
+
+```
+- <id>: closes with <the lane that lands last among them, or the last landing>, and <each other lane> builds a part
+```
+
+The line names a lane where the dependencies put it after each other lane of the item, and that lane holds the id in
+`delivers` of its plan, as `kit/plan.md` says. Otherwise, as where no lane of the line reads another or two of them read
+a third, the line names the last landing, and no plan holds the id. "Close-out" of `pipeline:closing-out-lanes` holds
+the note on such an item at the close-out of each of its lanes and the close of the item. After a collection, the
+hand-over note `handover-<lane name>.md` of a lane holds each block and each line of an item that names the lane.
+
+**The rulings at `open`.** Record the two rulings below, each at the open of its lane before the dispatch of the spec of
+that lane, through `mcp__pipeline__ruling_add` with `lane` and `eye: true`, and with `by: controller` and the hand-over
+as its `reason`, or with `by: owner` and the `words` where the owner gave the order.
+
+**The ruling of the order.** The dependent lane holds one such ruling per upstream lane, whose text names:
+
+- the upstream lane by its number and its name, and what this lane reads of it, as the line `Reads` has it,
+- the place of the contract: the absolute paths of `spec.md` and of `ledger/rulings.yaml` in the folder of the upstream
+  lane, with the sentence that the spec binds as the rulings in force there amend it,
+- the hold point, with the sentence that the lane runs no full gate at `final-gate`, or no merge at `landing`, until the
+  upstream lane has landed,
+- for a lane that reads output: its sync step, the wait of the tasks that read the output until each task of the
+  upstream lane is complete, and the rule that a run reads that output from one commit, of the upstream branch in the
+  local repository or of the default branch once the upstream lane has landed, through an export of the commit, and
+  names that commit in its report,
+- for a stacked lane: the restack as its sync step, and the head of the upstream branch that the lane starts from.
+
+The ruling carries these rules because `mcp__pipeline__status` prints it at each take-up and the module puts it into
+each brief that it cuts from a template of the kit. So the spec names the commands of the sync step, the plan puts the
+tasks that read the output of the upstream lane last, and the implementer of such a task reads the rule on the export.
+
+**The ruling of the readers.** The upstream lane holds one such ruling, whose text names:
+
+- each dependent lane by the name of its row in the prep, what it reads, and when it opens: once this lane stands at
+  `tasks`, or at `landing` for a stacked lane,
+- the first duty: a decision of this lane after the fold of its review point 1 that changes what a dependent lane reads
+  goes to that lane,
+- the second duty: the landing of this lane goes to each dependent lane that another session holds.
+
+Where an upstream lane is open already and holds no ruling of the readers that names the dependent lane, such as a lane
+of another prep, record one in that lane when the dependent lane opens, or revise the one that it holds, and ask for it
+through `mcp__pipeline__inbox_send` where another session holds that lane. A lane in the middle of a chain holds both
+rulings. A session that takes the upstream lane up learns from the ruling of the readers which lane reads it. Each lane
+that the line of a shared register item names carries that line in a ruling from its open, for its plan author and for
+its close-out: in one of the two rulings where it holds one, and else in a ruling of its own.
+
+**A stacked lane at `open`.** Once the upstream lane stands at `landing`, call `mcp__pipeline__create_worktree` as for
+each lane, which makes the branch from the default branch. Run `git -C <worktree> reset --hard <head>` before
+`mcp__pipeline__lane_open`, where `<head>` is the commit that `git -C <worktree> rev-parse <upstream branch>` prints,
+with the `branch` in `lane.yaml` of the upstream lane as `<upstream branch>`. The branch holds no commit of its own
+then, so the reset drops nothing. `mcp__pipeline__lane_open` takes `<head>` as `base`, so each range of the lane holds
+its own commits alone and its reviews and seats read the seam in code. The setup runs after `mcp__pipeline__lane_open`,
+as for each lane, and the hold point of a stacked lane is `landing`. Where the upstream lane has landed already, the
+lane opens as each lane does, from the default branch with no reset and no `base`, and it takes no restack and no base
+of its pull request from the upstream lane. "A lane that lands after another lane" of `pipeline:closing-out-lanes`
+holds the restack, the base and the pull request of a stacked lane.
 
 ## Briefs and slots
 
