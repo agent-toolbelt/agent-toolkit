@@ -1,13 +1,13 @@
 ---
 name: closing-out-lanes
-description: Use when a lane of the plugin `pipeline` reaches the stage `landing` or `close-out`, once the full gate passed at its final head and the fold of its branch review is complete.
+description: Use when a lane of the plugin `pipeline` reaches the stage `landing` or `close-out`, once the full gate passed at its final head and the fold of its branch review is complete, and when a lane at `landing` has a pull request that waits for its merge.
 ---
 
 # Closing out lanes
 
-At `landing` you merge the lane's branch into the default branch of its code repository. At `close-out` you close the
-lane's records at the landed commit and give the owner the close-out message. The cadence and your rules are in
-`pipeline:running-lanes`.
+At `landing` you land the lane's branch on the default branch of its code repository, by a fast-forward merge or through
+a pull request, as `landing.merge` of `project.yaml` names. At `close-out` you close the lane's records at the landed
+commit and give the owner the close-out message. The cadence and your rules are in `pipeline:running-lanes`.
 
 ## Landing
 
@@ -17,7 +17,9 @@ it from there in place of the `path` in `project.yaml`, because that path can be
 a git command reads a relative path from the folder of your session, which can lie in another checkout. `lane.yaml` of
 the lane names its worktree. The `<lane branch>` below is the branch that the worktree has checked out, as
 `git -C <worktree> branch --show-current` prints it, because `lane.yaml` holds no branch for a lane whose worktree had a
-detached HEAD at `mcp__pipeline__lane_open`. `landing` of `project.yaml` names how the lane lands.
+detached HEAD at `mcp__pipeline__lane_open`. `landing` of `project.yaml` names how the lane lands: under
+`landing.merge: ff-only` by the fast-forward merge below, and under `landing.merge: squash-pr` through a pull request,
+as "A pull request" below says.
 
 **A fast-forward merge.** The lane lands by this merge alone, because it gives the default branch the commits that the
 gate and the reviews read, with no merge commit. Before the merge, check that the checkout at `<code path>` has the
@@ -37,21 +39,182 @@ new HEAD. `mcp__pipeline__lane_close` reads that pass at the landed commit, and 
 the commit that lands. A run of the gate under an earlier `gates.full` of `project.yaml` does not count either, because
 `mcp__pipeline__lane_close` counts a run only under the command that `gates.full` holds at the close.
 
-**The owner's word.** With `landing.push: ask`, the merge and the push wait for the owner's word for this lane. Show the
-owner the two commands with the lane's number, and wait. A word for another lane does not count, because the owner gives
-it for the state of that lane. Record the word with `mcp__pipeline__ruling_add`, `lane`, `by: owner`, a `text` such as
-`Land lane 012` and the `words` as typed, because a later session knows of the lane only what its records hold. Then
-merge, and push the default branch to the remote that it tracks.
+**The points of the check.** Under a pull request landing the default branch moves on the host, so the check reads the
+default branch of the remote. `<remote>` is the remote that the default branch tracks, the part before the branch in
+what `git -C <code path> rev-parse --abbrev-ref <default branch>@{upstream}` prints. Fetch with
+`git -C <code path> fetch <remote>`, then check against `<remote>/<default branch>` in place of `<default branch>` and
+rebase onto it, at three points: before the push that opens the pull request, before the merge, and when the view of the
+pull request, which step 2 of "A pull request" introduces, shows `merge-state BEHIND` or `DIRTY`.
 
-**A refused merge or push.** A merge or a push that the harness refuses goes to the owner as the exact command in the
-first line of your next message, under the rule on a refused command in `pipeline:running-lanes`.
+**An open pull request.** An update of an open pull request is a reaction, so the question of "An action on the pull
+request" comes first. Then the close of the open tasks, the rebase, the gate and its record run as above, onto
+`<remote>/<default branch>`, and the push is
+`git -C <worktree> push --force-with-lease=<remote branch>:<head> <remote> <lane branch>:<remote branch>`, where
+`<head>` is the head of the lane branch before the rebase, as `git -C <worktree> rev-parse HEAD` prints it then. The
+remote then refuses the push where another person pushed to the branch in the meantime, whose commits a bare `--force`
+would remove from it. The lease names the commit because the fetch before the check moves the remote-tracking branch,
+which a lease with no commit reads. Run the command `read` of step 2 of "A pull request" after the push. Where the
+guidance of the product (`pipeline/guidance.md` and the file that `guidance` of the lane's code row in `project.yaml`
+names) holds a ruleset that dismisses an approval at a push, the question says that the pull request will wait for
+another approval.
 
-After the merge, move the lane with `mcp__pipeline__lane_stage` and `to: close-out`.
+**What reads the result.** A conflict that an implementer resolved takes one scoped review before the full gate, under
+both landing modes. Call `mcp__pipeline__dispatch` with `purpose: other`, `role: reviewer` and `brief`, the absolute
+path of a brief file that you write under `scratch/briefs/` of the lane. The brief names the conflicting paths, the
+commits of the lane before and after the rebase and the commits that the default branch brought, and the reviewer reads
+the resolution against both sides. A finding that the review leaves open takes one more round with the implementer, as a
+finding of the scoped review of a fix wave does at the stage `fold` of `pipeline:folding-review-findings`. A clean
+rebase changes no content and keeps the full gate alone.
+
+**The owner's word.** With `landing.push: ask`, the landing waits for the owner's word for this lane, under both modes.
+Under `ff-only` one word covers the merge and the push: show the owner the two commands with the lane's number, and
+wait. Under `squash-pr` the push that opens the pull request and the merge each take a word of their own, each shown
+with its commands, because the owner gives the word for the merge for the state of the pull request at that time. A word
+for another lane does not count, because the owner gives it for the state of that lane. Record each word with
+`mcp__pipeline__ruling_add`, `lane`, `by: owner`, a `text` such as `Land lane 012` and the `words` as typed, because a
+later session knows of the lane only what its records hold. Under `ff-only` you then merge, and push the default branch
+to the remote that it tracks.
+
+**A refused merge or push.** A merge, a push or a `gh` command that the harness refuses goes to the owner as the exact
+command in the first line of your next message, under the rule on a refused command in `pipeline:running-lanes`.
+
+After the fast-forward merge, move the lane with `mcp__pipeline__lane_stage` and `to: close-out`.
+
+### A pull request
+
+The lane stays at `landing` from the push that opens the pull request to its merge.
+
+**1. The push and the pull request.** Check first whether the default branch moved, as "When the base moved" says. Show
+the owner the push command and the title and the text of the pull request with the lane's number, and under
+`landing.push: ask` wait for the owner's word for this lane, as "The owner's word" says. Write the title and the text
+under `conventions:writing-pull-requests`, and put the text into a file `<file>` under `scratch/` of the lane folder,
+which `mcp__pipeline__project_init` keeps out of each commit. The push and the call that opens the pull request are:
+
+```
+git -C <worktree> push <remote> <lane branch>:<remote branch>
+gh pr create --repo <owner>/<repository> --base <default branch> --head <remote branch> \
+  --title <title> --body-file <file>
+```
+
+`<owner>/<repository>` comes from the URL that `git -C <code path> remote get-url <remote>` prints. The guidance of the
+product holds the name of the remote branch, a draft state (`--draft`) and the reviewers (`--reviewer`). Without it the
+remote branch takes the name of the lane branch, and the pull request opens ready for review with no reviewer asked. A
+pull request that opens as a draft is marked ready by a person on the host or as the guidance of the product says,
+because you start no step on a pull request on your own.
+
+**2. The record.** Call `mcp__pipeline__lane_set` with `lane` and `pull_request`, the URL that `gh pr create` printed,
+and run the command `read` under `pull_request` of its answer as the tool printed it. `read` writes the view of the pull
+request to `scratch/pull-request.view` of the lane folder and prints it. The view holds one line per fact: the `state`,
+with the merge commit once the pull request is merged, the `head` commit of its branch, its `merge-state` as the host
+names it, each finished `check` of the head, each `comment` of the conversation and each submitted `review`.
+`mcp__pipeline__status` answers both commands, `read` and `watch`, under `pull_request` at each take-up.
+
+**3. The watch.** While the pull request is open, keep the command `watch` running as a background command, as you run
+the full gate, so its end wakes the session and a watch that waits costs no turn. It reads the view every 60 seconds,
+and at the first view with a line that the view file lacks it prints the new lines and ends. Each end of the watch goes
+through "An action on the pull request", and then you start the watch again. The watch ends with its session. Run `read`
+after each act of your own on the pull request, such as a push, a posted reply or the merge, so that the watch does not
+end on that act. Start a watch again that ended on a failed read of `gh`, and name a second failure in a row to the
+owner in the first line of your next message. When you take the lane up, run `read` and, before you start the watch,
+finish each round whose fold file under `reviews/pull-request/` lacks its closing line. After each `read`, at a take-up
+as after an act of your own, take each line of a check, a comment or a review that no fold file under
+`reviews/pull-request/` lists through "An action on the pull request" before the watch starts again.
+
+**4. The merge.** Merge on the owner's word for this lane, given for the state of the pull request at that time, because
+the word for the push does not cover it. Ask for that word once the view shows `merge-state CLEAN`, since the host
+refuses a merge while a required check or review is missing. Before the merge, check whether the default branch moved,
+as "When the base moved" says. The command is `gh pr merge '<url>' --squash --match-head-commit <head>`, where `<head>`
+is the commit that `git -C <worktree> rev-parse HEAD` prints and the newest run of the full gate on record at that head
+is a pass, so the host refuses the merge where the branch holds another head. `mcp__pipeline__status` prints the head in
+its short form, so the command takes it from `git rev-parse`. Write the URL, and a path that you build from it, as one
+word in single quotes in each `gh` command that you build, because the URL comes from a tool input or from `lane.yaml`,
+which a person can edit, and the shell would run a `$(...)` in it. The guidance of the product holds the command line of
+the merge and the message of the squash commit where a repository fixes them. Without it, pass no subject and no body,
+and the host writes the message as the settings of the repository say, because those settings are the repository's own
+rule for its history. A pull request that a person merged on the host takes no merge of yours.
+
+**5. The landed commit.** Once the view shows `state MERGED`, fetch with `git -C <code path> fetch <remote>`, run
+`git -C <code path> merge --ff-only <remote>/<default branch>` with the default branch checked out there, and take the
+commit of the line `state MERGED` as `landed`. Compare the `head` line of the view with what
+`git -C <worktree> rev-parse HEAD` prints. Where they differ, as after a merge on the host before a push of the lane,
+the merge left commits of the lane out, so the case goes to the owner as a question and the branch stays. Otherwise note
+the lane branch as `git -C <worktree> branch --show-current` prints it, because the checkout below detaches the worktree
+from it and "Close-out" deletes it. Then check the merge commit out with `git -C <worktree> switch --detach <landed>`,
+run `gates.full` there as the stage `final-gate` of `pipeline:running-lanes` orders, record it with
+`mcp__pipeline__check_record`, `kind: gate`, `name: full`, the command as `command` and `head` at that commit, and move
+the lane with `mcp__pipeline__lane_stage` and `to: close-out`. The gate runs in the worktree of the lane, because it
+judges a clean checkout of that one commit, and the checkout at `<code path>` can stand on a later commit of the default
+branch or hold work of the owner.
+
+**6. After the close.** "Close-out" names the merge commit as `landed`, and its paragraph "The worktree and the branch"
+says how the lane branch goes after a pull request.
+
+**For the owner's eye.** Your merge fails where someone pushed to the branch after the last gate, because
+`--match-head-commit` names the head at which the gate passed. You turn on no auto-merge of the code host.
+
+### An action on the pull request
+
+Several developers can act on one pull request, so an action there is no order to the lane, and by default you start no
+step on your own.
+
+**What an action is.** A line of a check, a comment or a review in the view is an action that the lane triages once. The
+lines `head`, `merge-state` and `state` are read as they stand at each read. A `head` other than the head that the lane
+pushed is a push by another person. `merge-state BEHIND` or `DIRTY` is a default branch that moved, which "When the base
+moved" covers, and `merge-state CLEAN` opens the question for the merge of step 4 of "A pull request". `state MERGED`
+leads to step 5, and `state CLOSED` goes to the owner as a question while the lane stays at `landing`.
+
+**The triage.** Read each action on the host and against the tree, under the two rules of "The fold file" in
+`pipeline:folding-review-findings`: check a request before you believe it, and run the gate of
+`conventions:justifying-handling` before a `fix`. Read the comments in the code of a review with
+`gh api --paginate 'repos/<owner>/<repository>/pulls/<number>/comments'`, with `<owner>`, `<repository>` and `<number>`
+from the URL of the pull request, because `gh pr view` prints the body of a review alone. The endpoint answers 30
+comments a page by default, and a review by Copilot can leave more, so the command takes `--paginate`. Write the round
+into `reviews/pull-request/fold-<n>.md` of the lane folder, with `<n>` from 1, in the form that "A pull request" of
+`pipeline:folding-review-findings` gives. An action that asks nothing of the lane, as a passed run of the checks, has
+its line in the file and no row, and you name it in the one line that ends your turn and ask no question.
+
+**The question.** For a round with a row, and for a line of the state that calls for a step, ask the owner whether to
+react, as the whole final message of a turn: the rows with their dispositions, and what the reaction would do. The owner
+can rule a row otherwise. Record the answer with `mcp__pipeline__ruling_add`, `lane`, `by: owner`, a `text` and the
+`words` as typed.
+
+**The reaction.** On the owner's yes, the rows `fix` run as "A pull request" of `pipeline:folding-review-findings` says:
+one wave whose prompt names the fold file of the round, one scoped review, the full gate again with its record, then a
+push to the branch of the pull request with the push command of step 1, which the owner's answer covers, and a `read`.
+After an approval the reaction is the merge of step 4. For a push by another person, fetch with
+`git -C <code path> fetch <remote>`, bring the commits into the lane branch with
+`git -C <worktree> merge --ff-only <head>`, where `<head>` is the commit of the `head` line that the round triaged, and
+run the full gate at that head with its record, because the merge of step 4 names the head at which the gate passed.
+Such a push takes no scoped review, because the triage read its commits before the owner answered, and the scoped review
+is for what an implementer of the lane resolved. A later push then shows as a `head` other than the head of the lane and
+takes a round of its own. Where that merge cannot go fast forward, as after a person rebased the branch on the host, the
+case goes to the owner as a question. The fold file of a round ends with one closing line once the round is done, which
+names the ruling of the owner's answer and what the reaction did, and a round with no row gets the line when the file is
+written.
+
+**The reply.** A reply on the host is a comment in the owner's name. Draft it and show the owner the whole text, and the
+owner decides on each one. The line of a posted reply joins the lines of the fold file of its round.
+
+**Under an order to continue autonomously.** An order of the owner to continue the lane autonomously lifts the question
+and the word for the merge. Record it with `mcp__pipeline__ruling_add`, `lane`, `by: owner`, a `text`, the `words` as
+typed and `eye: true`. A pull request can wait for days, and the session that takes the lane up holds none of the words
+of the session before. Without the record that session would ask again for what the owner already ordered, and the mark
+`eye: true` has `mcp__pipeline__status` show that session the order. A ruling that takes the order back names it in
+`revises` and carries `eye: true`, so `mcp__pipeline__status` shows both, and the order lifts a stop only while no later
+ruling revises it. Under the order, react as your triage rules and merge once the view shows `merge-state CLEAN`. A
+reply keeps its own word, so a request that the triage declines still waits for the owner where it needs a reply. The
+word for the push that opens the pull request stays as well.
+
+**The checks of the host.** A finished run of the checks is an action like any other, and a failed one takes the triage
+and the path of a fix. The full gate of the lane stays the check of the pipeline, and a passing run on the host stands
+in for no run of it. The guidance of the product holds what differs by repository: the required checks, and a ruleset
+that dismisses an approval at a push or wants a branch that is up to date.
 
 ## Close-out
 
 Call `mcp__pipeline__lane_close` with `lane` and `landed`, the commit that the default branch holds after the merge.
-After a fast-forward merge that is the lane's HEAD.
+After a fast-forward merge that is the lane's HEAD, and after a pull request it is the merge commit of the line
+`state MERGED` of the view.
 
 **What the close does.** It closes each register id in `delivers` of a complete task that the register holds as open or
 assigned, with the lane and the landed commit, and leaves an id in another state as it is. It opens each register item
@@ -91,11 +254,19 @@ owner reads the lane's open ends there, so a summary of your own would drop what
 **The worktree and the branch.** Remove the worktree and delete the lane's branch only after `mcp__pipeline__lane_close`
 answered, because a refusal of the tool can still need a fix in the worktree. Use
 `git -C <code path> worktree remove <worktree>`, because git knows the worktree from its code repository alone, and
-`git -C <code path> branch -d <lane branch>`, which refuses a branch that the default branch does not hold.
+`git -C <code path> branch -d <lane branch>`, which refuses a branch that the default branch does not hold. After a pull
+request, delete the lane branch that you noted at step 5 of "A pull request" with
+`git -C <code path> branch -D <lane branch>` once the view shows `state MERGED`, because after a squash the default
+branch holds none of the commits of the branch, and `git branch -d` refuses it. The branch on the remote follows the
+setting of the host or the guidance of the product.
 
 ## Stops
 
-- At `landing`, before the merge and the push, while `landing.push` is `ask` and the owner gave no word for this lane.
+- At `landing`, before the merge and the push of a fast-forward merge, and before the push that opens a pull request,
+  while `landing.push` is `ask` and the owner gave no word for this lane.
+- At `landing`, before the merge of a pull request, while the owner gave no word for it and no order to continue
+  autonomously is on record.
+- At the question on an action on the pull request, which is the whole final message of a turn.
 - At `close-out`, after the close-out message and the removal of the worktree and the branch.
 - At a question that the owner alone can answer, which is the whole final message of a turn, as `pipeline:running-lanes`
   orders.

@@ -1,14 +1,14 @@
 ---
 name: folding-review-findings
-description: Use when review point 1, the seats of review point 2 with the whole-branch review, or the test-gate scan of a lane of the plugin `pipeline` came back with findings.
+description: Use when review point 1, the seats of review point 2 with the whole-branch review, or the test-gate scan of a lane of the plugin `pipeline` came back with findings, and when an action on the pull request of a lane at `landing` came in.
 ---
 
 # Folding review findings
 
-A fold gives each finding of a review its disposition before anything in the tree or the documents changes. Three
-reviews of a lane end in a fold: review point 1 over the spec and the plan, the seats of review point 2 together with
-the whole-branch review at the stage `fold`, and the test-gate scan. The cadence and your rules are in
-`pipeline:running-lanes`.
+A fold gives each finding of a review its disposition before anything in the tree or the documents changes. Four reviews
+of a lane end in a fold: review point 1 over the spec and the plan, the seats of review point 2 together with the
+whole-branch review at the stage `fold`, the test-gate scan, and an action on the pull request of a lane that lands
+through one. The cadence and your rules are in `pipeline:running-lanes`.
 
 **REQUIRED SUB-SKILL:** Use `conventions:justifying-handling`, because its gate decides the row of each finding that
 asks for handling.
@@ -16,10 +16,11 @@ asks for handling.
 ## The fold file
 
 `fold.md` lies in the folder of the review: `reviews/point-1/` for point 1, `reviews/point-2/` for the seats of point 2
-together with the whole-branch review, whose report is in `reviews/final/`, and `reviews/test-gate/` for the scan. It
-holds one row per finding with its number, its sources, which for a finding of a seat is the name of the seat such as
-`regular-default` and for a finding that several reports share the name of each, its title, the evidence in one line and
-one of these dispositions:
+together with the whole-branch review, whose report is in `reviews/final/`, and `reviews/test-gate/` for the scan. The
+folder `reviews/pull-request/` for the actions on a pull request holds one file `fold-<n>.md` per round in its place,
+with `<n>` from 1. A fold file holds one row per finding with its number, its sources, which for a finding of a seat is
+the name of the seat such as `regular-default` and for a finding that several reports share the name of each, its title,
+the evidence in one line and one of these dispositions:
 
 - `decline`, with the reason.
 - `fix`.
@@ -109,6 +110,25 @@ its review and the gate are done, call `mcp__pipeline__lane_stage` with the next
 The reviewer hands in each merge and each removal of a test as an `important` finding. Fold each one yourself as a row
 of `reviews/test-gate/fold.md` under the rules of "The fold file". The stage `test-gate-scan` of
 `pipeline:running-lanes` runs the one wave of the rows `fix` and records the scan.
+
+## A pull request
+
+An action on the pull request of a lane is a line of a check, a comment or a review in the view of the pull request, the
+lines that its command `read` prints, as "A pull request" of `pipeline:closing-out-lanes` says. You fold the actions in
+rounds, as "An action on the pull request" there orders, and each round writes one file
+`reviews/pull-request/fold-<n>.md`. The file opens with the lines of the view that its round covers, word for word, and
+these lines are the record that tells a triaged action from one that the lane has not seen. One row per request follows
+in the form of "The fold file", with the person or the bot that acted as its source, what the request asks of the lane
+as its title, where it asks it, the evidence and the disposition. An action that asks nothing of the lane has its line
+and no row. The file ends with one closing line once the round is done, which names the ruling of the owner's answer and
+what the reaction did, and a round with no row gets the line when the file is written. No reader drafts the file, as
+none drafts the fold of the test-gate scan. The triage and the question to the owner stand in "An action on the pull
+request" of `pipeline:closing-out-lanes`.
+
+On the owner's yes, the rows `fix` run as the three steps of "The stage `fold`", and the prompt of the wave names the
+fold file of the round. A push to the branch of the pull request and a run of its command `read` follow the full gate,
+and the lane stays at `landing` with no stage move. A finding that the scoped review leaves open takes one more round
+and then a ruling, as at the stage `fold`.
 
 ## Stops
 
