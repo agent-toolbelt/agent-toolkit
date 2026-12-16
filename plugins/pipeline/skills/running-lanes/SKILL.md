@@ -152,9 +152,10 @@ review judges that evidence. Your own run for a task, where one is needed, is th
 `gates.full` of `project.yaml`, runs once at `final-gate` and again only after a change to the tree that follows it (a
 fix wave, the fix of a failed gate, or a rebase at `landing`) or after a change of `gates.full`. The reason: a run of
 the full gate per task costs more time than the task, a review needs the evidence for the code that changed, and
-`mcp__pipeline__lane_close` counts no run under an earlier `gates.full`. The full gate also runs after a sync step that
-changed the tree, in a lane that lands after another lane, and at the merge commit of a pull request, which no earlier
-run names.
+`mcp__pipeline__lane_close` counts no run under an earlier `gates.full`. The full gate also runs at the merge commit of
+a pull request, which no earlier run names, and in a lane that lands after another lane at two more points: after a
+sync step that changed the tree, and after the landing of the upstream lane where the gate reads the default branch of
+the upstream repository. A dependent lane whose hold point is `final-gate` runs no full gate before that landing.
 
 **The model floor.** Each subagent of a lane, as author, implementer, reader or reviewer, runs on opus or a stronger
 model, and you pass no model to the Agent tool. The module holds each run to the floor of the profile. It refuses a
@@ -185,15 +186,17 @@ duplicate tests landed in earlier lanes.
 
 **`final-gate`.** Read `gates.full` of `project.yaml` before the run, and run that command in the worktree yourself,
 because a command that the module starts ends after ten minutes, and run it as a background command so your turn goes on
-beside it. Then call `mcp__pipeline__check_record` with `kind: gate`, `name: full`, the command that you read as
-`command`, the `result` and `head` at the commit that the gate ran on. A `mcp__pipeline__profile_set` can change
-`gates.full` while the gate runs, so the record holds the command that ran. `mcp__pipeline__lane_close` reads the newest
-run of the gate at the landed commit under the command that `gates.full` of `project.yaml` holds at the close, which
-needs to be a pass. After a pass under the command that `gates.full` holds, the answer names the next stage. After a
-pass under a command that `gates.full` no longer holds, it names a run of the gate under the command in force, which you
-record with `mcp__pipeline__check_record` as well. After a fail it asks for the fix and a new run of the gate, and
-`status` repeats that step until a pass is on record. A fix goes to an implementer through a dispatch of the purpose
-`other` with `role: implementer` and a brief file that names the failure.
+beside it. A dependent lane whose hold point is `final-gate` moves to this stage after the test-gate scan and runs no
+full gate until its upstream lane has landed, then runs its first one, as "A lane that lands after another lane" of
+`pipeline:closing-out-lanes` says. Then call `mcp__pipeline__check_record` with `kind: gate`, `name: full`, the command
+that you read as `command`, the `result` and `head` at the commit that the gate ran on. A `mcp__pipeline__profile_set`
+can change `gates.full` while the gate runs, so the record holds the command that ran. `mcp__pipeline__lane_close` reads
+the newest run of the gate at the landed commit under the command that `gates.full` of `project.yaml` holds at the
+close, which needs to be a pass. After a pass under the command that `gates.full` holds, the answer names the next
+stage. After a pass under a command that `gates.full` no longer holds, it names a run of the gate under the command in
+force, which you record with `mcp__pipeline__check_record` as well. After a fail it asks for the fix and a new run of
+the gate, and `status` repeats that step until a pass is on record. A fix goes to an implementer through a dispatch of
+the purpose `other` with `role: implementer` and a brief file that names the failure.
 
 ## The lanes of one design
 
@@ -464,8 +467,10 @@ as each review on opus, name to the owner the key of `staffing` in `project.yaml
 option.
 
 **Inbox notes when you differ.** Send `mcp__pipeline__inbox_send` for a ruling that adds to, answers or differs from the
-default of the other lane, because the owner wants a note on a ruling only where the lanes differ, and for a change of
-what a dependent lane reads, which goes to that lane where another session holds it, as "The lanes of one design" says.
+default of the other lane, because the owner wants a note on a ruling only where the lanes differ, for a change of what
+a dependent lane reads, which goes to that lane where another session holds it, as "The lanes of one design" says, and
+for the landing of an upstream lane, which goes to each dependent lane that another session holds, as "Close-out" of
+`pipeline:closing-out-lanes` says.
 
 **No new session.** Ask for no new session and continue the work, because the records hold the state of each lane.
 

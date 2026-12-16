@@ -66,8 +66,8 @@ path of a brief file that you write under `scratch/briefs/` of the lane. The bri
 commits of the lane before and after the rebase and the commits that the default branch brought, and the reviewer reads
 the resolution against both sides. A finding that the review leaves open takes one more round with the implementer, as a
 finding of the scoped review of a fix wave does at the stage `fold` of `pipeline:folding-review-findings`. A clean
-rebase changes no content and keeps the full gate alone. A commit of the sync step of "A lane that lands after another
-lane" below keeps the full gate alone too.
+rebase changes no content and keeps the full gate alone. A commit of the sync step of a lane that reads output, as "A
+lane that lands after another lane" below gives it, keeps the full gate alone too.
 
 **The owner's word.** With `landing.push: ask`, the landing waits for the owner's word for this lane, under both modes.
 Under `ff-only` one word covers the merge and the push: show the owner the two commands with the lane's number, and
@@ -218,29 +218,58 @@ that dismisses an approval at a push or wants a branch that is up to date.
 
 ### A lane that lands after another lane
 
-**The record.** The ruling of the order that `pipeline:running-lanes` records at `open` names the other lane, what the
-lane builds on and its sync step. Read where the other lane stands as `pipeline:running-lanes` says there: its stage
-with `mcp__pipeline__status` with no input, and its tasks and `closed.landed` in `ledger/state.yaml` in the folder of
-that lane.
+**The record.** The upstream lane is the lane whose work another lane reads, and the dependent lane is the lane that
+reads it, as "The lanes of one design" of `pipeline:running-lanes` names them. The rulings of that section, which you
+record at `open`, hold the order: the ruling of the order of the dependent lane names the upstream lane, what the lane
+reads of it, its hold point and its sync step. Read where the upstream lane stands as that section says: its stage with
+`mcp__pipeline__status` with no input, and its tasks and `closed.landed` in `ledger/state.yaml` in the folder of that
+lane.
 
-**The sync step.** The step writes to the worktree, so an implementer runs it. Call `mcp__pipeline__dispatch` with
-`purpose: other`, `role: implementer` and `brief`, the absolute path of a brief file that you write under
-`scratch/briefs/` of the lane. The brief names the commands of the sync step that the spec of the lane names and the
-commit to read. It also says that the run reads that commit through an export and that its report names the commit,
-because the dispatch wraps a brief file of yours with no slot for a ruling of the lane. The step runs again where the
-head of the branch of the other lane moved since the commit that the lane last read, which the report of the last run
-that read it names. Check whether that head moved before each push of the lane branch. The step runs once more after the
-other lane has landed, from the default branch that then holds the landed commit. After a sync step that changed the
-tree, run the full gate again and record it, as "When the base moved" says for a rebase. The commit of the step takes no
-review of its own.
+**The hold point.** The hold point of a dependent lane is the first of its steps that reads the landed commit of its
+upstream lane. It is the stage `final-gate` where the full gate of the product, `gates.full` of `project.yaml`, reads
+the default branch of the upstream repository, as a gate that builds a documentation site from the default branch of
+each repository does. It is the stage `landing` otherwise, as for a gate that reads the tree of its own worktree alone.
+The line `Hold point` of the hand-over names it from a read of the gate, and the ruling of the order carries it. A lane
+that holds at `final-gate` moves to that stage after the test-gate scan and runs no full gate until the upstream lane
+has landed. A lane that holds at `landing` passes its full gate, its branch review and its fold, and merges nothing
+until then.
 
-**The landing.** The lane lands once the other lane has landed and the last sync step is in. Under a pull request
-landing, its pull request can open while the other lane has not landed, and its text names the pull request of the other
-lane as the one that it depends on. For that open pull request the landing of the other lane counts as an action on the
-pull request: the reaction is the last sync step, the full gate with its record and a push with the push command of step
-1 of "A pull request", and the question of "An action on the pull request" comes first. Until the other lane has landed
-and the last sync step is in, `merge-state CLEAN` opens no question and no merge for the lane. After the last sync step,
-run `read` and go on at step 4 of "A pull request" from the `merge-state` of that view.
+**When the upstream lane has landed.** The upstream lane has landed under `ff-only` once it closed, and under
+`squash-pr` once its pull request is merged. A session that holds the dependent lane and not the upstream lane reads
+`closed.landed` in `ledger/state.yaml` of the upstream lane when it takes the dependent lane up.
+
+**The sync step.** This paragraph holds for a lane that reads output of the upstream code, since a stacked lane takes
+its restack under the rules of "The restack" below. The step writes to the worktree, so an implementer runs it. Call
+`mcp__pipeline__dispatch` with `purpose: other`, `role: implementer` and `brief`, the absolute path of a brief file that
+you write under `scratch/briefs/` of the lane. The brief names the commands of the sync step that the spec of the lane
+names and the commit to read. It also says that the run reads that commit through an export and that its report names
+the commit, because the dispatch wraps a brief file of yours with no slot for a ruling of the lane. The step runs again
+where the head of the branch of the upstream lane moved since the commit that the lane last read, which the report of
+the last run that read it names. Check whether that head moved before each push of the lane branch. The step runs once
+more after the upstream lane has landed, from the default branch that then holds the landed commit. After a sync step
+that changed the tree, run the full gate again and record it, as "When the base moved" says for a rebase. The commit of
+the step takes no review of its own.
+
+**After the landing of the upstream lane.** The dependent lane runs these steps in order:
+
+1. For a lane that reads output, its last sync step, through an implementer, as "The sync step" says.
+2. Where both lanes work in one code repository, the rebase of "When the base moved", which for a stacked lane is the
+   restack, under the rules of "The restack" alone.
+3. The full gate at the head that lands, with its record, where a sync step or a rebase changed the tree, and where the
+   gate reads the default branch of the upstream repository. A lane that held at `final-gate` runs its first full gate
+   then, and its branch review and its fold follow as the stage list of `pipeline:running-lanes` orders.
+
+**The landing.** A lane lands after each lane that it reads, and lanes with no dependency between them land in any
+order. The dependent lane lands once the upstream lane has landed and the last sync step is in. Under `squash-pr`, the
+pull request of a lane whose hold point is `landing` can open while the upstream lane has not landed, and its text
+names the pull request of the upstream lane as the one that it depends on. The pull request of a lane that holds at
+`final-gate` opens after the landing of the upstream lane, since its landing follows its gate. For an open pull request
+the landing of the upstream lane counts as an action on the pull request: the reaction is the last sync step, the full
+gate with its record and a push with the push command of step 1 of "A pull request", or with the forced push of "An
+open pull request" where step 2 of "After the landing of the upstream lane" rebased the branch, and the question of "An
+action on the pull request" comes first. Until the upstream lane has landed and the last sync step is in,
+`merge-state CLEAN` opens no question and no merge for the lane. After the last sync step, run `read` and go on at step
+4 of "A pull request" from the `merge-state` of that view.
 
 ## Close-out
 
@@ -282,6 +311,12 @@ another writer run of its worktree, a move to another stage than the next one, a
 each of which its line names, a move of the lease by `take` with the claims that it released, the claims that the
 release of a lease at the end of a session released and a start on a model of another rank than the staffed one. The
 owner reads the lane's open ends there, so a summary of your own would drop what the records hold.
+
+**A lane that another lane reads.** The ruling of the readers of the lane, which you record at `open` as "The lanes of
+one design" of `pipeline:running-lanes` says, names each dependent lane. Once `mcp__pipeline__lane_close` answered, go
+on with each dependent lane that your session holds, as "A lane that lands after another lane" says. Where another
+session holds a dependent lane, send it one note: `mcp__pipeline__inbox_send` with the dependent lane as `to` and a
+`text` that names the landed commit.
 
 **The worktree and the branch.** Remove the worktree and delete the lane's branch only after `mcp__pipeline__lane_close`
 answered, because a refusal of the tool can still need a fix in the worktree. Use
