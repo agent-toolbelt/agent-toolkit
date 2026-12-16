@@ -53,10 +53,12 @@ request" comes first. Then the close of the open tasks, the rebase, the gate and
 `<head>` is the head of the lane branch before the rebase, as `git -C <worktree> rev-parse HEAD` prints it then. The
 remote then refuses the push where another person pushed to the branch in the meantime, whose commits a bare `--force`
 would remove from it. The lease names the commit because the fetch before the check moves the remote-tracking branch,
-which a lease with no commit reads. Run the command `read` of step 2 of "A pull request" after the push. Where the
-guidance of the product (`pipeline/guidance.md` and the file that `guidance` of the lane's code row in `project.yaml`
-names) holds a ruleset that dismisses an approval at a push, the question says that the pull request will wait for
-another approval.
+which a lease with no commit reads. Run the command `read` of step 2 of "A pull request" after the push. After a rebase
+at the check before the merge, go on at step 4 of "A pull request" from the `merge-state` of that view, so that the
+question for the merge, and the merge under an order to continue autonomously, wait for `merge-state CLEAN` at the new
+head. Where the guidance of the product (`pipeline/guidance.md` and the file that `guidance` of the lane's code row in
+`project.yaml` names) holds a ruleset that dismisses an approval at a push, the question says that the pull request will
+wait for another approval.
 
 **What reads the result.** A conflict that an implementer resolved takes one scoped review before the full gate, under
 both landing modes. Call `mcp__pipeline__dispatch` with `purpose: other`, `role: reviewer` and `brief`, the absolute
