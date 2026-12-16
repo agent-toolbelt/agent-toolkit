@@ -41,10 +41,10 @@ lane items, its use of tokens and the rulings and journal lines for the owner's 
 table of the use of tokens with one line per model, in the order of the model names: its input, output, cache reads and
 cache writes, and the part of the cache writes for one hour. A second press on the line of the lane closes the pane.
 Where the process holds two lanes or more, the pane holds one tab per lane, and the digits 1 to 9 press the tabs while
-the pane holds the keys. The command `/lanes` opens the pane and gives it the keys, also while a turn runs. `seats/`
-holds the runner of the review seats, and `kit/` holds the angle texts of a simplify round, the brief templates, the
-rubrics and the templates of the project profile, the spec and the plan. The manifest names `conventions` as a
-dependency.
+the pane holds the keys. The command `/lanes` opens the pane and gives it the keys, also while a turn runs. `kit/` holds
+the angle texts of a simplify round, the brief templates, the rubrics and the templates of the project profile, the spec
+and the plan. `landing/` holds the script that reads and watches the pull request of a lane, and `seats/` holds the
+runner of the review seats. The manifest names `conventions` as a dependency.
 
 ## Install on a new machine
 
