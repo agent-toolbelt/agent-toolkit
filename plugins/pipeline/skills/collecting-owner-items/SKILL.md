@@ -320,8 +320,9 @@ lane where its rows split into parts that share no seam, or at a seam where one 
 or builds. The lanes run as "The lanes of one design" of `pipeline:running-lanes` orders, by what each lane reads of
 another: nothing, its contract, the output of its code, or its code in its own base. That section gives the lines of the
 hand-over for each lane that reads another and for each register item that several lanes build, and the hand-over note
-`handover-<lane name>.md` of each lane holds each block of those lines and each line of an item that names the lane. A
-lane that splits neither way stays one lane, and its spec stays above the target with a ruling.
+`handover-<lane name>.md` of each lane holds each block of those lines that names the lane as its dependent lane or its
+upstream lane, and each line of an item that names the lane. A lane that splits neither way stays one lane, and its spec
+stays above the target with a ruling.
 
 One spec author writes the specs of the lanes of a batch, one lane after another, where one controller runs the lanes
 and the lanes form one unit or share most of their context: the index, the rulings, a seam. The reason is the cost of

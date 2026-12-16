@@ -268,7 +268,8 @@ The line names a lane where the dependencies put it after each other lane of the
 `delivers` of its plan, as `kit/plan.md` says. Otherwise, as where no lane of the line reads another or two of them read
 a third, the line names the last landing, and no plan holds the id. "Close-out" of `pipeline:closing-out-lanes` holds
 the note on such an item at the close-out of each of its lanes and the close of the item. After a collection, the
-hand-over note `handover-<lane name>.md` of a lane holds each block and each line of an item that names the lane.
+hand-over note `handover-<lane name>.md` of a lane holds each block that names the lane as its dependent lane or its
+upstream lane, and each line of an item that names the lane.
 
 **The rulings at `open`.** Record the two rulings below, each at the open of its lane before the dispatch of the spec of
 that lane, through `mcp__pipeline__ruling_add` with `lane` and `eye: true`, and with `by: controller` and the hand-over
