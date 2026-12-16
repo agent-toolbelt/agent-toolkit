@@ -25,7 +25,10 @@ the outline has one entry, and each entry has one row. Start no other heading wi
 
 - `checks`: the commands that the implementer runs, each one narrower than the full gate of the profile.
 - `class`: the class of the row in the outline.
-- `delivers`: the register ids that the task closes, each one open or assigned in the register.
+- `delivers`: the register ids that the task closes, each one open or assigned in the register. The id of an item that
+  several lanes build stands in the plan of one lane alone, the lane that the hand-over names for the item, and in no
+  plan where the hand-over names the last landing, because the close of a lane closes each id in `delivers` of its
+  complete tasks.
 - `depends`: the ids of the tasks that come before it.
 - `task`: the id of the heading.
 - `touches`: the symbols and the files that the task changes.

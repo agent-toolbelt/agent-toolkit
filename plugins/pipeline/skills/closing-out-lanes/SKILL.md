@@ -382,6 +382,18 @@ on with each dependent lane that your session holds, as "A lane that lands after
 session holds a dependent lane, send it one note: `mcp__pipeline__inbox_send` with the dependent lane as `to` and a
 `text` that names the landed commit.
 
+**A register item that several lanes build.** The line of the hand-over on such an item names the lane that the item
+closes with, or the last landing, and a ruling of the lane carries it from its open, as "The lanes of one design" of
+`pipeline:running-lanes` says. Once `mcp__pipeline__lane_close` answered, read that line for each such item from the
+ruling that carries it. Where the line names another lane, call `mcp__pipeline__register_set` with the id under `ids`
+and a `note` that names the part that landed, this lane and the landed commit, and with no `state` and no `target`, so
+the item keeps both and gains one history line. Where it names this lane, the close closed the item through `delivers`
+already. Where it names the last landing, read `closed.landed` in `ledger/state.yaml` of each other lane of the line.
+Where each of them has landed and the register holds the item as open or assigned, the two states in which the close
+closes an id of `delivers`, close the item in place of the note: `mcp__pipeline__register_set` with the id under `ids`,
+`state: closed`, `target: {lane: <the number of this lane>}`, the landed commit as `commit` and a `note` that names each
+lane of the line with its landed commit. Otherwise add the note above.
+
 **The worktree and the branch.** Remove the worktree and delete the lane's branch only after `mcp__pipeline__lane_close`
 answered, because a refusal of the tool can still need a fix in the worktree. Use
 `git -C <code path> worktree remove <worktree>`, because git knows the worktree from its code repository alone, and

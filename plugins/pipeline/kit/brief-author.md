@@ -46,8 +46,10 @@ since the job `plan` writes the entries once the owner approved the staffing.
 
 **`plan`.** Write one entry per row of the outline in the form of the kit's `plan.md`, under the heading
 `### Task <id>: <title>` and with its task block. Cite code by symbol, with no line numbers and no command transcript,
-because the module cuts the brief of a task later and a line list is stale by then. End the file with the line
-`PLAN COMPLETE`, under a heading of level two of its own after the last entry.
+because the module cuts the brief of a task later and a line list is stale by then. Before you name in `delivers` the id
+of a register item that several lanes build, read the hand-over and the rulings of this brief for the item, and name it
+only where they say that the item closes with this lane. End the file with the line `PLAN COMPLETE`, under a heading of
+level two of its own after the last entry.
 
 **`fold`.** Apply each row `fix` of the `fold.md` that the controller's message names to the spec and the plan, write
 each ruled change that the message names as the next paragraph says, and change nothing else. Keep the two blocks of

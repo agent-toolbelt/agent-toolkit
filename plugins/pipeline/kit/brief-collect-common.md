@@ -35,7 +35,9 @@ The batch lands through these lanes, each with its name and the files that it ow
 
 {{lanes}}
 
-An item with a half in each lane names the seam between them.
+An item with a half in each lane names the seam between them and the lane that delivers it, which is the lane whose half
+reads the other half, since that lane lands last. Where no half reads another, the item names the last landing, with
+which it closes.
 
 The parts:
 
@@ -70,7 +72,8 @@ An item is one thing a task can change, or one question the owner can answer. It
 item as a noun phrase>`, numbered from 1 within your part, and it carries four lines:
 
 - Source: the record and its row, by path and heading or by row id.
-- Lane: the lane of the item, or both lanes with the seam named.
+- Lane: the lane of the item, or both lanes with the seam named and, beside the seam, the lane that delivers the item or
+  the last landing.
 - Ruling: the owner's or the controller's ruling in one or two sentences, quoted where the record quotes it, or "no
   ruling".
 - Today: what the code does at the head you name, cited as `path:line`.
@@ -113,9 +116,10 @@ recomputed catch no break. Where no test passes the gate, the column says what c
 ## The inventory
 
 Section 5 lists, per module or area of section 3, the functions, types, constants, strings, tests and docs lines each
-item touches. The facts follow: the count of items per lane, the items with a half in each lane and their seam, the
-items that change an API answer or a wire shape, and the items that need a step before a task (a brainstorm, a capture,
-a data pass, a measurement, mocks or a research step).
+item touches. The facts follow: the count of items per lane, the items with a half in each lane with their seam and,
+beside it, the lane that delivers each (or the last landing), the items that change an API answer or a wire shape, and
+the items that need a step before a task (a brainstorm, a capture, a data pass, a measurement, mocks or a research
+step).
 
 ## The output file
 
