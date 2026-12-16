@@ -2,7 +2,7 @@ import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, COMMIT_DIGITS, OUTCOM
 import { dispatch, LANE_KIT_PURPOSES, PREP_KIT_PURPOSES, runOf } from './dispatch'
 import { sendInbox } from './inbox'
 import { createWorktree, LANE_KINDS, moveStage, openLane, parseRef } from './lanes'
-import { EFFORTS, MODEL_FORM, rowFields, TEMPLATES } from './models'
+import { EFFORTS, LANDING_MERGES, MODEL_FORM, rowFields, TEMPLATES } from './models'
 import { setLane } from './moves'
 import { checkPlan, RECOMMENDED } from './plan'
 import type { Call, Input, Ports } from './ports'
@@ -658,7 +658,7 @@ export const TOOLS: ToolDef[] = [
         },
         landing: {
           type: 'object',
-          properties: { merge: { type: 'string' }, push: { type: 'string' } },
+          properties: { merge: { type: 'string', enum: [...LANDING_MERGES] }, push: { type: 'string' } },
           required: ['merge', 'push'],
         },
         seats: {

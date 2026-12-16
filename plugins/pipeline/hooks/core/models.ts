@@ -10,6 +10,8 @@ export const EFFORTS = ['max', 'xhigh'] as const
 export const EFFORT_LEVELS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
 /** The templates of seats/templates/, each the system prompt of one kind of seat. */
 export const TEMPLATES = ['adversarial', 'regular'] as const
+/** The landing modes of landing.merge, each one that pipeline:closing-out-lanes holds a rule for. */
+export const LANDING_MERGES: ReadonlyArray<Profile['landing']['merge']> = ['ff-only', 'squash-pr']
 /** The name of a seat launcher as find-launcher.sh takes it: a plain file name, which stays inside one folder. */
 const LAUNCHER = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
 /** A model as one argument of the command of a seat, with the square brackets of a context window mark. */
@@ -248,6 +250,15 @@ export function checkProfile(raw: unknown): Profile {
   // could close without a ruling of the owner. The kit template holds one.
   if (profile.gates.full.trim() === '') {
     throw new Refusal('The command gates.full is blank, so no run of the gate full can go on record.', FIX)
+  }
+  // A text that pipeline:closing-out-lanes holds no rule for would leave the controller of a landing without one.
+  const { merge } = profile.landing
+  if (!LANDING_MERGES.some(known => known === merge)) {
+    throw new Refusal(
+      `The landing.merge ${merge} is none of ${LANDING_MERGES.join(', ')}, the landing modes that ` +
+        'pipeline:closing-out-lanes holds a rule for.',
+      FIX,
+    )
   }
   if (profile.lanes.first < 1) throw new Refusal(`The first lane ${profile.lanes.first} is below 1.`, FIX)
   return profile

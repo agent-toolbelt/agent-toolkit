@@ -103,6 +103,16 @@ test('checkProfile refuses the blank gates.full', () => {
   expect(() => checkProfile({ ...PROFILE, gates: { full: ' ' } })).toThrow('gates.full')
 })
 
+// pipeline:closing-out-lanes holds a rule for ff-only and squash-pr alone. Catches a check that reads the type of the
+// key alone, under which a text with no rule reaches a landing, and a list that leaves squash-pr out, under which a
+// product that lands through a pull request fails each tool.
+test('checkProfile refuses landing.merge squash and passes squash-pr', () => {
+  const withMerge = (merge: string) => ({ ...PROFILE, landing: { ...PROFILE.landing, merge } })
+
+  expect(() => checkProfile(withMerge('squash'))).toThrow('landing.merge')
+  expect(checkProfile(withMerge('squash-pr')).landing.merge).toBe('squash-pr')
+})
+
 // The kit template holds a blank folder, which resolves to the product repository. Catches a blank folder that passes
 // the type check and puts each worktree into the product repository.
 test('checkProfile refuses the blank worktrees folder of the code repository api', () => {

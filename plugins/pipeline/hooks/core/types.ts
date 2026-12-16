@@ -173,7 +173,7 @@ export type Profile = {
     guidance?: string
   }>
   gates: { full: string }
-  landing: { merge: string; push: string }
+  landing: { merge: 'ff-only' | 'squash-pr'; push: string }
   seats: SeatRow[]
   staffing: {
     floor: string

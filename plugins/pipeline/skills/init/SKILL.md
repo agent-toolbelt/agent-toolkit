@@ -51,8 +51,9 @@ seats, the `staffing` block and the first lane number. Name the branch that the 
 `product_branch` in that YAML, since the call writes that branch and keeps the records on it. A code path is absolute,
 or relative to the product repository. `guidance` is the path of a file of notes for the code repository in the product
 repository, which each lane brief names, and a row without it names no such file. Propose `pipeline/guidance-<name>.md`
-for it, and the owner can change the path there. A change that the owner names goes into the YAML, and the owner
-confirms the result.
+for it, and the owner can change the path there. `landing.merge` is `ff-only`, the fast-forward merge of the lane branch
+into the default branch, or `squash-pr`, a pull request against the default branch, which the controller merges as a
+squash. A change that the owner names goes into the YAML, and the owner confirms the result.
 
 **The folder of the worktrees.** For `worktrees`, show the resolved path of the checkout with the suffix `.worktrees`, a
 folder beside the checkout, which the owner can change in the confirmation, and ask no question for it. A row with the
@@ -94,14 +95,15 @@ of its checkout, a product checkout with a detached HEAD, a product path that is
 repository, a blank code path, a blank `worktrees` folder, a blank `gates.full`, a code path in no git repository, and a
 profile with a missing key, a key that the plugin does not know, a value of the wrong type, a role of a class or a key
 of `runs` or of `efforts.runs` that the plugin does not know, an effort of the staffing that is none of `low`, `medium`,
-`high`, `xhigh` and `max`, a class under `efforts.classes` that `classes` does not name, a seat matrix with no row, a
-seat row with a template that the plugin does not know, with a name that another row has or that is no word of lowercase
-letters, digits and hyphens, with a launcher that is no plain file name, with an effort other than `max` or `xhigh` or
-with a model that is no single word, a model below the floor or of no known family, two code repositories of one name,
-or a first lane below 1. The refusal names the branch, the key, the model, the name or the path. Correct a value that
-you read from the repository yourself, and take a value that the owner gave back to the owner. Then call again. For the
-clone, the refusal asks you to merge that remote-tracking branch into the branch of the checkout, which then holds the
-records, and to change the profile with `mcp__pipeline__profile_set` in place of a second `mcp__pipeline__project_init`.
+`high`, `xhigh` and `max`, a `landing.merge` other than `ff-only` and `squash-pr`, a class under `efforts.classes` that
+`classes` does not name, a seat matrix with no row, a seat row with a template that the plugin does not know, with a
+name that another row has or that is no word of lowercase letters, digits and hyphens, with a launcher that is no plain
+file name, with an effort other than `max` or `xhigh` or with a model that is no single word, a model below the floor or
+of no known family, two code repositories of one name, or a first lane below 1. The refusal names the branch, the key,
+the model, the name or the path. Correct a value that you read from the repository yourself, and take a value that the
+owner gave back to the owner. Then call again. For the clone, the refusal asks you to merge that remote-tracking branch
+into the branch of the checkout, which then holds the records, and to change the profile with
+`mcp__pipeline__profile_set` in place of a second `mcp__pipeline__project_init`.
 
 **No remote and no push.** The skill creates no remote and pushes nothing, because a push leaves the machine and waits
 for the owner's word for that act.
