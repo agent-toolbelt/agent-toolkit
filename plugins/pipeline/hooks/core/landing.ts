@@ -2,7 +2,8 @@ import type { LaneRef } from './lanes'
 import type { Ports } from './ports'
 import { numberText } from './records'
 import { Refusal } from './refusal'
-import { shellWord } from './seats'
+import { pluginCommand } from './seats'
+import type { Stage } from './stages'
 
 /** The stage of kit/stages.yaml at which a lane lands. */
 export const LANDING = 'landing'
@@ -32,21 +33,21 @@ export function pullRequestOf(ports: Ports, lane: LaneRef): PullRequest | undefi
   const view = `${lane.folder}/scratch/pull-request.view`
   // The controller runs the command in its shell, and a person can edit the URL in lane.yaml after the check of
   // lane_set, so the quoting stands here, where the URL leaves the module.
-  const command = (mode: string): string =>
-    ['bash', `${ports.pluginRoot}/landing/pull-request.sh`, mode, url, view].map(shellWord).join(' ')
+  const command = (mode: string): string => pluginCommand(ports, 'landing/pull-request.sh', [mode, url, view])
   return { url, read: command('read'), watch: command('watch') }
 }
 
 /**
- * The step of `lane` at `stage` where its lane.yaml names a pull request and the stage is LANDING, and undefined
- * otherwise. The module cannot tell an open pull request from a merged one, so the step serves both.
+ * The step of `lane` at `stage`: the pull request step where the stage is LANDING and lane.yaml names a pull request,
+ * and the skill of the stage otherwise. The module cannot tell an open pull request from a merged one, so the pull
+ * request step serves both.
  */
-export function pullRequestStep(lane: LaneRef, stage: string): string | undefined {
+export function stageStep(lane: LaneRef, stage: Stage): string {
   const url = lane.file.pull_request
-  if (stage !== LANDING || url === undefined) return undefined
+  if (stage.id !== LANDING || url === undefined) return `Follow the skill ${stage.skill} at the stage ${stage.id}.`
   return (
     `The lane ${numberText(lane.number)} lands through the pull request ${url}. Run the command read under ` +
-    `pull_request of status, then follow the skill pipeline:closing-out-lanes at the stage ${LANDING}. The lane ` +
-    'moves to close-out once the pull request is merged and the full gate passed at its merge commit.'
+    `pull_request of status, then follow the skill ${stage.skill} at the stage ${stage.id}. The lane moves to ` +
+    'close-out once the pull request is merged and the full gate passed at its merge commit.'
   )
 }

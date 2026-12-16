@@ -1,5 +1,5 @@
 import { withRecords, writeAndCommit } from './commit'
-import { LANDING, pullRequestStep } from './landing'
+import { LANDING, stageStep } from './landing'
 import {
   checkOpen,
   ended,
@@ -312,9 +312,7 @@ export async function stepAfterCheck(ports: Ports, lane: LaneRef, stage: string,
     // The full gate passes at landing after a rebase before the merge or the push, and after each fix wave of an open
     // pull request, at a head that has not landed. A move to close-out would end in a lane_close at that head, which
     // closeLane takes because the gate passed there.
-    if (current?.id === LANDING) {
-      return pullRequestStep(lane, stage) ?? `Follow the skill ${current.skill} at the stage ${stage}.`
-    }
+    if (current?.id === LANDING) return stageStep(lane, current)
     const next = at === -1 ? undefined : stages[at + 1]?.id
     if (next !== undefined) return `Move ${label} to the stage ${next} with lane_stage.`
     return at === -1 ? `Move ${label} to its next stage with lane_stage.` : `Close ${label} with lane_close.`

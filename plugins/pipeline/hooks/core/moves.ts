@@ -8,6 +8,7 @@ import {
   laneFileIn,
   laneOf,
   type LaneRef,
+  openLeased,
   openRunOf,
   openState,
   pathOf,
@@ -208,8 +209,7 @@ async function setPullRequest(
 
   return writeAndCommit(ports, project, async locked => {
     const lane = await laneFileIn(locked, given)
-    const read = await openState(locked, lane)
-    const state = await leased(locked, project.product, call, lane, read)
+    const state = await openLeased(locked, project, call, lane)
     const file: LaneFile = { ...lane.file, pull_request: url }
     await writeYaml(locked, `${lane.folder}/lane.yaml`, file)
     await writeState(locked, lane, state)

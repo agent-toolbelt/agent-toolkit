@@ -339,7 +339,7 @@ async function branchCommands(
     await writeText(ports, file, `Focus: ${setup.focus}\n`)
     blocks.push(file)
   }
-  return [command(ports, 'make-seat-blocks.sh', blocks), ...runCommands(ports, setup, folder, prefix)]
+  return [pluginCommand(ports, 'seats/make-seat-blocks.sh', blocks), ...runCommands(ports, setup, folder, prefix)]
 }
 
 /**
@@ -348,7 +348,7 @@ async function branchCommands(
  */
 function runCommands(ports: Ports, setup: Setup, folder: string, prefix: string): string[] {
   return setup.seats.map(seat =>
-    command(ports, 'run-seat.sh', [
+    pluginCommand(ports, 'seats/run-seat.sh', [
       seat.launcher,
       seat.template,
       seat.effort,
@@ -404,12 +404,15 @@ async function reviewFolder(ports: Ports, project: Project | undefined): Promise
   }
 }
 
-/** A command in the form of the README of seats/, which an allow rule of the form `bash <script path> *` matches. */
-function command(ports: Ports, script: string, args: readonly string[]): string {
-  return ['bash', `${ports.pluginRoot}/seats/${script}`, ...args].map(shellWord).join(' ')
+/**
+ * The command that runs `script`, a path under the plugin root, in the form that an allow rule of the form
+ * `bash <script path> *` matches.
+ */
+export function pluginCommand(ports: Ports, script: string, args: readonly string[]): string {
+  return ['bash', `${ports.pluginRoot}/${script}`, ...args].map(shellWord).join(' ')
 }
 
 // A word with a space or a quote would split or break the command, so it goes into single quotes.
-export function shellWord(word: string): string {
+function shellWord(word: string): string {
   return /^[\w%+,./:=@-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`
 }
