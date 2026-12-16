@@ -146,7 +146,9 @@ detaches the worktree from it and "Close-out" deletes it. Then check the merge c
 `pipeline:running-lanes` orders, record it with `mcp__pipeline__check_record`, `kind: gate`, `name: full`, the command
 as `command` and `head` at that commit, and move the lane with `mcp__pipeline__lane_stage` and `to: close-out`. The gate
 runs in the worktree of the lane, because it judges a clean checkout of that one commit, and the checkout at
-`<code path>` can stand on a later commit of the default branch or hold work of the owner.
+`<code path>` can stand on a later commit of the default branch or hold work of the owner. A gate that fails at the
+merge commit takes no implementer, because the pull request is merged and a fix on the lane branch would land nowhere,
+and goes to the owner as "What it refuses" of "Close-out" says.
 
 **6. After the close.** "Close-out" names the merge commit as `landed`, and its paragraph "The worktree and the branch"
 says how the lane branch goes after a pull request.
