@@ -1,14 +1,15 @@
 ---
 name: folding-review-findings
-description: Use when review point 1, the seats of review point 2 with the whole-branch review, or the test-gate scan of a lane of the plugin `pipeline` came back with findings, and when an action on the pull request of a lane at `landing` came in.
+description: Use when review point 1, the seats of review point 2 with the whole-branch review, or the test-gate scan of a lane of the plugin `pipeline` came back with findings, when an action on the pull request of a lane at `landing` came in, and when a decision of an upstream lane changes what a dependent lane reads after the task loop of the dependent lane.
 ---
 
 # Folding review findings
 
-A fold gives each finding of a review its disposition before anything in the tree or the documents changes. Four reviews
-of a lane end in a fold: review point 1 over the spec and the plan, the seats of review point 2 together with the
-whole-branch review at the stage `fold`, the test-gate scan, and an action on the pull request of a lane that lands
-through one. The cadence and your rules are in `pipeline:running-lanes`.
+A fold gives each finding of a review its disposition before anything in the tree or the documents changes. A lane has
+five folds, one each for review point 1 over the spec and the plan, the seats of review point 2 together with the
+whole-branch review at the stage `fold`, the test-gate scan, an action on the pull request of a lane that lands through
+one, and a change of what the lane reads of an upstream lane that reaches it after its task loop, the one fold that
+follows no review. The cadence and your rules are in `pipeline:running-lanes`.
 
 **REQUIRED SUB-SKILL:** Use `conventions:justifying-handling`, because its gate decides the row of each finding that
 asks for handling.
@@ -17,10 +18,10 @@ asks for handling.
 
 `fold.md` lies in the folder of the review: `reviews/point-1/` for point 1, `reviews/point-2/` for the seats of point 2
 together with the whole-branch review, whose report is in `reviews/final/`, and `reviews/test-gate/` for the scan. The
-folder `reviews/pull-request/` for the actions on a pull request holds one file `fold-<n>.md` per round in its place,
-with `<n>` from 1. A fold file holds one row per finding with its number, its sources, which for a finding of a seat is
-the name of the seat such as `regular-default` and for a finding that several reports share the name of each, its title,
-the evidence in one line and one of these dispositions:
+folders `reviews/pull-request/` for the actions on a pull request and `reviews/upstream/` for a change from an upstream
+lane each hold one file `fold-<n>.md` per round in its place, with `<n>` from 1. A fold file holds one row per finding
+with its number, its sources, which for a finding of a seat is the name of the seat such as `regular-default` and for a
+finding that several reports share the name of each, its title, the evidence in one line and one of these dispositions:
 
 - `decline`, with the reason.
 - `fix`.
@@ -129,6 +130,32 @@ On the owner's yes, the rows `fix` run as the three steps of "The stage `fold`",
 fold file of the round. A push to the branch of the pull request and a run of its command `read` follow the full gate,
 and the lane stays at `landing` with no stage move. A finding that the scoped review leaves open takes one more round
 and then a ruling, as at the stage `fold`.
+
+## A change from an upstream lane
+
+The upstream lane and the dependent lane are as "The lanes of one design" of `pipeline:running-lanes` defines them, and
+that section says how a change of what the dependent lane reads goes on record as a ruling of the dependent lane.
+
+For such a ruling that reaches the dependent lane after its task loop, read the ruling against the tree of that lane and
+write `reviews/upstream/fold-<n>.md` in its folder, with `<n>` from 1 and one file per round. No reader drafts the file,
+as none drafts the fold of an action on a pull request, whose form it takes. The file opens with the id of each ruling
+of the dependent lane that the round covers, each with the ruling or the fold row of the upstream lane that it passes
+on. One row per site of the tree that stands on the earlier reading follows in the form of "The fold file": the id of
+the ruling as its source, what changes at the site as its title, the site, the evidence in one line and the disposition
+`fix`. The file ends with one closing line once the round is done, which names the commits of the wave and the head at
+which the gate passed, or the stage at which the gate follows. A ruling that no site of the tree stands on takes no file
+and no wave. When you take the lane up, finish each round whose fold file under `reviews/upstream/` lacks its closing
+line before you go on with the stage.
+
+The rows `fix` run as the three steps of "The stage `fold`": one wave whose prompt names the fold file, one scoped
+review whose brief names the ruling beside the spec as the contract, and the full gate. The gate runs at once where a
+pass of the full gate is on record for the lane, and where none is, the first run of the gate at `final-gate` covers the
+wave. The wave starts once the runs and the seats of the stage in progress have ended, and the lane keeps its stage. For
+a dependent lane whose pull request is open, the ruling counts as an action on the pull request, as the landing of the
+upstream lane does: the question of "An action on the pull request" of `pipeline:closing-out-lanes` comes first, and a
+push and a `read` follow the gate. The push is the forced push of "An open pull request" of that skill, with the head
+before the restack or the rebase as `<head>`, where the round restacked or rebased the branch, and the push command of
+step 1 of "A pull request" there otherwise.
 
 ## Stops
 

@@ -313,6 +313,33 @@ lane opens as each lane does, from the default branch with no reset and no `base
 of its pull request from the upstream lane. "A lane that lands after another lane" of `pipeline:closing-out-lanes`
 holds the restack, the base and the pull request of a stacked lane.
 
+**A change of what a dependent lane reads.** The first duty of the ruling of the readers covers each decision of the
+upstream lane after the fold of its review point 1 that changes what a dependent lane reads, a ruling or a row `fix` of
+a fold. The decision goes on record as a ruling of the dependent lane with `eye: true`, whose text states the change in
+full: what the lane read and what it reads now. The ruling takes `by: owner` and the owner's `words` where the owner
+made the decision, and else `by: controller` with the ruling or the fold file and the row of the upstream lane as its
+`reason`. Where you hold both lanes, record it in the same message as the decision. Where another session holds the
+dependent lane, `mcp__pipeline__ruling_add` refuses the call. Then call `mcp__pipeline__inbox_send` with the dependent
+lane as `to`, the change as `text` and, where the decision is a ruling, its id as `ruling`, and the controller of the
+dependent lane records the ruling when it takes the note up. A dependent lane that has not opened takes no note, since
+its spec author reads the rulings in force of the upstream lane. For such a lane, record a row `fix` that changes what
+it reads as a ruling of the upstream lane, so the rulings in force hold the change for that author.
+
+The ruling of the dependent lane takes its path by the stage of that lane:
+
+- At `spec`: one more dispatch of `spec`, whose brief carries the ruling.
+- From `outline` to the fold of review point 1: the author of the part that is open writes it into the spec and the
+  plan, as "The author runs that a ruling starts" below says.
+- At `tasks`: each brief cut after the record carries it. Where a task that is complete, or whose run started before the
+  record, built on the earlier reading, the plan author adds a task, as for each ruling that adds a task.
+- After `tasks`: one wave, with the fold file and the steps that "A change from an upstream lane" of
+  `pipeline:folding-review-findings` gives.
+
+A change that the lane reads in built code, as output or in its base, waits for the commit of the upstream branch that
+holds it. The added task or the wave follows the sync step, or for a stacked lane the restack and the record of the base
+that "A lane that lands after another lane" of `pipeline:closing-out-lanes` holds. A stacked lane at `tasks` ends its
+task loop on its base first and takes the change as the wave after `tasks`, since its restack waits for its tasks.
+
 ## Briefs and slots
 
 `mcp__pipeline__dispatch` takes the brief file of the call as it stands, or else cuts the brief from the template file
@@ -413,7 +440,8 @@ the model that the profile staffs for the draft, and you read its rows and open 
 doubt.
 
 **The author runs that a ruling starts.** At `spec`, the spec author runs again for its own part: for a spec that is not
-finished, for a spec above its size target, and for a ruling on a question of its own report that changes the spec.
+finished, for a spec above its size target, for a ruling on a question of its own report that changes the spec, and for
+a ruling of a change of what the lane reads of an upstream lane, as "The lanes of one design" says.
 
 From `outline` to the fold of review point 1, the author of the part that is open writes each ruled change, in the spec
 as well as in the plan: the outline author at `outline`, the plan author at `plan` and the author of the fold at the
@@ -435,8 +463,9 @@ as each review on opus, name to the owner the key of `staffing` in `project.yaml
 `mcp__pipeline__profile_set` with it on the owner's word, because each open lane follows the profile under its applied
 option.
 
-**Inbox notes when you differ.** Send `mcp__pipeline__inbox_send` only for a ruling that adds to, answers or differs
-from the default of the other lane, because the owner wants a note only where the lanes differ.
+**Inbox notes when you differ.** Send `mcp__pipeline__inbox_send` for a ruling that adds to, answers or differs from the
+default of the other lane, because the owner wants a note on a ruling only where the lanes differ, and for a change of
+what a dependent lane reads, which goes to that lane where another session holds it, as "The lanes of one design" says.
 
 **No new session.** Ask for no new session and continue the work, because the records hold the state of each lane.
 
