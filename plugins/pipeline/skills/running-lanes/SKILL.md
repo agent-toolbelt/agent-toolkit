@@ -150,12 +150,13 @@ whole default branch starts from a clean base.
 review judges that evidence. Your own run for a task, where one is needed, is the same subset.
 `mcp__pipeline__plan_check` refuses a check that is the full gate, so an author writes the subset. The full gate,
 `gates.full` of `project.yaml`, runs once at `final-gate` and again only after a change to the tree that follows it (a
-fix wave, the fix of a failed gate, or a rebase at `landing`) or after a change of `gates.full`. The reason: a run of
-the full gate per task costs more time than the task, a review needs the evidence for the code that changed, and
-`mcp__pipeline__lane_close` counts no run under an earlier `gates.full`. The full gate also runs at the merge commit of
-a pull request, which no earlier run names, and in a lane that lands after another lane at two more points: after a
-sync step that changed the tree, and after the landing of the upstream lane where the gate reads the default branch of
-the upstream repository. A dependent lane whose hold point is `final-gate` runs no full gate before that landing.
+fix wave, the fix of a failed gate, a rebase at `landing`, or the restack of a stacked lane) or after a change of
+`gates.full`. The reason: a run of the full gate per task costs more time than the task, a review needs the evidence for
+the code that changed, and `mcp__pipeline__lane_close` counts no run under an earlier `gates.full`. The full gate also
+runs at the merge commit of a pull request, which no earlier run names, and in a lane that lands after another lane at
+two more points: after a sync step that changed the tree, which for a stacked lane is the restack, and after the landing
+of the upstream lane where the gate reads the default branch of the upstream repository. A dependent lane whose hold
+point is `final-gate` runs no full gate before that landing.
 
 **The model floor.** Each subagent of a lane, as author, implementer, reader or reviewer, runs on opus or a stronger
 model, and you pass no model to the Agent tool. The module holds each run to the floor of the profile. It refuses a
