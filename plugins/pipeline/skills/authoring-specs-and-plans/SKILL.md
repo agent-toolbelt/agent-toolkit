@@ -57,10 +57,10 @@ lanes that share their context, because the first `spec` dispatch of a lane resu
 A session that runs one lane of a prep while another session runs the others does the same for that lane, since the rule
 holds where one controller runs the lanes. It reads the other lanes of the prep from `lanes` of `mcp__pipeline__status`
 with `prep`, a call that keeps the session bound to its lane, and dispatches that `spec` only once each other row there
-has a lane at a stage past `spec`, apart from a row that the hand-over names as a lane that reads this lane, since such
-a lane opens after review point 1 of this one, as "The lanes of one design" of `pipeline:running-lanes` orders. A fresh
-spec that starts earlier becomes the newest spec author of the prep, and the other session's next first `spec` dispatch
-of a lane would resume it.
+has a lane at a stage past `spec`, apart from a row that the hand-over names as a lane that reads this lane, directly or
+through another lane of the prep, since such a lane opens after review point 1 of this one, as "The lanes of one design"
+of `pipeline:running-lanes` orders. A fresh spec that starts earlier becomes the newest spec author of the prep, and the
+other session's next first `spec` dispatch of a lane would resume it.
 
 When an author cannot be resumed, make the same call with `fresh: true`. It starts a new author on the model of the old
 one, or on the model of the staffing where that model ranks below the floor of the profile, and you pass its prompt to
