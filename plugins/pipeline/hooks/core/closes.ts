@@ -1,4 +1,5 @@
 import { withRecords, writeAndCommit } from './commit'
+import { LANDING, pullRequestStep } from './landing'
 import {
   checkOpen,
   ended,
@@ -16,7 +17,6 @@ import {
   taskRow,
   writeState,
 } from './lanes'
-import { LANDING, pullRequestStep } from './landing'
 import { leased } from './lease'
 import type { Locked } from './lock'
 import { planOf, unmetDependencies } from './plan'
