@@ -319,13 +319,13 @@ A lane whose rows in the index would need a spec far above the size target of th
 lane where its rows split into parts that share no seam, which run side by side, or at a seam where the first part lands
 on its own with its tests and the next part builds on the landed code. A lane at such a seam opens once the lane before
 it has landed, so its base holds the earlier code and its reviews and seats read the seam in code. Two lanes that run
-side by side meet only at the rebase of their landing, where the full gate alone checks a seam between them. A lane that
-builds on the output of another lane, as generated tables build on a generator in another code repository, runs beside
-that lane and lands after it. Its hand-over names the lane that it lands after, what it builds on and its sync step, the
-step that brings the lane onto the state of the other lane, such as a run of a generator or a move of a submodule. A
-lane whose base must hold the code of another lane stays a lane at a seam, because the branch of a lane starts from the
-default branch of its code repository. A lane that splits neither way stays one lane, and its spec stays above the
-target with a ruling.
+side by side meet only at the rebase of their landing, where the full gate checks a seam between them, and one scoped
+review reads a conflict that an implementer resolved. A lane that builds on the output of another lane, as generated
+tables build on a generator in another code repository, runs beside that lane and lands after it. Its hand-over names
+the lane that it lands after, what it builds on and its sync step, the step that brings the lane onto the state of the
+other lane, such as a run of a generator or a move of a submodule. A lane whose base must hold the code of another lane
+stays a lane at a seam, because the branch of a lane starts from the default branch of its code repository. A lane that
+splits neither way stays one lane, and its spec stays above the target with a ruling.
 
 One spec author writes the specs of the lanes of a batch, one lane after another, where one controller runs the lanes
 and the lanes form one unit or share most of their context: the index, the rulings, a seam. The reason is the cost of
