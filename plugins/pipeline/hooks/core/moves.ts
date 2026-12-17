@@ -255,7 +255,10 @@ async function setPullRequest(
   })
 }
 
-/** The call of lane_set that records the base of lane `number`. It reads no run, since the rebase moved the commits. */
+/**
+ * The call of lane_set that records the base of lane `number`. It reads no run, since the restack moved the commits
+ * under each run before the call.
+ */
 async function setBase(ports: Ports, project: Project, call: Call, number: number, base: string): Promise<string> {
   checkCommit('base', base, `lane ${numberText(number)}`, 'the commit of the target of the restack')
   const given = await laneOf(ports, project, number)
