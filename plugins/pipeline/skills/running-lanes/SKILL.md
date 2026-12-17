@@ -156,7 +156,10 @@ the code that changed, and `mcp__pipeline__lane_close` counts no run under an ea
 runs at the merge commit of a pull request, which no earlier run names, and in a lane that lands after another lane at
 two more points: after a sync step that changed the tree, which for a stacked lane is the restack, and after the landing
 of the upstream lane where the gate reads the default branch of the upstream repository. A dependent lane whose hold
-point is `final-gate` runs no full gate before that landing.
+point is `final-gate` runs no full gate before that landing. The gate after a restack runs where a pass of the full gate
+is on record for the lane. Where the wave of "A change from an upstream lane" of `pipeline:folding-review-findings`
+follows the restack, that gate runs once, after the wave. Where no pass is on record, the first run of the gate at
+`final-gate` covers the restack.
 
 **The model floor.** Each subagent of a lane, as author, implementer, reader or reviewer, runs on opus or a stronger
 model, and you pass no model to the Agent tool. The module holds each run to the floor of the profile. It refuses a
