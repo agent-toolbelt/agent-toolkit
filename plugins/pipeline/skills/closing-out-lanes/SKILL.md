@@ -318,8 +318,11 @@ a stacked lane opens with the remote branch of the upstream pull request as `--b
 `gh pr view '<upstream url>' --json headRefName --jq .headRefName` prints, with the `pull_request` in `lane.yaml` of the
 upstream lane as `<upstream url>`. Its text names that pull request, and its diff holds the commits of the lane alone. A
 stacked lane whose upstream lane has landed opens its pull request against the default branch after the restack, as each
-lane does. As for each dependent lane, `merge-state CLEAN` opens no question and no merge until the upstream lane has
-landed. Where the view of the pull request shows `state MERGED` and, after the fetch of step 5 of "A pull request",
+lane does. A stacked lane waits with the push that opens its pull request until its upstream lane has landed or holds an
+open pull request on record, the `pull_request` in `lane.yaml` of that lane, because step 1 of "A pull request" would
+otherwise open it against the default branch with the commits of both lanes in its diff. As for each dependent lane,
+`merge-state CLEAN` opens no question and no merge until the upstream lane has landed. Where the view of the pull
+request shows `state MERGED` and, after the fetch of step 5 of "A pull request",
 `git -C <code path> merge-base --is-ancestor <commit> <remote>/<default branch>` fails for the commit of that line, the
 merge went into the upstream branch, so the lane stays at `landing` and the case goes to the owner as a question. The
 merge of the upstream pull request counts as an action on the pull request of the stacked lane, so the question of "An
