@@ -153,9 +153,10 @@ pass of the full gate is on record for the lane, and where none is, the first ru
 wave. The wave starts once the runs and the seats of the stage in progress have ended, and the lane keeps its stage. For
 a dependent lane whose pull request is open, the ruling counts as an action on the pull request, as the landing of the
 upstream lane does: the question of "An action on the pull request" of `pipeline:closing-out-lanes` comes first, and a
-push and a `read` follow the gate. The push is the forced push of "An open pull request" of that skill, with the head
-before the restack or the rebase as `<head>`, where the round restacked or rebased the branch, and the push command of
-step 1 of "A pull request" there otherwise.
+push and a `read` follow the gate. The push is the forced push of "An open pull request" of that skill where the round
+restacked or rebased the branch, and the push command of step 1 of "A pull request" there otherwise. The forced push
+takes as `<head>` the head before the restack or the rebase, or, where a wave committed after the last push or the last
+`merge --ff-only` of the lane, the commit that the remote branch holds from that push or that merge.
 
 ## Stops
 

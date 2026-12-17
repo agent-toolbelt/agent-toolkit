@@ -53,15 +53,16 @@ pull request, which step 2 of "A pull request" introduces, shows `merge-state BE
 request" comes first. Then the close of the open tasks, the rebase, the gate and its record run as above, onto
 `<remote>/<default branch>`, and the push is
 `git -C <worktree> push --force-with-lease=<remote branch>:<head> <remote> <lane branch>:<remote branch>`, where
-`<head>` is the head of the lane branch before the rebase, as `git -C <worktree> rev-parse HEAD` prints it then. The
-remote then refuses the push where another person pushed to the branch in the meantime, whose commits a bare `--force`
-would remove from it. The lease names the commit because the fetch before the check moves the remote-tracking branch,
-which a lease with no commit reads. Run the command `read` of step 2 of "A pull request" after the push. After a rebase
-at the check before the merge, go on at step 4 of "A pull request" from the `merge-state` of that view, so that the
-question for the merge, and the merge under an order to continue autonomously, wait for `merge-state CLEAN` at the new
-head. Where the guidance of the product (`pipeline/guidance.md` and the file that `guidance` of the lane's code row in
-`project.yaml` names) holds a ruleset that dismisses an approval at a push, the question says that the pull request will
-wait for another approval.
+`<head>` is the head of the lane branch before the rebase, as `git -C <worktree> rev-parse HEAD` prints it then, or,
+where a wave committed in the worktree after the last push or the last `merge --ff-only` of the lane, the commit that
+the remote branch holds from that push or that merge. The remote then refuses the push where another person pushed to
+the branch in the meantime, whose commits a bare `--force` would remove from it. The lease names the commit because the
+fetch before the check moves the remote-tracking branch, which a lease with no commit reads. Run the command `read` of
+step 2 of "A pull request" after the push. After a rebase at the check before the merge, go on at step 4 of "A pull
+request" from the `merge-state` of that view, so that the question for the merge, and the merge under an order to
+continue autonomously, wait for `merge-state CLEAN` at the new head. Where the guidance of the product
+(`pipeline/guidance.md` and the file that `guidance` of the lane's code row in `project.yaml` names) holds a ruleset
+that dismisses an approval at a push, the question says that the pull request will wait for another approval.
 
 **What reads the result.** A conflict that an implementer resolved takes one scoped review before the full gate, under
 both landing modes. Call `mcp__pipeline__dispatch` with `purpose: other`, `role: reviewer` and `brief`, the absolute
