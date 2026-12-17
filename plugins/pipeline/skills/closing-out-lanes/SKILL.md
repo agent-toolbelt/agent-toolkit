@@ -240,8 +240,8 @@ has landed. A lane that holds at `landing` passes its full gate, its branch revi
 until then.
 
 **When the upstream lane has landed.** The upstream lane has landed under `ff-only` once it closed, and under
-`squash-pr` once its pull request is merged. A session that holds the dependent lane and not the upstream lane reads
-`closed.landed` in `ledger/state.yaml` of the upstream lane when it takes the dependent lane up.
+`squash-pr` once its pull request is merged into the default branch. A session that holds the dependent lane and not the
+upstream lane reads `closed.landed` in `ledger/state.yaml` of the upstream lane when it takes the dependent lane up.
 
 **The sync step.** This paragraph holds for a lane that reads output of the upstream code, since a stacked lane takes
 its restack under the rules of "The restack" below. The step writes to the worktree, so an implementer runs it. Call
