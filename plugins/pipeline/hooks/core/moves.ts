@@ -1,4 +1,4 @@
-import { COMMIT, COMMIT_DIGITS } from './closes'
+import { checkCommit } from './closes'
 import { writeAndCommit } from './commit'
 import { checkPullRequest, pullRequestOf } from './landing'
 import {
@@ -232,12 +232,7 @@ async function setPullRequest(
 
 /** The call of lane_set that records the base of lane `number`. It reads no run, since the rebase moved the commits. */
 async function setBase(ports: Ports, project: Project, call: Call, number: number, base: string): Promise<string> {
-  if (!COMMIT.test(base)) {
-    throw new Refusal(
-      `The base ${base} of lane ${numberText(number)} is no commit of ${COMMIT_DIGITS}.`,
-      'Call again with base as git rev-parse prints the commit of the target of the restack.',
-    )
-  }
+  checkCommit('base', base, `lane ${numberText(number)}`, 'the commit of the target of the restack')
   const given = await laneOf(ports, project, number)
 
   return writeAndCommit(ports, project, async locked => {

@@ -47,9 +47,18 @@ const FULL = 'full'
 const SHORT = 7
 // A branch or a tag name moves while it keeps its name, so a landed commit and the base of a lane take the digits of a
 // commit alone.
-export const COMMIT = new RegExp(`^[0-9a-f]{${SHORT},40}$`)
+const COMMIT = new RegExp(`^[0-9a-f]{${SHORT},40}$`)
 /** `COMMIT` in words, for a refusal or a tool description. */
 export const COMMIT_DIGITS = `${SHORT} to 40 lowercase hex digits`
+
+/** Refuses `value`, the input `key` of `label`, where it is no commit. `printed` names the commit that the call wants. */
+export function checkCommit(key: string, value: string, label: string, printed: string): void {
+  if (COMMIT.test(value)) return
+  throw new Refusal(
+    `The ${key} ${value} of ${label} is no commit of ${COMMIT_DIGITS}.`,
+    `Call again with ${key} as git rev-parse prints ${printed}.`,
+  )
+}
 
 export async function recordCheck(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)
@@ -143,12 +152,7 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
   const lane = await laneOf(ports, project, input['lane'] as number)
   const label = `lane ${numberText(lane.number)}`
   const landed = neededText(input, 'landed', `The landed commit of a close of ${label}`)
-  if (!COMMIT.test(landed)) {
-    throw new Refusal(
-      `The landed ${landed} of ${label} is no commit of ${COMMIT_DIGITS}.`,
-      'Call again with landed as git rev-parse prints the commit that landed the lane.',
-    )
-  }
+  checkCommit('landed', landed, label, 'the commit that landed the lane')
   const closed = await writeAndCommit(ports, project, async locked => {
     const state = await leased(locked, project.product, call, lane, await readState(locked, lane))
     if (state.closed !== undefined) {
