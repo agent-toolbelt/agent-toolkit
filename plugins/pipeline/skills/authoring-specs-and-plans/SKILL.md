@@ -59,8 +59,10 @@ holds where one controller runs the lanes. It reads the other lanes of the prep 
 with `prep`, a call that keeps the session bound to its lane, and dispatches that `spec` only once each other row there
 has a lane at a stage past `spec`, apart from a row that the hand-over names as a lane that reads this lane, directly or
 through another lane of the prep, since such a lane opens after review point 1 of this one, as "The lanes of one design"
-of `pipeline:running-lanes` orders. A fresh spec that starts earlier becomes the newest spec author of the prep, and the
-other session's next first `spec` dispatch of a lane would resume it.
+of `pipeline:running-lanes` orders. After a collection, a lane that reads this lane through another lane stands in the
+hand-over note `handover-<lane name>.md` of that other lane in the folder of the prep, since the note of a lane holds
+the blocks that name that lane alone. A fresh spec that starts earlier becomes the newest spec author of the prep, and
+the other session's next first `spec` dispatch of a lane would resume it.
 
 When an author cannot be resumed, make the same call with `fresh: true`. It starts a new author on the model of the old
 one, or on the model of the staffing where that model ranks below the floor of the profile, and you pass its prompt to
