@@ -296,14 +296,18 @@ would replay them. The restack has two occasions, each with its target:
 - The upstream lane has landed. The target is the default branch, as `<remote>/<default branch>` after a fetch under a
   pull request landing.
 
-Where the target is an ancestor of the head already, on either occasion, as after a fast-forward landing of the upstream
-lane with no other landing since or after a merge of the upstream branch into the lane branch, the lane takes no
-restack, and you record the target as the base where the base on record is another commit. Resolve the target to its
-commit with `git rev-parse` first, and name that commit in the rebase and in the record of the base. The restack waits
-until each task of the lane is complete or dropped and each run and each seat of the lane has ended. It follows the
-rules of a rebase at the landing: you run a clean one yourself, a rebase that stops on a conflict is aborted and goes to
-an implementer whose brief names the conflicting paths and the command with `--onto`, one scoped review reads a resolved
-conflict as "What reads the result" says, and the full gate runs at the head after the restack, with its record.
+Where the target is an ancestor of the head already and `git -C <worktree> merge-base --is-ancestor <base> <target>`
+passes as well, on either occasion, as after a fast-forward landing of the upstream lane with no other landing since or
+after a merge of the upstream branch into the lane branch, the lane takes no restack, and you record the target as the
+base where the base on record is another commit. Where the target is an ancestor of the head and that second check
+fails, as after a merge of the upstream branch after its rebase, or of the default branch after a squash landing of the
+upstream lane, each range of the lane would take the earlier commits of the upstream lane as its own, so the case goes
+to the owner as a question. Resolve the target to its commit with `git rev-parse` first, and name that commit in the
+rebase and in the record of the base. The restack waits until each task of the lane is complete or dropped and each run
+and each seat of the lane has ended. It follows the rules of a rebase at the landing: you run a clean one yourself, a
+rebase that stops on a conflict is aborted and goes to an implementer whose brief names the conflicting paths and the
+command with `--onto`, one scoped review reads a resolved conflict as "What reads the result" says, and the full gate
+runs at the head after the restack, with its record.
 
 **The base.** After each restack and before the next dispatch, call `mcp__pipeline__lane_set` with `lane` and `base`,
 the commit of the target, because each range of a brief and of the seats starts at the base on record, and
