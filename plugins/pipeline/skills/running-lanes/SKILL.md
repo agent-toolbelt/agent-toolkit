@@ -234,10 +234,10 @@ the landed commit, so that gate waits.
 **Telling the rows apart.** What the code of the dependent lane needs in its own tree decides the row, and the count of
 repositories does not. A lane whose code builds and whose checks pass without the upstream code reads the contract, also
 where both lanes work in one repository, and its tests stand on the names of the upstream spec. A lane whose tree takes
-in a product of the upstream code through a step of its own, such as a move of a submodule or a run of a generator,
-reads output. A lane whose code cannot build without the upstream code in its base is a stacked lane. A lane can read
-more than one lane, as a lane that stacks on one lane and reads output of another, and each rule then holds for its own
-upstream lane.
+in a product of the upstream code through a step of its own, its sync step, such as a move of a submodule or a run of a
+generator, reads output. A lane whose code cannot build without the upstream code in its base is a stacked lane. A lane
+can read more than one lane, as a lane that stacks on one lane and reads output of another, and each rule then holds for
+its own upstream lane.
 
 **The open.** A dependent lane that reads the contract or output opens once the fold of review point 1 of the upstream
 lane is complete, because its spec reads the contract and that review point changes the contract. A stacked lane opens
