@@ -143,6 +143,30 @@ export async function checkCodeMove(
 }
 
 /**
+ * The branch of `worktree`. Refuses a detached HEAD with the reason `detached`, and a branch other than the one that
+ * `lane` records, each with the next step `next`.
+ */
+async function laneBranchOf(
+  locked: Locked,
+  lane: LaneRef,
+  worktree: string,
+  detached: string,
+  next: string,
+): Promise<string> {
+  const recorded = lane.file.branch ?? undefined
+  const branch = await branchOf(locked, worktree)
+  if (branch === undefined) throw new Refusal(detached, next)
+  if (recorded !== undefined && branch !== recorded) {
+    throw new Refusal(
+      `The worktree ${worktree} is on the branch ${branch}, and lane ${numberText(lane.number)} works on the ` +
+        `branch ${recorded}.`,
+      next,
+    )
+  }
+  return branch
+}
+
+/**
  * The operation of lane_set: moves the worktree of a lane to another worktree of its code repository, as after the
  * owner moved the worktree or profile_set moved the code repository, records the pull request that lands the lane, or
  * records the base of the lane, as after the restack of a stacked lane. A base is a commit, since a branch name on
@@ -177,20 +201,13 @@ export async function setLane(ports: Ports, project: Project, call: Call, input:
     const codePath = codePathOfLane(await projectIn(locked, project), lane)
     await checkWorktree(locked, worktree, lane.file.code, codePath)
     const recorded = lane.file.branch ?? undefined
-    const branch = await branchOf(locked, worktree)
-    if (branch === undefined) {
-      throw new Refusal(
-        `The worktree ${worktree} has a detached HEAD, and a lane works on a branch.`,
-        `Check out ${recorded ?? 'the branch of the lane'} in ${worktree}, then call again.`,
-      )
-    }
-    if (recorded !== undefined && branch !== recorded) {
-      throw new Refusal(
-        `The worktree ${worktree} is on the branch ${branch}, and lane ${numberText(lane.number)} works on the ` +
-          `branch ${recorded}.`,
-        `Check out ${recorded} in ${worktree}, then call again.`,
-      )
-    }
+    const branch = await laneBranchOf(
+      locked,
+      lane,
+      worktree,
+      `The worktree ${worktree} has a detached HEAD, and a lane works on a branch.`,
+      `Check out ${recorded ?? 'the branch of the lane'} in ${worktree}, then call again.`,
+    )
     await checkCommits(locked, worktree, lane, state, true)
     checkIdle([{ lane, state }], 'the new worktree')
 
@@ -240,23 +257,14 @@ async function setBase(ports: Ports, project: Project, call: Call, number: numbe
     const state = await openLeased(locked, project, call, lane)
     const { worktree, base: from } = lane.file
     const label = `lane ${numberText(lane.number)}`
-    const recorded = lane.file.branch ?? undefined
-    const next =
-      `Finish or abort the rebase in ${worktree}, check out ${recorded ?? 'the branch of the lane'} there, then call ` +
-      'again.'
-    const branch = await branchOf(locked, worktree)
-    if (branch === undefined) {
-      throw new Refusal(
-        `The worktree ${worktree} of ${label} has a detached HEAD, as inside a rebase that stopped on a conflict.`,
-        next,
-      )
-    }
-    if (recorded !== undefined && branch !== recorded) {
-      throw new Refusal(
-        `The worktree ${worktree} is on the branch ${branch}, and ${label} works on the branch ${recorded}.`,
-        next,
-      )
-    }
+    await laneBranchOf(
+      locked,
+      lane,
+      worktree,
+      `The worktree ${worktree} of ${label} has a detached HEAD, as inside a rebase that stopped on a conflict.`,
+      `Finish or abort the rebase in ${worktree}, check out ${lane.file.branch ?? 'the branch of the lane'} there, ` +
+        'then call again.',
+    )
     if (!(await isHeld(locked, worktree, base, 'ancestor'))) {
       throw new Refusal(
         `The HEAD of ${worktree} does not descend from the commit ${base}, the base of ${label} that the call names.`,
