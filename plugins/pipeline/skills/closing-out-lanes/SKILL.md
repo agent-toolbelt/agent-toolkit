@@ -307,7 +307,9 @@ rebase and in the record of the base. The restack waits until each task of the l
 and each seat of the lane has ended. It follows the rules of a rebase at the landing: you run a clean one yourself, a
 rebase that stops on a conflict is aborted and goes to an implementer whose brief names the conflicting paths and the
 command with `--onto`, one scoped review reads a resolved conflict as "What reads the result" says, and the full gate
-runs at the head after the restack, with its record.
+runs at the head after the restack, with its record, where a pass of the full gate is on record for the lane. Where the
+wave of "A change from an upstream lane" of `pipeline:folding-review-findings` follows the restack, that gate runs once,
+after the wave. Where no pass is on record, the first run of the gate at `final-gate` covers the restack.
 
 **The base.** After each restack and before the next dispatch, call `mcp__pipeline__lane_set` with `lane` and `base`,
 the commit of the target, because each range of a brief and of the seats starts at the base on record, and
