@@ -396,10 +396,12 @@ closes with, or the last landing, and a ruling of the lane carries it from its o
 `pipeline:running-lanes` says. Once `mcp__pipeline__lane_close` answered, read that line for each such item from the
 ruling that carries it. Where the line names another lane, call `mcp__pipeline__register_set` with the id under `ids`
 and a `note` that names the part that landed, this lane and the landed commit, and with no `state` and no `target`, so
-the item keeps both and gains one history line. Where it names this lane, the close closed the item through `delivers`
-already. Where it names the last landing, read `closed.landed` in `ledger/state.yaml` of each other lane of the line.
-Where each of them has landed and the register holds the item as open or assigned, the two states in which the close
-closes an id of `delivers`, close the item in place of the note: `mcp__pipeline__register_set` with the id under `ids`,
+the item keeps both and gains one history line. Where the task of this lane for its part closed as dropped, the note
+names that part as dropped in place of a part that landed. Where the line names this lane, the close closed the item
+through `delivers` already. Where it names the last landing, read `closed.landed` in `ledger/state.yaml` of each other
+lane of the line. Where each of them has landed, the task of this lane for its part is complete, no history line of the
+item names a dropped part, and the register holds the item as open or assigned, the two states in which the close closes
+an id of `delivers`, close the item in place of the note: `mcp__pipeline__register_set` with the id under `ids`,
 `state: closed`, `target: {lane: <the number of this lane>}`, the landed commit as `commit` and a `note` that names each
 lane of the line with its landed commit. Otherwise add the note above.
 
