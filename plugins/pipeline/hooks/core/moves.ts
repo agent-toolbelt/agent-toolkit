@@ -166,6 +166,18 @@ async function laneBranchOf(
   return branch
 }
 
+async function writeLaneFile(
+  locked: Locked,
+  lane: LaneRef,
+  file: LaneFile,
+  state: State,
+  line: Record<string, unknown>,
+): Promise<void> {
+  await writeYaml(locked, `${lane.folder}/lane.yaml`, file)
+  await writeState(locked, lane, state)
+  await journal(locked, lane, { event: 'lane', ...line })
+}
+
 /**
  * The operation of lane_set: moves the worktree of a lane to another worktree of its code repository, as after the
  * owner moved the worktree or profile_set moved the code repository, records the pull request that lands the lane, or
@@ -213,9 +225,7 @@ export async function setLane(ports: Ports, project: Project, call: Call, input:
 
     // A lane with no branch on record takes the branch of the new worktree, so each later move holds it to that branch.
     const file: LaneFile = { ...lane.file, worktree, branch: recorded ?? branch }
-    await writeYaml(locked, `${lane.folder}/lane.yaml`, file)
-    await writeState(locked, lane, state)
-    await journal(locked, lane, { event: 'lane', worktree, from })
+    await writeLaneFile(locked, lane, file, state, { worktree, from })
     const changed = recorded === undefined ? ['branch', 'worktree'] : ['worktree']
     return { paths: [pathOf(lane)], subject, answer: print({ changed, origin: await originOf(locked, worktree) }) }
   })
@@ -236,9 +246,7 @@ async function setPullRequest(
     const lane = await laneFileIn(locked, given)
     const state = await openLeased(locked, project, call, lane)
     const file: LaneFile = { ...lane.file, pull_request: url }
-    await writeYaml(locked, `${lane.folder}/lane.yaml`, file)
-    await writeState(locked, lane, state)
-    await journal(locked, lane, { event: 'lane', pull_request: url })
+    await writeLaneFile(locked, lane, file, state, { pull_request: url })
     return {
       paths: [pathOf(lane)],
       subject: `Record the pull request of lane ${numberText(lane.number)}`,
@@ -273,9 +281,7 @@ async function setBase(ports: Ports, project: Project, call: Call, number: numbe
     }
 
     const file: LaneFile = { ...lane.file, base }
-    await writeYaml(locked, `${lane.folder}/lane.yaml`, file)
-    await writeState(locked, lane, state)
-    await journal(locked, lane, { event: 'lane', base, from })
+    await writeLaneFile(locked, lane, file, state, { base, from })
     return {
       paths: [pathOf(lane)],
       subject: `Record the base of ${label}`,
