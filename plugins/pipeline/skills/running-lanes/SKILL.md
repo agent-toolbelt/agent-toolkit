@@ -342,8 +342,11 @@ The ruling of the dependent lane takes its path by the stage of that lane:
 
 A change that the lane reads in built code, as output or in its base, waits for the commit of the upstream branch that
 holds it. The added task or the wave follows the sync step, or for a stacked lane the restack and the record of the base
-that "A lane that lands after another lane" of `pipeline:closing-out-lanes` holds. A stacked lane at `tasks` ends its
-task loop on its base first and takes the change as the wave after `tasks`, since its restack waits for its tasks.
+that "A lane that lands after another lane" of `pipeline:closing-out-lanes` holds. The text of the ruling of such a
+change says that the change holds from the sync step or the restack on, and that each task before it builds on the tree
+as it stands, because each brief cut after the record carries the ruling, which binds over the entry of the task. A
+stacked lane at `tasks` ends its task loop on its base first and takes the change as the wave after `tasks`, since its
+restack waits for its tasks.
 
 ## Briefs and slots
 
