@@ -197,22 +197,26 @@ into a branch of the stack, as after a person merged a pull request above the lo
 stays at `landing` and the case goes to the owner as a question, as "The pull request of a stacked lane" of "A lane that
 lands after another lane" says of a merge into the upstream branch.
 
-**After a merge below the top.** Once the view of the lowest pull request below the top whose branch
-`<lane branch>-pr-<k>` still stands shows `state MERGED` with a commit that counts, run the steps below in their order.
-They come before any check, question or merge of a pull request above it, because the rebase of "When the base moved"
-would replay the merged stretch onto its own squash, and a merge of the next pull request could go into the branch of
-the merged head where the host keeps that branch as its base. The delete of the branch of the merged head comes last, so
+**After a merge below the top.** Once the view of a pull request below the top whose branch `<lane branch>-pr-<k>` still
+stands shows `state MERGED` with a commit that counts, run the steps below once, in their order, for the highest such
+pull request below the top, because a person can merge several pull requests of the stack on the host before the lane
+reads them. They come before any check, question or merge of a pull request above it, because the rebase of "When the
+base moved" would replay the merged stretch onto its own squash, and a merge of the next pull request could go into the
+branch of the merged head where the host keeps that branch as its base. Where the top pull request shows `state MERGED`
+with a commit that counts as well, no step of this section runs and step 5 follows, since "The worktree and the branch"
+of "Close-out" deletes each branch of a head that is left. The delete of the branch of each merged head comes last, so
 that a branch that still stands marks steps that a session left unfinished. Where the branch of a merged pull request is
-gone, an earlier session ran these steps, and its line asks nothing more. First compare the `head` line of the view with
-what `git -C <worktree> rev-parse <lane branch>-pr-<k>` prints. Where they differ, as after a merge on the host at the
-pushed head while a placement had moved the local branch, the merge left commits of the line out, so the branches stay
-and the case goes to the owner as a question, as step 5 does for the top pull request. Otherwise:
+gone, an earlier session ran these steps, and its line asks nothing more. First compare the `head` line of the view of
+each merged pull request whose branch stands with what `git -C <worktree> rev-parse <lane branch>-pr-<k>` prints for its
+branch. Where they differ, as after a merge on the host at the pushed head while a placement had moved the local branch,
+the merge left commits of the line out, so the branches stay and the case goes to the owner as a question, as step 5
+does for the top pull request. Otherwise:
 
-1. Set the base of the next pull request with `gh pr edit '<url>' --base <default branch>`, with its URL as `<url>`,
-   where `gh pr view '<url>' --json baseRefName --jq .baseRefName` prints another branch. A host that deletes the branch
-   of a pull request at its merge has moved the base already.
+1. Set the base of the lowest open pull request with `gh pr edit '<url>' --base <default branch>`, with its URL as
+   `<url>`, where `gh pr view '<url>' --json baseRefName --jq .baseRefName` prints another branch. A host that deletes
+   the branch of a pull request at its merge has moved the base already.
 2. Note the tree of each remaining head, as `git -C <worktree> rev-parse <head>^{tree}` prints it.
-3. Rebase the line, where `<merged head>` is the commit that the branch of the merged pull request holds:
+3. Rebase the line, where `<merged head>` is the commit that the branch of the highest merged pull request holds:
    `git -C <worktree> rebase --update-refs --onto <remote>/<default branch> <merged head> <lane branch>`. Run it only
    where `git -C <worktree> merge-base --is-ancestor <merged head> <lane branch>` passes, and otherwise go on at step 4,
    because then an earlier session ran the rebase, and a second one would replay the commits of the default branch onto
@@ -221,12 +225,13 @@ and the case goes to the owner as a question, as step 5 does for the top pull re
    it, as the base with `mcp__pipeline__lane_set`, `lane` and `base`, as a stacked lane does after its restack.
 5. Push each remaining branch with the forced push of "An open pull request", and run `read` of each remaining pull
    request.
-6. Delete the branch of the merged head with `git -C <worktree> branch -D <lane branch>-pr-<k>`.
+6. Delete the branch of each merged head with `git -C <worktree> branch -D <lane branch>-pr-<k>`, where that branch
+   still stands.
 
-Where the tree of `<remote>/<default branch>` is the tree of the merged head, these steps wait for no question and take
+Where the tree of `<remote>/<default branch>` is the tree of `<merged head>`, these steps wait for no question and take
 no run of the gate, as long as each remaining head keeps its tree: compare the tree of each after the rebase with the
 tree that you noted, and a head whose tree changed takes the question of "An action on the pull request" and the gate
-before its push. Where the tree of the default branch differs from the tree of the merged head, another merge moved the
+before its push. Where the tree of the default branch differs from the tree of `<merged head>`, another merge moved the
 default branch, and the rules of a rebase at the landing hold: the question of "An action on the pull request" before
 the first step, an implementer and one scoped review for a conflict, and the gate for each head whose tree changed.
 Where the guidance of the product holds a ruleset that dismisses an approval at a push, the line that ends the turn says
