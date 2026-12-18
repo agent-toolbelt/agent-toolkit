@@ -16,10 +16,11 @@ the verdict of each seat before the lane moves on.
 the seat matrix, the template of each seat, the efforts of a run, the inputs a run carries, and how a report is
 recognised and relayed. A review point is one request to that skill: each seat of the matrix, with the commands from
 `mcp__pipeline__seat_commands` with `lane` and `point` (`1` or `2`) in place of `repo`, `base` and `head`. The effort
-the owner named for the lane's reviews goes into `effort`, and a launcher that the owner named goes into `launcher`.
-Without them each seat takes both from its row. The answer names each seat as `<template>-<row>`, such as
-`regular-default`, and the report of a seat lands under that name with `.md` in `reviews/point-1/` or `reviews/point-2/`
-of the lane.
+that the ruling of the choices of the lane names for its review seats, as "The choices of a lane" of
+`pipeline:running-lanes` says, goes into `effort` of each call of `mcp__pipeline__seat_commands` of the lane, and the
+launcher that it names goes into `launcher`. Without them each seat takes both from its row. The answer names each seat
+as `<template>-<row>`, such as `regular-default`, and the report of a seat lands under that name with `.md` in
+`reviews/point-1/` or `reviews/point-2/` of the lane.
 
 In a lane you do not tell the owner the scope that you picked, you relay no seat report to the owner, and the reports go
 to the fold.

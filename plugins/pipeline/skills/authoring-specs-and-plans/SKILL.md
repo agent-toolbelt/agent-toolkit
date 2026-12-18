@@ -116,6 +116,14 @@ waits until the owner's words as typed reach `mcp__pipeline__staffing_apply` wit
 because `mcp__pipeline__dispatch` refuses each run of the lane while the staffing waits. An order of the owner to skip
 the approval is the `words` of the apply, and it applies `product-default` alone with no stop of the lane.
 
+Where the ruling of the choices of the lane, as "The choices of a lane" of `pipeline:running-lanes` defines it, answers
+the staffing with `product-default` with no stop, call `mcp__pipeline__staffing_propose` once the report of the outline
+is in and the draft, the record of its rows and a dispatch of `outline` for a ruled change that "Questions and
+decisions" puts before the proposal are done. Then call `mcp__pipeline__staffing_apply` in the same turn with
+`option: product-default` and the `words` of that ruling, with no table to the owner and no stop. That answer is the
+order to skip the approval, given ahead of the proposal. Where the ruling answers the staffing with the table and a
+stop, or the lane holds no ruling of its choices, the table and the stop hold as the paragraph above says.
+
 **A staffing that no option holds.** Where the owner answers the table with a staffing that no option of the outline
 holds, add that option in the owner's terms to `options` of the outline block of `plan.md` yourself, and call
 `mcp__pipeline__staffing_propose` again, because `mcp__pipeline__dispatch` refuses the outline author while the staffing
@@ -171,8 +179,9 @@ A `hotfix` lane has no stage `spec` or `outline` and no author. At `plan` you wr
 in the form of the kit's `plan.md`: first the outline block with the one row and the option `product-default`, then
 `mcp__pipeline__staffing_propose`, then the one entry, then `mcp__pipeline__plan_check`. You call the proposal before
 the check because the lane has no stage `outline` and the check refuses while no staffing is applied. The proposal stops
-a hotfix until the owner's words reach `mcp__pipeline__staffing_apply`, as it stops a lane of the kind `plan`. Like the
-kit's `plan.md`, the plan ends with the line `PLAN COMPLETE` under a heading of level two of its own, because
+a hotfix until the owner's words reach `mcp__pipeline__staffing_apply`, as it stops a lane of the kind `plan`, unless
+the ruling of the choices of the lane answers the staffing with `product-default` with no stop, as "The outline" says.
+Like the kit's `plan.md`, the plan ends with the line `PLAN COMPLETE` under a heading of level two of its own, because
 `mcp__pipeline__lane_stage` refuses to move the lane out of `plan` without it.
 
 ## Stops
@@ -180,7 +189,8 @@ kit's `plan.md`, the plan ends with the line `PLAN COMPLETE` under a heading of 
 After the report of a part you go on in the same turn. The lane stops:
 
 - At the proposal, whose table is the final message of your turn, until the owner's words reach
-  `mcp__pipeline__staffing_apply`, unless an order of the owner to skip the approval stands.
+  `mcp__pipeline__staffing_apply`, unless an order of the owner to skip the approval stands, or the ruling of the
+  choices of the lane answers the staffing with `product-default` with no stop.
 - At a question that the owner alone can answer, which is the whole final message of a turn, as `pipeline:running-lanes`
   orders.
 

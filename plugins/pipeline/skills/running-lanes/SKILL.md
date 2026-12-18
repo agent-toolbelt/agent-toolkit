@@ -99,7 +99,9 @@ rulings of that section before the dispatch of its spec, and open a stacked lane
 
 **`outline`.** `pipeline:authoring-specs-and-plans` has the author write the outline block of `plan.md` with the
 staffing options, and `mcp__pipeline__staffing_propose` writes a waiting staffing whose table the owner approves. The
-waiting staffing holds the lane until `mcp__pipeline__staffing_apply` gets the owner's words.
+waiting staffing holds the lane until `mcp__pipeline__staffing_apply` gets the owner's words or, where the ruling of the
+choices of the lane answers the staffing with `product-default`, the words of that ruling, with no table to the owner,
+as `pipeline:authoring-specs-and-plans` says.
 
 **`plan`.** `pipeline:authoring-specs-and-plans` has the author write the entries of `plan.md`, and
 `mcp__pipeline__plan_check` passes before the first task is dispatched. In a hotfix you write the outline row and the
