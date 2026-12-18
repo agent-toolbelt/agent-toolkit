@@ -170,7 +170,7 @@ branch of the top pull request of the upstream lane as `--base`, as "A lane that
 guidance of the product holds the names of the remote branches, a draft state (`--draft`) and the reviewers
 (`--reviewer`). Without it each branch goes to the remote under its own name, and each pull request opens ready for
 review with no reviewer asked. A pull request that opens as a draft is marked ready by a person on the host or as the
-guidance of the product says, because you start no step on a pull request on your own.
+guidance of the product says, because no choice of the lane and no order to continue autonomously covers that step.
 
 **2. The record.** Call `mcp__pipeline__lane_set` once with `lane` and `pull_requests`, the URLs that `gh pr create`
 printed, from the bottom up, and run the command `read` of each entry under `pull_requests` of its answer as the tool
