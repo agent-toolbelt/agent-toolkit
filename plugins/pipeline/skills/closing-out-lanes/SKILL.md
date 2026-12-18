@@ -411,15 +411,17 @@ before the push, as "What an action is" names it, and check that `<head>` descen
 `git -C <worktree> merge-base --is-ancestor <old head> <head>`, which is the check that a merge with `--ff-only` makes.
 Where it does not, as after a person rebased the branch on the host, the case goes to the owner as a question. Otherwise
 move the branch of that pull request forward. For the top pull request that is
-`git -C <worktree> merge --ff-only <head>`. For a pull request below the top it is
-`git -C <worktree> branch -f <lane branch>-pr-<k> <head>`, and the stretches above it then rebase onto the moved branch
-with `git -C <worktree> rebase --update-refs --onto <lane branch>-pr-<k> <old head> <lane branch>`. The gate, the forced
-pushes of the branches above and the reads follow as after a fix. The gate runs there because the merge of step 4 takes
-a head whose tree a pass on record holds. A rebase of the stretches above that stops on a conflict follows the rules of
-a rebase at the landing: the abort, an implementer and one scoped review, as "What reads the result" says. The commits
-of the push take no scoped review, because the triage read them before the owner answered, and the scoped review is for
-what an implementer of the lane resolved. A later push shows as a `head` other than the commit that the remote branch
-then holds from this push or from a later push of the lane, and takes a round of its own.
+`git -C <worktree> merge --ff-only <head>`. For a pull request below the top, the commits of the line after `<old head>`
+rebase onto `<head>` first, with `git -C <worktree> rebase --update-refs --onto <head> <old head> <lane branch>`, which
+moves the branch of that pull request together with the commits that a placement put on it. Then move that branch with
+`git -C <worktree> branch -f <lane branch>-pr-<k> <head>`, only where `git -C <worktree> rev-parse <lane branch>-pr-<k>`
+still prints `<old head>`. The gate, the forced pushes of the branches above and the reads follow as after a fix. The
+gate runs there because the merge of step 4 takes a head whose tree a pass on record holds. A rebase of the stretches
+above that stops on a conflict follows the rules of a rebase at the landing: the abort, an implementer and one scoped
+review, as "What reads the result" says. The commits of the push take no scoped review, because the triage read them
+before the owner answered, and the scoped review is for what an implementer of the lane resolved. A later push shows as
+a `head` other than the commit that the remote branch then holds from this push or from a later push of the lane, and
+takes a round of its own.
 
 **The reply.** A reply on the host is a comment in the owner's name. Draft it and show the owner the whole text, and the
 owner decides on each one. The line of a posted reply joins the lines of the fold file of its round.
