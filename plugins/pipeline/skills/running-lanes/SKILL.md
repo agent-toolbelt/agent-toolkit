@@ -148,18 +148,28 @@ whole default branch starts from a clean base.
 
 **The gate rule.** A task runs the checks of its block in `plan.md`, which cover the code that it changed, and its
 review judges that evidence. Your own run for a task, where one is needed, is the same subset.
-`mcp__pipeline__plan_check` refuses a check that is the full gate, so an author writes the subset. The full gate,
-`gates.full` of `project.yaml`, runs once at `final-gate` and again only after a change to the tree that follows it (a
-fix wave, the fix of a failed gate, a rebase at `landing`, or the restack of a stacked lane) or after a change of
-`gates.full`. The reason: a run of the full gate per task costs more time than the task, a review needs the evidence for
-the code that changed, and `mcp__pipeline__lane_close` counts no run under an earlier `gates.full`. The full gate also
-runs at the merge commit of a pull request, which no earlier run names, and in a lane that lands after another lane at
-two more points: after a sync step that changed the tree, which for a stacked lane is the restack, and after the landing
-of the upstream lane where the gate reads the default branch of the upstream repository. A dependent lane whose hold
-point is `final-gate` runs no full gate before that landing. The gate after a restack runs where a pass of the full gate
-is on record for the lane. Where the wave of "A change from an upstream lane" of `pipeline:folding-review-findings`
-follows the restack, that gate runs once, after the wave. Where no pass is on record, the first run of the gate at
-`final-gate` covers the restack.
+`mcp__pipeline__plan_check` refuses a check that is the full gate, so an author writes the subset. A pass of the full
+gate, `gates.full` of `project.yaml`, counts for each commit that holds the tree that the run read, because
+`mcp__pipeline__check_record` records the tree of `head` with a run of the gate `full`, and `mcp__pipeline__lane_close`
+takes a pass whose tree is the tree of the landed commit. The full gate runs once at `final-gate`, and after that for a
+commit whose tree no pass on record holds. To tell whether a pass holds the tree of a commit, compare what
+`git -C <worktree> rev-parse <commit>^{tree}` prints with `tree` of the runs of the gate `full` under the command that
+`gates.full` holds, in `checks` of `ledger/state.yaml` of the lane. The newest run for a tree decides, so a failure
+after a pass takes the pass back. A check on record that holds no tree counts for its `head` alone. So a squash commit
+with the tree of the head that the gate passed takes no run, and neither does a rebase, a restack or a squash that
+changes no file. A run follows each change of content, as the fix of a failed gate, a fix wave, a rebase that takes in
+another merge of the default branch, a resolved conflict, a restack onto a head with other content or a sync step that
+changed the tree, and each change of `gates.full`. The reason: a run of the full gate per task costs more time than the
+task, a review needs the evidence for the code that changed, `mcp__pipeline__lane_close` counts no run under an earlier
+`gates.full`, and the gate of a product builds and tests the tree and reads no history, so a run at a commit with the
+tree of a pass would read the same input. The full gate also runs at the merge commit of a pull request whose tree no
+pass holds, as after another merge into the default branch before it, and in a lane that lands after another lane at two
+more points: after a sync step that changed the tree, which for a stacked lane is the restack, and after the landing of
+the upstream lane where the gate reads the default branch of the upstream repository. A dependent lane whose hold point
+is `final-gate` runs no full gate before that landing. The gate after a restack runs where a pass of the full gate is on
+record for the lane and none holds the tree of the head after the restack. Where the wave of "A change from an upstream
+lane" of `pipeline:folding-review-findings` follows the restack, that gate runs once, after the wave. Where no pass is
+on record, the first run of the gate at `final-gate` covers the restack.
 
 **The model floor.** Each subagent of a lane, as author, implementer, reader or reviewer, runs on opus or a stronger
 model, and you pass no model to the Agent tool. The module holds each run to the floor of the profile. It refuses a
@@ -193,14 +203,16 @@ because a command that the module starts ends after ten minutes, and run it as a
 beside it. A dependent lane whose hold point is `final-gate` moves to this stage after the test-gate scan and runs no
 full gate until its upstream lane has landed, then runs its first one, as "A lane that lands after another lane" of
 `pipeline:closing-out-lanes` says. Then call `mcp__pipeline__check_record` with `kind: gate`, `name: full`, the command
-that you read as `command`, the `result` and `head` at the commit that the gate ran on. A `mcp__pipeline__profile_set`
-can change `gates.full` while the gate runs, so the record holds the command that ran. `mcp__pipeline__lane_close` reads
-the newest run of the gate at the landed commit under the command that `gates.full` of `project.yaml` holds at the
-close, which needs to be a pass. After a pass under the command that `gates.full` holds, the answer names the next
-stage. After a pass under a command that `gates.full` no longer holds, it names a run of the gate under the command in
-force, which you record with `mcp__pipeline__check_record` as well. After a fail it asks for the fix and a new run of
-the gate, and `status` repeats that step until a pass is on record. A fix goes to an implementer through a dispatch of
-the purpose `other` with `role: implementer` and a brief file that names the failure.
+that you read as `command`, the `result` and `head` at the commit that the gate ran on. The call reads the tree of
+`head` in the worktree of the lane and records it beside the head, and it refuses a head whose tree git does not give
+there and records nothing. A `mcp__pipeline__profile_set` can change `gates.full` while the gate runs, so the record
+holds the command that ran. `mcp__pipeline__lane_close` reads the newest run of the gate that counts for the tree of the
+landed commit, under the command that `gates.full` of `project.yaml` holds at the close, which needs to be a pass. After
+a pass under the command that `gates.full` holds, the answer names the next stage. After a pass under a command that
+`gates.full` no longer holds, it names a run of the gate under the command in force, which you record with
+`mcp__pipeline__check_record` as well. After a fail it asks for the fix and a new run of the gate, and `status` repeats
+that step until a pass is on record. A fix goes to an implementer through a dispatch of the purpose `other` with
+`role: implementer` and a brief file that names the failure.
 
 ## The lanes of one design
 

@@ -32,11 +32,12 @@ landed first and the merge cannot go fast forward. Close each task of the lane t
 `mcp__pipeline__task_close` then refuses the task. Rebase the lane's branch onto the default branch in the worktree
 yourself while no run of the lane is active, because a clean rebase decides nothing on the content. A rebase that stops
 on a conflict is aborted, and the conflict goes to an implementer through a `mcp__pipeline__dispatch` of the purpose
-`other` with `role: implementer` and a brief file that names the conflicting paths. After the rebase, read `gates.full`
-of `project.yaml` and run that command again as the stage `final-gate` of `pipeline:running-lanes` orders, and record it
-with `mcp__pipeline__check_record`, `kind: gate`, `name: full`, the command that you read as `command` and `head` at the
-new HEAD. `mcp__pipeline__lane_close` reads that pass at the landed commit, and a pass at the old head no longer names
-the commit that lands. A run of the gate under an earlier `gates.full` of `project.yaml` does not count either, because
+`other` with `role: implementer` and a brief file that names the conflicting paths. After the rebase, a pass on record
+counts for the new HEAD where it holds the tree of the new HEAD, as "The gate rule" of `pipeline:running-lanes` says.
+Where none does, as after a rebase onto a default branch that another lane moved, read `gates.full` of `project.yaml`,
+run that command again as the stage `final-gate` of `pipeline:running-lanes` orders, and record it with
+`mcp__pipeline__check_record`, `kind: gate`, `name: full`, the command that you read as `command` and `head` at the new
+HEAD. A run of the gate under an earlier `gates.full` of `project.yaml` does not count, because
 `mcp__pipeline__lane_close` counts a run only under the command that `gates.full` holds at the close. A stacked lane
 takes the restack of "A lane that lands after another lane" with the record of its base in place of this rebase, onto
 the head of the upstream branch until its upstream lane has landed and onto the default branch after it, and it checks
@@ -70,8 +71,9 @@ path of a brief file that you write under `scratch/briefs/` of the lane. The bri
 commits of the lane before and after the rebase and the commits that the default branch brought, and the reviewer reads
 the resolution against both sides. A finding that the review leaves open takes one more round with the implementer, as a
 finding of the scoped review of a fix wave does at the stage `fold` of `pipeline:folding-review-findings`. A clean
-rebase changes no content and keeps the full gate alone. A commit of the sync step of a lane that reads output, as "A
-lane that lands after another lane" below gives it, keeps the full gate alone too.
+rebase decides nothing on the content, so it takes no review, and the full gate runs for its tree as "When the base
+moved" says. A commit of the sync step of a lane that reads output, as "A lane that lands after another lane" below
+gives it, keeps the full gate alone too.
 
 **The owner's word.** With `landing.push: ask`, the landing waits for the owner's word for this lane, under both modes.
 Under `ff-only` one word covers the merge and the push: show the owner the two commands with the lane's number, and
@@ -132,14 +134,14 @@ as after an act of your own, take each line of a check, a comment or a review th
 the word for the push does not cover it. Ask for that word once the view shows `merge-state CLEAN`, since the host
 refuses a merge while a required check or review is missing. Before the merge, check whether the default branch moved,
 as "When the base moved" says. The command is `gh pr merge '<url>' --squash --match-head-commit <head>`, where `<head>`
-is the commit that `git -C <worktree> rev-parse HEAD` prints and the newest run of the full gate on record at that head
-is a pass, so the host refuses the merge where the branch holds another head. `mcp__pipeline__status` prints the head in
-its short form, so the command takes it from `git rev-parse`. Write the URL, and a path that you build from it, as one
-word in single quotes in each `gh` command that you build, because the URL comes from a tool input or from `lane.yaml`,
-which a person can edit, and the shell would run a `$(...)` in it. The guidance of the product holds the command line of
-the merge and the message of the squash commit where a repository fixes them. Without it, pass no subject and no body,
-and the host writes the message as the settings of the repository say, because those settings are the repository's own
-rule for its history. A pull request that a person merged on the host takes no merge of yours.
+is the commit that `git -C <worktree> rev-parse HEAD` prints and a pass on record counts for the tree of that head, so
+the host refuses the merge where the branch holds another head. `mcp__pipeline__status` prints the head in its short
+form, so the command takes it from `git rev-parse`. Write the URL, and a path that you build from it, as one word in
+single quotes in each `gh` command that you build, because the URL comes from a tool input or from `lane.yaml`, which a
+person can edit, and the shell would run a `$(...)` in it. The guidance of the product holds the command line of the
+merge and the message of the squash commit where a repository fixes them. Without it, pass no subject and no body, and
+the host writes the message as the settings of the repository say, because those settings are the repository's own rule
+for its history. A pull request that a person merged on the host takes no merge of yours.
 
 **5. The landed commit.** Once the view shows `state MERGED`, fetch with `git -C <code path> fetch <remote>`, run
 `git -C <code path> merge --ff-only <remote>/<default branch>` with the default branch checked out there, and take the
@@ -148,9 +150,11 @@ as "A lane that lands after another lane" says. Where `git -C <worktree> rev-par
 earlier session made the comparison and the detach below, so go on at the run of `gates.full`. Compare the `head` line
 of the view with what `git -C <worktree> rev-parse HEAD` prints. Where they differ, as after a merge on the host before
 a push of the lane, the merge left commits of the lane out, so the case goes to the owner as a question and the branch
-stays. Otherwise note the lane branch as `git -C <worktree> branch --show-current` prints it, because the checkout below
-detaches the worktree from it and "Close-out" deletes it. Then check the merge commit out with
-`git -C <worktree> switch --detach <landed>`, run `gates.full` there as the stage `final-gate` of
+stays. Otherwise note the lane branch as `git -C <worktree> branch --show-current` prints it, because the checkout for a
+run of the gate below detaches the worktree from it and "Close-out" deletes it. Where a pass on record counts for the
+tree of `<landed>`, as after a squash of the head that the gate passed with no other merge into the default branch in
+between, move the lane with `mcp__pipeline__lane_stage` and `to: close-out` with no run of the gate. Otherwise check the
+merge commit out with `git -C <worktree> switch --detach <landed>`, run `gates.full` there as the stage `final-gate` of
 `pipeline:running-lanes` orders, record it with `mcp__pipeline__check_record`, `kind: gate`, `name: full`, the command
 as `command` and `head` at that commit, and move the lane with `mcp__pipeline__lane_stage` and `to: close-out`. The gate
 runs in the worktree of the lane, because it judges a clean checkout of that one commit, and the checkout at
@@ -162,7 +166,7 @@ and goes to the owner as "What it refuses" of "Close-out" says.
 says how the lane branch goes after a pull request.
 
 **For the owner's eye.** Your merge fails where someone pushed to the branch after the last gate, because
-`--match-head-commit` names the head at which the gate passed. You turn on no auto-merge of the code host.
+`--match-head-commit` names the head whose tree the gate passed. You turn on no auto-merge of the code host.
 
 ### An action on the pull request
 
@@ -196,13 +200,13 @@ push to the branch of the pull request with the push command of step 1, which th
 After an approval the reaction is the merge of step 4. For a push by another person, fetch with
 `git -C <code path> fetch <remote>`, bring the commits into the lane branch with
 `git -C <worktree> merge --ff-only <head>`, where `<head>` is the commit of the `head` line that the round triaged, and
-run the full gate at that head with its record, because the merge of step 4 names the head at which the gate passed.
-Such a push takes no scoped review, because the triage read its commits before the owner answered, and the scoped review
-is for what an implementer of the lane resolved. A later push then shows as a `head` other than the head of the lane and
-takes a round of its own. Where that merge cannot go fast forward, as after a person rebased the branch on the host, the
-case goes to the owner as a question. The fold file of a round ends with one closing line once the round is done, which
-names the ruling of the owner's answer and what the reaction did, and a round with no row gets the line when the file is
-written.
+run the full gate at that head with its record where no pass on record counts for its tree, because the merge of step 4
+names the head whose tree the gate passed. Such a push takes no scoped review, because the triage read its commits
+before the owner answered, and the scoped review is for what an implementer of the lane resolved. A later push then
+shows as a `head` other than the head of the lane and takes a round of its own. Where that merge cannot go fast forward,
+as after a person rebased the branch on the host, the case goes to the owner as a question. The fold file of a round
+ends with one closing line once the round is done, which names the ruling of the owner's answer and what the reaction
+did, and a round with no row gets the line when the file is written.
 
 **The reply.** A reply on the host is a comment in the owner's name. Draft it and show the owner the whole text, and the
 owner decides on each one. The line of a posted reply joins the lines of the fold file of its round.
@@ -261,21 +265,21 @@ the step takes no review of its own.
 1. For a lane that reads output, its last sync step, through an implementer, as "The sync step" says.
 2. Where both lanes work in one code repository, the rebase of "When the base moved", which for a stacked lane is the
    restack, under the rules of "The restack" alone.
-3. The full gate at the head that lands, with its record, where a sync step or a rebase changed the tree, and where the
-   gate reads the default branch of the upstream repository. A lane that held at `final-gate` runs its first full gate
-   then, and its branch review and its fold follow as the stage list of `pipeline:running-lanes` orders.
+3. The full gate at the head that lands, with its record, where a sync step or a rebase left a tree that no pass holds,
+   and where the gate reads the default branch of the upstream repository. A lane that held at `final-gate` runs its
+   first full gate then, and its branch review and its fold follow as the stage list of `pipeline:running-lanes` orders.
 
 **The landing.** A lane lands after each lane that it reads, and lanes with no dependency between them land in any
 order. The dependent lane lands once the upstream lane has landed and the last sync step is in. Under `squash-pr`, the
-pull request of a lane whose hold point is `landing` can open while the upstream lane has not landed, and its text
-names the pull request of the upstream lane as the one that it depends on. The pull request of a lane that holds at
+pull request of a lane whose hold point is `landing` can open while the upstream lane has not landed, and its text names
+the pull request of the upstream lane as the one that it depends on. The pull request of a lane that holds at
 `final-gate` opens after the landing of the upstream lane, since its landing follows its gate. For an open pull request
 the landing of the upstream lane counts as an action on the pull request: the reaction is the last sync step, the full
-gate with its record and a push with the push command of step 1 of "A pull request", or with the forced push of "An
-open pull request" where step 2 of "After the landing of the upstream lane" rebased the branch, and the question of "An
-action on the pull request" comes first. Until the upstream lane has landed and the last sync step is in,
-`merge-state CLEAN` opens no question and no merge for the lane. After the last sync step, run `read` and go on at step
-4 of "A pull request" from the `merge-state` of that view.
+gate with its record where step 3 of "After the landing of the upstream lane" orders it, and a push with the push
+command of step 1 of "A pull request", or with the forced push of "An open pull request" where step 2 of "After the
+landing of the upstream lane" rebased the branch, and the question of "An action on the pull request" comes first. Until
+the upstream lane has landed and the last sync step is in, `merge-state CLEAN` opens no question and no merge for the
+lane. After the last sync step, run `read` and go on at step 4 of "A pull request" from the `merge-state` of that view.
 
 **A stacked lane.** A stacked lane is a dependent lane whose code needs the upstream code in its base, in one code
 repository. It opens on the head of the upstream branch once its upstream lane stands at `landing`, as "A stacked lane
@@ -308,9 +312,10 @@ rebase and in the record of the base. The restack waits until each task of the l
 and each seat of the lane has ended. It follows the rules of a rebase at the landing: you run a clean one yourself, a
 rebase that stops on a conflict is aborted and goes to an implementer whose brief names the conflicting paths and the
 command with `--onto`, one scoped review reads a resolved conflict as "What reads the result" says, and the full gate
-runs at the head after the restack, with its record, where a pass of the full gate is on record for the lane. Where the
-wave of "A change from an upstream lane" of `pipeline:folding-review-findings` follows the restack, that gate runs once,
-after the wave. Where no pass is on record, the first run of the gate at `final-gate` covers the restack.
+runs at the head after the restack, with its record, where a pass of the full gate is on record for the lane and none
+holds the tree of that head, so a restack that changes no file takes no run. Where the wave of "A change from an
+upstream lane" of `pipeline:folding-review-findings` follows the restack, that gate runs once, after the wave. Where no
+pass is on record, the first run of the gate at `final-gate` covers the restack.
 
 **The base.** After each restack and before the next dispatch, call `mcp__pipeline__lane_set` with `lane` and `base`,
 the commit of the target, because each range of a brief and of the seats starts at the base on record, and
@@ -337,7 +342,8 @@ order to continue autonomously does. The reaction runs in this order, in place o
    already.
 2. `gh pr edit '<url>' --base <default branch>`, where the read prints another branch.
 3. The restack onto `<remote>/<default branch>` and the record of the base.
-4. The full gate with its record, the forced push of "An open pull request" and a `read`.
+4. The full gate with its record where no pass holds the tree of the head after the restack, then the forced push of "An
+   open pull request" and a `read`.
 
 Where the guidance of the product holds a ruleset that dismisses an approval at a change of the base or at a push, the
 question says that the pull request will wait for another approval.
@@ -362,19 +368,23 @@ session until the next turn of your main loop counts in the use of the lane.
 
 **What it refuses.** It refuses a lane that closed already, and a lane with a task that is neither complete nor dropped,
 which you close first with `mcp__pipeline__task_close`. It refuses a `landed` that is no commit of 7 to 40 lowercase hex
-digits, as `git rev-parse` prints it, because a branch name keeps its name while commits land on it. It refuses a lane
-with a complete task when the newest run of the gate `full` in its checks at `landed` under the command that
-`gates.full` of `project.yaml` holds at the close is no pass, or no run is on record there, so a failure after a pass at
-the same commit counts. Run the gate at the landed commit and record it, or take the missing gate to the owner. Record
-the owner's answer with `mcp__pipeline__ruling_add`, `lane`, `by: owner`, a `text` and the `words` as typed, and call
-`mcp__pipeline__lane_close` again with the id of that ruling as `ruling`. That ruling must be the owner's word on a
-close without the gate, so the ruling of the landing word does not serve for it, although the module takes each ruling
-of the owner with words. A close by such a ruling gets a journal line marked for the owner's eye. It refuses a lane with
-a complete task that has no block in `plan.md` that reads, as after a hand edit that follows the last pass of
-`mcp__pipeline__plan_check`, since the close cannot read which items the task delivered, and it lists the faults of that
-task. Repair the entry of the task in `plan.md` so that its block reads, and call `mcp__pipeline__lane_close` again. It
-refuses a lane whose `ledger/journal.yaml` or `ledger/rulings.yaml` does not read as a list, as after a hand edit that
-broke an entry, and leaves the lane open. Repair the file by hand, and call `mcp__pipeline__lane_close` again.
+digits, as `git rev-parse` prints it, because a branch name keeps its name while commits land on it. For a lane with a
+complete task it first refuses a `landed` whose tree git does not give in the worktree of the lane, as for a commit that
+no fetch brought in, and no ruling lifts that refusal: fetch with `git -C <code path> fetch <remote>` and call again. It
+refuses a lane with a complete task where the newest run of the gate `full` in its checks that counts for `landed`,
+under the command that `gates.full` of `project.yaml` holds at the close, is no pass, or where no run counts for it, so
+a failure after a pass for the same tree counts. A run counts where its tree is the tree of `landed` in the worktree of
+the lane, and a run that holds no tree counts at its head alone. Run the gate at the landed commit and record it, or
+take the missing gate to the owner. Record the owner's answer with `mcp__pipeline__ruling_add`, `lane`, `by: owner`, a
+`text` and the `words` as typed, and call `mcp__pipeline__lane_close` again with the id of that ruling as `ruling`. That
+ruling must be the owner's word on a close without the gate, so the ruling of the landing word does not serve for it,
+although the module takes each ruling of the owner with words. A close by such a ruling gets a journal line marked for
+the owner's eye. It refuses a lane with a complete task that has no block in `plan.md` that reads, as after a hand edit
+that follows the last pass of `mcp__pipeline__plan_check`, since the close cannot read which items the task delivered,
+and it lists the faults of that task. Repair the entry of the task in `plan.md` so that its block reads, and call
+`mcp__pipeline__lane_close` again. It refuses a lane whose `ledger/journal.yaml` or `ledger/rulings.yaml` does not read
+as a list, as after a hand edit that broke an entry, and leaves the lane open. Repair the file by hand, and call
+`mcp__pipeline__lane_close` again.
 
 **The close-out message.** The answer of the tool is the close-out message, and you pass it to the owner as it stands:
 the landed commit, each filed point with its register id (`open_points`), each id of `delivers` that the close left with
