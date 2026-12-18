@@ -329,8 +329,10 @@ that the word changes. Each other choice goes on as "A lane with no ruling of it
 keeps the table and the stop where the word does not change it. An order to continue autonomously keeps its own ruling,
 as "Under an order to continue autonomously" of `pipeline:closing-out-lanes` says. Where a later word answers the
 reaction with a question before the reaction, or the merges with the owner's word for each merge, while such an order
-stands, record the take-back of the order as a second ruling with `eye: true` that names the order in `revises`, as that
-paragraph says of a take-back.
+stands, record the take-back of the order first, as a ruling with `eye: true` that names the order in `revises`, as that
+paragraph says of a take-back, and the ruling of the later word after it. A session that ends between the two then
+leaves the order taken back and the ruling of the choices as it stood, so the lane lifts no stop that its ruling of the
+choices does not lift.
 
 **The lanes that the message named ahead.** The answers for a lane that has not opened go on record as a ruling of the
 prep, through `mcp__pipeline__ruling_add` with `prep`, `by: owner`, the `words` and `eye: true`, and a text that opens
