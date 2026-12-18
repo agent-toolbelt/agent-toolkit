@@ -59,16 +59,17 @@ of a register item that several lanes build, read the hand-over and the rulings 
 only where they say that the item closes with this lane. End the file with the line `PLAN COMPLETE`, under a heading of
 level two of its own after the last entry.
 
-Where `landing.merge` of the profile is `squash-pr` and the lane takes several pull requests, group the tasks into pull
-requests in the order of the tasks, in the form of the kit's `plan.md`, and cut where the meaning of the change turns,
-so each pull request is one change that a reviewer can name. Make no cut inside one change, and join no two unrelated
-changes to fill a size. For a pull request above the size target of the lane, look for a seam inside it: a seam between
-two tasks becomes a cut, a seam inside one task goes into your report as a question that names the task and the seam,
-and a pull request with no seam stays whole with its reason under `whole`. A lane that takes several pull requests and
-whose change is one change holds no block `pull_requests`, unless its one pull request runs above the size target, and
-then the plan holds a block of one row with the reason under `whole`. Where the lane takes one pull request, the plan
-names no pull request and holds no block `pull_requests`, also where its pull request runs above the size target. Under
-`ff-only` the plan names no pull request.
+Where `landing.merge` of the profile is `squash-pr` and the lane takes several pull requests, which you read with the
+size target of the lane where the job `outline` above says, group the tasks into pull requests in the order of the
+tasks, in the form of the kit's `plan.md`, and cut where the meaning of the change turns, so each pull request is one
+change that a reviewer can name. Make no cut inside one change, and join no two unrelated changes to fill a size. For a
+pull request above the size target of the lane, look for a seam inside it: a seam between two tasks becomes a cut, a
+seam inside one task goes into your report as a question that names the task and the seam, and a pull request with no
+seam stays whole with its reason under `whole`. A lane that takes several pull requests and whose change is one change
+holds no block `pull_requests`, unless its one pull request runs above the size target, and then the plan holds a block
+of one row with the reason under `whole`. Where the lane takes one pull request, the plan names no pull request and
+holds no block `pull_requests`, also where its pull request runs above the size target. Under `ff-only` the plan names
+no pull request.
 
 **`fold`.** Apply each row `fix` of the `fold.md` that the controller's message names to the spec and the plan, write
 each ruled change that the message names as the next paragraph says, and change nothing else. Keep the blocks of
