@@ -234,8 +234,10 @@ tree that you noted, and a head whose tree changed takes the question of "An act
 before its push. Where the tree of the default branch differs from the tree of `<merged head>`, another merge moved the
 default branch, and the rules of a rebase at the landing hold: the question of "An action on the pull request" before
 the first step, an implementer and one scoped review for a conflict, and the gate for each head whose tree changed.
-Where the guidance of the product holds a ruleset that dismisses an approval at a push, the line that ends the turn says
-that the pull requests above wait for another approval.
+Where step 3 went on at step 4 because an earlier session ran the rebase, the note of step 2 holds the trees after that
+rebase, so each remaining head whose tree no pass on record holds takes the question of "An action on the pull request"
+and the gate before its push. Where the guidance of the product holds a ruleset that dismisses an approval at a push,
+the line that ends the turn says that the pull requests above wait for another approval.
 
 **5. The landed commit.** Once the view of the top pull request shows `state MERGED`, fetch with
 `git -C <code path> fetch <remote>`, run `git -C <code path> merge --ff-only <remote>/<default branch>` with the default
