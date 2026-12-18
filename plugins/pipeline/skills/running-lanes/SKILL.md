@@ -332,7 +332,8 @@ reaction with a question before the reaction, or the merges with the owner's wor
 stands, record the take-back of the order first, as a ruling with `eye: true` that names the order in `revises`, as that
 paragraph says of a take-back, and the ruling of the later word after it. A session that ends between the two then
 leaves the order taken back and the ruling of the choices as it stood, so the lane lifts no stop that its ruling of the
-choices does not lift.
+choices does not lift. A later word on the pull requests of the lane or their size target goes to the plan author as
+well, as "The author runs that a ruling starts" below says.
 
 **The lanes that the message named ahead.** The answers for a lane that has not opened go on record as a ruling of the
 prep, through `mcp__pipeline__ruling_add` with `prep`, `by: owner`, the `words` and `eye: true`, and a text that opens
