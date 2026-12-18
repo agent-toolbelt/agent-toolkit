@@ -183,8 +183,11 @@ under `ended` the prepared task runs that a change under `staffing` ended. A cha
 takes back no pass, so each open lane follows the changed profile under its applied option. A change of a key of
 `choices` or of `landing.push` ends no run and takes back no pass, and each lane follows the changed key for each choice
 that its ruling of the choices does not name, as "The choices of a lane" of `pipeline:running-lanes` says, apart from
-`choices.staffing`: the message of each lane that opens later shows it as the default, and no open lane follows it,
-since a lane whose ruling names no staffing keeps the table and the stop. The lanes under `plan_check` run
+`choices.staffing` and the cut of the pull requests. The message of each lane that opens later shows a changed
+`choices.staffing` as the default, and no open lane follows it, since a lane whose ruling names no staffing keeps the
+table and the stop. A changed `choices.pull_requests` or `choices.size_target` reaches a lane up to its plan, and a lane
+past its plan keeps the cut of its `plan.md` unless a word of the owner for that lane goes to the plan author, as "The
+author runs that a ruling starts" of `pipeline:running-lanes` says. The lanes under `plan_check` run
 `mcp__pipeline__plan_check` again. Dispatch the ended runs again, those of a lane under `plan_check` once that lane
 passes it. A change of `gates.full` makes `mcp__pipeline__lane_close` refuse the runs of the gate `full` under the
 earlier command, so each open lane that ran the gate before the change runs it again.
