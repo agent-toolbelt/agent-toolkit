@@ -1,6 +1,6 @@
 ---
 name: folding-review-findings
-description: Use when review point 1, the seats of review point 2 with the whole-branch review, or the test-gate scan of a lane of the plugin `pipeline` came back with findings, when an action on the pull request of a lane at `landing` came in, and when a decision of an upstream lane changes what a dependent lane reads after the task loop of the dependent lane.
+description: Use when review point 1, the seats of review point 2 with the whole-branch review, or the test-gate scan of a lane of the plugin `pipeline` came back with findings, when an action on a pull request of a lane at `landing` came in, and when a decision of an upstream lane changes what a dependent lane reads after the task loop of the dependent lane.
 ---
 
 # Folding review findings

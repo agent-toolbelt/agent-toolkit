@@ -9,7 +9,7 @@ import type { LaneFile } from './types'
 /** The stage of kit/stages.yaml at which a lane lands. */
 export const LANDING = 'landing'
 
-/** The pull request of a lane in the answers of lane_set and status, with the commands of landing/pull-request.sh. */
+/** A pull request of a lane in the answers of lane_set and status, with the commands of landing/pull-request.sh. */
 export type PullRequest = { url: string; read: string; watch: string }
 
 /** The form of a URL of a pull request that lane_set takes, in words, for a refusal or a tool description. */

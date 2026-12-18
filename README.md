@@ -43,8 +43,8 @@ cache writes, and the part of the cache writes for one hour. A second press on t
 Where the process holds two lanes or more, the pane holds one tab per lane, and the digits 1 to 9 press the tabs while
 the pane holds the keys. The command `/lanes` opens the pane and gives it the keys, also while a turn runs. `kit/` holds
 the angle texts of a simplify round, the brief templates, the rubrics and the templates of the project profile, the spec
-and the plan. `landing/` holds the script that reads and watches the pull request of a lane, and `seats/` holds the
-runner of the review seats. The manifest names `conventions` as a dependency.
+and the plan. `landing/` holds the script that reads and watches a pull request of a lane, and `seats/` holds the runner
+of the review seats. The manifest names `conventions` as a dependency.
 
 ## Install on a new machine
 
