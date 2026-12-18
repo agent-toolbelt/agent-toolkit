@@ -144,16 +144,26 @@ transcript, because the module cuts a brief at the dispatch and a line list is s
 `mcp__pipeline__plan_check` reads neither the tests nor the citations, so you read the entries for them and send a fault
 back to the author with a dispatch of `plan`, the fault under the first line of the prompt.
 
+Where the plan holds the block `pull_requests`, read the cut with the entries: each title names one change, the tasks of
+each pull request belong to its change, and a pull request that the author kept whole above the size target of the
+kit's `plan.md` holds its reason under `whole`. A plan with no block lands through one pull request, so under
+`landing.merge: squash-pr` check that the lane of such a plan holds one change. A fault of the cut goes back to the
+author as a fault of an entry does. The seats of review point 1 read `plan.md` whole, so they read the cut before code
+exists.
+
 ## The plan check
 
 Call `mcp__pipeline__plan_check` with `lane` before the stage moves on. A pass answers the task table and adds each task
-to the state of the lane, and `mcp__pipeline__dispatch` refuses a task purpose until then. A refusal names the faults by
-task, and each fault goes back to the author by message: a dispatch of `plan` with the faults under the first line of
-the prompt, then the check again. An edit of `plan.md` after a pass, the line `PLAN COMPLETE` included, takes the pass
-back, so the check runs again before the next task is dispatched. A change of the applied staffing takes back no pass.
-After a pass, call `mcp__pipeline__lane_stage` with the next stage. It refuses a move out of `plan` or past it until a
-pass of the check for the current text of `plan.md` is on record and the last line of `plan.md` is `PLAN COMPLETE`, and
-no `reason` lifts that refusal.
+to the state of the lane, and `mcp__pipeline__dispatch` refuses a task purpose until then. A refusal names each fault by
+its task, or a fault of a row of the block `pull_requests` by its row. The faults of the cut are the ones that
+`kit/plan.md` names: a block whose value is no list, a row with no title that is not blank, a row that no task names, a
+task that names a pull request with no row, a task with no pull request in a plan with the block, and a task whose pull
+request comes before the pull request of a task with a lower id. Each fault goes back to the author by message: a
+dispatch of `plan` with the faults under the first line of the prompt, then the check again. An edit of `plan.md` after
+a pass, the line `PLAN COMPLETE` included, takes the pass back, so the check runs again before the next task is
+dispatched. A change of the applied staffing takes back no pass. After a pass, call `mcp__pipeline__lane_stage` with the
+next stage. It refuses a move out of `plan` or past it until a pass of the check for the current text of `plan.md` is on
+record and the last line of `plan.md` is `PLAN COMPLETE`, and no `reason` lifts that refusal.
 
 ## A hotfix
 

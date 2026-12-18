@@ -1,7 +1,7 @@
 # The form of plan.md
 
 The author writes `plan.md` in the folder of a lane in two runs: the outline first, and the entries after the controller
-applied the staffing. `mcp__pipeline__plan_check` reads the two kinds of YAML block that this file shows, and
+applied the staffing. `mcp__pipeline__plan_check` reads the three kinds of YAML block that this file shows, and
 `mcp__pipeline__dispatch` cuts the entry of a task word for word into the brief of each run for that task. The example
 below is a plan of the invented project `shop` and passes the check. Write a plan in its form: copy from the heading
 `## Plan of lane` on, and leave out this title and the section "How the module reads the file".
@@ -21,7 +21,8 @@ by class under `classes`, or by task id under `tasks`. A deviation maps the role
 same or a higher level. A part inside an entry takes a heading of level four, so that the entry keeps it. Each row of
 the outline has one entry, and each entry has one row. Start no other heading with the word "Task".
 
-**The task block.** The first fenced `yaml` block of the entry with the key `task`. It holds six keys:
+**The task block.** The first fenced `yaml` block of the entry with the key `task`. It holds six keys, and a seventh
+where the plan cuts its tasks into pull requests:
 
 - `checks`: the commands that the implementer runs, each one narrower than the full gate of the profile.
 - `class`: the class of the row in the outline.
@@ -30,8 +31,42 @@ the outline has one entry, and each entry has one row. Start no other heading wi
   plan where the hand-over names the last landing, because the close of a lane closes each id in `delivers` of its
   complete tasks.
 - `depends`: the ids of the tasks that come before it.
+- `pull_request`: the number of the row of `pull_requests` that holds the task, counted from 1. A task block holds this
+  key only in a plan that holds that block.
 - `task`: the id of the heading.
 - `touches`: the symbols and the files that the task changes.
+
+**The pull requests.** Where the profile lands a lane through pull requests, with `landing.merge: squash-pr`, a plan can
+cut its tasks into pull requests, one stack that lands from the bottom up. The plan then holds one fenced `yaml` block
+with the key `pull_requests` before its first entry, with one row per pull request in the order of the stack from the
+bottom up, and each task block names the pull request of its task. The task block below shows that key beside `task`
+and leaves its other keys out:
+
+```yaml
+pull_requests:
+  - {title: A stable order of the order list}
+  - {title: The order of the list in the API reference, whole: The reference changes in one table.}
+```
+
+```yaml
+task: 7
+pull_request: 1
+```
+
+`title` names the change of the pull request as a reviewer would name it. `whole` is optional and holds the reason why
+a pull request above the size target stays whole. The module reads `title` and `pull_request` alone. A plan with no
+block lands through one pull request. A lane whose change is one change holds no block, unless its one pull request runs
+above the size target, and then the plan holds a block of one row with the reason under `whole`.
+`mcp__pipeline__plan_check` refuses a block whose value is no list, a row with no title that is not blank, a row that no
+task names, a task that names a pull request with no row, a task with no pull request in a plan with the block, and a
+task whose pull request comes before the pull request of a task with a lower id, since a pull request is a stretch of
+consecutive commits and the task loop runs the tasks in the order of their ids.
+
+**The size of a pull request.** The size of a pull request is the count of its changed lines, additions and deletions
+together, with each file left out that the attributes of the repository mark `linguist-generated`, the mark by which
+the code host collapses a generated file in the diff. The size target is 500 changed lines. The author estimates the
+size of each pull request from its entries, and the module checks no size. This paragraph is the one place of the
+figure: the brief of the author and the skills name it as the size target of this file.
 
 **The detail.** Each entry holds the design, the interfaces with their code where the author decided them, and the tests
 with the break that each one catches, all by symbol. No entry holds a line list or a command transcript, because the

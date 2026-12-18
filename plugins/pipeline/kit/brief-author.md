@@ -44,6 +44,10 @@ belongs to it:
 Use these classes alone: give each task one of them, and a task that fits none the class `general`. Write no entry yet,
 since the job `plan` writes the entries once the owner approved the staffing.
 
+Where `landing.merge` of the profile `project.yaml` is `squash-pr`, a pull request holds whole tasks, so each task holds
+one change that a reviewer can name, or a part of one. Where a task would hold two such changes, or would run above the
+size target of the kit's `plan.md` with a seam inside it, write two tasks.
+
 **`plan`.** Write one entry per row of the outline in the form of the kit's `plan.md`, under the heading
 `### Task <id>: <title>` and with its task block. Cite code by symbol, with no line numbers and no command transcript,
 because the module cuts the brief of a task later and a line list is stale by then. Before you name in `delivers` the id
@@ -51,8 +55,17 @@ of a register item that several lanes build, read the hand-over and the rulings 
 only where they say that the item closes with this lane. End the file with the line `PLAN COMPLETE`, under a heading of
 level two of its own after the last entry.
 
+Where `landing.merge` of the profile is `squash-pr`, group the tasks into pull requests in the order of the tasks, in
+the form of the kit's `plan.md`, and cut where the meaning of the change turns, so each pull request is one change that
+a reviewer can name. Make no cut inside one change, and join no two unrelated changes to fill a size. For a pull request
+above the size target of the kit's `plan.md`, look for a seam inside it: a seam between two tasks becomes a cut, a seam
+inside one task goes into your report as a question that names the task and the seam, and a pull request with no seam
+stays whole with its reason under `whole`. A lane whose change is one change holds no block `pull_requests`, unless its
+one pull request runs above the size target, and then the plan holds a block of one row with the reason under `whole`.
+Under `ff-only` the plan names no pull request.
+
 **`fold`.** Apply each row `fix` of the `fold.md` that the controller's message names to the spec and the plan, write
-each ruled change that the message names as the next paragraph says, and change nothing else. Keep the two blocks of
+each ruled change that the message names as the next paragraph says, and change nothing else. Keep the blocks of
 `plan.md` in their form, so that `mcp__pipeline__plan_check` still reads them.
 
 **A ruled change.** In the jobs `outline`, `plan` and `fold`, the controller's message can name rulings that change the
