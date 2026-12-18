@@ -119,11 +119,13 @@ Show the owner, with the lane's number, the push command of each branch and, for
 its count of changed lines and the reason under `whole` where the plan holds one. Under `landing.push: ask`, wait for
 the owner's word for this lane, as "The owner's word" says, and one word opens the whole stack. The title of a pull
 request starts from the title of its row in the block `pull_requests` of the plan, where the plan holds the block. Write
-the titles and the texts under `conventions:writing-pull-requests`, and put the text of pull request `k` into the file
+the titles and the texts under `conventions:writing-pull-requests`, and put the text of each pull request into the file
 `scratch/pull-request-<k>.md` of the lane folder, which is `<file>` in the command `gh pr create` below and which
-`mcp__pipeline__project_init` keeps out of each commit. The text of each pull request above the lowest names the pull
-request below it as the one that it depends on, by its title in the question, and you add the URL that `gh pr create`
-printed for that pull request to the file before the next `gh pr create`.
+`mcp__pipeline__project_init` keeps out of each commit. In that name, `<k>` is the place of the pull request in the
+stack from 1 at the bottom, as for its view file in step 2, while the branch of its head keeps the number of its row.
+The text of each pull request above the lowest names the pull request below it as the one that it depends on, by its
+title in the question, and you add the URL that `gh pr create` printed for that pull request to the file before the next
+`gh pr create`.
 
 The count of changed lines of a pull request is its size as `kit/plan.md` defines it, the insertions and the deletions
 that this command prints, together:
