@@ -170,7 +170,8 @@ watch again that ended on a failed read of `gh`, and name a second failure in a 
 your next message. When you take the lane up, run `read` of each pull request and, before you start the watches, finish
 each round whose fold file under `reviews/pull-request/` lacks its closing line. After each `read`, at a take-up as
 after an act of your own, take each line of a check, a comment or a review that no fold file under
-`reviews/pull-request/` lists through "An action on the pull request" before the watch starts again.
+`reviews/pull-request/` lists under the URL of its pull request through "An action on the pull request" before the watch
+starts again.
 
 **4. The merge.** The pull requests merge from the bottom up, each on the owner's word for this lane, given for the
 state of that pull request at that time, because the word for the push does not cover it. An order to continue
@@ -198,19 +199,24 @@ lands after another lane" says of a merge into the upstream branch.
 
 **After a merge below the top.** Once the view of the lowest pull request below the top whose branch
 `<lane branch>-pr-<k>` still stands shows `state MERGED` with a commit that counts, run the steps below in their order.
-The delete of the branch of the merged head comes last, so that a branch that still stands marks steps that a session
-left unfinished. Where the branch of a merged pull request is gone, an earlier session ran these steps, and its line
-asks nothing more. First compare the `head` line of the view with what
-`git -C <worktree> rev-parse <lane branch>-pr-<k>` prints. Where they differ, as after a merge on the host at the pushed
-head while a placement had moved the local branch, the merge left commits of the line out, so the branches stay and the
-case goes to the owner as a question, as step 5 does for the top pull request. Otherwise:
+They come before any check, question or merge of a pull request above it, because the rebase of "When the base moved"
+would replay the merged stretch onto its own squash, and a merge of the next pull request could go into the branch of
+the merged head where the host keeps that branch as its base. The delete of the branch of the merged head comes last, so
+that a branch that still stands marks steps that a session left unfinished. Where the branch of a merged pull request is
+gone, an earlier session ran these steps, and its line asks nothing more. First compare the `head` line of the view with
+what `git -C <worktree> rev-parse <lane branch>-pr-<k>` prints. Where they differ, as after a merge on the host at the
+pushed head while a placement had moved the local branch, the merge left commits of the line out, so the branches stay
+and the case goes to the owner as a question, as step 5 does for the top pull request. Otherwise:
 
 1. Set the base of the next pull request with `gh pr edit '<url>' --base <default branch>`, with its URL as `<url>`,
    where `gh pr view '<url>' --json baseRefName --jq .baseRefName` prints another branch. A host that deletes the branch
    of a pull request at its merge has moved the base already.
 2. Note the tree of each remaining head, as `git -C <worktree> rev-parse <head>^{tree}` prints it.
 3. Rebase the line, where `<merged head>` is the commit that the branch of the merged pull request holds:
-   `git -C <worktree> rebase --update-refs --onto <remote>/<default branch> <merged head> <lane branch>`.
+   `git -C <worktree> rebase --update-refs --onto <remote>/<default branch> <merged head> <lane branch>`. Run it only
+   where `git -C <worktree> merge-base --is-ancestor <merged head> <lane branch>` passes, and otherwise go on at step 4,
+   because then an earlier session ran the rebase, and a second one would replay the commits of the default branch onto
+   the default branch.
 4. Record the commit of `<remote>/<default branch>`, as `git -C <worktree> rev-parse <remote>/<default branch>` prints
    it, as the base with `mcp__pipeline__lane_set`, `lane` and `base`, as a stacked lane does after its restack.
 5. Push each remaining branch with the forced push of "An open pull request", and run `read` of each remaining pull
@@ -342,21 +348,30 @@ in view until the owner rules.
 Several developers can act on one pull request, so an action there is no order to the lane, and by default you start no
 step on your own.
 
-**What an action is.** A line of a check, a comment or a review in the view is an action that the lane triages once. The
-lines `head`, `merge-state` and `state` are read as they stand at each read. A `head` other than the head that the lane
-pushed is a push by another person. `merge-state BEHIND` or `DIRTY` is a default branch that moved, which "When the base
-moved" covers, and `merge-state CLEAN` opens the question for the merge of step 4 of "A pull request". `state MERGED`
-leads to step 5, and `state CLOSED` goes to the owner as a question while the lane stays at `landing`.
+**What an action is.** A line of a check, a comment or a review in the view of a pull request is an action that the lane
+triages once, and the action belongs to the pull request whose view holds its line. The lines `head`, `merge-state` and
+`state` are read as they stand at each read. A `head` other than the head that the lane pushed for its pull request is a
+push by another person. `merge-state BEHIND` or `DIRTY` of the lowest open pull request is a default branch that moved,
+which "When the base moved" covers, and `merge-state CLEAN` of it opens the question for the merge of step 4 of "A pull
+request". `state MERGED` of a pull request of the stack counts only where its commit passes the check of "A merged pull
+request" of step 4, and a commit that the default branch lacks goes to the owner as a question while the lane stays at
+`landing`. A commit that counts leads to "After a merge below the top" of step 4 for a pull request below the top, and
+to step 5 for the top pull request. Where the branch `<lane branch>-pr-<k>` of a merged pull request below the top is
+gone, an earlier session ran the steps of "After a merge below the top", and the line asks nothing more, as step 5 says
+of a worktree that stands at `<landed>` already. `state CLOSED` of a pull request of the stack goes to the owner as a
+question while the lane stays at `landing`.
 
 **The triage.** Read each action on the host and against the tree, under the two rules of "The fold file" in
 `pipeline:folding-review-findings`: check a request before you believe it, and run the gate of
 `conventions:justifying-handling` before a `fix`. Read the comments in the code of a review with
 `gh api --paginate 'repos/<owner>/<repository>/pulls/<number>/comments'`, with `<owner>`, `<repository>` and `<number>`
-from the URL of the pull request, because `gh pr view` prints the body of a review alone. The endpoint answers 30
-comments a page by default, and a review by Copilot can leave more, so the command takes `--paginate`. Write the round
-into `reviews/pull-request/fold-<n>.md` of the lane folder, with `<n>` from 1, in the form that "A pull request" of
-`pipeline:folding-review-findings` gives. An action that asks nothing of the lane, as a passed run of the checks, has
-its line in the file and no row, and you name it in the one line that ends your turn and ask no question.
+from the URL of the pull request whose view holds the review, because `gh pr view` prints the body of a review alone.
+The endpoint answers 30 comments a page by default, and a review by Copilot can leave more, so the command takes
+`--paginate`. Write the round into `reviews/pull-request/fold-<n>.md` of the lane folder, with `<n>` from 1, in the form
+that "A pull request" of `pipeline:folding-review-findings` gives. The file holds the lines of the view under the URL of
+their pull request, since two pull requests can show lines with the same text. An action that asks nothing of the lane,
+as a passed run of the checks, has its line in the file and no row, and you name it in the one line that ends your turn
+and ask no question.
 
 **The question.** For a round with a row, and for a line of the state that calls for a step, ask the owner whether to
 react, as the whole final message of a turn: the rows with their dispositions, and what the reaction would do. The owner
@@ -364,18 +379,35 @@ can rule a row otherwise. Record the answer with `mcp__pipeline__ruling_add`, `l
 `words` as typed.
 
 **The reaction.** On the owner's yes, the rows `fix` run as "A pull request" of `pipeline:folding-review-findings` says:
-one wave whose prompt names the fold file of the round, one scoped review, the full gate again with its record, then a
-push to the branch of the pull request with the push command of step 1, which the owner's answer covers, and a `read`.
-After an approval the reaction is the merge of step 4. For a push by another person, fetch with
-`git -C <code path> fetch <remote>`, bring the commits into the lane branch with
-`git -C <worktree> merge --ff-only <head>`, where `<head>` is the commit of the `head` line that the round triaged, and
-run the full gate at that head with its record where no pass on record counts for its tree, because the merge of step 4
-names the head whose tree the gate passed. Such a push takes no scoped review, because the triage read its commits
-before the owner answered, and the scoped review is for what an implementer of the lane resolved. A later push then
-shows as a `head` other than the head of the lane and takes a round of its own. Where that merge cannot go fast forward,
-as after a person rebased the branch on the host, the case goes to the owner as a question. The fold file of a round
-ends with one closing line once the round is done, which names the ruling of the owner's answer and what the reaction
-did, and a round with no row gets the line when the file is written.
+one wave whose prompt names the fold file of the round and one scoped review, then the placement of "The stretches of
+the stack", so the fix lands in the pull request whose code it changes. The full gate runs with its record for each head
+whose tree changed, then the forced push of "An open pull request" follows for each branch whose head changed, which the
+owner's answer covers, and a `read` of each pull request. Where the top holds a tree with no pass, as after a wave, a
+push by another person or a rebase of the stack, the gate runs at the top first. A failure there takes the fix of a
+failed gate that the stage `final-gate` of `pipeline:running-lanes` orders, and the placement places the commit of that
+fix as it places the commits of a wave. The heads below follow once the top passed, as "The gate at each head" of "The
+stretches of the stack" says. A stack of one takes no placement and pushes with the push command of step 1. After an
+approval of the lowest open pull request the reaction is the merge of step 4, and an approval of a pull request above it
+has its line in the fold file and no row. The fold file of a round ends with one closing line once the round is done,
+which names the ruling of the owner's answer and what the reaction did, and a round with no row gets the line when the
+file is written.
+
+**A push by another person.** The commits of a `head` other than the one that the lane pushed go into the stretch of its
+pull request `k`, and `<head>` is the commit of the `head` line that the round triaged, for the top pull request as for
+one below it. Fetch with `git -C <code path> fetch <remote>`, note `<old head>`, the head that the lane pushed for that
+pull request, and check that `<head>` descends from it with
+`git -C <worktree> merge-base --is-ancestor <old head> <head>`, which is the check that a merge with `--ff-only` makes.
+Where it does not, as after a person rebased the branch on the host, the case goes to the owner as a question. Otherwise
+move the branch of that pull request forward. For the top pull request that is
+`git -C <worktree> merge --ff-only <head>`. For a pull request below the top it is
+`git -C <worktree> branch -f <lane branch>-pr-<k> <head>`, and the stretches above it then rebase onto the moved branch
+with `git -C <worktree> rebase --update-refs --onto <lane branch>-pr-<k> <old head> <lane branch>`. The gate, the forced
+pushes of the branches above and the reads follow as after a fix. The gate runs there because the merge of step 4 takes
+a head whose tree a pass on record holds. A rebase of the stretches above that stops on a conflict follows the rules of
+a rebase at the landing: the abort, an implementer and one scoped review, as "What reads the result" says. The commits
+of the push take no scoped review, because the triage read them before the owner answered, and the scoped review is for
+what an implementer of the lane resolved. A later push then shows as a `head` other than the head of the lane for that
+pull request and takes a round of its own.
 
 **The reply.** A reply on the host is a comment in the owner's name. Draft it and show the owner the whole text, and the
 owner decides on each one. The line of a posted reply joins the lines of the fold file of its round.

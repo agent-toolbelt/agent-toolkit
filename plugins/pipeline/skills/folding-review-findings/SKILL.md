@@ -7,9 +7,9 @@ description: Use when review point 1, the seats of review point 2 with the whole
 
 A fold gives each finding of a review its disposition before anything in the tree or the documents changes. A lane has
 five folds, one each for review point 1 over the spec and the plan, the seats of review point 2 together with the
-whole-branch review at the stage `fold`, the test-gate scan, an action on the pull request of a lane that lands through
-one, and a change of what the lane reads of an upstream lane that reaches it after its task loop, the one fold that
-follows no review. The cadence and your rules are in `pipeline:running-lanes`.
+whole-branch review at the stage `fold`, the test-gate scan, an action on a pull request of a lane that lands through
+pull requests, and a change of what the lane reads of an upstream lane that reaches it after its task loop, the one fold
+that follows no review. The cadence and your rules are in `pipeline:running-lanes`.
 
 **REQUIRED SUB-SKILL:** Use `conventions:justifying-handling`, because its gate decides the row of each finding that
 asks for handling.
@@ -114,22 +114,24 @@ of `reviews/test-gate/fold.md` under the rules of "The fold file". The stage `te
 
 ## A pull request
 
-An action on the pull request of a lane is a line of a check, a comment or a review in the view of the pull request, the
-lines that its command `read` prints, as "A pull request" of `pipeline:closing-out-lanes` says. You fold the actions in
-rounds, as "An action on the pull request" there orders, and each round writes one file
-`reviews/pull-request/fold-<n>.md`. The file opens with the lines of the view that its round covers, word for word, and
-these lines are the record that tells a triaged action from one that the lane has not seen. One row per request follows
-in the form of "The fold file", with the person or the bot that acted as its source, what the request asks of the lane
-as its title, where it asks it, the evidence and the disposition. An action that asks nothing of the lane has its line
-and no row. The file ends with one closing line once the round is done, which names the ruling of the owner's answer and
-what the reaction did, and a round with no row gets the line when the file is written. No reader drafts the file, as
-none drafts the fold of the test-gate scan. The triage and the question to the owner stand in "An action on the pull
-request" of `pipeline:closing-out-lanes`.
+An action is a line of a check, a comment or a review in the view of one pull request of the lane, the lines that its
+command `read` prints, as "A pull request" of `pipeline:closing-out-lanes` says. You fold the actions in rounds, as "An
+action on the pull request" there orders, and each round writes one file `reviews/pull-request/fold-<n>.md`. The file
+opens with the lines of the view that its round covers, word for word, each group under the URL of its pull request,
+since two pull requests can show lines with the same text. These lines are the record that tells a triaged action from
+one that the lane has not seen. One row per request follows in the form of "The fold file", with the person or the bot
+that acted as its source, what the request asks of the lane as its title, where it asks it, the evidence and the
+disposition. An action that asks nothing of the lane has its line and no row. The file ends with one closing line once
+the round is done, which names the ruling of the owner's answer and what the reaction did, and a round with no row gets
+the line when the file is written. No reader drafts the file, as none drafts the fold of the test-gate scan. The triage
+and the question to the owner stand in "An action on the pull request" of `pipeline:closing-out-lanes`.
 
 On the owner's yes, the rows `fix` run as the three steps of "The stage `fold`", and the prompt of the wave names the
-fold file of the round. A push to the branch of the pull request and a run of its command `read` follow the full gate,
-and the lane stays at `landing` with no stage move. A finding that the scoped review leaves open takes one more round
-and then a ruling, as at the stage `fold`.
+fold file of the round. One more step comes between the scoped review and the gate: the placement of "The stretches of
+the stack" of `pipeline:closing-out-lanes`, which puts each change of the wave into the pull request whose code it
+changes. The full gate then runs for each head whose tree changed, and a push to each branch whose head changed and a
+run of the command `read` of each pull request follow, while the lane stays at `landing` with no stage move. A finding
+that the scoped review leaves open takes one more round and then a ruling, as at the stage `fold`.
 
 ## A change from an upstream lane
 
@@ -156,7 +158,10 @@ upstream lane does: the question of "An action on the pull request" of `pipeline
 push and a `read` follow the gate. The push is the forced push of "An open pull request" of that skill where the round
 restacked or rebased the branch, and the push command of step 1 of "A pull request" there otherwise. The forced push
 takes as `<head>` the head before the restack or the rebase, or, where a wave committed after the last push or the last
-`merge --ff-only` of the lane, the commit that the remote branch holds from that push or that merge.
+`merge --ff-only` of the lane, the commit that the remote branch holds from that push or that merge. For a dependent
+lane whose stack of pull requests is open, the placement, the gate for each head whose tree changed, the push of each
+branch whose head changed and the `read` of each pull request follow as "A pull request" of this skill says, since the
+wave of such a ruling commits on top of the line as the wave of a round does.
 
 ## Stops
 
