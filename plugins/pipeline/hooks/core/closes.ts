@@ -91,17 +91,17 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
         )
       }
     }
-    let tree: string | undefined
-    if (command !== undefined && head !== undefined) {
-      tree = await treeOf(locked, lane, head)
-      if (tree === undefined) {
-        throw new Refusal(
-          `Git gives no tree for the head ${head} in the worktree ${lane.file.worktree} of ${label}, and lane_close ` +
-            `counts a run of the gate ${FULL} by its tree, so the call records no such run without one.`,
-          `Call again with head as git rev-parse prints the commit that the gate ran on in ${lane.file.worktree}.`,
-        )
-      }
-    }
+    const tree =
+      command !== undefined && head !== undefined
+        ? await treeOf(
+            locked,
+            lane,
+            head,
+            'the head',
+            `and lane_close counts a run of the gate ${FULL} by its tree, so the call records no such run without one.`,
+            `Call again with head as git rev-parse prints the commit that the gate ran on in ${lane.file.worktree}.`,
+          )
+        : undefined
     const at = stamp(await locked.clock.now())
     const stage = given ?? state.stage
     const check: Check = { at, kind, name, result, stage, head, tree, command, note: textOf(input, 'note') }
@@ -294,14 +294,14 @@ async function gateRuling(
   input: Input,
 ): Promise<Ruling | undefined> {
   const label = `lane ${numberText(lane.number)}`
-  const tree = await treeOf(locked, lane, landed)
-  if (tree === undefined) {
-    throw new Refusal(
-      `Git gives no tree for the landed commit ${landed} in the worktree ${lane.file.worktree} of ${label}, so the ` +
-        `close cannot tell which runs of the gate ${FULL} count for it.`,
-      `Fetch ${landed} into the code repository of ${label}, then call again.`,
-    )
-  }
+  const tree = await treeOf(
+    locked,
+    lane,
+    landed,
+    'the landed commit',
+    `so the close cannot tell which runs of the gate ${FULL} count for it.`,
+    `Fetch ${landed} into the code repository of ${label}, then call again.`,
+  )
   // profile_set of another session can change the gate while the close waits for the lock, so the close reads the gate
   // from the profile on record in its span.
   const command = (await profileIn(locked, project)).gates.full
@@ -472,11 +472,27 @@ async function nextTask(ports: Ports, lane: LaneRef, tasks: State['tasks']): Pro
   })
 }
 
-/** The tree of `commit` in the worktree of `lane`, as git prints it, or undefined where git gives none there. */
-async function treeOf(ports: Ports, lane: LaneRef, commit: string): Promise<string | undefined> {
+/**
+ * The tree of `commit` in the worktree of `lane`, as git prints it. Where git gives none there, refuses with a reason
+ * that names `commit` as `what` and ends with `why`, and with `next` as the next step.
+ */
+async function treeOf(
+  ports: Ports,
+  lane: LaneRef,
+  commit: string,
+  what: string,
+  why: string,
+  next: string,
+): Promise<string> {
   // The id of a tree passes checkCommit as digits, and `^{tree}` alone answers it as itself, so the peel to a commit
   // first makes git give no tree for it.
-  return revParse(ports, lane.file.worktree, ['--verify', '--quiet', `${commit}^{commit}^{tree}`])
+  const tree = await revParse(ports, lane.file.worktree, ['--verify', '--quiet', `${commit}^{commit}^{tree}`])
+  if (tree !== undefined) return tree
+  throw new Refusal(
+    `Git gives no tree for ${what} ${commit} in the worktree ${lane.file.worktree} of lane ` +
+      `${numberText(lane.number)}, ${why}`,
+    next,
+  )
 }
 
 /**

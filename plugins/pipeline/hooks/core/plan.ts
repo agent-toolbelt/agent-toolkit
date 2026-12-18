@@ -80,7 +80,9 @@ export function readPlan(text: string): Plan {
     return [{ id: Number(id), start: heading.line, end }]
   })
 
-  const outline = outlineIn(headings, fences, lines.length, faults)
+  const to = spans[0]?.start ?? lines.length
+  const found = blockWith(fences, 0, to, 'outline')
+  const outline = outlineIn(found, faults)
   for (const { id, start, end } of spans) {
     if (entries.has(id)) {
       faults.push(`Task ${id}: the plan has a second entry for it.`)
@@ -104,7 +106,7 @@ export function readPlan(text: string): Plan {
       }
     }
   }
-  faults.push(...cutFaults(fences, spans[0]?.start ?? lines.length, blocks))
+  faults.push(...cutFaults(fences, to, blocks, found.value !== undefined))
   return { outline, blocks, entries, faults }
 }
 
@@ -112,7 +114,8 @@ export function readPlan(text: string): Plan {
 export function readOutline(text: string): Outline | undefined {
   const lines = text.split(/\r?\n/)
   const { headings, fences } = scan(lines)
-  return outlineIn(headings, fences, lines.length, [])
+  const to = headings.find(heading => ENTRY.test(heading.text))?.line ?? lines.length
+  return outlineIn(blockWith(fences, 0, to, 'outline'), [])
 }
 
 export async function planOf(ports: Ports, lane: LaneRef): Promise<Plan> {
@@ -356,15 +359,12 @@ function blockWith(
   return { broken }
 }
 
-/** The outline before the first entry, or anywhere in a plan of `count` lines that holds no entry. */
-function outlineIn(
-  headings: readonly Heading[],
-  fences: readonly Fence[],
-  count: number,
-  faults: string[],
-): Outline | undefined {
-  const to = headings.find(heading => ENTRY.test(heading.text))?.line ?? count
-  const { value, broken } = blockWith(fences, 0, to, 'outline')
+/**
+ * The outline in `found`, the lookup of the key outline before the first entry, or anywhere in a plan that holds no
+ * entry.
+ */
+function outlineIn(found: ReturnType<typeof blockWith>, faults: string[]): Outline | undefined {
+  const { value, broken } = found
   if (value === undefined) {
     faults.push(
       'The plan has no yaml block with the key outline before its first entry.',
@@ -486,14 +486,19 @@ function blockIn(
  * The faults of the cut of the tasks into pull requests: the block `pull_requests` before the line `to` of the first
  * entry, and the key `pull_request` of each block that reads.
  */
-function cutFaults(fences: readonly Fence[], to: number, blocks: ReadonlyMap<number, TaskBlock>): string[] {
+function cutFaults(
+  fences: readonly Fence[],
+  to: number,
+  blocks: ReadonlyMap<number, TaskBlock>,
+  hasOutline: boolean,
+): string[] {
   const faults: string[] = []
   const ordered = [...blocks.values()].sort((a, b) => a.task - b.task)
   const { value, broken } = blockWith(fences, 0, to, CUT)
   if (value === undefined) {
     // A block of the cut that does not parse reads as no block, so its parse error is the cause to name. Where the
     // outline block is missing, outlineIn names the same lines.
-    if (blockWith(fences, 0, to, 'outline').value !== undefined) {
+    if (hasOutline) {
       faults.push(...broken.map(fault => `The plan: ${fault}.`))
     }
     for (const { task, pull_request: row } of ordered) {
