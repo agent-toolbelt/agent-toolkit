@@ -12,6 +12,14 @@ export const EFFORT_LEVELS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh
 export const TEMPLATES = ['adversarial', 'regular'] as const
 /** The landing modes of landing.merge, each one that pipeline:closing-out-lanes holds a rule for. */
 export const LANDING_MERGES: ReadonlyArray<Profile['landing']['merge']> = ['ff-only', 'squash-pr']
+/** The words that a key of the profile takes, by the path of the key, the default of the plugin first. */
+export const PROFILE_WORDS = {
+  'choices.merges': ['ask', 'ready', 'host'],
+  'choices.pull_requests': ['several', 'one'],
+  'choices.reaction': ['ask', 'fix'],
+  'choices.staffing': ['table', 'product-default'],
+  'landing.push': ['ask', 'go'],
+} as const
 /** The name of a seat launcher as find-launcher.sh takes it: a plain file name, which stays inside one folder. */
 const LAUNCHER = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
 /** A model as one argument of the command of a seat, with the square brackets of a context window mark. */
@@ -85,6 +93,13 @@ const PROFILE: ShapeOf<Profile> = {
   ],
   gates: { full: 'string' },
   landing: { merge: 'string', push: 'string' },
+  choices: {
+    merges: 'string',
+    pull_requests: 'string',
+    reaction: 'string',
+    size_target: 'integer',
+    staffing: 'string',
+  },
   seats: [{ name: 'string', launcher: 'string', effort: 'string', 'model?': 'string', 'templates?': ['string'] }],
   staffing: {
     floor: 'string',
@@ -259,6 +274,18 @@ export function checkProfile(raw: unknown): Profile {
         'pipeline:closing-out-lanes holds a rule for.',
       FIX,
     )
+  }
+  // The profile is where a word of the owner enters the module, through an input or a hand edit. A word that no skill
+  // holds a rule for would leave the controller with no rule for the act that its key sets.
+  for (const [path, words] of Object.entries(PROFILE_WORDS)) {
+    const [block, key] = path.split('.') as [keyof Profile, string]
+    const word = (profile[block] as Record<string, unknown>)[key]
+    if (!words.some(known => known === word)) {
+      throw new Refusal(
+        `The ${path} ${word} is none of ${words.join(', ')}, the words that the skills of the plugin hold a rule for.`,
+        FIX,
+      )
+    }
   }
   if (profile.lanes.first < 1) throw new Refusal(`The first lane ${profile.lanes.first} is below 1.`, FIX)
   return profile

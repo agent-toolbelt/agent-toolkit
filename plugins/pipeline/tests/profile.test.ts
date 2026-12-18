@@ -113,6 +113,16 @@ test('checkProfile refuses landing.merge squash and passes squash-pr', () => {
   expect(checkProfile(withMerge('squash-pr')).landing.merge).toBe('squash-pr')
 })
 
+// The skills of the plugin hold a rule for ask, ready and host alone. Catches a check that reads the type of the key
+// alone, under which a word with no rule reaches a lane, and a list that leaves an answer out. One key stands for the
+// five, since one loop checks each key of PROFILE_WORDS.
+test('checkProfile refuses choices.merges auto and passes host', () => {
+  const withMerges = (merges: string) => ({ ...PROFILE, choices: { ...PROFILE.choices, merges } })
+
+  expect(() => checkProfile(withMerges('auto'))).toThrow('choices.merges')
+  expect(checkProfile(withMerges('host')).choices.merges).toBe('host')
+})
+
 // The kit template holds a blank folder, which resolves to the product repository. Catches a blank folder that passes
 // the type check and puts each worktree into the product repository.
 test('checkProfile refuses the blank worktrees folder of the code repository api', () => {
@@ -405,7 +415,7 @@ test('profile_set keeps the pass of open lane 012 for landing.push and a new imp
   })
   const passOf = async (folder: string): Promise<string | undefined> =>
     (parse(await world.files.read(`${LANES}/${folder}/ledger/state.yaml`)) as State).plan_checked
-  expect(parse(await setProfile(world.ports(), CALL, { landing: { push: 'never' } }))).toEqual({ changed: ['landing.push'] })
+  expect(parse(await setProfile(world.ports(), CALL, { landing: { push: 'go' } }))).toEqual({ changed: ['landing.push'] })
   const restaffed = parse(await setProfile(world.ports(), CALL, { staffing: { runs: { implement: 'claude-fable-5-2' } } }))
   expect(restaffed).toEqual({ changed: ['staffing.runs.implement'] })
   expect(await passOf('012-batch-15-api')).toBe(SHA)
@@ -429,7 +439,7 @@ test('profile_set refuses gates.full make gate-all while the state of open lane 
   world.put(`${LANES}/012-batch-15-api/ledger/state.yaml`, `stage: tasks\nplan_checked: ${SHA}\ntasks: {7: {state: open\n`)
   await expect(setProfile(world.ports(), CALL, { gates: { full: 'make gate-all' } })).rejects.toThrow('lane 012')
   expect((await profileOf(world)).gates.full).toBe('make gate')
-  expect(parse(await setProfile(world.ports(), CALL, { landing: { push: 'never' } }))).toEqual({ changed: ['landing.push'] })
+  expect(parse(await setProfile(world.ports(), CALL, { landing: { push: 'go' } }))).toEqual({ changed: ['landing.push'] })
 })
 
 // Catches a patch tool that loads the profile through its own check, and so cannot repair a hand edit that fails it,
@@ -444,6 +454,37 @@ test('profile_set repairs a profile whose floor ultra is of no known family and 
   expect(repaired.project).toBe('product')
 })
 
+const CHOICES: Profile['choices'] = {
+  merges: 'host',
+  pull_requests: 'one',
+  reaction: 'fix',
+  size_target: 300,
+  staffing: 'product-default',
+}
+
+// Catches a patch that merges gates, landing and staffing alone, with which no call could give a profile on record
+// that lacks the block choices its five keys.
+test('profile_set gives a profile on record without choices the block of the call, and a call with no key then changes nothing', async () => {
+  const lacking: Record<string, unknown> = { ...SET_UP }
+  delete lacking['choices']
+  const world = await setUp(lacking)
+  expect(parse(await setProfile(world.ports(), CALL, { choices: CHOICES }))).toEqual({ changed: ['choices'] })
+  expect((await profileOf(world)).choices).toEqual(CHOICES)
+  expect(parse(await setProfile(world.ports(), CALL, {}))).toEqual({ changed: [] })
+})
+
+// Catches a key of the block that the shape and the type let a profile lack, under which the refusal blames a word in
+// place of the missing key. The test above is its passing side.
+test('profile_set refuses a block without merges for a profile on record without choices, names choices.merges and leaves project.yaml as it was', async () => {
+  const lacking: Record<string, unknown> = { ...SET_UP }
+  delete lacking['choices']
+  const world = await setUp(lacking)
+  const before = await world.files.read('/product/pipeline/project.yaml')
+  const choices = { pull_requests: 'one', reaction: 'fix', size_target: 300, staffing: 'product-default' }
+  await expect(setProfile(world.ports(), CALL, { choices })).rejects.toThrow('lacks the key choices.merges')
+  expect(await world.files.read('/product/pipeline/project.yaml')).toBe(before)
+})
+
 // The one checkout of the repository is on the branch old, made before the profile, and main holds the records with no
 // checkout. Catches a profile_set that keeps a lookup of its own, which sends the controller to project_init, whose
 // refusal names the branch one call later.
@@ -456,7 +497,7 @@ test('profile_set with product /product names the branch main, which holds the p
     stdout: '',
     stderr: '',
   }))
-  const input = { product: '/product', landing: { push: 'never' } }
+  const input = { product: '/product', landing: { push: 'go' } }
   await expect(setProfile(world.ports(), CALL, input)).rejects.toThrow('branch main')
 })
 

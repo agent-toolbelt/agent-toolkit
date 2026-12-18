@@ -17,8 +17,19 @@ code:
 gates: {full: ""}
 # merge, the landing mode of a lane: ff-only, the fast-forward merge of the lane branch into the default branch, or
 # squash-pr, the pull requests that the plan of a lane cuts, one for a plan with no cut and else a stack whose lowest
-# pull request opens against the default branch, each of which the controller merges as a squash.
+# pull request opens against the default branch, each of which the controller merges as a squash. push: ask, a lane
+# waits for the owner's word before it pushes, opens its pull requests or merges by fast-forward, or go, a lane goes on
+# with no word.
 landing: {merge: ff-only, push: ask}
+# The defaults of the project for the choices that a lane puts to the owner before it opens. The answer of a lane
+# changes a default for that lane alone. merges: ask, on the owner's word for each merge, ready, once the host shows a
+# pull request ready, or host, on the host, with no merge of the controller. pull_requests: several, as the plan cuts
+# them by meaning, or one, one pull request for the lane. reaction: ask, a question before the reaction to a review, a
+# comment or a failed check on a pull request, or fix, the triage and the fix with no word. size_target, the size
+# target of a pull request in changed lines, the count that kit/plan.md defines. staffing: table, the staffing table
+# after the outline and a stop, or product-default, the option product-default with no stop. merges, pull_requests,
+# reaction and size_target act under squash-pr alone, and each profile holds them.
+choices: {merges: ask, pull_requests: several, reaction: ask, size_target: 500, staffing: table}
 # The seat matrix of the review seats, one row per launcher, model and effort. A row holds its name, the name of its
 # seat launcher, which is a file in the folder seat-launchers of the config folder ($CLAUDE_CONFIG_DIR, or ~/.claude
 # without it), and its effort, max or xhigh. It can also hold `model`, the model that the runner hands to the launcher,

@@ -8,6 +8,7 @@ export const PROFILE: Profile = {
   code: [],
   gates: { full: 'make gate' },
   landing: { merge: 'ff-only', push: 'ask' },
+  choices: { merges: 'ask', pull_requests: 'several', reaction: 'ask', size_target: 500, staffing: 'table' },
   seats: [{ name: 'default', launcher: 'default', effort: 'max' }],
   staffing: {
     floor: 'opus',

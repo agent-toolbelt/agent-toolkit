@@ -136,7 +136,7 @@ function patched(
       required,
     )
   }
-  for (const key of ['gates', 'landing', 'staffing']) {
+  for (const key of ['choices', 'gates', 'landing', 'staffing']) {
     const patch = input[key]
     if (patch !== undefined) profile[key] = mergeMapping(before[key], patch as Record<string, unknown>, key)
   }

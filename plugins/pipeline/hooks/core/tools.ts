@@ -3,7 +3,7 @@ import { dispatch, LANE_KIT_PURPOSES, PREP_KIT_PURPOSES, runOf } from './dispatc
 import { sendInbox } from './inbox'
 import { PULL_REQUEST_FORM } from './landing'
 import { createWorktree, LANE_KINDS, moveStage, openLane, parseRef } from './lanes'
-import { EFFORTS, LANDING_MERGES, MODEL_FORM, rowFields, TEMPLATES } from './models'
+import { EFFORTS, LANDING_MERGES, MODEL_FORM, PROFILE_WORDS, rowFields, TEMPLATES } from './models'
 import { setLane } from './moves'
 import { checkPlan, RECOMMENDED } from './plan'
 import type { Call, Input, Ports } from './ports'
@@ -101,6 +101,37 @@ const SEAT_ROW = {
     type: 'array',
     items: { type: 'string', enum: [...TEMPLATES] },
     description: 'Without it each template.',
+  },
+}
+
+/** The keys of the block choices in project_init and profile_set. */
+const CHOICES = {
+  merges: {
+    type: 'string',
+    enum: [...PROFILE_WORDS['choices.merges']],
+    description:
+      "The merges of the pull requests of a lane. ask: on the owner's word for each merge. ready: once the host " +
+      'shows a pull request ready. host: on the host, with no merge of the controller.',
+  },
+  pull_requests: {
+    type: 'string',
+    enum: [...PROFILE_WORDS['choices.pull_requests']],
+    description: 'The pull requests of a lane. several: as the plan cuts them by meaning. one: one for the lane.',
+  },
+  reaction: {
+    type: 'string',
+    enum: [...PROFILE_WORDS['choices.reaction']],
+    description:
+      'The reaction to a review, a comment or a failed check on a pull request. ask: a question before the ' +
+      'reaction. fix: the triage and the fix with no word.',
+  },
+  size_target: { type: 'integer', description: 'The size target of a pull request, in changed lines.' },
+  staffing: {
+    type: 'string',
+    enum: [...PROFILE_WORDS['choices.staffing']],
+    description:
+      'The staffing of a lane. table: the staffing table after the outline, and a stop. product-default: the ' +
+      'option product-default with no stop.',
   },
 }
 
@@ -596,20 +627,21 @@ export const TOOLS: ToolDef[] = [
     name: 'profile_set',
     description:
       'Changes pipeline/project.yaml in the checkout on product_branch by the keys that the call gives. A key left ' +
-      'out keeps its value, and gates, landing and staffing change key by key. code and seats take rows by name: a ' +
-      'row on record changes the fields that it gives, a list field that it gives (resume, setup, templates) ' +
-      'replaces that list, and a new row needs the fields of project_init. code_remove and seats_remove take names. ' +
-      'null clears a key that can be empty, as an entry of staffing.classes or staffing.runs, and owner_mark ' +
-      'whether or not the profile holds it. The result passes the profile check of project_init, while the profile ' +
-      'on record may fail it, so a call can repair it, and a profile without project takes the folder name of the ' +
-      'product repository. A change of the path of a code repository is checked against its open lanes and refused ' +
-      'while one holds a run that has not ended. Each open lane of the repository then moves to a worktree of the ' +
-      'new path with lane_set, and dispatch refuses its runs until then. A change of gates.full takes back the pass ' +
-      'of plan_check of each open lane. A change under staffing ends the prepared task runs of each open lane, as ' +
-      'staffing_apply describes. Each changed lane gets a journal line with the ended runs under ended. Commits ' +
-      'project.yaml with the folder of each changed lane, and a call that changes nothing writes nothing. Answers ' +
-      'the changed paths under changed, the origin URL of each moved code repository by name under origin, as ' +
-      'lane_set answers it, the lanes whose pass it took back under plan_check and the ended runs under ended.',
+      'out keeps its value, and choices, gates, landing and staffing change key by key. A profile without the block ' +
+      'choices takes its five keys in one call. code and seats take rows by name: a row on record changes the ' +
+      'fields that it gives, a list field that it gives (resume, setup, templates) replaces that list, and a new row ' +
+      'needs the fields of project_init. code_remove and seats_remove take names. null clears a key that can be ' +
+      'empty, as an entry of staffing.classes or staffing.runs, and owner_mark whether or not the profile holds it. ' +
+      'The result passes the profile check of project_init, while the profile on record may fail it, so a call can ' +
+      'repair it, and a profile without project takes the folder name of the product repository. A change of the ' +
+      'path of a code repository is checked against its open lanes and refused while one holds a run that has not ' +
+      'ended. Each open lane of the repository then moves to a worktree of the new path with lane_set, and dispatch ' +
+      'refuses its runs until then. A change of gates.full takes back the pass of plan_check of each open lane. A ' +
+      'change under staffing ends the prepared task runs of each open lane, as staffing_apply describes. Each ' +
+      'changed lane gets a journal line with the ended runs under ended. Commits project.yaml with the folder of ' +
+      'each changed lane, and a call that changes nothing writes nothing. Answers the changed paths under changed, ' +
+      'the origin URL of each moved code repository by name under origin, as lane_set answers it, the lanes whose ' +
+      'pass it took back under plan_check and the ended runs under ended.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -630,7 +662,17 @@ export const TOOLS: ToolDef[] = [
         },
         code_remove: { ...STRINGS, description: 'The names of the code repositories that leave the profile.' },
         gates: { type: 'object', description: 'The keys of gates that change, as full.' },
-        landing: { type: 'object', description: 'The keys of landing that change, as merge or push.' },
+        landing: {
+          type: 'object',
+          description: 'The keys of landing that change, as merge or push, where push takes ask or go.',
+        },
+        choices: {
+          type: 'object',
+          properties: CHOICES,
+          description:
+            'The keys of choices that change, the defaults of the project for the choices of a lane. A profile ' +
+            'without the block takes its five keys in one call.',
+        },
         seats: {
           type: 'array',
           description: 'Rows of the seat matrix by name.',
@@ -668,11 +710,11 @@ export const TOOLS: ToolDef[] = [
     description:
       'Sets up the records of a project under pipeline/ of its product checkout: project.yaml from the input, with ' +
       'the branch of the product checkout as product_branch, a stub of guidance.md, a .gitattributes that keeps LF ' +
-      'line endings, a .gitignore with the rules for scratch/ and *.tmp, and the register index. It leaves ' +
-      'guidance.md, the .gitattributes or the .gitignore that exists as it is, and writes a project.yaml of the ' +
-      'product checkout that does not parse anew. Commits what it wrote on the branch of the product checkout and ' +
-      'answers the paths. It selects no product, so a session outside the product repository then selects it with ' +
-      'project_use.',
+      'line endings, a .gitignore with the rules for scratch/ and *.tmp, and the register index. project.yaml holds ' +
+      'under choices the defaults of the project for the choices of a lane. It leaves guidance.md, the ' +
+      '.gitattributes or the .gitignore that exists as it is, and writes a project.yaml of the product checkout that ' +
+      'does not parse anew. Commits what it wrote on the branch of the product checkout and answers the paths. It ' +
+      'selects no product, so a session outside the product repository then selects it with project_use.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -694,9 +736,13 @@ export const TOOLS: ToolDef[] = [
         },
         landing: {
           type: 'object',
-          properties: { merge: { type: 'string', enum: [...LANDING_MERGES] }, push: { type: 'string' } },
+          properties: {
+            merge: { type: 'string', enum: [...LANDING_MERGES] },
+            push: { type: 'string', enum: [...PROFILE_WORDS['landing.push']] },
+          },
           required: ['merge', 'push'],
         },
+        choices: { type: 'object', properties: CHOICES, required: Object.keys(CHOICES) },
         seats: {
           type: 'array',
           description: 'One row per launcher, model and effort.',
@@ -718,7 +764,7 @@ export const TOOLS: ToolDef[] = [
             'blank text the profile holds none, and the general definition of the owner-item skills holds.',
         },
       },
-      required: ['product', 'code', 'gates', 'landing', 'seats', 'staffing'],
+      required: ['product', 'code', 'gates', 'landing', 'choices', 'seats', 'staffing'],
     },
     isForRoleAgents: false,
     run: initProject,

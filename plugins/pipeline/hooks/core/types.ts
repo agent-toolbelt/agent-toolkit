@@ -179,7 +179,16 @@ export type Profile = {
     guidance?: string
   }>
   gates: { full: string }
-  landing: { merge: 'ff-only' | 'squash-pr'; push: string }
+  landing: { merge: 'ff-only' | 'squash-pr'; push: 'ask' | 'go' }
+  /** The default of the project for each choice of a lane that the message before a lane opens shows. */
+  choices: {
+    merges: 'ask' | 'host' | 'ready'
+    pull_requests: 'one' | 'several'
+    reaction: 'ask' | 'fix'
+    /** The size target of a pull request, in changed lines. */
+    size_target: number
+    staffing: 'product-default' | 'table'
+  }
   seats: SeatRow[]
   staffing: {
     floor: string

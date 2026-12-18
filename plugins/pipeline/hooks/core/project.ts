@@ -383,6 +383,7 @@ export async function initProject(ports: Ports, call: Call, input: Input): Promi
       code: input['code'],
       gates: input['gates'],
       landing: input['landing'],
+      choices: input['choices'],
       seats: input['seats'],
       staffing: input['staffing'],
       ...(ownerMark === undefined ? {} : { owner_mark: ownerMark }),

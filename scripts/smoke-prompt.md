@@ -34,6 +34,13 @@ passes `lane: <lane>`.
      ],
      "gates": {"full": "true"},
      "landing": {"merge": "ff-only", "push": "ask"},
+     "choices": {
+       "merges": "ask",
+       "pull_requests": "several",
+       "reaction": "ask",
+       "size_target": 500,
+       "staffing": "table"
+     },
      "seats": [{"name": "default", "launcher": "{{launcher}}", "effort": "max"}],
      "staffing": {
        "floor": "opus",
