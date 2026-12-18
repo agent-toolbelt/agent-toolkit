@@ -66,19 +66,19 @@ request" comes first. Then the close of the open tasks, the rebase, the gate and
 `<remote>/<default branch>`, and the push of a branch is
 `git -C <worktree> push --force-with-lease=<remote branch>:<head> <remote> <branch>:<remote branch>`, where `<branch>`
 is the lane branch or a branch `<lane branch>-pr-<k>` and `<head>` is the head of that branch before the rebase, as
-`git -C <worktree> rev-parse <branch>` prints it then, or, where a wave committed in the worktree after the last push or
-the last `merge --ff-only` of the lane, the commit that the remote branch holds from that push or that merge. The remote
-then refuses the push where another person pushed to the branch in the meantime, whose commits a bare `--force` would
-remove from it. The lease names the commit because the fetch before the check moves the remote-tracking branch, which a
-lease with no commit reads. The push runs for each branch of the stack whose head changed, each with its own
-`<remote branch>` and its own `<head>` in the lease. Before the pushes of a stack, the gate runs for each head whose
-tree no pass holds, as "When the base moved" says. Run the command `read` of step 2 of "A pull request" for each pull
-request after the pushes. After a rebase at the check before a merge, go on at step 4 of "A pull request" from the
-`merge-state` of the view of the lowest open pull request, so that the question for the merge, and the merge under an
-order to continue autonomously, wait for `merge-state CLEAN` at the new head. Where the guidance of the product
-(`pipeline/guidance.md` and the file that `guidance` of the lane's code row in `project.yaml` names) holds a ruleset
-that dismisses an approval at a push, the question says that each pull request whose branch the push moves will wait for
-another approval.
+`git -C <worktree> rev-parse <branch>` prints it then, or, where a wave committed in the worktree after the last push of
+the lane or the last push by another person that the lane brought into the branch, the commit that the remote branch
+holds from that push. The remote then refuses the push where another person pushed to the branch in the meantime, whose
+commits a bare `--force` would remove from it. The lease names the commit because the fetch before the check moves the
+remote-tracking branch, which a lease with no commit reads. The push runs for each branch of the stack whose head
+changed, each with its own `<remote branch>` and its own `<head>` in the lease. Before the pushes of a stack, the gate
+runs for each head whose tree no pass holds, as "When the base moved" says. Run the command `read` of step 2 of "A pull
+request" for each pull request after the pushes. After a rebase at the check before a merge, go on at step 4 of "A pull
+request" from the `merge-state` of the view of the lowest open pull request, so that the question for the merge, and the
+merge under an order to continue autonomously, wait for `merge-state CLEAN` at the new head. Where the guidance of the
+product (`pipeline/guidance.md` and the file that `guidance` of the lane's code row in `project.yaml` names) holds a
+ruleset that dismisses an approval at a push, the question says that each pull request whose branch the push moves will
+wait for another approval.
 
 **What reads the result.** A conflict that an implementer resolved takes one scoped review before the full gate, under
 both landing modes. Call `mcp__pipeline__dispatch` with `purpose: other`, `role: reviewer` and `brief`, the absolute

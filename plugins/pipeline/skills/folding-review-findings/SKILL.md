@@ -157,11 +157,11 @@ a dependent lane whose pull request is open, the ruling counts as an action on t
 upstream lane does: the question of "An action on the pull request" of `pipeline:closing-out-lanes` comes first, and a
 push and a `read` follow the gate. The push is the forced push of "An open pull request" of that skill where the round
 restacked or rebased the branch, and the push command of step 1 of "A pull request" there otherwise. The forced push
-takes as `<head>` the head before the restack or the rebase, or, where a wave committed after the last push or the last
-`merge --ff-only` of the lane, the commit that the remote branch holds from that push or that merge. For a dependent
-lane whose stack of pull requests is open, the placement, the gate for each head whose tree changed, the push of each
-branch whose head changed and the `read` of each pull request follow as "A pull request" of this skill says, since the
-wave of such a ruling commits on top of the line as the wave of a round does.
+takes as `<head>` the head before the restack or the rebase, or, where a wave committed after the last push of the lane
+or the last push by another person that the lane brought into the branch, the commit that the remote branch holds from
+that push. For a dependent lane whose stack of pull requests is open, the placement, the gate for each head whose tree
+changed, the push of each branch whose head changed and the `read` of each pull request follow as "A pull request" of
+this skill says, since the wave of such a ruling commits on top of the line as the wave of a round does.
 
 ## Stops
 
