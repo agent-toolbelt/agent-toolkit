@@ -168,6 +168,88 @@ says how the lane branch goes after a pull request.
 **For the owner's eye.** Your merge fails where someone pushed to the branch after the last gate, because
 `--match-head-commit` names the head whose tree the gate passed. You turn on no auto-merge of the code host.
 
+### The stretches of the stack
+
+This section holds for a lane under `landing.merge: squash-pr` whose `plan.md` cuts its tasks into pull requests, in the
+block `pull_requests` that `kit/plan.md` describes, with the pull request of each task under the key `pull_request` of
+its task block.
+
+**The stretches.** The line of the lane branch holds one stretch of consecutive commits per pull request of the plan, in
+the order of the plan. The head of a pull request is the last commit of its stretch. The lane branch is the head of the
+top pull request, and a branch `<lane branch>-pr-<k>` marks the head of each pull request `k` below the top, with `k`
+from 1 at the bottom. A lane with one pull request is one stretch, with no such branch and no placement. A pull request
+whose tasks left no commit on the line takes no stretch, no branch and no pull request, the others keep the numbers of
+their rows, and the question for the push that opens the stack names the row that fell out.
+
+**The placement.** Before the push that opens the stack, each change of the line gets its place by three rules:
+
+1. A commit of a task goes whole into the stretch of the pull request of its task, in the order in which the branch
+   holds the commits. A task commit that builds on a commit of a later pull request, as after a task that waited for a
+   ruling while a later one ran ("Stopped tasks" of `pipeline:driving-task-loops`), goes by the next rule.
+2. A commit that belongs to no task goes by hunk, as the commits of the minor pass, of the simplify round, of the
+   test-gate scan, of the fix of a failed gate and of the fold do. Each hunk goes into the lowest pull request whose
+   code holds the lines that the hunk changes and each thing that it uses. `git blame` at the parent of the commit names
+   the commit that last wrote a changed line, and the stretch of that commit is the lowest place of the hunk. The hunks
+   of one commit that go into one pull request stay one commit with the subject of their source, behind the commits of
+   the tasks of that stretch.
+3. The tree at the head of the lane is the same before and after the placement, as
+   `git -C <worktree> rev-parse HEAD^{tree}` prints it.
+
+The reason: each pull request then shows the final code of its tasks, no last pull request collects the commits after
+the task loop, and the second rule finds a place for each hunk, since the top pull request holds the whole code.
+
+**When it runs.** The placement is the first step of the landing through a stack, at `landing`, and it runs again at
+`landing` after each wave that commits on top of the line, as "The reaction" of "An action on the pull request" says.
+The wave of the fold is the last run that commits before `landing`, so one placement covers each commit after the task
+loop. The gate and the branch review read the tree at the head, which the placement keeps, so the pass of the gate still
+counts for that tree and the review still covers it. A later placement keeps the stretches that the branches of the
+heads mark and places the commits of the wave alone. A pull request that merged counts as the base, so a hunk whose
+lines the base wrote goes into the lowest open pull request. With one pull request left open, the wave stays where it
+is, as for a lane with one pull request.
+
+**Who places.** Find the commits of the line with `git -C <worktree> rev-list --reverse <base>..HEAD`, with `base` of
+`lane.yaml` as `<base>`, and the commits of each task in `tasks` of `ledger/state.yaml`. A rebase at the landing writes
+each task commit again, so a commit of the line belongs to a task where its change is the change of a commit in the row
+of that task, as `git -C <worktree> show <commit> | git patch-id --stable` prints one id for both. That is the measure
+by which `mcp__pipeline__lane_set` with `worktree` finds a task commit in HEAD. Where the line holds the commits of the
+tasks in the order of the pull requests and no commit outside a task, nothing moves, and you set the branch of each head
+below the top yourself with `git -C <worktree> branch -f <lane branch>-pr-<k> <commit>`, as you run a clean rebase
+yourself. Otherwise one implementer places the changes: call `mcp__pipeline__dispatch` with `purpose: other`,
+`role: implementer` and `brief`, the absolute path of a brief file that you write under `scratch/briefs/` of the lane.
+The brief names each pull request with its number, its title, its tasks and the commits of those tasks on the line, the
+rules of "The placement" and the equal tree. It asks the implementer to set the branch of each head below the top, and
+for a report that names each head with its commit and each hunk whose place the last writer of its lines did not decide,
+with the reason of its place. Before the dispatch, note the head and the tree of the lane branch, and compare the tree
+after the run. On a difference, set the lane branch back to the noted head with
+`git -C <worktree> reset --hard <noted head>` and dispatch the run again.
+
+**The record of the tasks.** The row of a task keeps the commits that its reports named, and no call writes the commits
+of the line after the placement into it. `mcp__pipeline__lane_set` with `worktree` takes a task commit that the
+placement kept whole as a change in HEAD, as after the rebase of "When the base moved". A task commit that a placement
+split by hunk reads as missing there, and the refusal names the commit.
+
+**The gate at each head.** Before the push that opens the stack, each head takes a pass that counts for its tree, as
+"The gate rule" of `pipeline:running-lanes` says. The top holds the pass that the lane brought to `landing`, since the
+placement kept its tree. For each head below the top whose tree no pass holds, from the bottom up, check the head out
+with `git -C <worktree> switch --detach <head>`, run `gates.full` as the stage `final-gate` of `pipeline:running-lanes`
+orders, and record the run with `mcp__pipeline__check_record`, `kind: gate`, `name: full`, the command as `command` and
+`head` at that commit. Check the lane branch out with `git -C <worktree> switch <lane branch>` after the last run, also
+where a failure ended the runs. A failure stops the runs, because a later run of the gate `full` at `landing` takes the
+place of the failure among the checks that `mcp__pipeline__status` and `mcp__pipeline__lane_stage` read.
+
+**A head that fails.** The task loop runs the checks of a task and no full gate, so the first run of the full gate at a
+head below the top can fail, and a pull request that merged at that head would leave the default branch failing its gate
+until the next merge. The tree at the top passed the gate, so the line holds what the head lacks: a change of a later
+stretch that this head needs, or a change of this stretch that needs a later one. The fix is a new placement, with no
+new code, since code for a state between two merges would stand in no tree that the branch review read. Dispatch an
+implementer as "Who places" says, with a brief that also names the failed head and the failure. The implementer moves
+that change down into the pull request that fails, or up into the lowest pull request that holds what the change needs,
+and keeps the tree at the head of the lane. Then the gate runs as for the first runs of "The gate at each head": from
+the bottom up, for each head below the top whose tree no pass on record holds. Where the report says that no placement
+lets the head pass, which the brief asks for with the status `blocked`, the two pull requests are one change. The case
+goes to the owner as a question, as the whole final message of a turn, and `mcp__pipeline__status` keeps the failed gate
+in view until the owner rules.
+
 ### An action on the pull request
 
 Several developers can act on one pull request, so an action there is no order to the lane, and by default you start no
