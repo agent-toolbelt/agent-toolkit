@@ -393,8 +393,8 @@ in view until the owner rules.
 
 ### An action on the pull request
 
-Several developers can act on one pull request, so an action there is no order to the lane, and by default you start no
-step on your own.
+Several developers can act on one pull request, so an action there is no order to the lane, and you start no step on
+your own except as the reaction with no word, the merges of the lane or an order to continue autonomously say below.
 
 **What an action is.** A line of a check, a comment or a review in the view of a pull request is an action that the lane
 triages once, and the action belongs to the pull request whose view holds its line. The lines `head`, `merge-state` and
