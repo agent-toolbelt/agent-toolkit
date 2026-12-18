@@ -476,14 +476,16 @@ the step takes no review of its own.
 **The landing.** A lane lands after each lane that it reads, and lanes with no dependency between them land in any
 order. The dependent lane lands once the upstream lane has landed and the last sync step is in. Under `squash-pr`, the
 pull request of a lane whose hold point is `landing` can open while the upstream lane has not landed, and its text names
-the pull request of the upstream lane as the one that it depends on. The pull request of a lane that holds at
-`final-gate` opens after the landing of the upstream lane, since its landing follows its gate. For an open pull request
-the landing of the upstream lane counts as an action on the pull request: the reaction is the last sync step, the full
-gate with its record where step 3 of "After the landing of the upstream lane" orders it, and a push with the push
-command of step 1 of "A pull request", or with the forced push of "An open pull request" where step 2 of "After the
-landing of the upstream lane" rebased the branch, and the question of "An action on the pull request" comes first. Until
-the upstream lane has landed and the last sync step is in, `merge-state CLEAN` opens no question and no merge for the
-lane. After the last sync step, run `read` and go on at step 4 of "A pull request" from the `merge-state` of that view.
+the top pull request of the upstream lane as the one that it depends on, since the upstream lane lands with the merge of
+its top pull request. The URL of that pull request is `<upstream url>` of "The pull request of a stacked lane" below.
+The pull request of a lane that holds at `final-gate` opens after the landing of the upstream lane, since its landing
+follows its gate. For an open pull request the landing of the upstream lane counts as an action on the pull request: the
+reaction is the last sync step, the full gate with its record where step 3 of "After the landing of the upstream lane"
+orders it, and a push with the push command of step 1 of "A pull request", or with the forced push of "An open pull
+request" where step 2 of "After the landing of the upstream lane" rebased the branch, and the question of "An action on
+the pull request" comes first. Until the upstream lane has landed and the last sync step is in, `merge-state CLEAN`
+opens no question and no merge for the lane. After the last sync step, run `read` and go on at step 4 of "A pull
+request" from the `merge-state` of that view.
 
 **A stacked lane.** A stacked lane is a dependent lane whose code needs the upstream code in its base, in one code
 repository. It opens on the head of the upstream branch once its upstream lane stands at `landing`, as "A stacked lane
