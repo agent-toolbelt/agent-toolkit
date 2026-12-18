@@ -20,7 +20,7 @@ import { bullets, digestOf, firstLineOf, numberText, readText } from './records'
 import { Refusal } from './refusal'
 import { headsById, isTakeable } from './registry'
 import { loadRulings, rulingsFile, taskRuling } from './rulings'
-import { isMapping, TYPES } from './schema'
+import { isMapping, isText, TYPES } from './schema'
 import type { Profile, Role, StaffingRules, State } from './types'
 import { parse, print } from './yaml'
 
@@ -33,7 +33,12 @@ type TaskBlock = {
   delivers: string[]
   touches: string[]
   checks: string[]
+  /** The row of the block pull_requests that holds the task, counted from 1, where the plan cuts its tasks. */
+  pull_request?: number
 }
+
+/** The key of the block of a plan that cuts its tasks into pull requests, one row per pull request. */
+const CUT = 'pull_requests'
 
 /**
  * What `plan.md` holds: the outline, the task blocks whose keys are complete and of their types, and the text of each
@@ -99,6 +104,7 @@ export function readPlan(text: string): Plan {
       }
     }
   }
+  faults.push(...cutFaults(fences, spans[0]?.start ?? lines.length, blocks))
   return { outline, blocks, entries, faults }
 }
 
@@ -467,6 +473,65 @@ function blockIn(
   if (Number.isInteger(value['task']) && value['task'] !== id) {
     faults.push(`Task ${id}: the block names task ${String(value['task'])}.`)
   }
+  const pullRequest = value['pull_request']
+  if (Object.hasOwn(value, 'pull_request') && !Number.isInteger(pullRequest)) {
+    faults.push(`Task ${id}: the key pull_request of the block is not a row number.`)
+  }
   if (faults.length > before) return undefined
-  return Object.fromEntries(BLOCK.map(([key]) => [key, value[key]])) as TaskBlock
+  const block = Object.fromEntries(BLOCK.map(([key]) => [key, value[key]])) as TaskBlock
+  return pullRequest === undefined ? block : { ...block, pull_request: pullRequest as number }
+}
+
+/**
+ * The faults of the cut of the tasks into pull requests: the block `pull_requests` before the line `to` of the first
+ * entry, and the key `pull_request` of each block that reads.
+ */
+function cutFaults(fences: readonly Fence[], to: number, blocks: ReadonlyMap<number, TaskBlock>): string[] {
+  const faults: string[] = []
+  const ordered = [...blocks.values()].sort((a, b) => a.task - b.task)
+  const { value, broken } = blockWith(fences, 0, to, CUT)
+  if (value === undefined) {
+    // A block of the cut that does not parse reads as no block, so its parse error is the cause to name. Where the
+    // outline block is missing, outlineIn names the same lines.
+    if (blockWith(fences, 0, to, 'outline').value !== undefined) {
+      faults.push(...broken.map(fault => `The plan: ${fault}.`))
+    }
+    for (const { task, pull_request: row } of ordered) {
+      if (row !== undefined) {
+        faults.push(`Task ${task}: the block names the pull request ${row}, and the plan holds no block ${CUT}.`)
+      }
+    }
+    return faults
+  }
+
+  const rows = value[CUT]
+  // Each fault of a task would repeat this one.
+  if (!Array.isArray(rows)) return [`The plan: the block ${CUT} holds no list of rows.`]
+  for (const [index, row] of rows.entries()) {
+    if (!isMapping(row) || !isText(row['title'])) {
+      faults.push(`The plan: row ${index + 1} of ${CUT} needs a title that is not blank.`)
+    }
+  }
+  for (let row = 1; row <= rows.length; row += 1) {
+    if (!ordered.some(block => block.pull_request === row)) faults.push(`The plan: no task names row ${row} of ${CUT}.`)
+  }
+  let highest: { task: number; row: number } | undefined
+  for (const { task, pull_request: row } of ordered) {
+    if (row === undefined) {
+      faults.push(`Task ${task}: the plan cuts its tasks into pull requests, and the block names none.`)
+      continue
+    }
+    if (row < 1 || row > rows.length) {
+      faults.push(`Task ${task}: the block names the pull request ${row}, and ${CUT} holds no row ${row}.`)
+    }
+    if (highest !== undefined && row < highest.row) {
+      faults.push(
+        `Task ${task}: its pull request ${row} comes before the pull request ${highest.row} of task ${highest.task}, ` +
+          'and the task loop runs the tasks in the order of their ids.',
+      )
+    } else {
+      highest = { task, row }
+    }
+  }
+  return faults
 }

@@ -522,7 +522,8 @@ export const TOOLS: ToolDef[] = [
     name: 'plan_check',
     description:
       'Checks plan.md of a lane against the register, the full gate of the profile and the tasks of its state, and ' +
-      'refuses with the faults by task. Refuses while the staffing is not applied. A check that ' +
+      'refuses with the faults by task. A plan that cuts its tasks into pull requests has the faults of its block ' +
+      'pull_requests named by row. Refuses while the staffing is not applied. A check that ' +
       'faults takes back an earlier pass. A pass ends each prepared run of a task purpose whose brief was cut from ' +
       `another text of plan.md: ${GIVEN_BACK}. A pass also adds each new task to the state as open, removes each ` +
       'open task with no entry, no dispatch and no ruling in force, records the SHA-256 of the text, adds a journal ' +

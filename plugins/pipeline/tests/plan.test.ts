@@ -83,13 +83,17 @@ const outlineOf = (ids: readonly number[]): string =>
     '',
   ].join('\n')
 
-/** The entry of task `id`, whose block names the task `task` and depends on the tasks `depends`. */
-const entryOf = (id: number, task: number, depends: readonly number[] = []): string =>
+/**
+ * The entry of task `id`, whose block names the task `task`, depends on the tasks `depends` and names the pull request
+ * `pullRequest` where it is given.
+ */
+const entryOf = (id: number, task: number, depends: readonly number[] = [], pullRequest?: number): string =>
   [
     `### Task ${id}: Sort`,
     '',
     `${FENCE}yaml`,
     `task: ${task}`,
+    ...(pullRequest === undefined ? [] : [`pull_request: ${pullRequest}`]),
     'class: design',
     `depends: [${depends.join(', ')}]`,
     'delivers: []',
@@ -209,6 +213,33 @@ test('checkPlan refuses a task 0, a task that depends on itself and two tasks th
   expect((refusal as Refusal).reason).toContain('Task 7:')
   expect((refusal as Refusal).reason).toContain('Task 8:')
   expect((refusal as Refusal).reason).toContain('Task 9:')
+})
+
+/** The block of a plan that cuts its tasks into pull requests, with a row for each of `titles`. */
+const cutOf = (titles: readonly string[]): string =>
+  [`${FENCE}yaml`, 'pull_requests:', ...titles.map(title => `  - {title: ${title}}`), FENCE, ''].join('\n')
+
+// Each refused plan lacks one check of the cut, so a check that the module skips lets its plan pass, and a check that
+// names another fault misses the text that the plan expects. A check that skips each plan with no block passes the
+// plan with no block, a read of a block that does not parse as no block passes that plan, and a block that keeps 1.5
+// names row 2 alone.
+test('checkPlan passes tasks 7 and 8 in the pull requests 1 and 2 of two rows, and refuses each cut with a fault that names its row or its task', async () => {
+  const titles = ['A stable order of the order list', 'The order of the list in the API reference']
+  const check = (cut: string, seven?: number, eight?: number): Promise<string> => {
+    const world = worldWith({ delivers: '[]' })
+    world.put(`${LANE}/plan.md`, outlineOf([7, 8]) + cut + entryOf(7, 7, [], seven) + entryOf(8, 8, [], eight))
+    return checkPlan(world.ports(), PROJECT, CALL, { lane: 12 })
+  }
+
+  await check(cutOf(titles), 1, 2)
+  await expect(check(cutOf(titles), 1, 1)).rejects.toThrow('row 2 of pull_requests')
+  await expect(check('', 1)).rejects.toThrow('Task 7:')
+  await expect(check(cutOf(['A stable order of the order list', "' '"]), 1, 2)).rejects.toThrow('row 2 of pull_requests')
+  await expect(check(cutOf(titles), 2, 1)).rejects.toThrow('Task 8:')
+  await expect(check(cutOf(titles), 1)).rejects.toThrow('Task 8:')
+  await expect(check(cutOf(titles), 1, 3)).rejects.toThrow('Task 8:')
+  await expect(check(cutOf(['Order: stable']))).rejects.toThrow('does not parse')
+  await expect(check(cutOf(titles), 1, 1.5)).rejects.toThrow('Task 8: the key pull_request of the block is not a row number')
 })
 
 // The plan holds task 7 alone. Catches a fold that leaves a stale open task for next_task, one that loses a task that
