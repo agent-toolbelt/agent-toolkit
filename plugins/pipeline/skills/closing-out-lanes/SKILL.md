@@ -6,7 +6,7 @@ description: Use when a lane of the plugin `pipeline` reaches the stage `landing
 # Closing out lanes
 
 At `landing` you land the lane's branch on the default branch of its code repository, by a fast-forward merge or through
-a pull request, as `landing.merge` of `project.yaml` names. At `close-out` you close the lane's records at the landed
+pull requests, as `landing.merge` of `project.yaml` names. At `close-out` you close the lane's records at the landed
 commit and give the owner the close-out message. The cadence and your rules are in `pipeline:running-lanes`.
 
 ## Landing
@@ -18,8 +18,8 @@ a git command reads a relative path from the folder of your session, which can l
 the lane names its worktree. The `<lane branch>` below is the branch that the worktree has checked out, as
 `git -C <worktree> branch --show-current` prints it, because `lane.yaml` holds no branch for a lane whose worktree had a
 detached HEAD at `mcp__pipeline__lane_open`. `landing` of `project.yaml` names how the lane lands: under
-`landing.merge: ff-only` by the fast-forward merge below, and under `landing.merge: squash-pr` through a pull request,
-as "A pull request" below says.
+`landing.merge: ff-only` by the fast-forward merge below, and under `landing.merge: squash-pr` through the pull requests
+that its plan cuts, as "A pull request" below says.
 
 **A fast-forward merge.** The lane lands by this merge alone, because it gives the default branch the commits that the
 gate and the reviews read, with no merge commit. Before the merge, check that the checkout at `<code path>` has the
@@ -30,40 +30,51 @@ default branch checked out, because the merge goes into the branch that the chec
 landed first and the merge cannot go fast forward. Close each task of the lane that is neither complete nor dropped with
 `mcp__pipeline__task_close` before the rebase, because a rebase changes the commits that a task has on record, and
 `mcp__pipeline__task_close` then refuses the task. Rebase the lane's branch onto the default branch in the worktree
-yourself while no run of the lane is active, because a clean rebase decides nothing on the content. A rebase that stops
-on a conflict is aborted, and the conflict goes to an implementer through a `mcp__pipeline__dispatch` of the purpose
-`other` with `role: implementer` and a brief file that names the conflicting paths. After the rebase, a pass on record
-counts for the new HEAD where it holds the tree of the new HEAD, as "The gate rule" of `pipeline:running-lanes` says.
-Where none does, as after a rebase onto a default branch that another lane moved, read `gates.full` of `project.yaml`,
-run that command again as the stage `final-gate` of `pipeline:running-lanes` orders, and record it with
-`mcp__pipeline__check_record`, `kind: gate`, `name: full`, the command that you read as `command` and `head` at the new
-HEAD. A run of the gate under an earlier `gates.full` of `project.yaml` does not count, because
-`mcp__pipeline__lane_close` counts a run only under the command that `gates.full` holds at the close. A stacked lane
-takes the restack of "A lane that lands after another lane" with the record of its base in place of this rebase, onto
-the head of the upstream branch until its upstream lane has landed and onto the default branch after it, and it checks
-at the points of the check below as that section says.
+yourself while no run of the lane is active, because a clean rebase decides nothing on the content. Each rebase of the
+line at the landing takes `--update-refs`, as `git -C <worktree> rebase --update-refs <target>` from the lane branch,
+with the default branch as `<target>`, so the branches of the heads that "The stretches of the stack" below sets move
+with their stretches. A rebase that stops on a conflict is aborted, and the conflict goes to an implementer through a
+`mcp__pipeline__dispatch` of the purpose `other` with `role: implementer` and a brief file that names the conflicting
+paths. Under a pull request landing, record the commit of the target after the rebase, as
+`git -C <worktree> rev-parse <target>` prints it, as the base with `mcp__pipeline__lane_set`, `lane` and `base`, as
+"After a merge below the top" of step 4 of "A pull request" does, because the placement of "The stretches of the stack"
+reads the line from the base on record. After the rebase, a pass on record counts for the new HEAD where it holds the
+tree of the new HEAD, as "The gate rule" of `pipeline:running-lanes` says. Where none does, as after a rebase onto a
+default branch that another lane moved, read `gates.full` of `project.yaml`, run that command again as the stage
+`final-gate` of `pipeline:running-lanes` orders, and record it with `mcp__pipeline__check_record`, `kind: gate`,
+`name: full`, the command that you read as `command` and `head` at the new HEAD. A run of the gate under an earlier
+`gates.full` of `project.yaml` does not count, because `mcp__pipeline__lane_close` counts a run only under the command
+that `gates.full` holds at the close. After a rebase of a stack, once the run at the new HEAD passed, the gate runs
+before the pushes for each head below the top whose tree no pass holds, as "The gate at each head" of "The stretches of
+the stack" says. A stacked lane takes the restack of "A lane that lands after another lane" with the record of its base
+in place of this rebase, onto the head of the upstream branch until its upstream lane has landed and onto the default
+branch after it, and it checks at the points of the check below as that section says.
 
 **The points of the check.** Under a pull request landing the default branch moves on the host, so the check reads the
 default branch of the remote. `<remote>` is the remote that the default branch tracks, the part before the branch in
 what `git -C <code path> rev-parse --abbrev-ref <default branch>@{upstream}` prints. Fetch with
 `git -C <code path> fetch <remote>`, then check against `<remote>/<default branch>` in place of `<default branch>` and
-rebase onto it, at three points: before the push that opens the pull request, before the merge, and when the view of the
-pull request, which step 2 of "A pull request" introduces, shows `merge-state BEHIND` or `DIRTY`.
+rebase onto it, at three points: before the push that opens the stack, before each merge, and when the view of the
+lowest open pull request, which step 2 of "A pull request" introduces, shows `merge-state BEHIND` or `DIRTY`.
 
 **An open pull request.** An update of an open pull request is a reaction, so the question of "An action on the pull
 request" comes first. Then the close of the open tasks, the rebase, the gate and its record run as above, onto
-`<remote>/<default branch>`, and the push is
-`git -C <worktree> push --force-with-lease=<remote branch>:<head> <remote> <lane branch>:<remote branch>`, where
-`<head>` is the head of the lane branch before the rebase, as `git -C <worktree> rev-parse HEAD` prints it then, or,
-where a wave committed in the worktree after the last push or the last `merge --ff-only` of the lane, the commit that
-the remote branch holds from that push or that merge. The remote then refuses the push where another person pushed to
-the branch in the meantime, whose commits a bare `--force` would remove from it. The lease names the commit because the
-fetch before the check moves the remote-tracking branch, which a lease with no commit reads. Run the command `read` of
-step 2 of "A pull request" after the push. After a rebase at the check before the merge, go on at step 4 of "A pull
-request" from the `merge-state` of that view, so that the question for the merge, and the merge under an order to
-continue autonomously, wait for `merge-state CLEAN` at the new head. Where the guidance of the product
+`<remote>/<default branch>`, and the push of a branch is
+`git -C <worktree> push --force-with-lease=<remote branch>:<head> <remote> <branch>:<remote branch>`, where `<branch>`
+is the lane branch or a branch `<lane branch>-pr-<k>` and `<head>` is the head of that branch before the rebase, as
+`git -C <worktree> rev-parse <branch>` prints it then, or, where a wave committed in the worktree after the last push or
+the last `merge --ff-only` of the lane, the commit that the remote branch holds from that push or that merge. The remote
+then refuses the push where another person pushed to the branch in the meantime, whose commits a bare `--force` would
+remove from it. The lease names the commit because the fetch before the check moves the remote-tracking branch, which a
+lease with no commit reads. The push runs for each branch of the stack whose head changed, each with its own
+`<remote branch>` and its own `<head>` in the lease. Before the pushes of a stack, the gate runs for each head whose
+tree no pass holds, as "When the base moved" says. Run the command `read` of step 2 of "A pull request" for each pull
+request after the pushes. After a rebase at the check before a merge, go on at step 4 of "A pull request" from the
+`merge-state` of the view of the lowest open pull request, so that the question for the merge, and the merge under an
+order to continue autonomously, wait for `merge-state CLEAN` at the new head. Where the guidance of the product
 (`pipeline/guidance.md` and the file that `guidance` of the lane's code row in `project.yaml` names) holds a ruleset
-that dismisses an approval at a push, the question says that the pull request will wait for another approval.
+that dismisses an approval at a push, the question says that each pull request whose branch the push moves will wait for
+another approval.
 
 **What reads the result.** A conflict that an implementer resolved takes one scoped review before the full gate, under
 both landing modes. Call `mcp__pipeline__dispatch` with `purpose: other`, `role: reviewer` and `brief`, the absolute
@@ -77,12 +88,12 @@ gives it, keeps the full gate alone too.
 
 **The owner's word.** With `landing.push: ask`, the landing waits for the owner's word for this lane, under both modes.
 Under `ff-only` one word covers the merge and the push: show the owner the two commands with the lane's number, and
-wait. Under `squash-pr` the push that opens the pull request and the merge each take a word of their own, each shown
-with its commands, because the owner gives the word for the merge for the state of the pull request at that time. A word
-for another lane does not count, because the owner gives it for the state of that lane. Record each word with
-`mcp__pipeline__ruling_add`, `lane`, `by: owner`, a `text` such as `Land lane 012` and the `words` as typed, because a
-later session knows of the lane only what its records hold. Under `ff-only` you then merge, and push the default branch
-to the remote that it tracks.
+wait. Under `squash-pr` the push that opens the stack of pull requests and the merge of each pull request each take a
+word of their own, each shown with its commands, because the owner gives the word for a merge for the state of its pull
+request at that time. A word for another lane does not count, because the owner gives it for the state of that lane.
+Record each word with `mcp__pipeline__ruling_add`, `lane`, `by: owner`, a `text` such as `Land lane 012` and the `words`
+as typed, because a later session knows of the lane only what its records hold. Under `ff-only` you then merge, and push
+the default branch to the remote that it tracks.
 
 **A refused merge or push.** A merge, a push or a `gh` command that the harness refuses goes to the owner as the exact
 command in the first line of your next message, under the rule on a refused command in `pipeline:running-lanes`.
@@ -91,82 +102,158 @@ After the fast-forward merge, move the lane with `mcp__pipeline__lane_stage` and
 
 ### A pull request
 
-The lane stays at `landing` from the push that opens the pull request to its merge.
+The lane lands through the pull requests that its `plan.md` cuts, as one stack that lands from the bottom up. A plan
+with no block `pull_requests` lands through one pull request, a stack of one with no branch of a head and no placement,
+which takes the same steps. The lane stays at `landing` from the push that opens the stack to the merge of its last pull
+request. A rule of a step below that names the pull request holds for each pull request of the stack, unless the step
+says otherwise.
 
-**1. The push and the pull request.** Check first whether the default branch moved, as "When the base moved" says. Show
-the owner the push command and the title and the text of the pull request with the lane's number, and under
-`landing.push: ask` wait for the owner's word for this lane, as "The owner's word" says. Write the title and the text
-under `conventions:writing-pull-requests`, and put the text into a file `<file>` under `scratch/` of the lane folder,
-which `mcp__pipeline__project_init` keeps out of each commit. The push and the call that opens the pull request are:
+**1. The stack and the push.** Check first whether the default branch moved, as "When the base moved" says. Then place
+the changes of the line and pass the gate at each head, as "The stretches of the stack" below says.
+
+Show the owner, with the lane's number, the push command of each branch and, for each pull request, its title, its text,
+its count of changed lines and the reason under `whole` where the plan holds one. Under `landing.push: ask`, wait for
+the owner's word for this lane, as "The owner's word" says, and one word opens the whole stack. The title of a pull
+request starts from the title of its row in the block `pull_requests` of the plan, where the plan holds the block. Write
+the titles and the texts under `conventions:writing-pull-requests`, and put the text of pull request `k` into the file
+`scratch/pull-request-<k>.md` of the lane folder, which `mcp__pipeline__project_init` keeps out of each commit. The text
+of each pull request above the lowest names the pull request below it as the one that it depends on, by its title in the
+question, and you add the URL that `gh pr create` printed for that pull request to the file before the next
+`gh pr create`.
+
+The count of changed lines of a pull request is its size as `kit/plan.md` defines it, the insertions and the deletions
+that this command prints, together:
 
 ```
-git -C <worktree> push <remote> <lane branch>:<remote branch>
-gh pr create --repo <owner>/<repository> --base <default branch> --head <remote branch> \
+git -C <worktree> diff --shortstat <below>...<head> -- . ':(exclude,attr:linguist-generated)' \
+  ':(exclude,attr:linguist-generated=true)'
+```
+
+`<head>` is the head of the pull request and `<below>` the head of the pull request below it, or
+`<remote>/<default branch>` for the lowest. For the lowest pull request of a stacked lane whose upstream lane has not
+landed, `<below>` is the head of the upstream branch, which `base` of `lane.yaml` holds. The two pathspecs leave out
+each file that the attributes of the repository mark `linguist-generated`, as a set attribute and with the value `true`.
+
+Then push each branch, and open the pull requests from the bottom up:
+
+```
+git -C <worktree> push <remote> <branch>:<remote branch>
+gh pr create --repo <owner>/<repository> --base <base branch> --head <remote branch> \
   --title <title> --body-file <file>
 ```
 
-`<owner>/<repository>` comes from the URL that `git -C <code path> remote get-url <remote>` prints. While the upstream
-pull request is open, a stacked lane takes the remote branch of that pull request as `--base`, as "A lane that lands
-after another lane" says. The guidance of the product holds the name of the remote branch, a draft state (`--draft`) and
-the reviewers (`--reviewer`). Without it the remote branch takes the name of the lane branch, and the pull request opens
-ready for review with no reviewer asked. A pull request that opens as a draft is marked ready by a person on the host or
-as the guidance of the product says, because you start no step on a pull request on your own.
+`<branch>` is the branch of the head of the pull request: `<lane branch>-pr-<k>` below the top, and the lane branch for
+the top. The lowest pull request takes the default branch as `<base branch>`, and each other one the remote branch of
+the pull request below it. `<owner>/<repository>` comes from the URL that `git -C <code path> remote get-url <remote>`
+prints. While the upstream pull request is open, the lowest pull request of a stacked lane takes the remote branch of
+that pull request as `--base`, as "A lane that lands after another lane" says. The guidance of the product holds the
+names of the remote branches, a draft state (`--draft`) and the reviewers (`--reviewer`). Without it each branch goes to
+the remote under its own name, and each pull request opens ready for review with no reviewer asked. A pull request that
+opens as a draft is marked ready by a person on the host or as the guidance of the product says, because you start no
+step on a pull request on your own.
 
-**2. The record.** Call `mcp__pipeline__lane_set` with `lane` and `pull_request`, the URL that `gh pr create` printed,
-and run the command `read` under `pull_request` of its answer as the tool printed it. `read` writes the view of the pull
-request to `scratch/pull-request.view` of the lane folder and prints it. The view holds one line per fact: the `state`,
-with the merge commit once the pull request is merged, the `head` commit of its branch, its `merge-state` as the host
-names it, each finished `check` of the head, each `comment` of the conversation and each submitted `review`.
-`mcp__pipeline__status` answers both commands, `read` and `watch`, under `pull_request` at each take-up.
+**2. The record.** Call `mcp__pipeline__lane_set` once with `lane` and `pull_requests`, the URLs that `gh pr create`
+printed, from the bottom up, and run the command `read` of each entry under `pull_requests` of its answer as the tool
+printed it. `read` writes the view of its pull request to `scratch/pull-request-<k>.view` of the lane folder, with `<k>`
+the place of its URL in the list from 1, and prints it. The view holds one line per fact: the `state`, with the merge
+commit once the pull request is merged, the `head` commit of its branch, its `merge-state` as the host names it, each
+finished `check` of the head, each `comment` of the conversation and each submitted `review`. `mcp__pipeline__status`
+answers both commands of each pull request, `read` and `watch`, under `pull_requests` at each take-up.
 
-**3. The watch.** While the pull request is open, keep the command `watch` running as a background command, as you run
-the full gate, so its end wakes the session and a watch that waits costs no turn. It reads the view every 60 seconds,
-and at the first view with a line that the view file lacks it prints the new lines and ends. Each end of the watch goes
-through "An action on the pull request", and then you start the watch again. The watch ends with its session. Run `read`
-after each act of your own on the pull request, such as a push, a posted reply or the merge, so that the watch does not
-end on that act. Start a watch again that ended on a failed read of `gh`, and name a second failure in a row to the
-owner in the first line of your next message. When you take the lane up, run `read` and, before you start the watch,
-finish each round whose fold file under `reviews/pull-request/` lacks its closing line. After each `read`, at a take-up
-as after an act of your own, take each line of a check, a comment or a review that no fold file under
+**3. The watch.** While a pull request of the stack is open, keep its command `watch` running as a background command of
+its own, as you run the full gate, so its end wakes the session and a watch that waits costs no turn. A merged or closed
+pull request takes no watch. A watch reads the view of its pull request every 60 seconds, and at the first view with a
+line that its view file lacks it prints the new lines and ends. Each end of a watch goes through "An action on the pull
+request", and then you start that watch again. A watch ends with its session. Run `read` of a pull request after each
+act of your own on it, such as a push, a posted reply or the merge, so that its watch does not end on that act. Start a
+watch again that ended on a failed read of `gh`, and name a second failure in a row to the owner in the first line of
+your next message. When you take the lane up, run `read` of each pull request and, before you start the watches, finish
+each round whose fold file under `reviews/pull-request/` lacks its closing line. After each `read`, at a take-up as
+after an act of your own, take each line of a check, a comment or a review that no fold file under
 `reviews/pull-request/` lists through "An action on the pull request" before the watch starts again.
 
-**4. The merge.** Merge on the owner's word for this lane, given for the state of the pull request at that time, because
-the word for the push does not cover it. Ask for that word once the view shows `merge-state CLEAN`, since the host
-refuses a merge while a required check or review is missing. Before the merge, check whether the default branch moved,
-as "When the base moved" says. The command is `gh pr merge '<url>' --squash --match-head-commit <head>`, where `<head>`
-is the commit that `git -C <worktree> rev-parse HEAD` prints and a pass on record counts for the tree of that head, so
-the host refuses the merge where the branch holds another head. `mcp__pipeline__status` prints the head in its short
-form, so the command takes it from `git rev-parse`. Write the URL, and a path that you build from it, as one word in
-single quotes in each `gh` command that you build, because the URL comes from a tool input or from `lane.yaml`, which a
-person can edit, and the shell would run a `$(...)` in it. The guidance of the product holds the command line of the
-merge and the message of the squash commit where a repository fixes them. Without it, pass no subject and no body, and
-the host writes the message as the settings of the repository say, because those settings are the repository's own rule
-for its history. A pull request that a person merged on the host takes no merge of yours.
+**4. The merge.** The pull requests merge from the bottom up, each on the owner's word for this lane, given for the
+state of that pull request at that time, because the word for the push does not cover it. An order to continue
+autonomously lifts the word, as "Under an order to continue autonomously" of "An action on the pull request" says. Ask
+for the word once the view of the lowest open pull request shows `merge-state CLEAN`, since the host refuses a merge
+while a required check or review is missing. The same line in the view of a pull request above it opens no question and
+no merge. Before the merge, check whether the default branch moved, as "When the base moved" says. The command is
+`gh pr merge '<url>' --squash --match-head-commit <head>`, where `<url>` is the URL of that pull request and `<head>` is
+the commit that `git -C <worktree> rev-parse <branch>` prints for its branch, `<lane branch>-pr-<k>` or the lane branch
+for the top, and a pass on record counts for the tree of that head, so the host refuses the merge where the branch holds
+another head. `mcp__pipeline__status` prints the head in its short form, so the command takes it from `git rev-parse`.
+Write the URL, and a path that you build from it, as one word in single quotes in each `gh` command that you build,
+because the URL comes from a tool input or from `lane.yaml`, which a person can edit, and the shell would run a `$(...)`
+in it. The guidance of the product holds the command line of the merge and the message of the squash commit where a
+repository fixes them. Without it, pass no subject and no body, and the host writes the message as the settings of the
+repository say, because those settings are the repository's own rule for its history. A pull request that a person
+merged on the host takes no merge of yours.
 
-**5. The landed commit.** Once the view shows `state MERGED`, fetch with `git -C <code path> fetch <remote>`, run
-`git -C <code path> merge --ff-only <remote>/<default branch>` with the default branch checked out there, and take the
-commit of the line `state MERGED` as `landed`. A stacked lane takes it only where `<remote>/<default branch>` holds it,
-as "A lane that lands after another lane" says. Where `git -C <worktree> rev-parse HEAD` prints `<landed>` already, an
-earlier session made the comparison and the detach below, so go on at the run of `gates.full`. Compare the `head` line
-of the view with what `git -C <worktree> rev-parse HEAD` prints. Where they differ, as after a merge on the host before
-a push of the lane, the merge left commits of the lane out, so the case goes to the owner as a question and the branch
-stays. Otherwise note the lane branch as `git -C <worktree> branch --show-current` prints it, because the checkout for a
-run of the gate below detaches the worktree from it and "Close-out" deletes it. Where a pass on record counts for the
-tree of `<landed>`, as after a squash of the head that the gate passed with no other merge into the default branch in
-between, move the lane with `mcp__pipeline__lane_stage` and `to: close-out` with no run of the gate. Otherwise check the
-merge commit out with `git -C <worktree> switch --detach <landed>`, run `gates.full` there as the stage `final-gate` of
-`pipeline:running-lanes` orders, record it with `mcp__pipeline__check_record`, `kind: gate`, `name: full`, the command
-as `command` and `head` at that commit, and move the lane with `mcp__pipeline__lane_stage` and `to: close-out`. The gate
-runs in the worktree of the lane, because it judges a clean checkout of that one commit, and the checkout at
-`<code path>` can stand on a later commit of the default branch or hold work of the owner. A gate that fails at the
-merge commit takes no implementer, because the pull request is merged and a fix on the lane branch would land nowhere,
-and goes to the owner as "What it refuses" of "Close-out" says.
+**A merged pull request.** For the line `state MERGED` of each pull request of the stack, fetch with
+`git -C <code path> fetch <remote>` and take the commit of that line only where
+`git -C <code path> merge-base --is-ancestor <commit> <remote>/<default branch>` passes. Where it fails, the merge went
+into a branch of the stack, as after a person merged a pull request above the lowest open one on the host, so the lane
+stays at `landing` and the case goes to the owner as a question, as "The pull request of a stacked lane" of "A lane that
+lands after another lane" says of a merge into the upstream branch.
 
-**6. After the close.** "Close-out" names the merge commit as `landed`, and its paragraph "The worktree and the branch"
-says how the lane branch goes after a pull request.
+**After a merge below the top.** Once the view of the lowest pull request below the top whose branch
+`<lane branch>-pr-<k>` still stands shows `state MERGED` with a commit that counts, run the steps below in their order.
+The delete of the branch of the merged head comes last, so that a branch that still stands marks steps that a session
+left unfinished. Where the branch of a merged pull request is gone, an earlier session ran these steps, and its line
+asks nothing more. First compare the `head` line of the view with what
+`git -C <worktree> rev-parse <lane branch>-pr-<k>` prints. Where they differ, as after a merge on the host at the pushed
+head while a placement had moved the local branch, the merge left commits of the line out, so the branches stay and the
+case goes to the owner as a question, as step 5 does for the top pull request. Otherwise:
 
-**For the owner's eye.** Your merge fails where someone pushed to the branch after the last gate, because
-`--match-head-commit` names the head whose tree the gate passed. You turn on no auto-merge of the code host.
+1. Set the base of the next pull request with `gh pr edit '<url>' --base <default branch>`, with its URL as `<url>`,
+   where `gh pr view '<url>' --json baseRefName --jq .baseRefName` prints another branch. A host that deletes the branch
+   of a pull request at its merge has moved the base already.
+2. Note the tree of each remaining head, as `git -C <worktree> rev-parse <head>^{tree}` prints it.
+3. Rebase the line, where `<merged head>` is the commit that the branch of the merged pull request holds:
+   `git -C <worktree> rebase --update-refs --onto <remote>/<default branch> <merged head> <lane branch>`.
+4. Record the commit of `<remote>/<default branch>`, as `git -C <worktree> rev-parse <remote>/<default branch>` prints
+   it, as the base with `mcp__pipeline__lane_set`, `lane` and `base`, as a stacked lane does after its restack.
+5. Push each remaining branch with the forced push of "An open pull request", and run `read` of each remaining pull
+   request.
+6. Delete the branch of the merged head with `git -C <worktree> branch -D <lane branch>-pr-<k>`.
+
+Where the tree of `<remote>/<default branch>` is the tree of the merged head, these steps wait for no question and take
+no run of the gate, as long as each remaining head keeps its tree: compare the tree of each after the rebase with the
+tree that you noted, and a head whose tree changed takes the question of "An action on the pull request" and the gate
+before its push. Where the tree of the default branch differs from the tree of the merged head, another merge moved the
+default branch, and the rules of a rebase at the landing hold: the question of "An action on the pull request" before
+the first step, an implementer and one scoped review for a conflict, and the gate for each head whose tree changed.
+Where the guidance of the product holds a ruleset that dismisses an approval at a push, the line that ends the turn says
+that the pull requests above wait for another approval.
+
+**5. The landed commit.** Once the view of the top pull request shows `state MERGED`, fetch with
+`git -C <code path> fetch <remote>`, run `git -C <code path> merge --ff-only <remote>/<default branch>` with the default
+branch checked out there, and take the commit of the line `state MERGED` of the top pull request as `landed`. Each lane
+takes it only where it counts, as "A merged pull request" of step 4 says, which takes in a merge into the upstream
+branch of a stacked lane. Where `git -C <worktree> rev-parse HEAD` prints `<landed>` already, an earlier session made
+the comparison and the detach below, so go on at the run of `gates.full`. Compare the `head` line of the view of the top
+pull request with what `git -C <worktree> rev-parse <lane branch>` prints. Where they differ, as after a merge on the
+host before a push of the lane, the merge left commits of the lane out, so the case goes to the owner as a question and
+the branch stays. Otherwise note the lane branch as `git -C <worktree> branch --show-current` prints it, because the
+checkout for a run of the gate below detaches the worktree from it and "Close-out" deletes it. Where a pass on record
+counts for the tree of `<landed>`, as after a squash of the head that the gate passed with no other merge into the
+default branch in between, move the lane with `mcp__pipeline__lane_stage` and `to: close-out` with no run of the gate.
+Otherwise check the merge commit out with `git -C <worktree> switch --detach <landed>`, run `gates.full` there as the
+stage `final-gate` of `pipeline:running-lanes` orders, record it with `mcp__pipeline__check_record`, `kind: gate`,
+`name: full`, the command as `command` and `head` at that commit, and move the lane with `mcp__pipeline__lane_stage` and
+`to: close-out`. The gate runs in the worktree of the lane, because it judges a clean checkout of that one commit, and
+the checkout at `<code path>` can stand on a later commit of the default branch or hold work of the owner. A gate that
+fails at the merge commit takes no implementer, because the pull request is merged and a fix on the lane branch would
+land nowhere, and goes to the owner as "What it refuses" of "Close-out" says. At `close-out`,
+`mcp__pipeline__lane_close` closes the register items of the lane, also an item whose code a pull request below the top
+holds.
+
+**6. After the close.** "Close-out" names the merge commit of the top pull request as `landed`, and its paragraph "The
+worktree and the branch" says how the lane branch and the branches of the heads go after the pull requests.
+
+**For the owner's eye.** Your merge of a pull request fails where someone pushed to the branch of that pull request
+after the last gate, because `--match-head-commit` names the head whose tree the gate passed. You turn on no auto-merge
+of the code host.
 
 ### The stretches of the stack
 
@@ -436,8 +523,8 @@ up. The restack of a lane in the middle moves the head that the lane above it re
 ## Close-out
 
 Call `mcp__pipeline__lane_close` with `lane` and `landed`, the commit that the default branch holds after the merge.
-After a fast-forward merge that is the lane's HEAD, and after a pull request it is the merge commit of the line
-`state MERGED` of the view.
+After a fast-forward merge that is the lane's HEAD, and after pull requests it is the merge commit of the line
+`state MERGED` in the view of the top pull request.
 
 **What the close does.** It closes each register id in `delivers` of a complete task that the register holds as open or
 assigned, with the lane and the landed commit, and leaves an id in another state as it is. It opens each register item
@@ -501,18 +588,19 @@ lane of the line with its landed commit. Otherwise add the note above.
 **The worktree and the branch.** Remove the worktree and delete the lane's branch only after `mcp__pipeline__lane_close`
 answered, because a refusal of the tool can still need a fix in the worktree. Use
 `git -C <code path> worktree remove <worktree>`, because git knows the worktree from its code repository alone, and
-`git -C <code path> branch -d <lane branch>`, which refuses a branch that the default branch does not hold. After a pull
-request, delete the lane branch that you noted at step 5 of "A pull request" with
-`git -C <code path> branch -D <lane branch>` once the view shows `state MERGED`, because after a squash the default
-branch holds none of the commits of the branch, and `git branch -d` refuses it. The branch on the remote follows the
-setting of the host or the guidance of the product.
+`git -C <code path> branch -d <lane branch>`, which refuses a branch that the default branch does not hold. After pull
+requests, delete the lane branch that you noted at step 5 of "A pull request" with
+`git -C <code path> branch -D <lane branch>` once the view of the top pull request shows `state MERGED`, and each branch
+of a head that is left with `git -C <code path> branch -D <lane branch>-pr-<k>`, because after a squash the default
+branch holds none of the commits of these branches, and `git branch -d` refuses them. The branches on the remote follow
+the setting of the host or the guidance of the product.
 
 ## Stops
 
-- At `landing`, before the merge and the push of a fast-forward merge, and before the push that opens a pull request,
-  while `landing.push` is `ask` and the owner gave no word for this lane.
-- At `landing`, before the merge of a pull request, while the owner gave no word for it and no order to continue
-  autonomously is on record.
+- At `landing`, before the merge and the push of a fast-forward merge, and before the push that opens the stack of pull
+  requests, while `landing.push` is `ask` and the owner gave no word for this lane.
+- At `landing`, before the merge of each pull request of the stack, while the owner gave no word for it and no order to
+  continue autonomously is on record.
 - At the question on an action on the pull request, which is the whole final message of a turn.
 - At `close-out`, after the close-out message and the removal of the worktree and the branch.
 - At a question that the owner alone can answer, which is the whole final message of a turn, as `pipeline:running-lanes`

@@ -69,8 +69,9 @@ the close-out lines.
 `fold.md`, then runs one fix wave, its scoped review and the full gate again.
 
 **`landing`.** `pipeline:closing-out-lanes` lands the branch as `landing.merge` of `project.yaml` orders: by a
-fast-forward merge, after a rebase and a new full gate when the base moved, or through a pull request that it opens,
-watches and merges while the lane waits at `landing`.
+fast-forward merge, after a rebase and a run of the full gate for a tree that no pass holds when the base moved, or
+through the pull requests that its plan cuts, which it opens as one stack, watches and merges from the bottom up while
+the lane waits at `landing`.
 
 **`minor-pass`.** `pipeline:driving-task-loops` has one implementer apply the open lane items, through a dispatch of the
 purpose `minor-pass`.
@@ -162,14 +163,14 @@ another merge of the default branch, a resolved conflict, a restack onto a head 
 changed the tree, and each change of `gates.full`. The reason: a run of the full gate per task costs more time than the
 task, a review needs the evidence for the code that changed, `mcp__pipeline__lane_close` counts no run under an earlier
 `gates.full`, and the gate of a product builds and tests the tree and reads no history, so a run at a commit with the
-tree of a pass would read the same input. The full gate also runs at the merge commit of a pull request whose tree no
-pass holds, as after another merge into the default branch before it, and in a lane that lands after another lane at two
-more points: after a sync step that changed the tree, which for a stacked lane is the restack, and after the landing of
-the upstream lane where the gate reads the default branch of the upstream repository. A dependent lane whose hold point
-is `final-gate` runs no full gate before that landing. The gate after a restack runs where a pass of the full gate is on
-record for the lane and none holds the tree of the head after the restack. Where the wave of "A change from an upstream
-lane" of `pipeline:folding-review-findings` follows the restack, that gate runs once, after the wave. Where no pass is
-on record, the first run of the gate at `final-gate` covers the restack.
+tree of a pass would read the same input. The full gate also runs at the merge commit of the top pull request of a lane
+where no pass holds its tree, as after another merge into the default branch before it, and in a lane that lands after
+another lane at two more points: after a sync step that changed the tree, which for a stacked lane is the restack, and
+after the landing of the upstream lane where the gate reads the default branch of the upstream repository. A dependent
+lane whose hold point is `final-gate` runs no full gate before that landing. The gate after a restack runs where a pass
+of the full gate is on record for the lane and none holds the tree of the head after the restack. Where the wave of "A
+change from an upstream lane" of `pipeline:folding-review-findings` follows the restack, that gate runs once, after the
+wave. Where no pass is on record, the first run of the gate at `final-gate` covers the restack.
 
 **The model floor.** Each subagent of a lane, as author, implementer, reader or reviewer, runs on opus or a stronger
 model, and you pass no model to the Agent tool. The module holds each run to the floor of the profile. It refuses a
