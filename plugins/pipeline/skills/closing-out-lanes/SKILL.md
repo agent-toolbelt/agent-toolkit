@@ -419,10 +419,12 @@ rebase onto `<head>` first, with `git -C <worktree> rebase --update-refs --onto 
 moves the branch of that pull request together with the commits that a placement put on it. Then move that branch with
 `git -C <worktree> branch -f <lane branch>-pr-<k> <head>`, only where `git -C <worktree> rev-parse <lane branch>-pr-<k>`
 still prints `<old head>`. The gate, the forced pushes of each branch whose head changed and the reads follow as after a
-fix. The gate runs there because the merge of step 4 takes a head whose tree a pass on record holds. A rebase of the
-stretches above that stops on a conflict follows the rules of a rebase at the landing: the abort, an implementer and one
-scoped review, as "What reads the result" says. The commits of the push take no scoped review, because the triage read
-them before the owner answered, and the scoped review is for what an implementer of the lane resolved. A later push
+fix. The gate runs there because the merge of step 4 takes a head whose tree a pass on record holds. The forced push of
+the branch `<lane branch>-pr-<k>` takes `<head>` as the commit of its lease, because the remote branch holds `<head>`
+from the push by another person, and the branches of the pull requests above keep the lease of "An open pull request".
+That rebase, where it stops on a conflict, follows the rules of a rebase at the landing: the abort, an implementer and
+one scoped review, as "What reads the result" says. The commits of the push take no scoped review, because the triage
+read them before the owner answered, and the scoped review is for what an implementer of the lane resolved. A later push
 shows as a `head` other than the commit that the remote branch then holds from this push or from a later push of the
 lane, and takes a round of its own.
 
