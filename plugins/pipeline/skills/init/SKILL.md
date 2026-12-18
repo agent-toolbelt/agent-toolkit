@@ -193,9 +193,11 @@ earlier command, so each open lane that ran the gate before the change runs it a
 message of "The defaults of a lane" as the whole final message of a turn, with the answers in their order and the mark
 "(default)" at the answer that the profile holds for each default, or at the default of the plugin for a key that the
 profile lacks. Its first line then says "each with the default of the project" in place of "each with the default of
-the plugin". Then show the keys that change as YAML for one confirmation, as the first paragraph of this section says,
-and call `mcp__pipeline__profile_set` once with `choices` with its five keys, and with `landing` where the owner changed
-the default 1 or 3.
+the plugin", and its last line says "The keys that change follow in the confirmation." in place of the line on the seat
+matrix, the models of the staffing and the owner mark, since the confirmation of this path shows the keys that change
+alone. Then show the keys that change as YAML for one confirmation, as the first paragraph of this section says, and
+call `mcp__pipeline__profile_set` once with `choices` with its five keys, and with `landing` where the owner changed the
+default 1 or 3.
 
 **A change of a code path.** A change of the `path` of a code repository is checked against the open lanes of that
 repository: the new path is the top of its checkout, that checkout holds the default branch of the row as well as the
