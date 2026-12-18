@@ -55,7 +55,10 @@ default branch of the remote. `<remote>` is the remote that the default branch t
 what `git -C <code path> rev-parse --abbrev-ref <default branch>@{upstream}` prints. Fetch with
 `git -C <code path> fetch <remote>`, then check against `<remote>/<default branch>` in place of `<default branch>` and
 rebase onto it, at three points: before the push that opens the stack, before each merge, and when the view of the
-lowest open pull request, which step 2 of "A pull request" introduces, shows `merge-state BEHIND` or `DIRTY`.
+lowest open pull request, which step 2 of "A pull request" introduces, shows `merge-state BEHIND` or `DIRTY`. Once the
+stack is open, the check reads the head of the lowest pull request that has not merged in place of HEAD, because that
+pull request merges next: the branch `<lane branch>-pr-<k>` of that pull request, or the lane branch where that pull
+request is the top.
 
 **An open pull request.** An update of an open pull request is a reaction, so the question of "An action on the pull
 request" comes first. Then the close of the open tasks, the rebase, the gate and its record run as above, onto
