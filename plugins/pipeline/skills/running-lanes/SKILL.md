@@ -70,8 +70,8 @@ the close-out lines.
 
 **`landing`.** `pipeline:closing-out-lanes` lands the branch as `landing.merge` of `project.yaml` orders: by a
 fast-forward merge, after a rebase and a run of the full gate for a tree that no pass holds when the base moved, or
-through the pull requests that its plan cuts, which it opens as one stack, watches and merges from the bottom up while
-the lane waits at `landing`.
+through the pull requests that its plan cuts, as one stack that it opens and watches while they merge from the bottom up
+and the lane waits at `landing`.
 
 **`minor-pass`.** `pipeline:driving-task-loops` has one implementer apply the open lane items, through a dispatch of the
 purpose `minor-pass`.

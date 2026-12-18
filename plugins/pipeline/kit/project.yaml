@@ -17,9 +17,8 @@ code:
 gates: {full: ""}
 # merge, the landing mode of a lane: ff-only, the fast-forward merge of the lane branch into the default branch, or
 # squash-pr, the pull requests that the plan of a lane cuts, one for a plan with no cut and else a stack whose lowest
-# pull request opens against the default branch, each of which the controller merges as a squash. push: ask, a lane
-# waits for the owner's word before it pushes, opens its pull requests or merges by fast-forward, or go, a lane goes on
-# with no word.
+# pull request opens against the default branch, each of which lands as a squash. push: ask, a lane waits for the
+# owner's word before it pushes, opens its pull requests or merges by fast-forward, or go, a lane goes on with no word.
 landing: {merge: ff-only, push: ask}
 # The defaults of the project for the choices that a lane puts to the owner before it opens. The answer of a lane
 # changes a default for that lane alone. merges: ask, on the owner's word for each merge, ready, once the host shows a

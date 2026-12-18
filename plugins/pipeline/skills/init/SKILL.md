@@ -98,11 +98,11 @@ repository. `guidance` is the path of a file of notes for the code repository in
 lane brief names, and a row without it names no such file. Propose `pipeline/guidance-<name>.md` for it, and the owner
 can change the path there. `landing.merge` is `ff-only`, the fast-forward merge of the lane branch into the default
 branch, or `squash-pr`, the pull requests that the plan of a lane cuts, one for a plan with no cut and else a stack
-whose lowest pull request opens against the default branch, each of which the controller merges as a squash.
-`landing.push` is `ask`, under which a lane waits for the owner's word before it pushes, opens its pull requests or
-merges by fast-forward, or `go`, under which a lane goes on with no word, and `choices` holds the keys of the defaults
-2, 4, 5 and 6 in the words of the table of "The defaults of a lane". A change that the owner names goes into the YAML,
-and the owner confirms the result.
+whose lowest pull request opens against the default branch, each of which lands as a squash. `landing.push` is `ask`,
+under which a lane waits for the owner's word before it pushes, opens its pull requests or merges by fast-forward, or
+`go`, under which a lane goes on with no word, and `choices` holds the keys of the defaults 2, 4, 5 and 6 in the words
+of the table of "The defaults of a lane". A change that the owner names goes into the YAML, and the owner confirms the
+result.
 
 **The folder of the worktrees.** For `worktrees`, show the resolved path of the checkout with the suffix `.worktrees`, a
 folder beside the checkout, which the owner can change in the confirmation, and ask no question for it. A row with the
