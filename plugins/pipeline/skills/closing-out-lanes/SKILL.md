@@ -1,6 +1,6 @@
 ---
 name: closing-out-lanes
-description: Use when a lane of the plugin `pipeline` reaches the stage `landing` or `close-out`, once the full gate passed at its final head and the fold of its branch review is complete, and when a lane at `landing` has a pull request that waits for its merge.
+description: Use when a lane of the plugin `pipeline` reaches the stage `landing` or `close-out`, once a pass of the full gate counts for the tree of its final head and the fold of its branch review is complete, and when a lane at `landing` has a pull request that waits for its merge.
 ---
 
 # Closing out lanes
