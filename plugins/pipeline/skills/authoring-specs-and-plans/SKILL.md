@@ -154,8 +154,8 @@ exists.
 ## The plan check
 
 Call `mcp__pipeline__plan_check` with `lane` before the stage moves on. A pass answers the task table and adds each task
-to the state of the lane, and `mcp__pipeline__dispatch` refuses a task purpose until then. A refusal names each fault by
-its task, or a fault of a row of the block `pull_requests` by its row. The faults of the cut are the ones that
+to the state of the lane, and `mcp__pipeline__dispatch` refuses a task purpose until then. A refusal names a fault of a
+task by its task and a fault of a row of the block `pull_requests` by its row. The faults of the cut are the ones that
 `kit/plan.md` names: a block whose value is no list, a row with no title that is not blank, a row that no task names, a
 task that names a pull request with no row, a task with no pull request in a plan with the block, and a task whose pull
 request comes before the pull request of a task with a lower id. Each fault goes back to the author by message: a
