@@ -473,15 +473,15 @@ test('profile_set gives a profile on record without choices the block of the cal
   expect(parse(await setProfile(world.ports(), CALL, {}))).toEqual({ changed: [] })
 })
 
-// Catches a key of the block that the shape and the type let a profile lack, under which the refusal blames a word in
-// place of the missing key. The test above is its passing side.
-test('profile_set refuses a block without merges for a profile on record without choices, names choices.merges and leaves project.yaml as it was', async () => {
+// Catches a size_target that the shape and the type let a profile lack, the one key of the block that the loop over
+// PROFILE_WORDS does not read. The test above is its passing side.
+test('profile_set refuses a block without size_target for a profile on record without choices, names choices.size_target and leaves project.yaml as it was', async () => {
   const lacking: Record<string, unknown> = { ...SET_UP }
   delete lacking['choices']
   const world = await setUp(lacking)
   const before = await world.files.read('/product/pipeline/project.yaml')
-  const choices = { pull_requests: 'one', reaction: 'fix', size_target: 300, staffing: 'product-default' }
-  await expect(setProfile(world.ports(), CALL, { choices })).rejects.toThrow('lacks the key choices.merges')
+  const choices = { merges: 'host', pull_requests: 'one', reaction: 'fix', staffing: 'product-default' }
+  await expect(setProfile(world.ports(), CALL, { choices })).rejects.toThrow('choices.size_target')
   expect(await world.files.read('/product/pipeline/project.yaml')).toBe(before)
 })
 
