@@ -418,9 +418,9 @@ typed and `eye: true`. A pull request can wait for days, and the session that ta
 of the session before. Without the record that session would ask again for what the owner already ordered, and the mark
 `eye: true` has `mcp__pipeline__status` show that session the order. A ruling that takes the order back names it in
 `revises` and carries `eye: true`, so `mcp__pipeline__status` shows both, and the order lifts a stop only while no later
-ruling revises it. Under the order, react as your triage rules and merge once the view shows `merge-state CLEAN`. A
-reply keeps its own word, so a request that the triage declines still waits for the owner where it needs a reply. The
-word for the push that opens the pull request stays as well.
+ruling revises it. Under the order, react as your triage rules and merge once the view of the lowest open pull request
+shows `merge-state CLEAN`, as step 4 of "A pull request" says. A reply keeps its own word, so a request that the triage
+declines still waits for the owner where it needs a reply. The word for the push that opens the stack stays as well.
 
 **The checks of the host.** A finished run of the checks is an action like any other, and a failed one takes the triage
 and the path of a fix. The full gate of the lane stays the check of the pipeline, and a passing run on the host stands
