@@ -52,7 +52,8 @@ seats, the `staffing` block and the first lane number. Name the branch that the 
 or relative to the product repository. `guidance` is the path of a file of notes for the code repository in the product
 repository, which each lane brief names, and a row without it names no such file. Propose `pipeline/guidance-<name>.md`
 for it, and the owner can change the path there. `landing.merge` is `ff-only`, the fast-forward merge of the lane branch
-into the default branch, or `squash-pr`, a pull request against the default branch, which the controller merges as a
+into the default branch, or `squash-pr`, the pull requests that the plan of a lane cuts, one for a plan with no cut and
+else a stack whose lowest pull request opens against the default branch, each of which the controller merges as a
 squash. A change that the owner names goes into the YAML, and the owner confirms the result.
 
 **The folder of the worktrees.** For `worktrees`, show the resolved path of the checkout with the suffix `.worktrees`, a
