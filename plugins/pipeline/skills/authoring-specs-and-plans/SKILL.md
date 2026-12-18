@@ -153,11 +153,13 @@ transcript, because the module cuts a brief at the dispatch and a line list is s
 back to the author with a dispatch of `plan`, the fault under the first line of the prompt.
 
 Where the plan holds the block `pull_requests`, read the cut with the entries: each title names one change, the tasks of
-each pull request belong to its change, and a pull request that the author kept whole above the size target of the
-kit's `plan.md` holds its reason under `whole`. A plan with no block lands through one pull request, so under
-`landing.merge: squash-pr` check that the lane of such a plan holds one change. A fault of the cut goes back to the
-author as a fault of an entry does. The seats of review point 1 read `plan.md` whole, so they read the cut before code
-exists.
+each pull request belong to its change, and a pull request that the author kept whole above the size target of the lane
+holds its reason under `whole`. A plan with no block lands through one pull request, so under
+`landing.merge: squash-pr` read such a plan for one change only where the lane takes several pull requests. Where the
+lane takes one pull request, a plan with the block goes back to the author as a fault of the cut. "The size of a pull
+request" of the kit's `plan.md` names the two places that hold the size target of the lane and say whether the lane
+takes several pull requests or one. A fault of the cut goes back to the author as a fault of an entry does. The seats
+of review point 1 read `plan.md` whole, so they read the cut before code exists.
 
 ## The plan check
 

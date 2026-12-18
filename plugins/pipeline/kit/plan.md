@@ -36,11 +36,11 @@ where the plan cuts its tasks into pull requests:
 - `task`: the id of the heading.
 - `touches`: the symbols and the files that the task changes.
 
-**The pull requests.** Where the profile lands a lane through pull requests, with `landing.merge: squash-pr`, a plan can
-cut its tasks into pull requests, one stack that lands from the bottom up. The plan then holds one fenced `yaml` block
-with the key `pull_requests` before its first entry, with one row per pull request in the order of the stack from the
-bottom up, and each task block names the pull request of its task. The task block below shows that key beside `task`
-and leaves its other keys out:
+**The pull requests.** Where the profile lands a lane through pull requests, with `landing.merge: squash-pr`, and the
+lane takes several pull requests, a plan can cut its tasks into pull requests, one stack that lands from the bottom up.
+The plan then holds one fenced `yaml` block with the key `pull_requests` before its first entry, with one row per pull
+request in the order of the stack from the bottom up, and each task block names the pull request of its task. The task
+block below shows that key beside `task` and leaves its other keys out:
 
 ```yaml
 pull_requests:
@@ -55,18 +55,21 @@ pull_request: 1
 
 `title` names the change of the pull request as a reviewer would name it. `whole` is optional and holds the reason why
 a pull request above the size target stays whole. The module reads `title` and `pull_request` alone. A plan with no
-block lands through one pull request. A lane whose change is one change holds no block, unless its one pull request runs
-above the size target, and then the plan holds a block of one row with the reason under `whole`.
-`mcp__pipeline__plan_check` refuses a block whose value is no list, a row with no title that is not blank, a row that no
-task names, a task that names a pull request with no row, a task with no pull request in a plan with the block, and a
-task whose pull request comes before the pull request of a task with a lower id, since a pull request is a stretch of
-consecutive commits and the task loop runs the tasks in the order of their ids.
+block lands through one pull request. A lane that takes several pull requests and whose change is one change holds no
+block, unless its one pull request runs above the size target, and then the plan holds a block of one row with the
+reason under `whole`. A lane that takes one pull request holds no block, also where that pull request runs above the
+size target. `mcp__pipeline__plan_check` refuses a block whose value is no list, a row with no title that is not blank,
+a row that no task names, a task that names a pull request with no row, a task with no pull request in a plan with the
+block, and a task whose pull request comes before the pull request of a task with a lower id, since a pull request is a
+stretch of consecutive commits and the task loop runs the tasks in the order of their ids.
 
 **The size of a pull request.** The size of a pull request is the count of its changed lines, additions and deletions
 together, with each file left out that the attributes of the repository mark `linguist-generated`, the mark by which
-the code host collapses a generated file in the diff. The size target is 500 changed lines. The author estimates the
-size of each pull request from its entries, and the module checks no size. This paragraph is the one place of the
-figure: the brief of the author and the skills name it as the size target of this file.
+the code host collapses a generated file in the diff. The size target of a lane is the figure under "Pull requests" of
+the ruling of the choices of the lane, which the rulings of a brief hold, and `choices.size_target` of the profile
+`project.yaml` where no such ruling names a figure. The same two places say whether the lane takes several pull
+requests or one. The author estimates the size of each pull request from its entries, and the module checks no size.
+The brief of the author and the skills name the figure as the size target of the lane.
 
 **The detail.** Each entry holds the design, the interfaces with their code where the author decided them, and the tests
 with the break that each one catches, all by symbol. No entry holds a line list or a command transcript, because the
