@@ -25,10 +25,11 @@ that its plan cuts, as "A pull request" below says.
 paragraph names. Each takes its answer from the ruling of the choices of the lane, as "The choices of a lane" of
 `pipeline:running-lanes` defines that ruling, and a choice that no such ruling names takes its key of `project.yaml`.
 The opening of the pull requests goes on the owner's word or with no word, which `landing.push` gives as `ask` or `go`.
-The merges go on the owner's word for each merge, once the host shows the pull request ready, or on the host, which
-`choices.merges` gives as `ask`, `ready` or `host`. The rules of this skill name these answers the opening on the
-owner's word, the opening with no word, the merges on the owner's word, the merge once the host shows it ready and the
-merge on the host.
+A review, a comment or a failed check on a pull request takes a question before the reaction, or the triage and the fix
+with no word, which `choices.reaction` gives as `ask` or `fix`. The merges go on the owner's word for each merge, once
+the host shows the pull request ready, or on the host, which `choices.merges` gives as `ask`, `ready` or `host`. The
+rules of this skill name these answers the opening on the owner's word, the opening with no word, the reaction with no
+word, the merges on the owner's word, the merge once the host shows it ready and the merge on the host.
 
 **A fast-forward merge.** The lane lands by this merge alone, because it gives the default branch the commits that the
 gate and the reviews read, with no merge commit. Before the merge, check that the checkout at `<code path>` has the
@@ -71,8 +72,8 @@ pull request merges next: the branch `<lane branch>-pr-<k>` of that pull request
 request is the top.
 
 **An open pull request.** An update of an open pull request is a reaction, so the question of "An action on the pull
-request" comes first. Then the close of the open tasks, the rebase, the gate and its record run as above, onto
-`<remote>/<default branch>`, and the push of a branch is
+request" comes first unless the lane takes the reaction with no word. Then the close of the open tasks, the rebase, the
+gate and its record run as above, onto `<remote>/<default branch>`, and the push of a branch is
 `git -C <worktree> push --force-with-lease=<remote branch>:<head> <remote> <branch>:<remote branch>`, where `<branch>`
 is the lane branch or a branch `<lane branch>-pr-<k>` and `<head>` is the head of that branch before the rebase, as
 `git -C <worktree> rev-parse <branch>` prints it then, or, where a wave committed in the worktree after the last push of
@@ -86,8 +87,9 @@ request" for each pull request after the pushes. After a rebase at the check bef
 request" from the `merge-state` of the view of the lowest open pull request, so that the question for the merge, the
 merge under an order to continue autonomously and the merge once the host shows it ready wait for `merge-state CLEAN` at
 the new head. Where the guidance of the product (`pipeline/guidance.md` and the file that `guidance` of the lane's code
-row in `project.yaml` names) holds a ruleset that dismisses an approval at a push, the question says that each pull
-request whose branch the push moves will wait for another approval.
+row in `project.yaml` names) holds a ruleset that dismisses an approval at a push, the question, or under the reaction
+with no word the line that ends your turn, says that each pull request whose branch the push moves will wait for another
+approval.
 
 **What reads the result.** A conflict that an implementer resolved takes one scoped review before the full gate, under
 both landing modes. Call `mcp__pipeline__dispatch` with `purpose: other`, `role: reviewer` and `brief`, the absolute
@@ -271,8 +273,10 @@ default branch, and the rules of a rebase at the landing hold: the question of "
 the first step, an implementer and one scoped review for a conflict, and the gate for each head whose tree changed.
 Where step 3 went on at step 4 because an earlier session ran the rebase, the note of step 2 holds the trees after that
 rebase, so each remaining head whose tree no pass on record holds takes the question of "An action on the pull request"
-and the gate before its push. Where the guidance of the product holds a ruleset that dismisses an approval at a push,
-the line that ends the turn says that the pull requests above wait for another approval.
+and the gate before its push. Under the reaction with no word, each question of "An action on the pull request" in this
+section falls away, and the steps, the implementer and the scoped review for a conflict, and the gate for each head
+whose tree changed run with no question. Where the guidance of the product holds a ruleset that dismisses an approval at
+a push, the line that ends the turn says that the pull requests above wait for another approval.
 
 **5. The landed commit.** Once the view of the top pull request shows `state MERGED`, fetch with
 `git -C <code path> fetch <remote>`, run `git -C <code path> merge --ff-only <remote>/<default branch>` with the default
@@ -423,20 +427,27 @@ and ask no question.
 **The question.** For a round with a row, and for a line of the state that calls for a step, ask the owner whether to
 react, as the whole final message of a turn: the rows with their dispositions, and what the reaction would do. The owner
 can rule a row otherwise. Record the answer with `mcp__pipeline__ruling_add`, `lane`, `by: owner`, a `text` and the
-`words` as typed.
+`words` as typed. Under the reaction with no word, ask no question for a round or a line of the state, and react as your
+triage rules. `merge-state CLEAN` and an approval of the lowest open pull request are no such line: they open step 4 of
+"A pull request" under each answer of the reaction, as the merges of the lane say. A reply keeps its own word, and each
+case that this skill sends to the owner as a question of its own stays one, as a head that no placement lets pass, a
+merged commit that the default branch lacks, a pull request that a person closed and a push by another person that does
+not descend from the head before it.
 
-**The reaction.** On the owner's yes, the rows `fix` run as "A pull request" of `pipeline:folding-review-findings` says:
-one wave whose prompt names the fold file of the round and one scoped review, then the placement of "The stretches of
-the stack", so the fix lands in the pull request whose code it changes. The full gate runs with its record for each head
-whose tree changed, then the forced push of "An open pull request" follows for each branch whose head changed, which the
-owner's answer covers, and a `read` of each pull request. Where the top holds a tree with no pass, as after a wave, a
-push by another person or a rebase of the stack, the gate runs at the top first. A failure there takes the fix of a
-failed gate that the stage `final-gate` of `pipeline:running-lanes` orders, and the placement places the commit of that
-fix as it places the commits of a wave. The heads below follow once the top passed, as "The gate at each head" of "The
-stretches of the stack" says. A stack of one takes no placement and pushes with the push command of step 1. An approval
-of the lowest open pull request opens step 4 of "A pull request" as the merges of the lane say, and an approval has its
-line in the fold file and no row, for the lowest open pull request as for a pull request above it. The fold file of a
-round ends with one closing line once the round is done, which names the ruling of the owner's answer and what the
+**The reaction.** On the owner's yes, or under the reaction with no word, the rows `fix` run as "A pull request" of
+`pipeline:folding-review-findings` says: one wave whose prompt names the fold file of the round and one scoped review,
+then the placement of "The stretches of the stack", so the fix lands in the pull request whose code it changes. The full
+gate runs with its record for each head whose tree changed, then the forced push of "An open pull request" follows for
+each branch whose head changed, which the owner's answer or the reaction with no word covers, and a `read` of each pull
+request. Where the top holds a tree with no pass, as after a wave, a push by another person or a rebase of the stack,
+the gate runs at the top first. A failure there takes the fix of a failed gate that the stage `final-gate` of
+`pipeline:running-lanes` orders, and the placement places the commit of that fix as it places the commits of a wave. The
+heads below follow once the top passed, as "The gate at each head" of "The stretches of the stack" says. A stack of one
+takes no placement and pushes with the push command of step 1. An approval of the lowest open pull request opens step 4
+of "A pull request" as the merges of the lane say, and an approval has its line in the fold file and no row, for the
+lowest open pull request as for a pull request above it. The fold file of a round ends with one closing line once the
+round is done, which names the ruling of the owner's answer, or under the reaction with no word the ruling of the
+choices of the lane, or `choices.reaction` of `project.yaml` where no such ruling names the reaction, and what the
 reaction did, and a round with no row gets the line when the file is written.
 
 **A push by another person.** The commits of a push by another person go into the stretch of its pull request `k`, and
@@ -456,9 +467,9 @@ the branch `<lane branch>-pr-<k>` takes `<head>` as the commit of its lease, bec
 from the push by another person, and the branches of the pull requests above keep the lease of "An open pull request".
 That rebase, where it stops on a conflict, follows the rules of a rebase at the landing: the abort, an implementer and
 one scoped review, as "What reads the result" says. The commits of the push take no scoped review, because the triage
-read them before the owner answered, and the scoped review is for what an implementer of the lane resolved. A later push
-shows as a `head` other than the commit that the remote branch then holds from this push or from a later push of the
-lane, and takes a round of its own.
+read them, and the scoped review is for what an implementer of the lane resolved. A later push shows as a `head` other
+than the commit that the remote branch then holds from this push or from a later push of the lane, and takes a round of
+its own.
 
 **The reply.** A reply on the host is a comment in the owner's name. Draft it and show the owner the whole text, and the
 owner decides on each one. The line of a posted reply joins the lines of the fold file of its round.
@@ -471,11 +482,12 @@ of the session before. Without the record that session would ask again for what 
 `revises` and carries `eye: true`, so `mcp__pipeline__status` shows both, and the order lifts a stop only while no later
 ruling revises it. Under the order, react as your triage rules and merge once the view of the lowest open pull request
 shows `merge-state CLEAN`, as step 4 of "A pull request" says, except under the merge on the host, where the order
-starts no merge of yours. The merge once the host shows it ready lifts the word for each merge from the open of the
-lane, as the order lifts it, and the ruling of the choices of the lane is its record, or `choices.merges` of
-`project.yaml` where no such ruling names the merges. A reply keeps its own word, so a request that the triage declines
-still waits for the owner where it needs a reply. The word for the push that opens the stack stays under the order where
-the lane takes the opening on the owner's word.
+starts no merge of yours. The merge once the host shows it ready lifts the word for each merge, and the reaction with no
+word lifts the question, each from the open of the lane, as the order lifts it. The ruling of the choices of the lane is
+the record of each, and `choices.merges` or `choices.reaction` of `project.yaml` is the record of a choice that no such
+ruling names. A reply keeps its own word, so a request that the triage declines still waits for the owner where it needs
+a reply. The word for the push that opens the stack stays under the order where the lane takes the opening on the
+owner's word.
 
 **The checks of the host.** A finished run of the checks is an action like any other, and a failed one takes the triage
 and the path of a fix. The full gate of the lane stays the check of the pipeline, and a passing run on the host stands
@@ -536,9 +548,9 @@ follows its gate. For an open pull request the landing of the upstream lane coun
 reaction is the last sync step, the full gate with its record where step 3 of "After the landing of the upstream lane"
 orders it, and a push with the push command of step 1 of "A pull request", or with the forced push of "An open pull
 request" where step 2 of "After the landing of the upstream lane" rebased the branch, and the question of "An action on
-the pull request" comes first. Until the upstream lane has landed and the last sync step is in, `merge-state CLEAN`
-opens no question and no merge for the lane. After the last sync step, run `read` and go on at step 4 of "A pull
-request" from the `merge-state` of that view.
+the pull request" comes first unless the lane takes the reaction with no word. Until the upstream lane has landed and
+the last sync step is in, `merge-state CLEAN` opens no question and no merge for the lane. After the last sync step, run
+`read` and go on at step 4 of "A pull request" from the `merge-state` of that view.
 
 **A stacked lane.** A stacked lane is a dependent lane whose code needs the upstream code in its base, in one code
 repository. It opens on the head of the upstream branch once its upstream lane stands at `landing`, as "A stacked lane
@@ -602,12 +614,12 @@ request of the stacked lane shows `state MERGED` and, after the fetch of "A merg
 request", `git -C <code path> merge-base --is-ancestor <commit> <remote>/<default branch>` fails for the commit of that
 line, the merge went into the upstream branch, so the lane stays at `landing` and the case goes to the owner as a
 question. The merge of the top pull request of the upstream lane counts as an action on the pull requests of the stacked
-lane, so the question of "An action on the pull request" comes first, and the owner's answer covers the move of the base
-and the forced pushes, as an order to continue autonomously does. A merge of an upstream pull request below its top
-takes the restack onto the head of the upstream branch that the rebase of the upstream lane after that merge moved, as
-the first occasion of "The restack" says. The reaction to the merge of the top pull request of the upstream lane runs in
-this order, in place of the one that "The landing" gives, with the lowest open pull request of the stacked lane as
-`<url>` in items 1 and 2:
+lane, so the question of "An action on the pull request" comes first unless the lane takes the reaction with no word,
+and the owner's answer or that choice covers the move of the base and the forced pushes, as an order to continue
+autonomously does. A merge of an upstream pull request below its top takes the restack onto the head of the upstream
+branch that the rebase of the upstream lane after that merge moved, as the first occasion of "The restack" says. The
+reaction to the merge of the top pull request of the upstream lane runs in this order, in place of the one that "The
+landing" gives, with the lowest open pull request of the stacked lane as `<url>` in items 1 and 2:
 
 1. The read of the base of the pull request, `gh pr view '<url>' --json baseRefName --jq .baseRefName`. Where the
    repository deletes the branch of a pull request at its merge, the host has moved the base to the default branch
@@ -619,7 +631,8 @@ this order, in place of the one that "The landing" gives, with the lowest open p
    stack of the stacked lane and a `read` of each of its pull requests.
 
 Where the guidance of the product holds a ruleset that dismisses an approval at a change of the base or at a push, the
-question says that the pull requests of the stacked lane will wait for another approval.
+question, or under the reaction with no word the line that ends your turn, says that the pull requests of the stacked
+lane will wait for another approval.
 
 **More than two lanes.** Each lane stacks on the one lane below it in its repository, and the lanes land from the bottom
 up. The restack of a lane in the middle moves the head that the lane above it restacks onto.
@@ -706,7 +719,8 @@ the setting of the host or the guidance of the product.
   the word for this lane.
 - At `landing`, before the merge of each pull request of the stack under the merges on the owner's word, while the owner
   gave no word for it and no order to continue autonomously is on record.
-- At the question on an action on the pull request, which is the whole final message of a turn.
+- At the question on an action on the pull request, which is the whole final message of a turn, while the lane takes a
+  question before the reaction and no order to continue autonomously is on record.
 - At `close-out`, after the close-out message and the removal of the worktree and the branch.
 - At a question that the owner alone can answer, which is the whole final message of a turn, as `pipeline:running-lanes`
   orders.
