@@ -342,7 +342,7 @@ whose first sentence becomes "The choices of the lane.", and with its words.
 
 **A lane with no ruling of its choices.** A lane that opened with no message of its choices, as a lane that a session
 opened without this skill, holds none. For such a lane the staffing keeps its table and its stop, since
-`mcp__pipeline__staffing_apply` takes the owner's words and the profile holds none, the review seats take the matrix,
+`mcp__pipeline__staffing_apply` takes the owner's words and the profile holds none. The review seats take the matrix,
 and each other choice that a key of the profile holds takes the value of that key. A choice that the ruling of the
 choices of a lane does not name, as each of the choices 4 to 7 under `ff-only`, takes the key of the profile in the same
 way.
