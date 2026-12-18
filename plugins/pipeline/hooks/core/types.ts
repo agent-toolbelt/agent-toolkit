@@ -100,7 +100,9 @@ export type LaneFile = {
   base: string
   worktree: string
   branch: string | null
-  /** The URL of the pull request that lands the lane, once lane_set recorded it. */
+  /** The URLs of the pull requests that land the lane, from the bottom of the stack up, once lane_set recorded them. */
+  pull_requests?: string[]
+  /** The one URL of a lane.yaml that holds no list, which reads as a list of that URL. */
   pull_request?: string
 }
 

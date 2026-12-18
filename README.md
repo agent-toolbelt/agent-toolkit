@@ -153,8 +153,9 @@ The rules go into `permissions.allow` of `~/.claude/settings.json`:
 ```
 
 `mcp__pipeline__seat_commands` answers each seat command as `bash <plugin root>/seats/<script> <arguments>`.
-`mcp__pipeline__status` and `mcp__pipeline__lane_set` answer the two commands of the pull request of a lane in the same
-form, as `read` and `watch` under `pull_request`: `bash <plugin root>/landing/pull-request.sh <mode> <url> <view file>`.
+`mcp__pipeline__status` and `mcp__pipeline__lane_set` answer the two commands of each pull request of a lane in the same
+form, as `read` and `watch` of each entry under `pull_requests`:
+`bash <plugin root>/landing/pull-request.sh <mode> <url> <view file>`.
 An allow rule matches the bare command alone, so the controller runs each command as the tool printed it, one per call,
 with no leading `cd`, no `&&` chain and no suffix. `<plugin root>` is the absolute folder that the session loaded
 `pipeline` from, and it depends on how the plugin got there:

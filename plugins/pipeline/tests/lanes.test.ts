@@ -386,64 +386,75 @@ test('lane_set with the worktree on record answers no change while lane 012 hold
 /** The project of the profile that `laneWorld` writes, whose gates and code row a status of a lane reads. */
 const STATUS_PROJECT: Project = { ...PROJECT, profile: { ...PROFILE, code: CODE, lanes: { first: 12 } } }
 
-// The URL carries $(id), which the shell of the controller runs where a command leaves the URL unquoted. Catches a
-// lane_set that drops the key or still needs a worktree, a status that leaves the pull request out, and an answer of
-// lane_set without the read command, which the landing runs next.
-test('lane_set records the pull request of lane 012, and status answers it with its two commands', async () => {
+// The URL of pull request 7 carries $(id), which the shell of the controller runs where a command leaves the URL
+// unquoted. Catches one view file for both pull requests, with which the watch of one treats the lines of the other as
+// already seen, a lane_set that drops the key or still needs a worktree, and a status that leaves the pull requests out.
+test('lane_set records the pull requests 7 and 8 of lane 012, and status answers each with its two commands and a view file of its own', async () => {
   const world = await laneToMove(onBranch('batch-15-api'))
   const ports = world.ports()
-  const set = parse(
-    await setLane(ports, STATUS_PROJECT, CALL, { lane: 12, pull_request: 'https://github.com/shop/api/pull/7?a=$(id)' }),
-  )
+  const urls = ['https://github.com/shop/api/pull/7?a=$(id)', 'https://github.com/shop/api/pull/8']
+  const set = parse(await setLane(ports, STATUS_PROJECT, CALL, { lane: 12, pull_requests: urls }))
   const status = parse(await statusText(ports, STATUS_PROJECT, CALL, { lane: 12 })) as Record<string, unknown>
-  const pullRequest = {
-    url: 'https://github.com/shop/api/pull/7?a=$(id)',
-    read: "bash /plugin/landing/pull-request.sh read 'https://github.com/shop/api/pull/7?a=$(id)' /product/pipeline/lanes/012-batch-15-api/scratch/pull-request.view",
-    watch: "bash /plugin/landing/pull-request.sh watch 'https://github.com/shop/api/pull/7?a=$(id)' /product/pipeline/lanes/012-batch-15-api/scratch/pull-request.view",
-  }
-  expect(status['pull_request']).toEqual(pullRequest)
-  expect(set).toEqual({ changed: ['pull_request'], pull_request: pullRequest })
+  const pullRequests = [
+    {
+      url: 'https://github.com/shop/api/pull/7?a=$(id)',
+      read: "bash /plugin/landing/pull-request.sh read 'https://github.com/shop/api/pull/7?a=$(id)' /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-1.view",
+      watch: "bash /plugin/landing/pull-request.sh watch 'https://github.com/shop/api/pull/7?a=$(id)' /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-1.view",
+    },
+    {
+      url: 'https://github.com/shop/api/pull/8',
+      read: 'bash /plugin/landing/pull-request.sh read https://github.com/shop/api/pull/8 /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-2.view',
+      watch: 'bash /plugin/landing/pull-request.sh watch https://github.com/shop/api/pull/8 /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-2.view',
+    },
+  ]
+  expect(status['pull_requests']).toEqual(pullRequests)
+  expect(set).toEqual({ changed: ['pull_requests'], pull_requests: pullRequests })
 })
 
 // gh reads the short form shop/api#7 as the name of a branch, and a single quote in the URL ends the quotes around it
-// in the gh commands of the controller. MOVED is a worktree that the move takes, so a call with both inputs that runs
-// either branch changes lane.yaml.
-test("lane_set refuses the pull requests shop/api#7 and https://github.com/shop/api/pull/7' of lane 012, and a URL beside a worktree, and leaves lane.yaml as it was", async () => {
+// in the gh commands of the controller. The first URL of the list passes the check. MOVED is a worktree that the move
+// takes, so a call with both inputs that runs either branch changes lane.yaml. Catches a check of the first URL alone,
+// and a call that writes an empty list, after which the status of a lane whose stack is open names no pull request.
+test("lane_set refuses the pull requests shop/api#7 after https://github.com/shop/api/pull/6, https://github.com/shop/api/pull/7' and an empty list of lane 012, and a list beside a worktree, and leaves lane.yaml as it was", async () => {
   const world = await laneToMove(onBranch('batch-15-api'))
   const ports = world.ports()
   const before = await world.files.read(`${LANE_FOLDER}/lane.yaml`)
-  const quoted = { lane: 12, pull_request: "https://github.com/shop/api/pull/7'" }
-  const both = { lane: 12, worktree: MOVED, pull_request: 'https://github.com/shop/api/pull/7' }
-  await expect(setLane(ports, STATUS_PROJECT, CALL, { lane: 12, pull_request: 'shop/api#7' })).rejects.toBeInstanceOf(Refusal)
+  const second = { lane: 12, pull_requests: ['https://github.com/shop/api/pull/6', 'shop/api#7'] }
+  const quoted = { lane: 12, pull_requests: ["https://github.com/shop/api/pull/7'"] }
+  const both = { lane: 12, worktree: MOVED, pull_requests: ['https://github.com/shop/api/pull/7'] }
+  await expect(setLane(ports, STATUS_PROJECT, CALL, second)).rejects.toBeInstanceOf(Refusal)
   await expect(setLane(ports, STATUS_PROJECT, CALL, quoted)).rejects.toBeInstanceOf(Refusal)
+  await expect(setLane(ports, STATUS_PROJECT, CALL, { lane: 12, pull_requests: [] })).rejects.toBeInstanceOf(Refusal)
   await expect(setLane(ports, STATUS_PROJECT, CALL, both)).rejects.toBeInstanceOf(Refusal)
   expect(await world.files.read(`${LANE_FOLDER}/lane.yaml`)).toBe(before)
 })
 
-// Catches a move of the worktree that writes lane.yaml from a fixed list of keys and drops pull_request, after which the
-// status of the lane names no pull request that the lane waits for.
+// Catches a move of the worktree that writes lane.yaml from a fixed list of keys and drops pull_requests, after which
+// the status of the lane names no pull request that the lane waits for.
 test('lane_set to the worktree /work/api-2 keeps the pull request of lane 012', async () => {
   const world = await laneToMove(onBranch('batch-15-api'))
   const ports = world.ports()
-  await setLane(ports, STATUS_PROJECT, CALL, { lane: 12, pull_request: 'https://github.com/shop/api/pull/7' })
+  await setLane(ports, STATUS_PROJECT, CALL, { lane: 12, pull_requests: ['https://github.com/shop/api/pull/7'] })
   await setLane(ports, STATUS_PROJECT, CALL, { lane: 12, worktree: MOVED })
-  const status = parse(await statusText(ports, STATUS_PROJECT, CALL, { lane: 12 })) as { pull_request?: { url: string } }
-  expect(status.pull_request?.url).toBe('https://github.com/shop/api/pull/7')
+  const status = parse(await statusText(ports, STATUS_PROJECT, CALL, { lane: 12 })) as {
+    pull_requests?: Array<{ url: string }>
+  }
+  expect(status.pull_requests?.[0]?.url).toBe('https://github.com/shop/api/pull/7')
 })
 
 // The controller restacked lane 012 onto 4ceddc98c632. Catches a call with base that still needs a worktree, and a
-// write of lane.yaml from a fixed list of keys that drops pull_request.
+// write of lane.yaml from a fixed list of keys that drops pull_requests.
 test('lane_set records the base 4ceddc98c632 of lane 012 and keeps its pull request', async () => {
   const world = await laneToMove(onBranch('batch-15-api'))
   const ports = world.ports()
-  await setLane(ports, STATUS_PROJECT, CALL, { lane: 12, pull_request: 'https://github.com/shop/api/pull/7' })
+  await setLane(ports, STATUS_PROJECT, CALL, { lane: 12, pull_requests: ['https://github.com/shop/api/pull/7'] })
   world.script(['git', '-C', WORKTREE, 'symbolic-ref'], onBranch('batch-15-api'))
   const ancestor = ['git', '-C', WORKTREE, 'merge-base', '--is-ancestor', '4ceddc98c632', 'HEAD']
   world.script(ancestor, { exitCode: 0, stdout: '', stderr: '' })
   await setLane(ports, STATUS_PROJECT, CALL, { lane: 12, base: '4ceddc98c632' })
   expect(await readYaml(ports, `${LANE_FOLDER}/lane.yaml`)).toMatchObject({
     base: '4ceddc98c632',
-    pull_request: 'https://github.com/shop/api/pull/7',
+    pull_requests: ['https://github.com/shop/api/pull/7'],
   })
 })
 
@@ -474,10 +485,10 @@ test('lane_set refuses the base main of lane 012 and leaves lane.yaml as it was'
 })
 
 // MOVED is a worktree that the move takes, and the worktree of the lane takes the base, so a call with both inputs that
-// runs either branch changes lane.yaml. Catches a count that still compares worktree and pull_request alone, so that a
+// runs either branch changes lane.yaml. Catches a count that still compares worktree and pull_requests alone, so that a
 // call with base and worktree runs one branch and drops the other input, and a count that lets a call with no input
 // through.
-test('lane_set refuses a base beside the worktree /work/api-2 and a call with none of base, pull_request and worktree, and leaves lane.yaml as it was', async () => {
+test('lane_set refuses a base beside the worktree /work/api-2 and a call with none of base, pull_requests and worktree, and leaves lane.yaml as it was', async () => {
   const world = await laneToMove(onBranch('batch-15-api'))
   const ports = world.ports()
   const before = await world.files.read(`${LANE_FOLDER}/lane.yaml`)

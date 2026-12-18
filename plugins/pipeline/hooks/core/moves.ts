@@ -1,6 +1,6 @@
 import { checkCommit } from './closes'
 import { writeAndCommit } from './commit'
-import { checkPullRequest, pullRequestOf } from './landing'
+import { checkPullRequest, pullRequestsOf } from './landing'
 import {
   checkTop,
   checkWorktree,
@@ -23,7 +23,7 @@ import type { Call, Input, Ports } from './ports'
 import { type Project, projectIn } from './project'
 import { branchOf, gitLine, HEADS, numberText, revParse, writeYaml } from './records'
 import { Refusal } from './refusal'
-import { textOf } from './schema'
+import { textOf, textsOf } from './schema'
 import type { LaneFile, Profile, State } from './types'
 import { print } from './yaml'
 
@@ -180,23 +180,23 @@ async function writeLaneFile(
 
 /**
  * The operation of lane_set: moves the worktree of a lane to another worktree of its code repository, as after the
- * owner moved the worktree or profile_set moved the code repository, records the pull request that lands the lane, or
+ * owner moved the worktree or profile_set moved the code repository, records the pull requests that land the lane, or
  * records the base of the lane, as after the restack of a stacked lane. A base is a commit, since a branch name on
  * record moves with its branch. The worktree is on the branch of the lane, since a rebase that stopped on a conflict
  * leaves a detached HEAD on top of the target, and its HEAD descends from the base, since each range from the base to
  * the head would otherwise hold commits of another lane. The call with a base answers changed and the base.
  */
 export async function setLane(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
-  const url = textOf(input, 'pull_request')
+  const urls = input['pull_requests'] === undefined ? undefined : textsOf(input['pull_requests'], 'pull_requests')
   const base = textOf(input, 'base')
-  if ([base, url, input['worktree']].filter(value => value !== undefined).length !== 1) {
+  if ([base, urls, input['worktree']].filter(value => value !== undefined).length !== 1) {
     throw new Refusal(
-      'A lane_set moves the worktree of a lane, records its pull request or records its base, and the call names ' +
-        'none of them or more than one.',
-      'Call again with one of base, pull_request and worktree.',
+      'A lane_set moves the worktree of a lane, records its pull requests or records its base, and the call names ' +
+        'none of base, pull_requests and worktree or more than one.',
+      'Call again with one of base, pull_requests and worktree.',
     )
   }
-  if (url !== undefined) return setPullRequest(ports, project, call, input['lane'] as number, url)
+  if (urls !== undefined) return setPullRequests(ports, project, call, input['lane'] as number, urls)
   if (base !== undefined) return setBase(ports, project, call, input['lane'] as number, base)
   const worktree = worktreeOfInput(input)
   const given = await laneOf(ports, project, input['lane'] as number)
@@ -231,26 +231,35 @@ export async function setLane(ports: Ports, project: Project, call: Call, input:
   })
 }
 
-/** The call of lane_set that records the pull request of lane `number`. It reads no run, since it moves no folder. */
-async function setPullRequest(
+/**
+ * The call of lane_set that records the pull requests of lane `number`, from the bottom of the stack up. It reads no
+ * run, since it moves no folder.
+ */
+async function setPullRequests(
   ports: Ports,
   project: Project,
   call: Call,
   number: number,
-  url: string,
+  urls: readonly string[],
 ): Promise<string> {
-  checkPullRequest(url)
+  if (urls.length === 0) {
+    throw new Refusal(
+      'The list of the pull requests of a lane holds at least one URL, and the call gives none.',
+      'Call again with the URLs that gh pr create printed, from the bottom of the stack up.',
+    )
+  }
+  for (const url of urls) checkPullRequest(url)
   const given = await laneOf(ports, project, number)
 
   return writeAndCommit(ports, project, async locked => {
     const lane = await laneFileIn(locked, given)
     const state = await openLeased(locked, project, call, lane)
-    const file: LaneFile = { ...lane.file, pull_request: url }
-    await writeLaneFile(locked, lane, file, state, { pull_request: url })
+    const file: LaneFile = { ...lane.file, pull_requests: [...urls] }
+    await writeLaneFile(locked, lane, file, state, { pull_requests: urls })
     return {
       paths: [pathOf(lane)],
-      subject: `Record the pull request of lane ${numberText(lane.number)}`,
-      answer: print({ changed: ['pull_request'], pull_request: pullRequestOf(locked, { ...lane, file }) }),
+      subject: `Record the pull requests of lane ${numberText(lane.number)}`,
+      answer: print({ changed: ['pull_requests'], pull_requests: pullRequestsOf(locked, { ...lane, file }) }),
     }
   })
 }

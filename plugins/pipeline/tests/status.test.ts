@@ -46,8 +46,8 @@ async function laneAtPointOne(): Promise<World> {
 const PULL_REQUEST = 'https://github.com/shop/api/pull/7'
 
 /**
- * Lane 012 at `stage` of the stages landing and close-out, with `pullRequest` in its lane.yaml where the call gives
- * one, and the profile on record that a run of the gate full reads.
+ * Lane 012 at `stage` of the stages landing and close-out, with `pullRequest` as the one entry of pull_requests in its
+ * lane.yaml where the call gives one, and the profile on record that a run of the gate full reads.
  */
 function laneAt(stage: string, pullRequest?: string): World {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
@@ -60,7 +60,7 @@ function laneAt(stage: string, pullRequest?: string): World {
   world.put(
     `${LANE}/lane.yaml`,
     'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n' +
-      (pullRequest === undefined ? '' : `pull_request: ${pullRequest}\n`),
+      (pullRequest === undefined ? '' : `pull_requests:\n  - ${pullRequest}\n`),
   )
   world.put(`${LANE}/ledger/state.yaml`, laneStateText(`stage: ${stage}\ntasks: {}\ndispatches: {}\ninbox_seen: []\n`))
   world.put('/product/pipeline/project.yaml', print(PROFILE))
@@ -259,6 +259,21 @@ test('check_record of a pass of the gate full at landing answers the pull reques
   expect(withPullRequest).toContain(PULL_REQUEST)
   expect(withPullRequest).not.toContain('lane_stage')
   expect(await nextOf(laneAt('landing'))).toBe('Follow the skill pipeline:closing-out-lanes at the stage landing.')
+})
+
+// Catches a reader of the list alone, with which the pull request on record leaves the status of a lane that stands at
+// landing.
+test('status of lane 012 whose lane.yaml holds the key pull_request and no list answers that URL as the one entry of pull_requests', async () => {
+  const world = laneAt('landing')
+  world.put(
+    `${LANE}/lane.yaml`,
+    'lane: 12\nname: batch-15-api\nkind: plan\nprep: null\ncode: api\nbase: 7652c3e\nworktree: /work/shop-api\n' +
+      'pull_request: https://github.com/shop/api/pull/7\n',
+  )
+  const status = parse(await statusText(world.ports(), PROJECT, CALL, { lane: 12 })) as {
+    pull_requests?: Array<{ url: string }>
+  }
+  expect(status.pull_requests?.map(entry => entry.url)).toEqual(['https://github.com/shop/api/pull/7'])
 })
 
 // Catches the step of the pull request ranked above the step of a failed check, after which a session that takes the

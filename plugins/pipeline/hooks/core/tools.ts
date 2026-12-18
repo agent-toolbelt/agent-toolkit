@@ -146,7 +146,7 @@ export const TOOLS: ToolDef[] = [
     description:
       "Records a run of a gate, a scan, a seat or the setup of a lane in the checks of the lane's state, with its " +
       'time and the stage at which it ran, and in the journal, and answers the check and the next step. A pass at ' +
-      'landing answers no move to close-out: the step of the pull request where lane.yaml names one, and the step ' +
+      'landing answers no move to close-out: the step of the pull requests where lane.yaml names them, and the step ' +
       'of the stage otherwise. status and lane_stage weigh the checks of the current stage. A check with no stage ' +
       'counts at each stage until a later run of the same kind and name replaces it. A run of the gate full needs ' +
       'command, which the check records. Such a run with head also records the tree of the head, as git prints it ' +
@@ -444,19 +444,19 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'lane_set',
     description:
-      'Moves a lane to another worktree of its code repository, records the pull request that lands the lane, or ' +
-      'records the base of the lane after a restack. A call names one of base, pull_request and worktree. On an open ' +
-      'lane, a call with the worktree on ' +
+      'Moves a lane to another worktree of its code repository, records the pull requests that land the lane, or ' +
+      'records the base of the lane after a restack. A call names one of base, pull_requests and worktree. ' +
+      'On an open lane, a call with the worktree on ' +
       'record answers changed as an empty list before the lease and the checks of the move, and writes nothing. ' +
       'Refuses a lane with a run that is prepared, starting or started. Writes the worktree into lane.yaml, and its ' +
       'branch where lane.yaml holds none, so each later move keeps that branch. Adds a journal line with both ' +
       'worktrees and commits the lane folder. ' +
       'Answers the changed keys under changed and the origin URL of the worktree under origin, with the user, the ' +
       'password, the query and the fragment of a URL with a scheme taken out, or null where git names no origin. ' +
-      'A call with pull_request reads no run of the lane. It refuses a closed lane and a text that is no ' +
-      `${PULL_REQUEST_FORM}, writes the URL into lane.yaml beside the keys that the file holds, adds a journal line ` +
-      'with the URL and commits the lane folder. It answers changed and pull_request with url and the commands read ' +
-      'and watch, as status does. A second call replaces the URL. ' +
+      'A call with pull_requests reads no run of the lane. It refuses a closed lane, an empty list and a list with a ' +
+      `text that is no ${PULL_REQUEST_FORM}, writes the list into lane.yaml beside the keys that the file holds, ` +
+      'adds a journal line with the URLs and commits the lane folder. It answers changed and pull_requests, one ' +
+      'entry per URL with url and the commands read and watch, as status does. A second call replaces the list. ' +
       'A call with base reads no run of the lane. It refuses a closed lane, a text that is no commit of ' +
       `${COMMIT_DIGITS}, a worktree of the lane with a detached HEAD or on another branch than the one of the lane, ` +
       'and a base that the HEAD of that worktree does not descend from. It writes the base into lane.yaml beside the ' +
@@ -473,11 +473,11 @@ export const TOOLS: ToolDef[] = [
             `The absolute path of the new worktree, a ${REPO_FORM}, at the top of its checkout, as lane_open takes ` +
             'it.',
         },
-        pull_request: {
-          type: 'string',
+        pull_requests: {
+          ...STRINGS,
           description:
-            `The URL of the pull request that lands the lane, a ${PULL_REQUEST_FORM}, as gh pr create printed ` +
-            'it.',
+            'The URLs of the pull requests that land the lane, from the bottom of the stack up, each a ' +
+            `${PULL_REQUEST_FORM}, as gh pr create printed them, and a list of one for a lane with one pull request.`,
         },
         base: {
           type: 'string',
@@ -1086,12 +1086,13 @@ export const TOOLS: ToolDef[] = [
     name: 'status',
     description:
       'Answers where a lane, a prep or the project stands. For a lane: its stage, head (of its worktree), code_path ' +
-      '(the absolute path of its code repository, null where the profile names none), pull_request where lane.yaml ' +
-      'names one (its url and the commands read and watch of landing/pull-request.sh, each a bare command for the ' +
-      'shell of the controller), tasks by state, fix_rounds, ' +
+      '(the absolute path of its code repository, null where the profile names none), pull_requests where lane.yaml ' +
+      'names them, from the bottom of the stack up (each with its url and the commands read and watch of ' +
+      'landing/pull-request.sh with a view file of its own, each a bare command for the shell of the controller), ' +
+      'tasks by state, fix_rounds, ' +
       "what waits for a ruling or the owner's words, the new inbox notes, open lane items, use, the rulings and " +
       "journal lines for the owner's eye under eye and eye_journal, the next step and the stages of its kind. The " +
-      'next step of a lane at landing with a pull request names the pull request. The ' +
+      'next step of a lane at landing with pull requests names them. The ' +
       'use holds the totals by role from the state under roles, and under models the sums of the run lines of the ' +
       'journal by model in the order of the model names, each with its runs, the four token classes in, out, ' +
       'cache_read and cache_write, and the parts of the cache writes for five minutes and for one hour under ' +
