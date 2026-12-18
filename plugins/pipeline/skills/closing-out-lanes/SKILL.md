@@ -245,9 +245,9 @@ that a branch that still stands marks steps that a session left unfinished. Wher
 gone, an earlier session ran these steps, and its line asks nothing more. First compare the `head` line of the view of
 each merged pull request whose branch stands with what `git -C <worktree> rev-parse <lane branch>-pr-<k>` prints for its
 branch. Where they differ, as after a merge on the host at the pushed head while a placement had moved the local branch,
-which left commits of the line out, or after a merge on the host of a push by another person that the lane did not bring
-into its branch before the merge, the branches stay and the case goes to the owner as a question, as step 5 does for the
-top pull request. Otherwise:
+where the merge left commits of the line out, or after a merge on the host of a push by another person that the lane did
+not bring into its branch before the merge, the branches stay and the case goes to the owner as a question, as step 5
+does for the top pull request. Otherwise:
 
 1. Set the base of the lowest open pull request with `gh pr edit '<url>' --base <default branch>`, with its URL as
    `<url>`, where `gh pr view '<url>' --json baseRefName --jq .baseRefName` prints another branch. A host that deletes
@@ -285,9 +285,9 @@ takes it only where it counts, as "A merged pull request" of step 4 says, which 
 branch of a stacked lane. Where `git -C <worktree> rev-parse HEAD` prints `<landed>` already, an earlier session made
 the comparison and the detach below, so go on at the run of `gates.full`. Compare the `head` line of the view of the top
 pull request with what `git -C <worktree> rev-parse <lane branch>` prints. Where they differ, as after a merge on the
-host before a push of the lane, which left commits of the lane out, or after a merge on the host of a push by another
-person that the lane did not bring into its branch before the merge, the case goes to the owner as a question and the
-branch stays. Otherwise note the lane branch as `git -C <worktree> branch --show-current` prints it, because the
+host before a push of the lane, where the merge left commits of the lane out, or after a merge on the host of a push by
+another person that the lane did not bring into its branch before the merge, the case goes to the owner as a question
+and the branch stays. Otherwise note the lane branch as `git -C <worktree> branch --show-current` prints it, because the
 checkout for a run of the gate below detaches the worktree from it and "Close-out" deletes it. Where a pass on record
 counts for the tree of `<landed>`, as after a squash of the head that the gate passed with no other merge into the
 default branch in between, move the lane with `mcp__pipeline__lane_stage` and `to: close-out` with no run of the gate.
