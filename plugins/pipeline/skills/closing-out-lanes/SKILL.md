@@ -302,14 +302,14 @@ their rows, and the question for the push that opens the stack names the row tha
 The reason: each pull request then shows the final code of its tasks, no last pull request collects the commits after
 the task loop, and the second rule finds a place for each hunk, since the top pull request holds the whole code.
 
-**When it runs.** The placement is the first step of the landing through a stack, at `landing`, and it runs again at
-`landing` after each wave that commits on top of the line, as "The reaction" of "An action on the pull request" says.
-The wave of the fold is the last run that commits before `landing`, so one placement covers each commit after the task
-loop. The gate and the branch review read the tree at the head, which the placement keeps, so the pass of the gate still
-counts for that tree and the review still covers it. A later placement keeps the stretches that the branches of the
-heads mark and places the commits of the wave alone. A pull request that merged counts as the base, so a hunk whose
-lines the base wrote goes into the lowest open pull request. With one pull request left open, the wave stays where it
-is, as for a lane with one pull request.
+**When it runs.** The placement runs at `landing` before the push that opens the stack, after the check of the default
+branch, and it runs again at `landing` after each wave that commits on top of the line, as "The reaction" of "An action
+on the pull request" says. The wave of the fold is the last run that commits before `landing`, so one placement covers
+each commit after the task loop. The gate and the branch review read the tree at the head, which the placement keeps, so
+the pass of the gate still counts for that tree and the review still covers it. A later placement keeps the stretches
+that the branches of the heads mark and places the commits of the wave alone. A pull request that merged counts as the
+base, so a hunk whose lines the base wrote goes into the lowest open pull request. With one pull request left open, the
+wave stays where it is, as for a lane with one pull request.
 
 **Who places.** Find the commits of the line with `git -C <worktree> rev-list --reverse <base>..HEAD`, with `base` of
 `lane.yaml` as `<base>`, and the commits of each task in `tasks` of `ledger/state.yaml`. A rebase at the landing writes
