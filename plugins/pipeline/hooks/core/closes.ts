@@ -22,7 +22,7 @@ import type { Locked } from './lock'
 import { planOf, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { bind, type Project, profileIn } from './project'
-import { bullets, firstLineOf, numberText, stamp } from './records'
+import { bullets, firstLineOf, numberText, revParse, stamp } from './records'
 import { Refusal } from './refusal'
 import { changeItem, headsById, isTakeable, type ItemChange, writeIndex } from './registry'
 import { isDone, newestReportHead, newestReview } from './reportform'
@@ -41,12 +41,15 @@ export const CHECK_KINDS: ReadonlyArray<Check['kind']> = ['gate', 'scan', 'seat'
 export const CHECK_RESULTS: ReadonlyArray<Check['result']> = ['fail', 'failed-run', 'pass']
 export const OUTCOMES: readonly Outcome[] = ['complete', 'dropped']
 
-/** The name of the gate in `gates` of the profile that a lane with a complete task passes at its landed commit. */
+/**
+ * The name of the gate in `gates` of the profile that a lane with a complete task passes for the tree of its landed
+ * commit.
+ */
 const FULL = 'full'
 /** The shortest abbreviation of a commit that a check or a close can name, as git prints it. */
 const SHORT = 7
-// A branch or a tag name moves while it keeps its name, so a landed commit and the base of a lane take the digits of a
-// commit alone.
+// A branch or a tag name moves while it keeps its name, so a landed commit, the base of a lane and the head of a run of
+// the gate full take the digits of a commit alone.
 const COMMIT = new RegExp(`^[0-9a-f]{${SHORT},40}$`)
 /** `COMMIT` in words, for a refusal or a tool description. */
 export const COMMIT_DIGITS = `${SHORT} to 40 lowercase hex digits`
@@ -67,6 +70,10 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
   const name = neededText(input, 'name', 'The name of a check')
   const command = isFullGate({ kind, name }) ? neededText(input, 'command', 'A run of the gate full') : undefined
   const head = textOf(input, 'head')
+  const label = `lane ${numberText(lane.number)}`
+  // A name such as HEAD or a branch can move between the run and the record, and the record stores the tree that the
+  // head names then.
+  if (command !== undefined && head !== undefined) checkCommit('head', head, label, 'the commit that the gate ran on')
   const given = textOf(input, 'stage')
   const { check, laneStage, gate } = await withRecords(ports, project, async locked => {
     const state = await openLeased(locked, project, call, lane)
@@ -84,9 +91,20 @@ export async function recordCheck(ports: Ports, project: Project, call: Call, in
         )
       }
     }
+    let tree: string | undefined
+    if (command !== undefined && head !== undefined) {
+      tree = await treeOf(locked, lane, head)
+      if (tree === undefined) {
+        throw new Refusal(
+          `Git gives no tree for the head ${head} in the worktree ${lane.file.worktree} of ${label}, and lane_close ` +
+            `counts a run of the gate ${FULL} by its tree, so the call records no such run without one.`,
+          `Call again with head as git rev-parse prints the commit that the gate ran on in ${lane.file.worktree}.`,
+        )
+      }
+    }
     const at = stamp(await locked.clock.now())
     const stage = given ?? state.stage
-    const check: Check = { at, kind, name, result, stage, head, command, note: textOf(input, 'note') }
+    const check: Check = { at, kind, name, result, stage, head, tree, command, note: textOf(input, 'note') }
 
     await writeState(locked, lane, { ...state, checks: [...state.checks, check] })
     await journal(locked, lane, { event: 'check', kind, name, result, stage, head, command })
@@ -262,8 +280,10 @@ export async function closeLane(ports: Ports, project: Project, call: Call, inpu
 }
 
 /**
- * Refuses the close of a lane with complete tasks whose newest run of the gate full at `landed` under the command of
- * gates.full is not a pass, unless the call names a ruling of the owner's words, which it then answers.
+ * Refuses the close of a lane with complete tasks at `landed`, a commit whose tree git does not give in the worktree of
+ * the lane, whatever ruling the call names. Refuses it as well where the newest run of the gate full under the command
+ * of gates.full that counts for `landed` is not a pass, unless the call names a ruling of the owner's words, which it
+ * then answers.
  */
 async function gateRuling(
   locked: Locked,
@@ -274,11 +294,19 @@ async function gateRuling(
   input: Input,
 ): Promise<Ruling | undefined> {
   const label = `lane ${numberText(lane.number)}`
+  const tree = await treeOf(locked, lane, landed)
+  if (tree === undefined) {
+    throw new Refusal(
+      `Git gives no tree for the landed commit ${landed} in the worktree ${lane.file.worktree} of ${label}, so the ` +
+        `close cannot tell which runs of the gate ${FULL} count for it.`,
+      `Fetch ${landed} into the code repository of ${label}, then call again.`,
+    )
+  }
   // profile_set of another session can change the gate while the close waits for the lock, so the close reads the gate
   // from the profile on record in its span.
   const command = (await profileIn(locked, project)).gates.full
-  // The checks hold their runs in the order of their records, so a later failure at the commit takes back a pass.
-  const newest = state.checks.findLast(check => isFullAt(check, landed, command))
+  // The checks hold their runs in the order of their records, so a later failure for the tree takes back a pass.
+  const newest = state.checks.findLast(check => countsFor(check, landed, tree, command))
   if (newest?.result === 'pass') return undefined
   const isOwners = (entry: Ruling): boolean => entry.by === 'owner' && isText(entry.words)
   const ruling = await rulingOf(locked, lane, textOf(input, 'ruling'), isOwners)
@@ -286,8 +314,8 @@ async function gateRuling(
   const gate = `the gate ${FULL} (${command})`
   const found =
     newest === undefined
-      ? `The checks of ${label} hold no run of ${gate} at ${landed}`
-      : `The newest run of ${gate} at ${landed} in the checks of ${label} is ${newest.result}`
+      ? `The checks of ${label} hold no run of ${gate} for the tree of ${landed}`
+      : `The newest run of ${gate} for the tree of ${landed} in the checks of ${label} is ${newest.result}`
   throw new Refusal(
     `${found}, and the lane has complete tasks.`,
     `Run the gate ${FULL} at the landed commit and record it with check_record, or call again with a ruling of the ` +
@@ -316,7 +344,7 @@ export async function stepAfterCheck(ports: Ports, lane: LaneRef, stage: string,
     const current = stages[at]
     // The full gate passes at landing after a rebase before the merge or the push, and after each fix wave of an open
     // pull request, at a head that has not landed. A move to close-out would end in a lane_close at that head, which
-    // closeLane takes because the gate passed there.
+    // closeLane takes because the gate passed for its tree.
     if (current?.id === LANDING) return stageStep(lane, current)
     const next = at === -1 ? undefined : stages[at + 1]?.id
     if (next !== undefined) return `Move ${label} to the stage ${next} with lane_stage.`
@@ -444,17 +472,28 @@ async function nextTask(ports: Ports, lane: LaneRef, tasks: State['tasks']): Pro
   })
 }
 
-/**
- * Whether `check` is a run of the gate full at `landed` that ran `command`, the command of gates.full at the close. The
- * owner changes gates.full to add a check that must hold before a landing, so a run of another command, or one that
- * holds no command, does not count.
- */
-function isFullAt(check: Check, landed: string, command: string): boolean {
-  return isFullGate(check) && check.command === command && check.head !== undefined && isSameCommit(check.head, landed)
+/** The tree of `commit` in the worktree of `lane`, as git prints it, or undefined where git gives none there. */
+async function treeOf(ports: Ports, lane: LaneRef, commit: string): Promise<string | undefined> {
+  // The id of a tree passes checkCommit as digits, and `^{tree}` alone answers it as itself, so the peel to a commit
+  // first makes git give no tree for it.
+  return revParse(ports, lane.file.worktree, ['--verify', '--quiet', `${commit}^{commit}^{tree}`])
 }
 
 /**
- * Whether `check` is a run of the gate full. `recordCheck` needs the command that ran only for such a run, `isFullAt`
+ * Whether `check` is a run of the gate full under `command`, the command of gates.full at the close, that counts for
+ * `landed`, whose tree in the worktree of the lane is `tree`. A run counts for each commit that holds the tree that it
+ * read, and a check that holds no tree counts for its own head alone. The owner changes gates.full to add a check that
+ * must hold before a landing, so a run of another command, or one that holds no command, does not count.
+ */
+function countsFor(check: Check, landed: string, tree: string, command: string): boolean {
+  if (!isFullGate(check) || check.command !== command) return false
+  // The lanes on record hold passes with no tree, and a lane under ff-only closes at the very commit of such a pass.
+  if (check.tree === undefined) return check.head !== undefined && isSameCommit(check.head, landed)
+  return check.tree === tree
+}
+
+/**
+ * Whether `check` is a run of the gate full. `recordCheck` needs the command that ran only for such a run, `countsFor`
  * counts a run only under its command, and `nextStep` of the status asks for a run under gates.full after a pass under
  * another command, so the three have to agree on the test.
  */

@@ -11,6 +11,8 @@ export type Check = {
   result: 'fail' | 'failed-run' | 'pass'
   /** The commit that the run checked. */
   head?: string
+  /** The tree of `head`, for a run of the gate full, so that a pass counts for each commit that holds that tree. */
+  tree?: string
   /** The command that a run of the gate `full` ran, as check_record got it. */
   command?: string
   note?: string

@@ -13,19 +13,21 @@ import { behindLock, whileWaiting } from './support/lock'
 import { PLAN_7_AND_8 } from './support/plans'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
-import { laneState, laneStateText, writeLane } from './support/records'
+import { laneState, laneStateText, scriptTrees, writeLane } from './support/records'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
 const LANE = '/product/pipeline/lanes/012-batch-15-api'
 
 /**
- * Lane 012 at `state`, with the plan of task 7, whose block delivers nothing, and the profile `PROFILE` that a close
- * reads, and the git directory that the lock of a close needs.
+ * Lane 012 at `state`, with the plan of task 7, whose block delivers nothing, the profile `PROFILE` that a close reads,
+ * the git directory that the lock of a close needs, and the tree T1 of 9f1c2d3e4b5a in its worktree, which a close
+ * and a record of the gate full at that commit read.
  */
 function laneAt(state: string): World {
   const world = new World(Date.parse('2026-11-17T09:00Z'))
   productAt(world)
+  scriptTrees(world, '/work/shop-api', { '9f1c2d3e4b5a': 'T1' })
   world.put('/product/pipeline/project.yaml', print(PROFILE))
   world.put(
     `${LANE}/lane.yaml`,
@@ -525,6 +527,74 @@ test('lane_close of lane 012 refuses a pass recorded with command make gate whil
   await recordCheck(ports, project, CALL, pass)
   const close = { lane: 12, landed: '9f1c2d3e4b5a' }
   await expect(closeLane(ports, project, CALL, close)).rejects.toThrow('the gate full (make gate-all)')
+})
+
+/** The pass of the gate full under make gate at 9f1c2d3e4b5a, whose tree `laneAt` scripts as T1. */
+const FULL_PASS = { lane: 12, kind: 'gate', name: 'full', result: 'pass', head: '9f1c2d3e4b5a', command: 'make gate' }
+
+/** Scripts git to give no tree for `commit` in the worktree of lane 012, as it does for a commit that the clone lacks. */
+function lacksTree(world: World, commit: string): void {
+  const lead = ['git', '-C', '/work/shop-api', 'rev-parse', '--verify', '--quiet', `${commit}^{commit}^{tree}`]
+  world.script(lead, { exitCode: 1, stdout: '', stderr: '' })
+}
+
+// The squash commit 4ceddc98c632 holds the tree of the head at which the gate passed. Catches a close that matches the
+// commit of the pass, and a record that leaves the tree out, whose check then counts for 9f1c2d3e4b5a alone.
+test('lane_close at 4ceddc98c632 takes the pass of the gate full that check_record recorded at 9f1c2d3e4b5a, whose tree T1 it shares', async () => {
+  const world = landingWith([])
+  world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: landing, skill: s}\n  - {id: close-out, skill: s}\n')
+  scriptTrees(world, '/work/shop-api', { '4ceddc98c632': 'T1' })
+  await recordCheck(world.ports(), PROJECT, CALL, FULL_PASS)
+  const answer = parse(await closeLane(world.ports(), PROJECT, CALL, { lane: 12, landed: '4ceddc98c632' }))
+  expect(answer).toMatchObject({ landed: '4ceddc98c632' })
+})
+
+// Catches a close that counts each pass under the command of gates.full, whatever tree the pass read.
+test('lane_close at 4ceddc98c632, whose tree T2 no pass holds, refuses though the gate full passed at 9f1c2d3e4b5a, and leaves lane 012 open', async () => {
+  const world = landingWith([])
+  world.put('/plugin/kit/stages.yaml', 'stages:\n  - {id: landing, skill: s}\n  - {id: close-out, skill: s}\n')
+  scriptTrees(world, '/work/shop-api', { '4ceddc98c632': 'T2' })
+  await recordCheck(world.ports(), PROJECT, CALL, FULL_PASS)
+  const close = { lane: 12, landed: '4ceddc98c632' }
+  await expect(closeLane(world.ports(), PROJECT, CALL, close)).rejects.toThrow('hold no run')
+  expect((await laneState(world, LANE)).closed).toBeUndefined()
+})
+
+// The pass at 9f1c2d3e4b5a holds no tree, as the checks on record do, and K-002 is the owner's ruling with words.
+// Catches a missing tree of the landed commit that compares as equal to the missing tree of the check, and a close that
+// reads the ruling before the tree. Each would close the lane at a commit that its worktree lacks.
+test("lane_close at 0000000, whose tree git does not give, refuses with the commit named though the call names the owner's ruling K-002, and leaves lane 012 open", async () => {
+  const world = landingWith([
+    '{at: 2026-11-17T08:00Z, kind: gate, name: full, result: pass, head: 9f1c2d3e4b5a, command: make gate}',
+  ])
+  world.put(
+    `${LANE}/ledger/rulings.yaml`,
+    print([{ id: 'K-002', at: '2026-11-17T08:50Z', by: 'owner', text: 'Land without the gate', words: 'land it' }]),
+  )
+  lacksTree(world, '0000000')
+  const close = { lane: 12, landed: '0000000', ruling: 'K-002' }
+  await expect(closeLane(world.ports(), PROJECT, CALL, close)).rejects.toThrow('0000000')
+  expect((await laneState(world, LANE)).closed).toBeUndefined()
+})
+
+// Catches a record with no tree, which counts at no close by tree, and a record that reads the tree for a pass alone,
+// whose failure would take back no pass for its tree at another commit.
+test('check_record refuses a failed run and a pass of the gate full at 4ceddc98c632, whose tree git does not give, and leaves the checks of lane 012 as they were', async () => {
+  const world = landingWith([])
+  lacksTree(world, '4ceddc98c632')
+  const ports = world.ports()
+  await expect(recordCheck(ports, PROJECT, CALL, { ...FULL_PASS, result: 'fail', head: '4ceddc98c632' })).rejects.toThrow('4ceddc98c632')
+  await expect(recordCheck(ports, PROJECT, CALL, { ...FULL_PASS, head: '4ceddc98c632' })).rejects.toThrow('4ceddc98c632')
+  expect((await laneState(world, LANE)).checks).toEqual([])
+})
+
+// The branch feature/api names the tree T1 at the record, which need not be the tree that the run read. Catches a
+// record that resolves a name to the tree that it holds at the record.
+test('check_record refuses a pass of the gate full at the head feature/api, which is no commit, though git prints a tree for it, and leaves the checks of lane 012 as they were', async () => {
+  const world = landingWith([])
+  scriptTrees(world, '/work/shop-api', { 'feature/api': 'T1' })
+  await expect(recordCheck(world.ports(), PROJECT, CALL, { ...FULL_PASS, head: 'feature/api' })).rejects.toThrow('feature/api')
+  expect((await laneState(world, LANE)).checks).toEqual([])
 })
 
 test("closeLane refuses the owner's ruling that a later one revises and passes with the later one", async () => {

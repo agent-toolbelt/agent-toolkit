@@ -16,6 +16,17 @@ export async function laneState(world: World, folder: string): Promise<State> {
 }
 
 /**
+ * Scripts `git -C <worktree> rev-parse --verify --quiet <commit>^{commit}^{tree}` to print the tree of each commit of
+ * `trees`. The world answers another commit with an empty line, which the module reads as no tree.
+ */
+export function scriptTrees(world: World, worktree: string, trees: Readonly<Record<string, string>>): void {
+  for (const [commit, tree] of Object.entries(trees)) {
+    const lead = ['git', '-C', worktree, 'rev-parse', '--verify', '--quiet', `${commit}^{commit}^{tree}`]
+    world.script(lead, { exitCode: 0, stdout: `${tree}\n`, stderr: '' })
+  }
+}
+
+/**
  * Writes the lane in `folder` as another session does: `edit` changes its state, and `line` goes to the end of its
  * journal.
  */

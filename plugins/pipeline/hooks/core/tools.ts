@@ -149,7 +149,10 @@ export const TOOLS: ToolDef[] = [
       'landing answers no move to close-out: the step of the pull request where lane.yaml names one, and the step ' +
       'of the stage otherwise. status and lane_stage weigh the checks of the current stage. A check with no stage ' +
       'counts at each stage until a later run of the same kind and name replaces it. A run of the gate full needs ' +
-      'command, which the check records. Makes no commit, and the next commit of the lane takes the records.' +
+      'command, which the check records. Such a run with head also records the tree of the head, as git prints it ' +
+      'in the worktree of the lane, so that a pass counts for each commit that holds that tree, and the call refuses ' +
+      'a head whose tree git does not give there and records nothing. Makes no commit, and the next commit of the ' +
+      'lane takes the records.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -167,7 +170,13 @@ export const TOOLS: ToolDef[] = [
           enum: [...CHECK_RESULTS],
           description: 'failed-run for a run that ended before it gave a result, such as a seat on a usage limit.',
         },
-        head: { type: 'string', description: 'The commit that the run checked.' },
+        head: {
+          type: 'string',
+          description:
+            'The commit that the run checked. For a run of the gate full, a commit of ' +
+            `${COMMIT_DIGITS} that the worktree of the lane holds, as git rev-parse prints the commit that the gate ` +
+            'ran on, and the call refuses a name such as HEAD or a branch there.',
+        },
         command: { type: 'string', description: 'The command that ran, which a run of the gate full needs.' },
         note: { type: 'string', description: 'What the run showed, such as the failing test.' },
         stage: {
@@ -345,9 +354,11 @@ export const TOOLS: ToolDef[] = [
     name: 'lane_close',
     description:
       'Closes a lane whose tasks are each complete or dropped, at the commit that landed it. With a complete task, ' +
-      "the newest run of the gate full at that commit needs to pass, or the call names a ruling of the owner's " +
-      "words, and such a close gets a journal line for the owner's eye. A run counts only under the command of " +
-      'gates.full at the close. Closes each id in delivers of a complete task that ' +
+      'the call reads the tree of the commit in the worktree of the lane and refuses a commit whose tree git does ' +
+      'not give there, before it reads a ruling. The newest run of the gate full that counts for the commit then ' +
+      'needs to pass, a run whose tree is that tree or a run with no tree at that commit, or the call names a ' +
+      "ruling of the owner's words, and such a close gets a journal line for the owner's eye. A run counts only " +
+      'under the command of gates.full at the close. Closes each id in delivers of a complete task that ' +
       'the register holds as open or assigned, and leaves the others. Opens each item assigned to the lane that no ' +
       'complete task delivered, with no target and a history line. Files each open lane item as a register ' +
       'residual, ends each prepared dispatch, records the close with a journal line and commits the lane with the ' +

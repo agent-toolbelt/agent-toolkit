@@ -18,7 +18,7 @@ import { lastJournalLine } from './support/journal'
 import { behindLock } from './support/lock'
 import { productAt } from './support/product'
 import { PROFILE } from './support/profile'
-import { laneState, laneStateText, writeLane } from './support/records'
+import { laneState, laneStateText, scriptTrees, writeLane } from './support/records'
 
 const PROJECT: Project = { product: '/product', gitDir: '/product/.git', branch: 'main', profile: PROFILE }
 const CALL = { sessionId: 'session-1', cwd: '/product' }
@@ -248,6 +248,7 @@ test('lane_close of lane 012 whose complete task 7 holds checks as a text in its
   )
   const block = ['task: 7', 'class: design', 'depends: []', 'delivers: [R-0002]', 'touches: []', 'checks: make test']
   world.put(`${LANE}/plan.md`, ['### Task 7: Sort', '', '```yaml', ...block, '```', ''].join('\n'))
+  scriptTrees(world, '/work/shop-api', { '9f1c2d3e4b5a': 'T1' })
 
   await expect(closeLane(ports, PROJECT, CALL, { lane: 12, landed: '9f1c2d3e4b5a' })).rejects.toThrow('Task 7:')
   expect(await world.files.read(`${ITEMS}/R-0002.md`)).toBe(R_0002)
