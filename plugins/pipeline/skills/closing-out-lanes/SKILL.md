@@ -350,15 +350,17 @@ step on your own.
 
 **What an action is.** A line of a check, a comment or a review in the view of a pull request is an action that the lane
 triages once, and the action belongs to the pull request whose view holds its line. The lines `head`, `merge-state` and
-`state` are read as they stand at each read. A `head` other than the head that the lane pushed for its pull request is a
-push by another person. `merge-state BEHIND` or `DIRTY` of the lowest open pull request is a default branch that moved,
-which "When the base moved" covers, and `merge-state CLEAN` of it opens the question for the merge of step 4 of "A pull
-request". `state MERGED` of a pull request of the stack counts only where its commit passes the check of "A merged pull
-request" of step 4, and a commit that the default branch lacks goes to the owner as a question while the lane stays at
-`landing`. A commit that counts leads to "After a merge below the top" of step 4 for a pull request below the top, and
-to step 5 for the top pull request. Where the branch `<lane branch>-pr-<k>` of a merged pull request below the top is
-gone, an earlier session ran the steps of "After a merge below the top", and the line asks nothing more, as step 5 says
-of a worktree that stands at `<landed>` already. `state CLOSED` of a pull request of the stack goes to the owner as a
+`state` are read as they stand at each read. A push by another person is a `head` other than the commit that the remote
+branch of its pull request holds from the last push of the lane, or from the last push that the lane brought into its
+branch as "A push by another person" below says, the commit that `<head>` of the lease in "An open pull request" names.
+`merge-state BEHIND` or `DIRTY` of the lowest open pull request is a default branch that moved, which "When the base
+moved" covers, and `merge-state CLEAN` of it opens the question for the merge of step 4 of "A pull request".
+`state MERGED` of a pull request of the stack counts only where its commit passes the check of "A merged pull request"
+of step 4, and a commit that the default branch lacks goes to the owner as a question while the lane stays at `landing`.
+A commit that counts leads to "After a merge below the top" of step 4 for a pull request below the top, and to step 5
+for the top pull request. Where the branch `<lane branch>-pr-<k>` of a merged pull request below the top is gone, an
+earlier session ran the steps of "After a merge below the top", and the line asks nothing more, as step 5 says of a
+worktree that stands at `<landed>` already. `state CLOSED` of a pull request of the stack goes to the owner as a
 question while the lane stays at `landing`.
 
 **The triage.** Read each action on the host and against the tree, under the two rules of "The fold file" in
@@ -392,10 +394,10 @@ has its line in the fold file and no row. The fold file of a round ends with one
 which names the ruling of the owner's answer and what the reaction did, and a round with no row gets the line when the
 file is written.
 
-**A push by another person.** The commits of a `head` other than the one that the lane pushed go into the stretch of its
-pull request `k`, and `<head>` is the commit of the `head` line that the round triaged, for the top pull request as for
-one below it. Fetch with `git -C <code path> fetch <remote>`, note `<old head>`, the head that the lane pushed for that
-pull request, and check that `<head>` descends from it with
+**A push by another person.** The commits of a push by another person go into the stretch of its pull request `k`, and
+`<head>` is the commit of the `head` line that the round triaged, for the top pull request as for one below it. Fetch
+with `git -C <code path> fetch <remote>`, note `<old head>`, the commit that the remote branch of that pull request held
+before the push, as "What an action is" names it, and check that `<head>` descends from it with
 `git -C <worktree> merge-base --is-ancestor <old head> <head>`, which is the check that a merge with `--ff-only` makes.
 Where it does not, as after a person rebased the branch on the host, the case goes to the owner as a question. Otherwise
 move the branch of that pull request forward. For the top pull request that is
@@ -406,8 +408,8 @@ pushes of the branches above and the reads follow as after a fix. The gate runs 
 a head whose tree a pass on record holds. A rebase of the stretches above that stops on a conflict follows the rules of
 a rebase at the landing: the abort, an implementer and one scoped review, as "What reads the result" says. The commits
 of the push take no scoped review, because the triage read them before the owner answered, and the scoped review is for
-what an implementer of the lane resolved. A later push then shows as a `head` other than the head of the lane for that
-pull request and takes a round of its own.
+what an implementer of the lane resolved. A later push shows as a `head` other than the commit that the remote branch
+then holds from this push or from a later push of the lane, and takes a round of its own.
 
 **The reply.** A reply on the host is a comment in the owner's name. Draft it and show the owner the whole text, and the
 owner decides on each one. The line of a posted reply joins the lines of the fold file of its round.
