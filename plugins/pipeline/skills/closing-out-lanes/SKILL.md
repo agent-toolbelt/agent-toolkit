@@ -545,16 +545,16 @@ its pull requests until its upstream lane has landed or holds its pull requests 
 `pull_request` in `lane.yaml` of that lane, because step 1 of "A pull request" would otherwise open its lowest pull
 request against the default branch with the commits of both lanes in its diff. As for each dependent lane,
 `merge-state CLEAN` opens no question and no merge until the upstream lane has landed. Where the view of the lowest pull
-request of the stacked lane shows `state MERGED` and, after the fetch of step 5 of "A pull request",
-`git -C <code path> merge-base --is-ancestor <commit> <remote>/<default branch>` fails for the commit of that line, the
-merge went into the upstream branch, so the lane stays at `landing` and the case goes to the owner as a question. The
-merge of the top pull request of the upstream lane counts as an action on the pull requests of the stacked lane, so the
-question of "An action on the pull request" comes first, and the owner's answer covers the move of the base and the
-forced pushes, as an order to continue autonomously does. A merge of an upstream pull request below its top takes the
-restack onto the head of the upstream branch that the rebase of the upstream lane after that merge moved, as the first
-occasion of "The restack" says. The reaction to the merge of the top pull request of the upstream lane runs in this
-order, in place of the one that "The landing" gives, with the lowest open pull request of the stacked lane as `<url>` in
-items 1 and 2:
+request of the stacked lane shows `state MERGED` and, after the fetch of "A merged pull request" of step 4 of "A pull
+request", `git -C <code path> merge-base --is-ancestor <commit> <remote>/<default branch>` fails for the commit of that
+line, the merge went into the upstream branch, so the lane stays at `landing` and the case goes to the owner as a
+question. The merge of the top pull request of the upstream lane counts as an action on the pull requests of the stacked
+lane, so the question of "An action on the pull request" comes first, and the owner's answer covers the move of the base
+and the forced pushes, as an order to continue autonomously does. A merge of an upstream pull request below its top
+takes the restack onto the head of the upstream branch that the rebase of the upstream lane after that merge moved, as
+the first occasion of "The restack" says. The reaction to the merge of the top pull request of the upstream lane runs in
+this order, in place of the one that "The landing" gives, with the lowest open pull request of the stacked lane as
+`<url>` in items 1 and 2:
 
 1. The read of the base of the pull request, `gh pr view '<url>' --json baseRefName --jq .baseRefName`. Where the
    repository deletes the branch of a pull request at its merge, the host has moved the base to the default branch
