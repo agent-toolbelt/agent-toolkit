@@ -42,19 +42,67 @@ knows what a worktree of the repository needs. Either list can be empty.
 **The notes for the role agents.** Ask for the notes that the role agents of a lane read, each for one code repository
 or for each.
 
+## The defaults of a lane
+
+After the three questions and before the confirmation, send the owner one message with the defaults of a lane for the
+project, as the whole final message of a turn. A lane shows these defaults before it opens, as "The choices of a lane"
+of `pipeline:running-lanes` says, so the profile holds what tends to hold for each lane of the product. The message:
+
+> The defaults of a lane for this project: 6 choices, each with the default of the plugin. Answer with the numbers that
+> you change, or with "defaults". Each lane shows these as its defaults before it opens, and you can change one there
+> for that lane.
+>
+> 1. **Landing.** `ff-only`, a fast-forward merge of the lane branch (default), or `squash-pr`, pull requests that land
+>    as a squash.
+> 2. **Staffing.** A lane shows you its staffing table and waits (default), or takes `product-default` with no stop.
+> 3. **The landing word.** A lane waits for your word before it pushes, opens its pull requests or merges by
+>    fast-forward (default), or goes on with no word.
+>
+> With `squash-pr`:
+>
+> 4. **Pull requests.** Several for a lane, cut by meaning, with a target of 500 changed lines (default), several with
+>    a figure of yours, or one for each lane.
+> 5. **A review, a comment or a failed check on a pull request.** The controller triages it and asks you before it
+>    reacts (default), or it triages and fixes with no word.
+> 6. **Merges.** The controller merges on your word for each merge (default), it merges a pull request once the host
+>    shows it ready, or the merge happens on the host.
+>
+> The seat matrix, the models of the staffing and the owner mark follow in the confirmation.
+
+The owner answers with the numbers to change, each with its answer where the default has more than two answers or takes
+a figure, or with "defaults". Each answer is a word of a key of the profile, the default of the plugin first:
+
+| Default | Key | Words |
+|---|---|---|
+| 1. Landing | `landing.merge` | `ff-only`, `squash-pr` |
+| 2. Staffing | `choices.staffing` | `table`: the table and a stop. `product-default`: no stop |
+| 3. The landing word | `landing.push` | `ask`: the owner's word. `go`: no word |
+| 4. Pull requests | `choices.pull_requests`, `choices.size_target` | `several`, `one`. 500, or a figure |
+| 5. A review, a comment or a failed check | `choices.reaction` | `ask`: a question. `fix`: no word |
+| 6. Merges | `choices.merges` | `ask`: the owner's word. `ready`: once the host shows it ready. `host`: on the host |
+
+Where the owner keeps `ff-only`, the keys of the defaults 4 to 6 take the defaults of the plugin, since each profile
+holds each key, and the answer `one` of the default 4 keeps 500 under `choices.size_target` for the same reason. The
+kind of a lane has no default of a project, since it follows from the work of the lane, and the seat matrix stands in
+the confirmation as the default of the review seats.
+
 ## The confirmation
 
 Show the rest of the profile once, as the YAML that the call will hold, and ask for one confirmation: the code
 repositories with their names, paths, default branches, `worktrees`, `setup` and `resume`, and `guidance` for a row with
-a note, `gates.full`, `landing`, the seat matrix `seats` with one row per launcher, model and effort of the review
-seats, the `staffing` block and the first lane number. Name the branch that the product checkout is on as
-`product_branch` in that YAML, since the call writes that branch and keeps the records on it. A code path is absolute,
-or relative to the product repository. `guidance` is the path of a file of notes for the code repository in the product
-repository, which each lane brief names, and a row without it names no such file. Propose `pipeline/guidance-<name>.md`
-for it, and the owner can change the path there. `landing.merge` is `ff-only`, the fast-forward merge of the lane branch
-into the default branch, or `squash-pr`, the pull requests that the plan of a lane cuts, one for a plan with no cut and
-else a stack whose lowest pull request opens against the default branch, each of which the controller merges as a
-squash. A change that the owner names goes into the YAML, and the owner confirms the result.
+a note, `gates.full`, `landing` with `merge` and `push` and the block `choices`, both from the answers to the message of
+"The defaults of a lane", the seat matrix `seats` with one row per launcher, model and effort of the review seats, the
+`staffing` block and the first lane number. Name the branch that the product checkout is on as `product_branch` in that
+YAML, since the call writes that branch and keeps the records on it. A code path is absolute, or relative to the product
+repository. `guidance` is the path of a file of notes for the code repository in the product repository, which each
+lane brief names, and a row without it names no such file. Propose `pipeline/guidance-<name>.md` for it, and the owner
+can change the path there. `landing.merge` is `ff-only`, the fast-forward merge of the lane branch into the default
+branch, or `squash-pr`, the pull requests that the plan of a lane cuts, one for a plan with no cut and else a stack
+whose lowest pull request opens against the default branch, each of which the controller merges as a squash.
+`landing.push` is `ask`, under which a lane waits for the owner's word before it pushes, opens its pull requests or
+merges by fast-forward, or `go`, under which a lane goes on with no word, and `choices` holds the keys of the defaults
+2, 4, 5 and 6 in the words of the table of "The defaults of a lane". A change that the owner names goes into the YAML,
+and the owner confirms the result.
 
 **The folder of the worktrees.** For `worktrees`, show the resolved path of the checkout with the suffix `.worktrees`, a
 folder beside the checkout, which the owner can change in the confirmation, and ask no question for it. A row with the
@@ -74,9 +122,9 @@ profile holds no `owner_mark`, and the general definition applies.
 
 ## The call
 
-Call `mcp__pipeline__project_init` with `product`, `code`, `gates`, `landing`, `seats` and `staffing`, with `first_lane`
-when the owner named one, and with `owner_mark` when the confirmed YAML holds one. Without `first_lane` the call
-takes 1.
+Call `mcp__pipeline__project_init` with `product`, `choices`, `code`, `gates`, `landing`, `seats` and `staffing`, with
+`first_lane` when the owner named one, and with `owner_mark` when the confirmed YAML holds one. Without `first_lane` the
+call takes 1.
 
 **What it writes.** It writes `pipeline/project.yaml`, with the branch of the product checkout as `product_branch`, and
 the register index, and a stub of `pipeline/guidance.md`, the rule for LF line endings in `pipeline/.gitattributes` and
@@ -96,15 +144,16 @@ of its checkout, a product checkout with a detached HEAD, a product path that is
 repository, a blank code path, a blank `worktrees` folder, a blank `gates.full`, a code path in no git repository, and a
 profile with a missing key, a key that the plugin does not know, a value of the wrong type, a role of a class or a key
 of `runs` or of `efforts.runs` that the plugin does not know, an effort of the staffing that is none of `low`, `medium`,
-`high`, `xhigh` and `max`, a `landing.merge` other than `ff-only` and `squash-pr`, a class under `efforts.classes` that
-`classes` does not name, a seat matrix with no row, a seat row with a template that the plugin does not know, with a
-name that another row has or that is no word of lowercase letters, digits and hyphens, with a launcher that is no plain
-file name, with an effort other than `max` or `xhigh` or with a model that is no single word, a model below the floor or
-of no known family, two code repositories of one name, or a first lane below 1. The refusal names the branch, the key,
-the model, the name or the path. Correct a value that you read from the repository yourself, and take a value that the
-owner gave back to the owner. Then call again. For the clone, the refusal asks you to merge that remote-tracking branch
-into the branch of the checkout, which then holds the records, and to change the profile with
-`mcp__pipeline__profile_set` in place of a second `mcp__pipeline__project_init`.
+`high`, `xhigh` and `max`, a `landing.merge` other than `ff-only` and `squash-pr`, a `landing.push` other than `ask` and
+`go`, a word of a key of `choices` that the table of "The defaults of a lane" does not hold, a class under
+`efforts.classes` that `classes` does not name, a seat matrix with no row, a seat row with a template that the plugin
+does not know, with a name that another row has or that is no word of lowercase letters, digits and hyphens, with a
+launcher that is no plain file name, with an effort other than `max` or `xhigh` or with a model that is no single word,
+a model below the floor or of no known family, two code repositories of one name, or a first lane below 1. The refusal
+names the branch, the key, the model, the name or the path. Correct a value that you read from the repository yourself,
+and take a value that the owner gave back to the owner. Then call again. For the clone, the refusal asks you to merge
+that remote-tracking branch into the branch of the checkout, which then holds the records, and to change the profile
+with `mcp__pipeline__profile_set` in place of a second `mcp__pipeline__project_init`.
 
 **No remote and no push.** The skill creates no remote and pushes nothing, because a push leaves the machine and waits
 for the owner's word for that act.
@@ -131,10 +180,22 @@ a list that it is given.
 
 **Its answer.** It names the changed keys under `changed`, under `plan_check` the lanes whose pass it took back, and
 under `ended` the prepared task runs that a change under `staffing` ended. A change under `staffing` holds no lane and
-takes back no pass, so each open lane follows the changed profile under its applied option. The lanes under `plan_check`
-run `mcp__pipeline__plan_check` again. Dispatch the ended runs again, those of a lane under `plan_check` once that lane
+takes back no pass, so each open lane follows the changed profile under its applied option. A change of a key of
+`choices` or of `landing.push` ends no run and takes back no pass, and each lane follows the changed key for each choice
+that its ruling of the choices does not name, as "The choices of a lane" of `pipeline:running-lanes` says, apart from
+`choices.staffing`: the message of each lane that opens later shows it as the default, and no open lane follows it,
+since a lane whose ruling names no staffing keeps the table and the stop. The lanes under `plan_check` run
+`mcp__pipeline__plan_check` again. Dispatch the ended runs again, those of a lane under `plan_check` once that lane
 passes it. A change of `gates.full` makes `mcp__pipeline__lane_close` refuse the runs of the gate `full` under the
 earlier command, so each open lane that ran the gate before the change runs it again.
+
+**A profile that lacks the block.** Where a tool refuses a product because its profile lacks the key `choices`, send the
+message of "The defaults of a lane" as the whole final message of a turn, with the answers in their order and the mark
+"(default)" at the answer that the profile holds for each default, or at the default of the plugin for a key that the
+profile lacks. Its first line then says "each with the default of the project" in place of "each with the default of
+the plugin". Then show the keys that change as YAML for one confirmation, as the first paragraph of this section says,
+and call `mcp__pipeline__profile_set` once with `choices` with its five keys, and with `landing` where the owner changed
+the default 1 or 3.
 
 **A change of a code path.** A change of the `path` of a code repository is checked against the open lanes of that
 repository: the new path is the top of its checkout, that checkout holds the default branch of the row as well as the
@@ -157,5 +218,6 @@ where it never finished opening, then call again. `mcp__pipeline__profile_set` h
 
 - After the answer of `mcp__pipeline__project_init` or `mcp__pipeline__profile_set`, once the call that sent you here
   ran again.
-- At each of the three questions and at the confirmation, each the whole final message of a turn.
+- At each of the three questions, at the message of the defaults and at the confirmation, each the whole final message
+  of a turn.
 - When the product repository is the code repository and the owner did not confirm that.
