@@ -35,7 +35,8 @@ line at the landing takes `--update-refs`, as `git -C <worktree> rebase --update
 with the default branch as `<target>`, so the branches of the heads that "The stretches of the stack" below sets move
 with their stretches. A rebase that stops on a conflict is aborted, and the conflict goes to an implementer through a
 `mcp__pipeline__dispatch` of the purpose `other` with `role: implementer` and a brief file that names the conflicting
-paths. Under a pull request landing, record the commit of the target after the rebase, as
+paths and the command of the rebase that stopped, with its `--update-refs` and, where the rebase took them, its `--onto`
+and its range. Under a pull request landing, record the commit of the target after the rebase, as
 `git -C <worktree> rev-parse <target>` prints it, as the base with `mcp__pipeline__lane_set`, `lane` and `base`, as
 "After a merge below the top" of step 4 of "A pull request" does, because the placement of "The stretches of the stack"
 reads the line from the base on record. After the rebase, a pass on record counts for the new HEAD where it holds the
