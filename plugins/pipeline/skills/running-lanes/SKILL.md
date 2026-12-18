@@ -76,20 +76,26 @@ the lane waits at `landing`.
 **`minor-pass`.** `pipeline:driving-task-loops` has one implementer apply the open lane items, through a dispatch of the
 purpose `minor-pass`.
 
-**`open`.** This skill calls `mcp__pipeline__create_worktree` with `code` and the name of the lane, then
-`mcp__pipeline__lane_open` with `name`, `kind` (`hotfix` or `plan`), `code` and `worktree` of that answer, and with
-`prep` for a lane that a prep handed over, then runs the setup. A hotfix skips the stages that the list marks for it.
-Run each command of `setup` of the answer of `mcp__pipeline__create_worktree` in the worktree in your own shell, in the
-order of the list, as a background command as you run the full gate, because a command such as the first build of a code
-index runs for minutes. Record the run with `mcp__pipeline__check_record`, `kind: setup`, `name: setup` and the result,
-and a `fail` names the failed command in `note`. An empty list takes no run and no record. A failed setup holds the lane
-at `open` until a pass or a `reason`. For a lane that `status` shows at the stage `open`, the worktree and the lane
-exist, so call no `mcp__pipeline__create_worktree`: run the setup of its code row in `project.yaml` where the list holds
-a command and the lane holds no pass of it, record the run and move the lane on. A pass of the setup is on record in
-`checks` of `ledger/state.yaml` in the folder of the lane, since the answer of `status` holds no check and its next step
-names the setup only while its run failed. For a lane whose hand-over holds a line in the form of "The lanes of one
-design" below that names it, as a dependent lane, as a lane that builds a part of a register item or as an upstream
-lane, record the rulings of that section before the dispatch of its spec, and open a stacked lane as that section says.
+**`open`.** Before `mcp__pipeline__create_worktree`, this skill puts the choices of the lane to the owner, as "The
+choices of a lane" below says. Then it calls `mcp__pipeline__create_worktree` with `code` and the name of the lane, then
+`mcp__pipeline__lane_open` with `name`, `kind` (`hotfix` or `plan`) as the owner answered the choice of the kind, `code`
+and `worktree` of the answer of `mcp__pipeline__create_worktree`, and with `prep` for a lane that a prep handed over.
+Right after `mcp__pipeline__lane_open`, in the same turn, record the ruling of the choices as that section says, then
+run the setup. A hotfix skips the stages that the list marks for it. Run each command of `setup` of the answer of
+`mcp__pipeline__create_worktree` in the worktree in your own shell, in the order of the list, as a background command as
+you run the full gate, because a command such as the first build of a code index runs for minutes. Record the run with
+`mcp__pipeline__check_record`, `kind: setup`, `name: setup` and the result, and a `fail` names the failed command in
+`note`. An empty list takes no run and no record. A failed setup holds the lane at `open` until a pass or a `reason`.
+For a lane that `status` shows at the stage `open`, the worktree and the lane exist, so call no
+`mcp__pipeline__create_worktree`: run the setup of its code row in `project.yaml` where the list holds a command and the
+lane holds no pass of it, record the run and move the lane on. Where that lane holds no ruling of its choices, as after
+a session that ended between `mcp__pipeline__lane_open` and `mcp__pipeline__ruling_add`, send the message of "The
+choices of a lane" without the choice of the kind, which `lane.yaml` holds, and record the ruling of the choices before
+the dispatch of the spec, or before the plan of a hotfix. A pass of the setup is on record in `checks` of
+`ledger/state.yaml` in the folder of the lane, since the answer of `status` holds no check and its next step names the
+setup only while its run failed. For a lane whose hand-over holds a line in the form of "The lanes of one design" below
+that names it, as a dependent lane, as a lane that builds a part of a register item or as an upstream lane, record the
+rulings of that section before the dispatch of its spec, and open a stacked lane as that section says.
 
 **`outline`.** `pipeline:authoring-specs-and-plans` has the author write the outline block of `plan.md` with the
 staffing options, and `mcp__pipeline__staffing_propose` writes a waiting staffing whose table the owner approves. The
@@ -214,6 +220,130 @@ a pass under the command that `gates.full` holds, the answer names the next stag
 `mcp__pipeline__check_record` as well. After a fail it asks for the fix and a new run of the gate, and `status` repeats
 that step until a pass is on record. A fix goes to an implementer through a dispatch of the purpose `other` with
 `role: implementer` and a brief file that names the failure.
+
+## The choices of a lane
+
+**The message.** Before `mcp__pipeline__create_worktree` and `mcp__pipeline__lane_open`, put the choices of the lane to
+the owner in one message, as the whole final message of a turn, each choice with the default of the project:
+
+| Choice | Its default |
+|---|---|
+| 1. Kind | `plan` |
+| 2. Staffing | `choices.staffing` of `project.yaml` |
+| 3. Review seats | Each seat of the matrix `seats` |
+| 4. Pull requests | `choices.pull_requests`, with `choices.size_target` as the target of the project |
+| 5. Opening the pull requests | `landing.push` |
+| 6. A review, a comment or a failed check on a pull request | `choices.reaction` |
+| 7. Merges | `choices.merges` |
+
+Under `landing.merge: squash-pr` the message holds the seven choices, with `<name>` for the name of the lane and
+`<target>` for `choices.size_target`:
+
+> Before the lane `<name>` opens: 7 choices, each with the default of the project. Answer with the numbers that you
+> change, or with "defaults".
+>
+> 1. **Kind.** A lane of the kind `plan` (default), or a `hotfix`, which leaves out the spec, the review points, the
+>    simplify round and the branch review.
+> 2. **Staffing.** I show you the staffing table after the outline and wait (default), or the lane takes
+>    `product-default` with no stop.
+> 3. **Review seats.** Each seat of the matrix of the profile (default), or an effort or a launcher of yours for this
+>    lane.
+> 4. **Pull requests.** Several, cut by meaning, with the target of the project, `<target>` changed lines (default),
+>    several with a figure of yours, or one.
+> 5. **Opening the pull requests.** I show you each title, text and size and wait for your word (default), or I push and
+>    open them with no word.
+> 6. **A review, a comment or a failed check on a pull request.** I triage it and ask you before I react (default), or I
+>    triage and fix with no word.
+> 7. **Merges.** I merge on your word for each merge (default), I merge a pull request once the host shows it ready,
+>    or the merge happens on the host: I start no merge and ask for no word, and go on once the host shows the pull
+>    request as merged.
+>
+> A reply on the host takes your word each time, whatever you choose here.
+
+Under `ff-only` it holds the choices 1 to 3:
+
+> Before the lane `<name>` opens: 3 choices, each with the default of the project. Answer with the numbers that you
+> change, or with "defaults".
+>
+> 1. **Kind.** A lane of the kind `plan` (default), or a `hotfix`, which leaves out the spec, the review points, the
+>    simplify round and the branch review.
+> 2. **Staffing.** I show you the staffing table after the outline and wait (default), or the lane takes
+>    `product-default` with no stop.
+> 3. **Review seats.** Each seat of the matrix of the profile (default), or an effort or a launcher of yours for this
+>    lane.
+>
+> The merge and the push wait for your word, as `landing.push: ask` of the profile says.
+
+That closing line stands where `landing.push` of the profile is `ask`. Where it is `go`, the form closes with "The merge
+and the push go with no word, as `landing.push: go` of the profile says." The two forms show each default of the plugin
+first and marked "(default)". Where the profile holds another answer, that answer stands first among the answers of its
+choice with the mark, and the default of the plugin follows it.
+
+The owner answers with the numbers to change, each with its answer where the choice has more than two answers or takes a
+figure, an effort or a launcher, or with "defaults". A failed seat, a review beyond the two review points and a reply on
+the host stay outside the message, as "The cadence" and `pipeline:closing-out-lanes` hold them.
+
+**The session.** The message goes out in the session that opens the lane, also for a lane that a prep handed over to
+that session. Where `lanes` in `prep.yaml` of the prep holds a row that has no lane yet and that this session opens
+later, as a dependent lane of "The lanes of one design" below, the one message names each such lane beside the first.
+Its first line names the lanes, as in "Before the lanes `<first>` and `<second>` open: 7 choices for each lane, each
+with the default of the project." The choices stand once, since the defaults of one project are the same for each lane,
+and the owner answers for each lane by its name. So a lane that opens in the middle of a run stops for no message.
+
+**The ruling of the choices.** Right after `mcp__pipeline__lane_open`, before the dispatch of the spec, or before the
+plan of a hotfix, record the answers as one ruling of the lane with `mcp__pipeline__ruling_add`: `lane`, `by: owner`,
+the `words` as typed and `eye: true`. Its text opens with "The choices of the lane." and states each choice of the
+message with its name and its answer in the words below, also where the owner kept the default:
+
+| Choice | The default of the plugin | The other answers |
+|---|---|---|
+| Kind | plan | hotfix |
+| Staffing | the table and a stop | `product-default` with no stop |
+| Review seats | each seat of the matrix | the effort `<effort>`, the launcher `<launcher>`, or both |
+| Pull requests | several, with a size target of `<n>` changed lines | one |
+| Opening the pull requests | on the owner's word | no word |
+| A review, a comment or a failed check | a question before the reaction | the triage and the fix with no word |
+| Merges | on the owner's word for each merge | once the host shows it ready, on the host |
+
+The text of a lane that kept each default under `squash-pr`:
+
+```
+The choices of the lane. Kind: plan. Staffing: the table and a stop. Review seats: each seat of the matrix. Pull
+requests: several, with a size target of 500 changed lines. Opening the pull requests: on the owner's word. A review, a
+comment or a failed check: a question before the reaction. Merges: on the owner's word for each merge.
+```
+
+Under `ff-only` the text ends with the review seats. The ruling of the choices of a lane is its ruling whose text opens
+with "The choices of the lane." and that no later ruling revises. It is the one record of the choices, and the module
+holds no key and no input for them. `mcp__pipeline__status` shows it under `eye` at each take-up, and each brief that
+the module cuts from a template of the kit holds it among its rulings, where it binds over each other source, so the
+authors read the cut and its figure there.
+
+**A later word.** A word of the owner during the lane that changes a choice goes on record as a ruling by the owner with
+`eye: true`, whose text opens with "The choices of the lane." as well and states each choice again, and which names the
+ruling of the choices in `revises`. So the ruling in force holds the whole set. For a lane with no ruling of its
+choices, the ruling of a later word names no `revises`, opens with "The choices of the lane." and states the choices
+that the word changes. Each other choice goes on as "A lane with no ruling of its choices" below says, so the staffing
+keeps the table and the stop where the word does not change it. An order to continue autonomously keeps its own ruling,
+as "Under an order to continue autonomously" of `pipeline:closing-out-lanes` says. Where a later word answers the
+reaction with a question before the reaction, or the merges with the owner's word for each merge, while such an order
+stands, record the take-back of the order as a second ruling with `eye: true` that names the order in `revises`, as that
+paragraph says of a take-back.
+
+**The lanes that the message named ahead.** The answers for a lane that has not opened go on record as a ruling of the
+prep, through `mcp__pipeline__ruling_add` with `prep`, `by: owner`, the `words` and `eye: true`, and a text that opens
+with "The choices of the lane `<name>`." and goes on in the words above. `mcp__pipeline__ruling_add` makes no commit,
+and the open of a lane commits `prep.yaml` alone, so commit the folder of the prep with one call of
+`mcp__pipeline__prep_set` with `name` and `next`: the next step on record, with a sentence added that names that
+ruling. At the open of that lane, send no message, and record its ruling of the choices with the text of that ruling,
+whose first sentence becomes "The choices of the lane.", and with its words.
+
+**A lane with no ruling of its choices.** A lane that opened with no message of its choices, as a lane that a session
+opened without this skill, holds none. For such a lane the staffing keeps its table and its stop, since
+`mcp__pipeline__staffing_apply` takes the owner's words and the profile holds none, the review seats take the matrix,
+and each other choice that a key of the profile holds takes the value of that key. A choice that the ruling of the
+choices of a lane does not name, as each of the choices 4 to 7 under `ff-only`, takes the key of the profile in the same
+way.
 
 ## The lanes of one design
 
@@ -478,9 +608,12 @@ last run writes its whole context to the prompt cache again.
 
 After the fold of review point 1, a ruling stands on record alone, and no author runs for it, because the module cuts
 each ruling in force into the brief of each later run and no later run reads the spec or the plan without the rulings.
-Two kinds of ruling still take a dispatch of the part. A ruling that adds a task or changes a row of the outline goes to
-the plan author, because the task table and `mcp__pipeline__plan_check` read `plan.md`. A rework of the design that the
-owner orders goes to the author of the part that it reworks.
+Three kinds of ruling still take a dispatch of the part. A ruling that adds a task or changes a row of the outline goes
+to the plan author, because the task table and `mcp__pipeline__plan_check` read `plan.md`. A later word of the owner on
+the pull requests of the lane or their size target, before the push that opens the stack, goes to the plan author as
+such a ruling does, because the landing reads the cut from `plan.md`, and the edit of `plan.md` takes the pass of
+`mcp__pipeline__plan_check` back as for that ruling. A rework of the design that the owner orders goes to the author of
+the part that it reworks.
 
 **A standing order on a role goes to the profile.** When the owner gives a standing order on the model of a role, such
 as each review on opus, name to the owner the key of `staffing` in `project.yaml` that changes, and call
