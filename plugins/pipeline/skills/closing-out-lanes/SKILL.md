@@ -145,12 +145,12 @@ gh pr create --repo <owner>/<repository> --base <base branch> --head <remote bra
 `<branch>` is the branch of the head of the pull request: `<lane branch>-pr-<k>` below the top, and the lane branch for
 the top. The lowest pull request takes the default branch as `<base branch>`, and each other one the remote branch of
 the pull request below it. `<owner>/<repository>` comes from the URL that `git -C <code path> remote get-url <remote>`
-prints. While the upstream pull request is open, the lowest pull request of a stacked lane takes the remote branch of
-that pull request as `--base`, as "A lane that lands after another lane" says. The guidance of the product holds the
-names of the remote branches, a draft state (`--draft`) and the reviewers (`--reviewer`). Without it each branch goes to
-the remote under its own name, and each pull request opens ready for review with no reviewer asked. A pull request that
-opens as a draft is marked ready by a person on the host or as the guidance of the product says, because you start no
-step on a pull request on your own.
+prints. While the upstream lane holds open pull requests, the lowest pull request of a stacked lane takes the remote
+branch of the top pull request of the upstream lane as `--base`, as "A lane that lands after another lane" says. The
+guidance of the product holds the names of the remote branches, a draft state (`--draft`) and the reviewers
+(`--reviewer`). Without it each branch goes to the remote under its own name, and each pull request opens ready for
+review with no reviewer asked. A pull request that opens as a draft is marked ready by a person on the host or as the
+guidance of the product says, because you start no step on a pull request on your own.
 
 **2. The record.** Call `mcp__pipeline__lane_set` once with `lane` and `pull_requests`, the URLs that `gh pr create`
 printed, from the bottom up, and run the command `read` of each entry under `pull_requests` of its answer as the tool
@@ -446,8 +446,9 @@ has landed. A lane that holds at `landing` passes its full gate, its branch revi
 until then.
 
 **When the upstream lane has landed.** The upstream lane has landed under `ff-only` once it closed, and under
-`squash-pr` once its pull request is merged into the default branch. A session that holds the dependent lane and not the
-upstream lane reads `closed.landed` in `ledger/state.yaml` of the upstream lane when it takes the dependent lane up.
+`squash-pr` once its last pull request, the top of its stack, is merged into the default branch. A merge of a pull
+request of the upstream lane below its top is no landing of that lane. A session that holds the dependent lane and not
+the upstream lane reads `closed.landed` in `ledger/state.yaml` of the upstream lane when it takes the dependent lane up.
 
 **The sync step.** This paragraph holds for a lane that reads output of the upstream code, since a stacked lane takes
 its restack under the rules of "The restack" below. The step writes to the worktree, so an implementer runs it. Call
@@ -491,14 +492,19 @@ upstream lane has landed, a stacked lane checks against the head of the upstream
 `<remote>/<default branch>` in "The points of the check", at the same points, and `<remote>` stays the remote of the
 default branch. The lane takes no rebase onto the default branch then.
 
-**The restack.** The sync step of a stacked lane is the restack, `git -C <worktree> rebase --onto <target> <base>`, with
-`base` of `lane.yaml` as `<base>`, which moves the commits of the lane alone. The form with `--onto` holds under both
-landing modes, because after a squash the default branch holds none of the upstream commits, and a rebase without it
-would replay them. The restack has two occasions, each with its target:
+**The restack.** The sync step of a stacked lane is the restack,
+`git -C <worktree> rebase --update-refs --onto <target> <base>`, with `base` of `lane.yaml` as `<base>`, which moves the
+commits of the lane alone. `--update-refs` moves the branches of the heads that "The stretches of the stack" sets, so
+for a stacked lane with several pull requests each branch moves with its stretch. The form with `--onto` holds under
+both landing modes, because after a squash the default branch holds none of the upstream commits, and a rebase without
+it would replay them. The restack has two occasions, each with its target:
 
-- The head of the upstream branch moved after the base, as after a reaction on the upstream pull request or a rebase of
-  the upstream lane. The target is that head. Check for it before each push of the lane branch, and after you brought a
-  push by another person into the branch, since such a push can merge the upstream branch.
+- The head of the upstream branch moved after the base, as after a reaction on a pull request of the upstream lane, a
+  rebase of the upstream lane, the placement of the upstream lane, or its rebase after a merge of one of its pull
+  requests below the top. The target is that head. Check for it before each push of the lane branch, and after you
+  brought a push by another person into the branch, since such a push can merge the upstream branch. Where that head
+  moved with an equal tree, as `git -C <worktree> rev-parse <head>^{tree}` prints the same tree for the old head and the
+  new one, with the base on record as the old head, the restack changes no file and takes no run of the gate.
 - The upstream lane has landed. The target is the default branch, as `<remote>/<default branch>` after a fetch under a
   pull request landing.
 
@@ -512,42 +518,51 @@ to the owner as a question. Resolve the target to its commit with `git rev-parse
 rebase and in the record of the base. The restack waits until each task of the lane is complete or dropped and each run
 and each seat of the lane has ended. It follows the rules of a rebase at the landing: you run a clean one yourself, a
 rebase that stops on a conflict is aborted and goes to an implementer whose brief names the conflicting paths and the
-command with `--onto`, one scoped review reads a resolved conflict as "What reads the result" says, and the full gate
-runs at the head after the restack, with its record, where a pass of the full gate is on record for the lane and none
-holds the tree of that head, so a restack that changes no file takes no run. Where the wave of "A change from an
-upstream lane" of `pipeline:folding-review-findings` follows the restack, that gate runs once, after the wave. Where no
-pass is on record, the first run of the gate at `final-gate` covers the restack.
+command of the restack with `--update-refs` and `--onto`, one scoped review reads a resolved conflict as "What reads the
+result" says, and the full gate runs at the head after the restack, with its record, where a pass of the full gate is
+on record for the lane and none holds the tree of that head, so a restack that changes no file takes no run. Where the
+wave of "A change from an upstream lane" of `pipeline:folding-review-findings` follows the restack, that gate runs once,
+after the wave. Where no pass is on record, the first run of the gate at `final-gate` covers the restack.
 
 **The base.** After each restack and before the next dispatch, call `mcp__pipeline__lane_set` with `lane` and `base`,
 the commit of the target, because each range of a brief and of the seats starts at the base on record, and
 `mcp__pipeline__lane_set` with `worktree` refuses a head that does not descend from it.
 
-**The pull request of a stacked lane.** Under `squash-pr`, while the upstream pull request is open, the pull request of
-a stacked lane opens with the remote branch of the upstream pull request as `--base`, which
-`gh pr view '<upstream url>' --json headRefName --jq .headRefName` prints, with the `pull_request` in `lane.yaml` of the
-upstream lane as `<upstream url>`. Its text names that pull request, and its diff holds the commits of the lane alone. A
-stacked lane whose upstream lane has landed opens its pull request against the default branch after the restack, as each
-lane does. A stacked lane waits with the push that opens its pull request until its upstream lane has landed or holds an
-open pull request on record, the `pull_request` in `lane.yaml` of that lane, because step 1 of "A pull request" would
-otherwise open it against the default branch with the commits of both lanes in its diff. As for each dependent lane,
-`merge-state CLEAN` opens no question and no merge until the upstream lane has landed. Where the view of the pull
-request shows `state MERGED` and, after the fetch of step 5 of "A pull request",
+**The pull request of a stacked lane.** Under `squash-pr`, while the upstream lane holds open pull requests, the lowest
+pull request of a stacked lane opens with the remote branch of the top pull request of the upstream lane as `--base`,
+because the stacked lane opened on the head of the upstream branch, which is the head of that pull request.
+`gh pr view '<upstream url>' --json headRefName --jq .headRefName` prints that remote branch, where `<upstream url>` is
+the last URL under `pull_requests` in `lane.yaml` of the upstream lane, or the URL under `pull_request` where the file
+holds that key and no list. The text of the lowest pull request of the stacked lane names that upstream pull request,
+the pull requests above it take their bases as step 1 of "A pull request" says, and the diff of each pull request of
+the stacked lane holds commits of the lane alone. A stacked lane whose upstream lane has landed opens its lowest pull
+request against the default branch after the restack, as each lane does. A stacked lane waits with the push that opens
+its pull requests until its upstream lane has landed or holds its pull requests on record, under `pull_requests` or
+`pull_request` in `lane.yaml` of that lane, because step 1 of "A pull request" would otherwise open its lowest pull
+request against the default branch with the commits of both lanes in its diff. As for each dependent lane,
+`merge-state CLEAN` opens no question and no merge until the upstream lane has landed. Where the view of the lowest pull
+request of the stacked lane shows `state MERGED` and, after the fetch of step 5 of "A pull request",
 `git -C <code path> merge-base --is-ancestor <commit> <remote>/<default branch>` fails for the commit of that line, the
 merge went into the upstream branch, so the lane stays at `landing` and the case goes to the owner as a question. The
-merge of the upstream pull request counts as an action on the pull request of the stacked lane, so the question of "An
-action on the pull request" comes first, and the owner's answer covers the move of the base and the forced push, as an
-order to continue autonomously does. The reaction runs in this order, in place of the one that "The landing" gives:
+merge of the top pull request of the upstream lane counts as an action on the pull requests of the stacked lane, so the
+question of "An action on the pull request" comes first, and the owner's answer covers the move of the base and the
+forced pushes, as an order to continue autonomously does. A merge of an upstream pull request below its top takes the
+restack onto the head of the upstream branch that the rebase of the upstream lane after that merge moved, as the first
+occasion of "The restack" says. The reaction to the merge of the top pull request of the upstream lane runs in this
+order, in place of the one that "The landing" gives, with the lowest open pull request of the stacked lane as `<url>` in
+items 1 and 2:
 
 1. The read of the base of the pull request, `gh pr view '<url>' --json baseRefName --jq .baseRefName`. Where the
    repository deletes the branch of a pull request at its merge, the host has moved the base to the default branch
    already.
 2. `gh pr edit '<url>' --base <default branch>`, where the read prints another branch.
 3. The restack onto `<remote>/<default branch>` and the record of the base.
-4. The full gate with its record where no pass holds the tree of the head after the restack, then the forced push of "An
-   open pull request" and a `read`.
+4. The full gate with its record for each head whose tree no pass holds after the restack, in the order that "When the
+   base moved" gives after a rebase of a stack, then the forced push of "An open pull request" for each branch of the
+   stack of the stacked lane and a `read` of each of its pull requests.
 
 Where the guidance of the product holds a ruleset that dismisses an approval at a change of the base or at a push, the
-question says that the pull request will wait for another approval.
+question says that the pull requests of the stacked lane will wait for another approval.
 
 **More than two lanes.** Each lane stacks on the one lane below it in its repository, and the lanes land from the bottom
 up. The restack of a lane in the middle moves the head that the lane above it restacks onto.
