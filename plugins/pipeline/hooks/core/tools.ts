@@ -664,7 +664,9 @@ export const TOOLS: ToolDef[] = [
         gates: { type: 'object', description: 'The keys of gates that change, as full.' },
         landing: {
           type: 'object',
-          description: 'The keys of landing that change, as merge or push, where push takes ask or go.',
+          description:
+            'The keys of landing that change, as merge or push, where push takes ' +
+            `${joinWith(PROFILE_WORDS['landing.push'], 'or')}.`,
         },
         choices: {
           type: 'object',

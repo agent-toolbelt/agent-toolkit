@@ -13,13 +13,19 @@ export const TEMPLATES = ['adversarial', 'regular'] as const
 /** The landing modes of landing.merge, each one that pipeline:closing-out-lanes holds a rule for. */
 export const LANDING_MERGES: ReadonlyArray<Profile['landing']['merge']> = ['ff-only', 'squash-pr']
 /** The words that a key of the profile takes, by the path of the key, the default of the plugin first. */
-export const PROFILE_WORDS = {
+export const PROFILE_WORDS: {
+  'choices.merges': ReadonlyArray<Profile['choices']['merges']>
+  'choices.pull_requests': ReadonlyArray<Profile['choices']['pull_requests']>
+  'choices.reaction': ReadonlyArray<Profile['choices']['reaction']>
+  'choices.staffing': ReadonlyArray<Profile['choices']['staffing']>
+  'landing.push': ReadonlyArray<Profile['landing']['push']>
+} = {
   'choices.merges': ['ask', 'ready', 'host'],
   'choices.pull_requests': ['several', 'one'],
   'choices.reaction': ['ask', 'fix'],
   'choices.staffing': ['table', 'product-default'],
   'landing.push': ['ask', 'go'],
-} as const
+}
 /** The name of a seat launcher as find-launcher.sh takes it: a plain file name, which stays inside one folder. */
 const LAUNCHER = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
 /** A model as one argument of the command of a seat, with the square brackets of a context window mark. */
