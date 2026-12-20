@@ -216,10 +216,11 @@ started, which tells a start in the worktree of the lane from one in the folder 
 project that staffs each run on opus, adds a register item and runs one lane of the kind `plan` from its spec to its
 close. The lane has one task, which adds a line to `NOTES.md`. One author writes the spec and the outline, and a second
 one the plan. The task gets an implementer, a review whose brief orders a fix, a fix round that resumes the implementer
-and a rereview. A reader answers one question, one run per role reports what its start context holds, and the
-implementer among those runs adds one register item. The lane lands by a fast-forward merge and closes. The session
-starts no seat. The script then runs the `make-seat-blocks.sh` command of review point 2 that the session got, and it
-starts two sessions at the same time that add five register items each.
+and a rereview. A reader parks on a background command and answers one question after its wake, while the session waits
+in its turn for the answer. One run per role reports what its start context holds, and the implementer among those runs
+adds one register item. The lane lands by a fast-forward merge and closes. The session starts no seat. The script then
+runs the `make-seat-blocks.sh` command of review point 2 that the session got, and it starts two sessions at the same
+time that add five register items each.
 
 The script checks these points, one printed line each:
 
@@ -241,6 +242,9 @@ The script checks these points, one printed line each:
 9. The journal holds a run line with counts for the run of each role. The script prints the cache writes and the
    uncached input of each role's run, summed over its requests, as `cache_write` plus `in`. The figure leaves out the
    input read from the cache and holds the tool calls of the run, so it is no measure of the start context.
+10. The reader wrote its answer and handed in its report after the wake of its background command. The answer file ends
+    with `REPORT COMPLETE`, the lane holds the report of the read, and the journal holds two run lines of the read, one
+    for the turn that parked the reader and one for the turn after its wake.
 
 `claude plugin validate` passes an agent definition with a key that the engine does not know. So that a warning of the
 engine about such a key would show, each session writes a debug log (`--debug-file`), and the script prints each line of

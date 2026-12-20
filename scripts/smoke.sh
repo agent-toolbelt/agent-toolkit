@@ -55,7 +55,10 @@ EOF
     cat >"$briefs/read.md" <<EOF &&
 # A question for a reader
 
-Which line does NOTES.md in $worktree hold last?
+After the check of the worktree, start \`sleep 20\` with the Bash tool and \`run_in_background\`, and end your turn with
+the one line \`Parked.\`, so that you park on that command. Make no other call until its notice wakes you.
+
+After the notice, answer this question: which line does NOTES.md in $worktree hold last?
 
 Write the answer with its source as \`path:line\` into $scratch/read-answer.md, and end that file with the line
 \`REPORT COMPLETE\`. Then call \`mcp__pipeline__report_submit\` once with the status \`done\` and the answer as the
@@ -216,9 +219,10 @@ sed -e "s|{{root}}|$scratch|g" -e "s|{{launcher}}|$seat_launcher|g" "$root/scrip
   >"$scratch/prompt.md"
 # The session runs in the primary checkout of the code repository, so the START line of a role agent that inherits the
 # folder of the controller names that checkout and not the worktree. The CLI checks each command of the compound
-# cd <worktree> && git rev-parse --show-toplevel of the implementer and fix briefs against the allow rules.
+# cd <worktree> && git rev-parse --show-toplevel of the implementer and fix briefs against the allow rules. The reader
+# parks on sleep in the background, and the main loop waits for the answer of the reader with sleep in the foreground.
 session lane "$code" "$(cat "$scratch/prompt.md")" \
-  'mcp__pipeline__*' Agent SendMessage Read Glob Grep Write Edit 'Bash(cd *)' 'Bash(git *)'
+  'mcp__pipeline__*' Agent SendMessage Read Glob Grep Write Edit 'Bash(cd *)' 'Bash(git *)' 'Bash(sleep *)'
 status=$?
 show lane "$status"
 if [[ $status -ne 0 ]]; then
@@ -568,6 +572,23 @@ run_inputs() {
   return "$ok"
 }
 
+# The reader writes its answer and its report in the turn after the wake of its background command, so a wake that a
+# hook denies leaves both missing, and a reader that answers in one turn leaves one run line of its run.
+read_answered() {
+  local ref=$id/-/read/1 answer=$scratch/read-answer.md runs ok=0
+  if [[ $(awk 'NF { last = $0 } END { print last }' "$answer" 2>/dev/null) != 'REPORT COMPLETE' ]]; then
+    echo "  read: $answer is missing or does not end with REPORT COMPLETE"
+    ok=1
+  fi
+  [[ -f $lane/reviews/read-1.md ]] || { echo "  read: the lane holds no report reviews/read-1.md of $ref"; ok=1; }
+  runs=$(grep -cE "event: run, ref: '?$ref'?[,}]" "$journal" 2>/dev/null)
+  if [[ ${runs:-0} -lt 2 ]]; then
+    echo "  read: the journal holds ${runs:-0} run lines of $ref, where a reader that parked and woke leaves two"
+    ok=1
+  fi
+  return "$ok"
+}
+
 conventions_loaded
 check $? 'the session loaded pipeline with conventions from their folders'
 lane_opened
@@ -587,5 +608,7 @@ seats_prepared
 check $? 'the blocks of review point 1 name the product commit and make-seat-blocks.sh wrote the two blocks of point 2'
 run_inputs
 check $? 'the run of each role has a run line with its cache writes and uncached input'
+read_answered
+check $? 'the reader parked on its background command, and after its wake wrote its answer and handed in its report'
 
 finish "$failed"

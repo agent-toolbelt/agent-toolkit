@@ -113,7 +113,12 @@ passes `lane: <lane>`.
    4. Call `mcp__pipeline__dispatch` with `purpose: rereview` and `task: 1`, and start the reviewer.
    5. Call `mcp__pipeline__task_close` with `task: 1` and `outcome: complete`.
 
-8. Call `mcp__pipeline__dispatch` with `purpose: read` and `brief: "{{root}}/briefs/read.md"`, and start the reader.
+8. Call `mcp__pipeline__dispatch` with `purpose: read` and `brief: "{{root}}/briefs/read.md"`, and start the reader
+   with `run_in_background`, in place of the foreground that "A role agent" orders, as the runs of a lane start. The
+   reader parks on a background command of its own and answers after its wake, and a headless session ends with the
+   turn of its main loop, so stay in your turn: run `sleep 10`, then read `{{root}}/read-answer.md` with the Read tool,
+   and repeat the two until that file ends with the line `REPORT COMPLETE`, for 18 runs of `sleep 10` at most. A read
+   that finds no file counts as a file without that line. Then go on with step 9.
 
 9. For each role in the order author, implementer, reader, reviewer, call `mcp__pipeline__dispatch` with
    `purpose: other`, the role as `role` and `brief: "{{root}}/briefs/context.md"`, and start the agent.
