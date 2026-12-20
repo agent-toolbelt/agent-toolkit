@@ -21,7 +21,8 @@
 # SKIPPED and SUCCESS and whose link names a job of GitHub Actions in the repository of the pull request. A section
 # opens with "=== " and the line of the view of its action or its check. The body of a comment or a review follows it,
 # then for a review each comment in the code under a line "--- <path>:<line>", and for a check the log of the failed
-# steps of its job. text prints the line of each section that it wrote and nothing else.
+# steps of its job with "| " at the head of each line, since the code of the pull request writes the log and a line of
+# it could otherwise stand as a header. text prints the line of each section that it wrote and nothing else.
 # commits writes the log of the commits of <old head>..<head> to the commits file, each with its message and its diff,
 # and a merge commit with the difference between a new merge of its parents and the commit. It prints the hash of each
 # commit of the range and nothing else, and it writes no file for a range with a merge of more than two parents.
@@ -176,7 +177,7 @@ if [ "$mode" = text ]; then
   # has not completed too, since a section with no log would let the round of its check close with the cause unread.
   while IFS= read -r -u 3 check; do
     printf '=== %s\n' "${check#* }" >>"$file"
-    gh run view --job "${check%% *}" --repo "$repo" --log-failed >>"$file"
+    gh run view --job "${check%% *}" --repo "$repo" --log-failed | sed 's/^/| /' >>"$file"
   done 3< <(jq -r '.checks[] | "\(.job) \(.line)"' <<<"$sections")
   jq -r '.actions[].line, .checks[].line' <<<"$sections"
   exit 0
