@@ -590,7 +590,7 @@ rounds 1 and 2. The module cuts the brief of either run again with each ruling i
 dispatch where "The author runs that a ruling starts" below orders one, and a lane with no such part moves on. Each
 other run that stopped at `needs-ruling`, such as a final review, a fold draft or a read, takes one more dispatch of its
 purpose before the stage goes on, with the inputs that its first call gave: its `brief` or its `template`, its `role`,
-its `task` and its slots. Where its brief holds no rulings, a line under the first line of the prompt of that dispatch
+its slots and its `task`. Where its brief holds no rulings, a line under the first line of the prompt of that dispatch
 names each new ruling. A drafting run takes no such dispatch. The report of a drafting run starts no run, and you read
 it at `blocked`, `done-with-concerns` and `needs-ruling` as each report. Each question of the first report that the run
 left without a row, whether it handed in no rows or stopped behind part of them, stays yours: rule what you can, and
