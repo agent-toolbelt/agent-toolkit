@@ -133,6 +133,12 @@ const CHOICES = {
       'The staffing of a lane. table: the staffing table after the outline, and a stop. product-default: the ' +
       'option product-default with no stop.',
   },
+  trusted_accounts: {
+    ...STRINGS,
+    description:
+      'The logins whose text a lane reads on its pull requests beside the owners, members and collaborators of the ' +
+      'repository and the login of gh, as a review bot. An empty list names none.',
+  },
 }
 
 const TARGET = {
@@ -629,7 +635,7 @@ export const TOOLS: ToolDef[] = [
     description:
       'Changes pipeline/project.yaml in the checkout on product_branch by the keys that the call gives. A key left ' +
       'out keeps its value, and choices, gates, landing and staffing change key by key. A profile without the block ' +
-      'choices takes its five keys in one call. code and seats take rows by name: a row on record changes the ' +
+      'choices takes its six keys in one call. code and seats take rows by name: a row on record changes the ' +
       'fields that it gives, a list field that it gives (resume, setup, templates) replaces that list, and a new row ' +
       'needs the fields of project_init. code_remove and seats_remove take names. null clears a key that can be ' +
       'empty, as an entry of staffing.classes or staffing.runs, and owner_mark whether or not the profile holds it. ' +
@@ -674,7 +680,7 @@ export const TOOLS: ToolDef[] = [
           properties: CHOICES,
           description:
             'The keys of choices that change, the defaults of the project for the choices of a lane. A profile ' +
-            'without the block takes its five keys in one call.',
+            'without the block takes its six keys in one call.',
         },
         seats: {
           type: 'array',

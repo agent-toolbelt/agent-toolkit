@@ -48,7 +48,7 @@ After the three questions and before the confirmation, send the owner one messag
 project, as the whole final message of a turn. A lane shows these defaults before it opens, as "The choices of a lane"
 of `pipeline:running-lanes` says, so the profile holds what tends to hold for each lane of the product. The message:
 
-> The defaults of a lane for this project: 6 choices, each with the default of the plugin. Answer with the numbers that
+> The defaults of a lane for this project: 7 choices, each with the default of the plugin. Answer with the numbers that
 > you change, or with "defaults". Each lane shows these as its defaults before it opens, and you can change one there
 > for that lane.
 >
@@ -66,11 +66,14 @@ of `pipeline:running-lanes` says, so the profile holds what tends to hold for ea
 >    reacts (default), or it triages and fixes with no word.
 > 6. **Merges.** The controller merges on your word for each merge (default), it merges a pull request once the host
 >    shows it ready, or the merge happens on the host.
+> 7. **Trusted accounts.** A lane reads the text of a review or a comment on its pull requests where the owners,
+>    members and collaborators of the repository or your own login wrote it (default), or also where accounts that
+>    you name wrote it, as a review bot.
 >
 > The seat matrix, the models of the staffing and the owner mark follow in the confirmation.
 
 The owner answers with the numbers to change, each with its answer where the default has more than two answers or takes
-a figure, or with "defaults". Each answer is a word of a key of the profile, the default of the plugin first:
+a figure or logins, or with "defaults". Each answer is a word of a key of the profile, the default of the plugin first:
 
 | Default | Key | Words |
 |---|---|---|
@@ -80,11 +83,12 @@ a figure, or with "defaults". Each answer is a word of a key of the profile, the
 | 4. Pull requests | `choices.pull_requests`, `choices.size_target` | `several`, `one`. 500, or a figure |
 | 5. A review, a comment or a failed check | `choices.reaction` | `ask`: a question. `fix`: no word |
 | 6. Merges | `choices.merges` | `ask`: the owner's word. `ready`: once the host shows it ready. `host`: on the host |
+| 7. Trusted accounts | `choices.trusted_accounts` | `[]`: none, or a list of logins |
 
-Where the owner keeps `ff-only`, the keys of the defaults 4 to 6 take the defaults of the plugin, since each profile
-holds each key, and the answer `one` of the default 4 keeps 500 under `choices.size_target` for the same reason. The
-kind of a lane has no default of a project, since it follows from the work of the lane, and the seat matrix stands in
-the confirmation as the default of the review seats.
+Where the owner keeps `ff-only`, the keys of the defaults 4 to 7 take the defaults of the plugin, the default 7 the
+empty list, since each profile holds each key, and the answer `one` of the default 4 keeps 500 under
+`choices.size_target` for the same reason. The kind of a lane has no default of a project, since it follows from the
+work of the lane, and the seat matrix stands in the confirmation as the default of the review seats.
 
 ## The confirmation
 
@@ -100,7 +104,7 @@ can change the path there. `landing.merge` is `ff-only`, the fast-forward merge 
 branch, or `squash-pr`, the pull requests that the plan of a lane cuts, one for a plan with no cut and else a stack
 whose lowest pull request opens against the default branch, each of which lands as a squash. `landing.push` is `ask`,
 under which a lane waits for the owner's word before it pushes, opens its pull requests or merges by fast-forward, or
-`go`, under which a lane goes on with no word, and `choices` holds the keys of the defaults 2, 4, 5 and 6 in the words
+`go`, under which a lane goes on with no word, and `choices` holds the keys of the defaults 2 and 4 to 7 in the words
 of the table of "The defaults of a lane". A change that the owner names goes into the YAML, and the owner confirms the
 result.
 
@@ -199,7 +203,7 @@ profile lacks. Its first line then says "each with the default of the project" i
 the plugin", and its last line says "The keys that change follow in the confirmation." in place of the line on the seat
 matrix, the models of the staffing and the owner mark, since the confirmation of this path shows the keys that change
 alone. Then show the keys that change as YAML for one confirmation, as the first paragraph of this section says, and
-call `mcp__pipeline__profile_set` once with `choices` with its five keys, and with `landing` where the owner changed the
+call `mcp__pipeline__profile_set` once with `choices` with its six keys, and with `landing` where the owner changed the
 default 1 or 3.
 
 **A change of a code path.** A change of the `path` of a code repository is checked against the open lanes of that

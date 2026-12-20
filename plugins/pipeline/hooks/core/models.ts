@@ -104,6 +104,7 @@ const PROFILE: ShapeOf<Profile> = {
     reaction: 'string',
     size_target: 'integer',
     staffing: 'string',
+    trusted_accounts: ['string'],
   },
   seats: [{ name: 'string', launcher: 'string', effort: 'string', 'model?': 'string', 'templates?': ['string'] }],
   staffing: {

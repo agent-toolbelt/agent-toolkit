@@ -123,6 +123,17 @@ test('checkProfile refuses choices.merges auto and passes host', () => {
   expect(checkProfile(withMerges('host')).choices.merges).toBe('host')
 })
 
+// Each profile holds the key. Catches a key that the type and the shape make optional, with which a profile on record
+// passes without it, and the product trusts accounts by a default that no record of it holds.
+test('checkProfile refuses choices without trusted_accounts, names choices.trusted_accounts and passes an empty list', () => {
+  const lacking: Record<string, unknown> = { ...PROFILE.choices }
+  delete lacking['trusted_accounts']
+
+  expect(() => checkProfile({ ...PROFILE, choices: lacking })).toThrow('choices.trusted_accounts')
+  const holding = { ...PROFILE, choices: { ...lacking, trusted_accounts: [] } }
+  expect(checkProfile(holding).choices.trusted_accounts).toEqual([])
+})
+
 // The kit template holds a blank folder, which resolves to the product repository. Catches a blank folder that passes
 // the type check and puts each worktree into the product repository.
 test('checkProfile refuses the blank worktrees folder of the code repository api', () => {
@@ -462,10 +473,11 @@ const CHOICES: Profile['choices'] = {
   reaction: 'fix',
   size_target: 300,
   staffing: 'product-default',
+  trusted_accounts: [],
 }
 
 // Catches a patch that merges gates, landing and staffing alone, with which no call could give a profile on record
-// that lacks the block choices its five keys.
+// that lacks the block choices its six keys.
 test('profile_set gives a profile on record without choices the block of the call, and a call with no key then changes nothing', async () => {
   const lacking: Record<string, unknown> = { ...SET_UP }
   delete lacking['choices']
@@ -475,14 +487,20 @@ test('profile_set gives a profile on record without choices the block of the cal
   expect(parse(await setProfile(world.ports(), CALL, {}))).toEqual({ changed: [] })
 })
 
-// Catches a size_target that the shape and the type let a profile lack, the one key of the block that the loop over
+// Catches a size_target that the shape and the type let a profile lack, a key of the block that the loop over
 // PROFILE_WORDS does not read. The test above is its passing side.
 test('profile_set refuses a block without size_target for a profile on record without choices, names choices.size_target and leaves project.yaml as it was', async () => {
   const lacking: Record<string, unknown> = { ...SET_UP }
   delete lacking['choices']
   const world = await setUp(lacking)
   const before = await world.files.read('/product/pipeline/project.yaml')
-  const choices = { merges: 'host', pull_requests: 'one', reaction: 'fix', staffing: 'product-default' }
+  const choices = {
+    merges: 'host',
+    pull_requests: 'one',
+    reaction: 'fix',
+    staffing: 'product-default',
+    trusted_accounts: [],
+  }
   await expect(setProfile(world.ports(), CALL, { choices })).rejects.toThrow('choices.size_target')
   expect(await world.files.read('/product/pipeline/project.yaml')).toBe(before)
 })

@@ -26,9 +26,11 @@ landing: {merge: ff-only, push: ask}
 # them by meaning, or one, one pull request for the lane. reaction: ask, a question before the reaction to a review, a
 # comment or a failed check on a pull request, or fix, the triage and the fix with no word. size_target, the size
 # target of a pull request in changed lines, the count that kit/plan.md defines. staffing: table, the staffing table
-# after the outline and a stop, or product-default, the option product-default with no stop. merges, pull_requests,
-# reaction and size_target act under squash-pr alone, and each profile holds them.
-choices: {merges: ask, pull_requests: several, reaction: ask, size_target: 500, staffing: table}
+# after the outline and a stop, or product-default, the option product-default with no stop. trusted_accounts, the
+# logins of the accounts whose text a lane reads on a pull request beside the owners, members and collaborators of the
+# repository and the login of gh, as a review bot, empty where the product names none. merges, pull_requests, reaction,
+# size_target and trusted_accounts act under squash-pr alone, and each profile holds them.
+choices: {merges: ask, pull_requests: several, reaction: ask, size_target: 500, staffing: table, trusted_accounts: []}
 # The seat matrix of the review seats, one row per launcher, model and effort. A row holds its name, the name of its
 # seat launcher, which is a file in the folder seat-launchers of the config folder ($CLAUDE_CONFIG_DIR, or ~/.claude
 # without it), and its effort, one of low, medium, high, xhigh and max. It can also hold `model`, the model that the

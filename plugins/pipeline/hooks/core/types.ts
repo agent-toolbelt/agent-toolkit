@@ -188,6 +188,11 @@ export type Profile = {
     /** The size target of a pull request, in changed lines. */
     size_target: number
     staffing: 'product-default' | 'table'
+    /**
+     * The logins of the accounts whose text a lane reads on its pull requests beside the owners, members and
+     * collaborators of the repository and the login of gh, empty where the product names none.
+     */
+    trusted_accounts: string[]
   }
   seats: SeatRow[]
   staffing: {

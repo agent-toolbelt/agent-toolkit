@@ -39,7 +39,8 @@ passes `lane: <lane>`.
        "pull_requests": "several",
        "reaction": "ask",
        "size_target": 500,
-       "staffing": "table"
+       "staffing": "table",
+       "trusted_accounts": []
      },
      "seats": [{"name": "default", "launcher": "{{launcher}}", "effort": "max"}],
      "staffing": {
