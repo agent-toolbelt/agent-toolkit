@@ -1,6 +1,7 @@
 import { writeAndCommit } from './commit'
 import { checkPullRequest, pullRequestsOf } from './landing'
 import {
+  checkBaseHeld,
   checkTop,
   checkWorktree,
   codePathOfLane,
@@ -267,12 +268,13 @@ async function setBase(ports: Ports, project: Project, call: Call, number: numbe
       `Finish or abort the rebase in ${worktree}, check out ${lane.file.branch ?? 'the branch of the lane'} there, ` +
         'then call again.',
     )
-    if (!(await isHeld(locked, worktree, base, 'ancestor'))) {
-      throw new Refusal(
-        `The HEAD of ${worktree} does not descend from the commit ${base}, the base of ${label} that the call names.`,
-        `Finish the restack onto ${base} in ${worktree}, then call again.`,
-      )
-    }
+    await checkBaseHeld(
+      locked,
+      worktree,
+      base,
+      label,
+      `Finish the restack onto ${base} in ${worktree}, then call again.`,
+    )
 
     const file: LaneFile = { ...lane.file, base }
     await writeLaneFile(locked, lane, file, state, { base, from })

@@ -22,7 +22,7 @@ import type { Locked } from './lock'
 import { planOf, unmetDependencies } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { bind, type Project, profileIn } from './project'
-import { bullets, firstLineOf, numberText, revParse, stamp } from './records'
+import { bullets, firstLineOf, isHeld, numberText, revParse, stamp } from './records'
 import { Refusal } from './refusal'
 import { changeItem, headsById, isTakeable, type ItemChange, writeIndex } from './registry'
 import { isDone, newestReportHead, newestReview } from './reportform'
@@ -441,8 +441,7 @@ async function hasDoneReport(ports: Ports, product: string, state: State, task: 
 
 async function missingCommit(ports: Ports, lane: LaneRef, commits: readonly string[]): Promise<string | undefined> {
   for (const commit of commits) {
-    const ran = await ports.host.run(['git', '-C', lane.file.worktree, 'merge-base', '--is-ancestor', commit, 'HEAD'])
-    if (ran.exitCode !== 0) return commit
+    if (!(await isHeld(ports, lane.file.worktree, commit, 'ancestor'))) return commit
   }
   return undefined
 }

@@ -229,6 +229,21 @@ export async function checkWorktree(ports: Ports, worktree: string, code: string
   await checkTop(ports, worktree)
 }
 
+export async function checkBaseHeld(
+  ports: Ports,
+  worktree: string,
+  base: string,
+  label: string,
+  next: string,
+): Promise<void> {
+  if (!(await isHeld(ports, worktree, base, 'ancestor'))) {
+    throw new Refusal(
+      `The HEAD of ${worktree} does not descend from the commit ${base}, the base of ${label} that the call names.`,
+      next,
+    )
+  }
+}
+
 /** The code row `name` of the profile, or a refusal, for lane_open and create_worktree. */
 function codeRowOf(project: Project, name: unknown): Code {
   const code = project.profile.code.find(entry => entry.name === name)
@@ -284,13 +299,13 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
   const given = textOf(input, 'base')
   if (given !== undefined) {
     checkCommit('base', given, `the lane ${name}`, 'the commit that the lane starts from')
-    if (!(await isHeld(ports, worktree, given, 'ancestor'))) {
-      throw new Refusal(
-        `The HEAD of ${worktree} does not descend from the commit ${given}, the base of the lane ${name} that ` +
-          'the call names.',
-        `Call again with a base that the HEAD of ${worktree} descends from, or with no base.`,
-      )
-    }
+    await checkBaseHeld(
+      ports,
+      worktree,
+      given,
+      `the lane ${name}`,
+      `Call again with a base that the HEAD of ${worktree} descends from, or with no base.`,
+    )
   }
   // A later lane_set holds the lane to the branch on record, so a lane records the branch of its worktree.
   const branch = textOf(input, 'branch') ?? (await branchOf(ports, worktree)) ?? null
