@@ -414,7 +414,6 @@ test('lane_set records the pull requests 7 and 8 of lane 012, and status answers
   expect(set).toEqual({ changed: ['pull_requests'], pull_requests: pullRequests })
 })
 
-/** STATUS_PROJECT with the account review-bot under choices.trusted_accounts of its profile. */
 const BOT_PROJECT: Project = {
   ...STATUS_PROJECT,
   profile: { ...STATUS_PROJECT.profile, choices: { ...PROFILE.choices, trusted_accounts: ['review-bot'] } },
