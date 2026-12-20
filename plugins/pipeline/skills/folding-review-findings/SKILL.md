@@ -28,7 +28,8 @@ finding that several reports share the name of each, its title, the evidence in 
 - `hold`, as a register item through `mcp__pipeline__register_add` with its id in the row, or as an item for the owner's
   walk under `pipeline:presenting-owner-items`.
 
-The two rules below hold for the reader that drafts a row and for the controller that rules a row otherwise.
+The two rules below hold for the reader that proposes the disposition of a row and for the controller that gives a row
+its disposition or rules it otherwise.
 
 **Check before you believe.** Read each finding against the tree or the document before you give it a disposition,
 because a seat does not know the intent and can read a designed behavior as a defect. A finding that the tree, the spec
@@ -122,13 +123,19 @@ names the reaction with no word, as "The choices of the lane" of `pipeline:closi
 with the lines of the view that its round covers, word for word, each group under the URL of its pull request, since two
 pull requests can show lines with the same text. These lines are the record that tells a triaged action from one that
 the lane has not seen. One row per request follows in the form of "The fold file", with the person or the bot that acted
-as its source, what the request asks of the lane as its title, where it asks it, the evidence and the disposition. An
-action that asks nothing of the lane has its line and no row. The file ends with one closing line once the round is
-done, which names the ruling of the owner's answer, or under the reaction with no word the ruling of the choices of the
-lane, or `choices.reaction` of `project.yaml` where no such ruling names the reaction, as "The reaction" of
-`pipeline:closing-out-lanes` says, and what the reaction did, and a round with no row gets the line when the file is
-written. No reader drafts the file, as none drafts the fold of the test-gate scan. The triage and the question to the
-owner stand in "An action on the pull request" of `pipeline:closing-out-lanes`.
+as its source, what the request asks of the lane as its title, where it asks it, the evidence and the disposition. The
+reading run, a `pipeline:host-reader` that reads the text of the host with no tool to write, push or send, drafts the
+rows of a round through a dispatch of `triage-draft`, as "The triage" of `pipeline:closing-out-lanes` says, and you rule
+each row against the tree. A row states the request in the words of the run that drafted it, with its site in the tree,
+and quotes no text of the host, because the wave of the round reads the file and its implementer holds Bash. The file
+names the report that drafted its rows. A row of a push by another person names what the push changes and takes no
+disposition, as "A push by another person" of `pipeline:closing-out-lanes` says. An action that asks nothing of the lane
+has its line and no row, and so has an action whose line says `outside`, which the line that ends your turn names as
+unread. The file ends with one closing line once the round is done, which names the ruling of the owner's answer, or
+under the reaction with no word the ruling of the choices of the lane, or `choices.reaction` of `project.yaml` where no
+such ruling names the reaction, as "The reaction" of `pipeline:closing-out-lanes` says, and what the reaction did, and a
+round with no row gets the line when the file is written. The triage and the question to the owner stand in "An action
+on the pull request" of `pipeline:closing-out-lanes`.
 
 On the owner's yes, or with no question where the lane takes the reaction with no word, as "The question" of
 `pipeline:closing-out-lanes` says, the rows `fix` run as the three steps of "The stage `fold`", and the prompt of the
@@ -145,14 +152,14 @@ that section says how a change of what the dependent lane reads goes on record a
 
 For such a ruling that reaches the dependent lane after its task loop, read the ruling against the tree of that lane and
 write `reviews/upstream/fold-<n>.md` in its folder, with `<n>` from 1 and one file per round. No reader drafts the file,
-as none drafts the fold of an action on a pull request, whose form it takes. The file opens with the id of each ruling
-of the dependent lane that the round covers, each with the ruling or the fold row of the upstream lane that it passes
-on. One row per site of the tree that stands on the earlier reading follows in the form of "The fold file": the id of
-the ruling as its source, what changes at the site as its title, the site, the evidence in one line and the disposition
-`fix`. The file ends with one closing line once the round is done, which names the commits of the wave and the head at
-which the gate passed, or the stage at which the gate follows. A ruling that no site of the tree stands on takes no file
-and no wave. When you take the lane up, finish each round whose fold file under `reviews/upstream/` lacks its closing
-line before you go on with the stage.
+and the file takes the form of the fold of an action on a pull request. The file opens with the id of each ruling of the
+dependent lane that the round covers, each with the ruling or the fold row of the upstream lane that it passes on. One
+row per site of the tree that stands on the earlier reading follows in the form of "The fold file": the id of the ruling
+as its source, what changes at the site as its title, the site, the evidence in one line and the disposition `fix`. The
+file ends with one closing line once the round is done, which names the commits of the wave and the head at which the
+gate passed, or the stage at which the gate follows. A ruling that no site of the tree stands on takes no file and no
+wave. When you take the lane up, finish each round whose fold file under `reviews/upstream/` lacks its closing line
+before you go on with the stage.
 
 The rows `fix` run as the three steps of "The stage `fold`": one wave whose prompt names the fold file, one scoped
 review whose brief names the ruling beside the spec as the contract, and the full gate. The gate runs at once where a

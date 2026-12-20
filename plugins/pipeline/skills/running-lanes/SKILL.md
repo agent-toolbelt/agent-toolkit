@@ -540,13 +540,14 @@ the prep adds `common`, `part_files`, `prep` (the name of the prep) and `request
 
 `slots` holds the values of the call, each a text that is not blank. The call refuses a slot that a record fills,
 `angle_text` and `files` of a simplify angle included, because it would replace a value of the records such as the
-worktree of the agent. A slot that neither the records nor `slots` fill refuses the cut.
+worktree of the agent. The records fill `files` for a simplify angle alone, so `files` of a triage draft, a run of the
+purpose `triage-draft`, is a slot of the call. A slot that neither the records nor `slots` fill refuses the cut.
 
-The call slots of a kit template are in the skill of its stage: those of a sources run, a collect, an index and a
-delegated read in `pipeline:collecting-owner-items`, `review` of a fold-draft in `pipeline:folding-review-findings`,
-`walk_items` of a walk-draft in `pipeline:presenting-owner-items`, `report` of a ruling draft in this skill, under "A
-report with questions goes to a ruling draft", and `chunk` and `angle` of a simplify angle in
-`pipeline:running-simplify-rounds`.
+The call slots of a kit template are in the skill of its stage: `files` and `lines` of a triage draft in
+`pipeline:closing-out-lanes`, those of a sources run, a collect, an index and a delegated read in
+`pipeline:collecting-owner-items`, `review` of a fold-draft in `pipeline:folding-review-findings`, `walk_items` of a
+walk-draft in `pipeline:presenting-owner-items`, `report` of a ruling draft in this skill, under "A report with
+questions goes to a ruling draft", and `chunk` and `angle` of a simplify angle in `pipeline:running-simplify-rounds`.
 
 ## Your rules
 
@@ -558,19 +559,23 @@ command, or with a report that the owner asked for.
 **Read a report at a status that hands something over.** Read the report of a run at `blocked`, `done-with-concerns` and
 `needs-ruling`, and go on from the status alone after `approved`, `done` and `needs-fixes`, because the answer of the
 agent holds the status, the path of the report and one line, and a review judges each report of an implementer. Read the
-report of a review or a rereview of a task whose answer names a question, whatever its verdict, and the report of the
-test-gate scan at each status, since you fold it yourself. When you take up a lane with a task at `approved` or `fixes`,
-your session holds no answer of the agent, so read the report of the newest review of that task for its questions. With
-a task at `review`, read the status in the head of the newest implement or fix report of that task, and read that report
-where the status is `done-with-concerns`.
+report of a review or a rereview of a task whose answer names a question, whatever its verdict, the report of the
+test-gate scan at each status, since you fold it yourself, and the report of a triage draft at each status, since it
+holds the rows of a round. When you take up a lane with a task at `approved` or `fixes`, your session holds no answer of
+the agent, so read the report of the newest review of that task for its questions. With a task at `review`, read the
+status in the head of the newest implement or fix report of that task, and read that report where the status is
+`done-with-concerns`.
 
 **A report with questions goes to a ruling draft.** Two kinds of report of a lane run start one drafting run each: a
 report of an author, of the purpose `spec`, `outline`, `plan` or `fold`, whose file holds the section `## Questions`, at
-any status, and a report at `needs-ruling`, whatever the role of its run. A report of a drafting run starts none, and no
-other report starts one, so you rule the points of each other report yourself, such as those of a fix, an implementer or
-a reader at `blocked` or `done-with-concerns`, of a review or a rereview of a task, and of an author report that holds
-decisions marked for the owner's eye and no question. The rule is fixed, so you make no choice between a draft and a
-ruling of your own.
+any status, and a report at `needs-ruling` of each run but a triage draft, whatever its role. A report of a drafting run
+starts none, and no other report starts one, so you rule the points of each other report yourself, such as those of a
+fix, an implementer or a reader at `blocked` or `done-with-concerns`, of a review or a rereview of a task, and of an
+author report that holds decisions marked for the owner's eye and no question. A report of a triage draft starts no
+ruling draft, at `needs-ruling` included, and you rule its points, because `mcp__pipeline__report_submit` takes that
+status from each run, and a ruling draft is a reader with Bash, so the words that a party outside the lane steered would
+reach it with no check of yours in between. The rule is fixed, so you make no choice between a draft and a ruling of
+your own.
 
 Read the report first, as the rule above orders, since its other points stay yours: a concern, and a decision marked for
 the owner's eye, which takes a ruling with `eye: true`. Then call `mcp__pipeline__dispatch` with `lane`,
