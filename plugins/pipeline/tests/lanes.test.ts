@@ -451,7 +451,7 @@ test('status of lane 012 ends the commands of pull request 7 with review-bot of 
 })
 
 // A person wrote the text review-bot into lane.yaml by hand, which the commands would take letter by letter as the
-// names r, e, v and on. Catches a read of trusted_accounts with no check of its form.
+// names r, e, v and so on. Catches a read of trusted_accounts with no check of its form.
 test('status of lane 012 with pull request 7 is refused with trusted_accounts named while lane.yaml holds the text review-bot under that key', async () => {
   const world = await laneToMove(onBranch('batch-15-api'))
   const ports = world.ports()

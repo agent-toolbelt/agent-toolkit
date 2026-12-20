@@ -228,6 +228,7 @@ implementer among those runs adds one register item. The lane lands by a fast-fo
 starts no seat. The script then runs the `make-seat-blocks.sh` command of review point 2 that the session got, and it
 starts two sessions at the same time that add five register items each.
 
+A role in the points below is author, implementer, reader or reviewer, the four roles whose agents the session starts.
 The script checks these points, one printed line each:
 
 1. The session loaded `pipeline` with `conventions` from their folders.

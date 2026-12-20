@@ -1,6 +1,6 @@
 ---
 name: host-reader
-description: Reads the text that a code host holds for a pull request of a pipeline lane, from the files that its brief names, and drafts the rows of a round. It holds the read and report_submit alone, no tool to write, push or send, and starts through `mcp__pipeline__dispatch` alone.
+description: Reads the text that a code host holds for a pull request of a pipeline lane, from the files that its brief names, and drafts the rows of a round. It holds the read and report_submit beside the hand-back tool of the engine, so it holds no tool to write, push or send, and it starts through `mcp__pipeline__dispatch` alone.
 skills: []
 tools:
   - Read

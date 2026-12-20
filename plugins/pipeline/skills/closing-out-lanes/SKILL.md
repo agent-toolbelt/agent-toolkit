@@ -445,6 +445,8 @@ stack goes to the owner as a question while the lane stays at `landing`.
    believe it, and run the gate of `conventions:justifying-handling` before a `fix`. A row of a push by another person
    takes no disposition, as "A push by another person" says. After a report at `blocked` or `needs-ruling`, rule its
    point, write no fold file, move no branch of a push, and dispatch `triage-draft` again with the slots of the round.
+   Add a line under the first line of its prompt that states your ruling of the point, since no slot of the brief holds
+   a ruling and the spawn hook reads the first line of a prompt alone.
 4. Write `reviews/pull-request/fold-<n>.md` of the lane folder, with `<n>` from 1, in the form that "A pull request" of
    `pipeline:folding-review-findings` gives: the lines of the round under the URL of their pull request, since two pull
    requests can show lines with the same text, the rows with their dispositions, and the name of the report that

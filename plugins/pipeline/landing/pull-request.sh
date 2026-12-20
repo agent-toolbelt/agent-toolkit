@@ -28,7 +28,8 @@
 # commit of the range and nothing else, and it writes no file for a range with a merge of more than two parents.
 # Exit codes: 0 a mode that ended its work, 2 a mode other than these four, a count of arguments that the mode does not
 # take, an account that is empty or holds white space, a view file that watch cannot read or a range of commits with a
-# merge of more than two parents, and the status of gh or of git where a read failed.
+# merge of more than two parents, 5 from jq where text finds a trusted review of the view that the list of the reviews
+# lacks, and the status of gh or of git where a read failed.
 set -euo pipefail
 
 refuse() {
@@ -106,11 +107,13 @@ program="$line_definitions"'
   (submitted_reviews | review_line)'
 
 # The inputs are the view and the two lists of gh api, each an array of its pages. The view names a review by its node
-# id and a comment in the code names its review by number, so the reviews of the REST endpoint join the two. A comment
-# in the code takes the word of its review, so the script decides on the fields of the view alone, and an outdated one
-# names its line as original_line alone. An app with the right to write checks sets the link of a check run, so a job
-# counts only in the link that GitHub Actions gives it in the repository of the pull request: another form could pass
-# gh run view a word that starts with - or the log of another repository.
+# id and a comment in the code names its review by number, so the reviews of the REST endpoint join the two. A trusted
+# review that this list lacks ends the program, since its comments in the code would stay out of the file with no word,
+# and an approval would read as one with no text. A comment in the code takes the word of its review, so the script
+# decides on the fields of the view alone, and an outdated one names its line as original_line alone. An app with the
+# right to write checks sets the link of a check run, so a job counts only in the link that GitHub Actions gives it in
+# the repository of the pull request: another form could pass gh run view a word that starts with - or the log of
+# another repository.
 # shellcheck disable=SC2016 # Each $ names a variable of jq, which jq evaluates.
 text_program="$line_definitions"'
   def holds_text: .body | test("\\S");
@@ -121,6 +124,7 @@ text_program="$line_definitions"'
       (submitted_reviews | select(word == "trusted")
         | .id as $node
         | [$reviews[] | select(.node_id == $node) | .id] as $numbers
+        | if $numbers == [] then error("the list of the reviews holds no entry for the line \(review_line)") else . end
         | [$code[] | select(.pull_request_review_id | IN($numbers[]))] as $in_code
         | select(holds_text or ($in_code | length > 0))
         | {line: review_line,
