@@ -388,7 +388,8 @@ const STATUS_PROJECT: Project = { ...PROJECT, profile: { ...PROFILE, code: CODE,
 
 // The URL of pull request 7 carries $(id), which the shell of the controller runs where a command leaves the URL
 // unquoted. Catches one view file for both pull requests, with which the watch of one treats the lines of the other as
-// already seen, a lane_set that drops the key or still needs a worktree, and a status that leaves the pull requests out.
+// already seen, a lane_set that drops the key or still needs a worktree, and a status that leaves the pull requests
+// out.
 test('lane_set records the pull requests 7 and 8 of lane 012, and status answers each with its two commands and a view file of its own', async () => {
   const world = await laneToMove(onBranch('batch-15-api'))
   const ports = world.ports()

@@ -1055,22 +1055,6 @@ async function startedA1($: Engine, on: On): Promise<{ world: World; spawns: () 
   return { world, spawns: () => spawns }
 }
 
-// Catches a hook that denies the wake, which leaves a1 parked with no report to come, and a hook that claims
-// implement/1 as starting for the wake, which no record of a start then releases.
-test('the wake of a1 by the notice of its background command reaches the engine and leaves 012/07/implement/1 started', async (
-  $,
-  on,
-) => {
-  const { world, spawns } = await startedA1($, on)
-
-  const woken = await $.agent.spawn({ ...IMPLEMENT, prompt: NOTICE, resume: { agentId: 'a1' } })
-
-  expect(woken).toEqual({ model: 'claude-opus-5-5', agentId: 'a1' })
-  expect(spawns()).toBe(2)
-  const state = parse(await world.files.read(STATE)) as State
-  expect(state.dispatches['012/07/implement/1']).toMatchObject({ state: 'started', agent: 'a1' })
-})
-
 // The report of a1 ended implement/1 and left the store key of a1 in place. Catches a hook that passes each resume with
 // no dispatch line, which runs an agent whose run the records hold as ended.
 test('the wake of a1 behind the report of implement/1 is denied and starts no run', async ($, on) => {
@@ -1086,8 +1070,9 @@ test('the wake of a1 behind the report of implement/1 is denied and starts no ru
 })
 
 // The engine parks a1 on its background command at the end of its turn. Catches a record of the turn that ends the run
-// of a parked agent, after which the hook denies the wake and a1 stays parked with no report to come.
-test('the wake of a1 behind the turn that parked it reaches the engine', async ($, on) => {
+// of a parked agent, after which the hook denies the wake and a1 stays parked with no report to come, and a read of the
+// wake that writes implement/1 as starting, which no record of a start then releases.
+test('the wake of a1 behind the turn that parked it reaches the engine and leaves 012/07/implement/1 started', async ($, on) => {
   on('turn.complete', (_, e) => ({ text: e.answer }))
   const { world, spawns } = await startedA1($, on)
   world.agents.push({ id: 'a1', status: 'running' })
@@ -1097,6 +1082,8 @@ test('the wake of a1 behind the turn that parked it reaches the engine', async (
 
   expect(woken).toEqual({ model: 'claude-opus-5-5', agentId: 'a1' })
   expect(spawns()).toBe(2)
+  const state = parse(await world.files.read(STATE)) as State
+  expect(state.dispatches['012/07/implement/1']).toMatchObject({ state: 'started', agent: 'a1' })
 })
 
 // Catches a hook that takes each turn of an agent for a park, under which a run that ended with no report reads started

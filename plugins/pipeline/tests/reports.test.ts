@@ -532,7 +532,9 @@ test('lane_close of lane 012 refuses a pass recorded with command make gate whil
 /** The pass of the gate full under make gate at 9f1c2d3e4b5a, whose tree `laneAt` scripts as T1. */
 const FULL_PASS = { lane: 12, kind: 'gate', name: 'full', result: 'pass', head: '9f1c2d3e4b5a', command: 'make gate' }
 
-/** Scripts git to give no tree for `commit` in the worktree of lane 012, as it does for a commit that the clone lacks. */
+/**
+ * Scripts git to give no tree for `commit` in the worktree of lane 012, as it does for a commit that the clone lacks.
+ */
 function lacksTree(world: World, commit: string): void {
   const lead = ['git', '-C', '/work/shop-api', 'rev-parse', '--verify', '--quiet', `${commit}^{commit}^{tree}`]
   world.script(lead, { exitCode: 1, stdout: '', stderr: '' })
