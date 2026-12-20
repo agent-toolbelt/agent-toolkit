@@ -81,6 +81,14 @@ type ShapeOf<T> = T extends string
             >
           }
 
+const BY_ROLE: ShapeOf<Partial<Record<Role, string>>> = {
+  'author?': 'string',
+  'host-reader?': 'string',
+  'implementer?': 'string',
+  'reader?': 'string',
+  'reviewer?': 'string',
+}
+
 const PROFILE: ShapeOf<Profile> = {
   project: 'string',
   product_branch: 'string',
@@ -111,29 +119,12 @@ const PROFILE: ShapeOf<Profile> = {
     floor: 'string',
     default: 'string',
     runs: { [EACH]: 'string' },
-    classes: {
-      [EACH]: {
-        text: 'string',
-        'author?': 'string',
-        'host-reader?': 'string',
-        'implementer?': 'string',
-        'reader?': 'string',
-        'reviewer?': 'string',
-      },
-    },
+    classes: { [EACH]: { text: 'string', ...BY_ROLE } },
     escalation: 'string',
     'efforts?': {
       'default?': 'string',
       'runs?': { [EACH]: 'string' },
-      'classes?': {
-        [EACH]: {
-          'author?': 'string',
-          'host-reader?': 'string',
-          'implementer?': 'string',
-          'reader?': 'string',
-          'reviewer?': 'string',
-        },
-      },
+      'classes?': { [EACH]: BY_ROLE },
     },
   },
   'owner_mark?': 'string',

@@ -79,19 +79,20 @@ login="$(gh api user --jq .login)"
 trusted_logins="$(printf '%s\n' "$login" "${@:4}")"
 
 # A program that prints the line of a comment, a review or a check run takes these definitions, so that a line of text
-# equals the line of the view.
+# equals the line of the view. A review in the state PENDING is one that its author has not submitted.
 # shellcheck disable=SC2016 # Each $ names a variable of jq, which gh or jq evaluates.
 line_definitions='
-  def word($trusted):
-    if (.authorAssociation | IN("COLLABORATOR", "MEMBER", "OWNER")) or (.author.login | IN($trusted[]))
-    then "trusted" else "outside" end;
   def trusted_logins: $ENV.TRUSTED_LOGINS | split("\n");
-  def comment_line: "comment \(.id) \(.author.login) \(.authorAssociation) \(word(trusted_logins))";
-  def review_line: "review \(.id) \(.author.login) \(.authorAssociation) \(word(trusted_logins)) \(.state)";
-  def check_run_line: "check \(.name) \(.conclusion) \(.completedAt)";'
+  def word:
+    if (.authorAssociation | IN("COLLABORATOR", "MEMBER", "OWNER")) or (.author.login | IN(trusted_logins | .[]))
+    then "trusted" else "outside" end;
+  def comment_line: "comment \(.id) \(.author.login) \(.authorAssociation) \(word)";
+  def review_line: "review \(.id) \(.author.login) \(.authorAssociation) \(word) \(.state)";
+  def check_run_line: "check \(.name) \(.conclusion) \(.completedAt)";
+  def submitted_reviews: .reviews[] | select(.state != "PENDING");'
 
 # gh answers statusCheckRollup as null for a head with no check. A status context in the state PENDING or EXPECTED has
-# not finished, and a review in the state PENDING is one that its author has not submitted.
+# not finished.
 program="$line_definitions"'
   (if .state == "MERGED" then "state MERGED \(.mergeCommit.oid)" else "state \(.state)" end),
   "head \(.headRefOid)",
@@ -102,7 +103,7 @@ program="$line_definitions"'
       else select(.state != "PENDING" and .state != "EXPECTED") | "check \(.context) \(.state) \(.startedAt)"
       end),
   (.comments[] | comment_line),
-  (.reviews[] | select(.state != "PENDING") | review_line)'
+  (submitted_reviews | review_line)'
 
 # The inputs are the view and the two lists of gh api, each an array of its pages. The view names a review by its node
 # id and a comment in the code names its review by number, so the reviews of the REST endpoint join the two. A comment
@@ -116,8 +117,8 @@ text_program="$line_definitions"'
   input as $view | [input[][]] as $reviews | [input[][]] as $code
   | $view
   | {actions: [
-      (.comments[] | select(word(trusted_logins) == "trusted" and holds_text) | {line: comment_line, text: .body}),
-      (.reviews[] | select(.state != "PENDING" and word(trusted_logins) == "trusted")
+      (.comments[] | select(word == "trusted" and holds_text) | {line: comment_line, text: .body}),
+      (submitted_reviews | select(word == "trusted")
         | .id as $node
         | [$reviews[] | select(.node_id == $node) | .id] as $numbers
         | [$code[] | select(.pull_request_review_id | IN($numbers[]))] as $in_code

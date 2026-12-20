@@ -37,15 +37,15 @@ export const SEVERITIES: ReadonlyArray<Finding['severity']> = ['critical', 'impo
 
 const CONTROLLER = 'controller'
 const MINOR_PASS: Purpose = 'minor-pass'
+const TRIAGE_DRAFT: Purpose = 'triage-draft'
 /** The folder of the report of a run of the lane outside a task, by purpose, and `reviews` for each other purpose. */
 const REVIEW_FOLDERS: Readonly<Record<string, string>> = {
   'final-review': 'reviews/final',
   'simplify-angle': 'reviews/simplify',
   'test-gate-scan': 'reviews/test-gate',
-  'triage-draft': 'reviews/pull-request',
+  [TRIAGE_DRAFT]: 'reviews/pull-request',
 }
 const REVIEWS = 'reviews'
-const TRIAGE_DRAFT: Purpose = 'triage-draft'
 
 type TaskState = State['tasks'][number]['state']
 /** A lane item before it has its id. */

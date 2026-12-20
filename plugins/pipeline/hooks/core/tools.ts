@@ -4,7 +4,7 @@ import { sendInbox } from './inbox'
 import { PULL_REQUEST_FORM } from './landing'
 import { createWorktree, LANE_KINDS, moveStage, openLane, parseRef } from './lanes'
 import { EFFORT_LEVELS, LANDING_MERGES, MODEL_FORM, PROFILE_WORDS, rowFields, TEMPLATES } from './models'
-import { setLane } from './moves'
+import { LANE_SET_KEYS, setLane } from './moves'
 import { checkPlan, RECOMMENDED } from './plan'
 import type { Call, Input, Ports } from './ports'
 import { PREP_STATES, setPrep } from './preps'
@@ -85,6 +85,9 @@ const LAUNCHER_FILE =
   'The file name of a seat launcher in the folder seat-launchers of the config folder ($CLAUDE_CONFIG_DIR, or ' +
   '~/.claude without it)'
 
+/** Whom landing/pull-request.sh trusts beside the accounts of a list of trusted accounts. */
+const TRUSTED_STANDING = 'the owners, members and collaborators of the repository and the login of gh'
+
 /** The fields of a row of seats in project_init and profile_set. */
 const SEAT_ROW = {
   name: {
@@ -136,9 +139,8 @@ const CHOICES = {
   trusted_accounts: {
     ...STRINGS,
     description:
-      'The logins whose text a lane reads on its pull requests beside the owners, members and collaborators of the ' +
-      'repository and the login of gh, as a review bot. An empty list names none. A lane takes a list of its own ' +
-      'with lane_set.',
+      `The logins whose text a lane reads on its pull requests beside ${TRUSTED_STANDING}, as a review bot. An empty ` +
+      'list names none. A lane takes a list of its own with lane_set.',
   },
 }
 
@@ -485,7 +487,7 @@ export const TOOLS: ToolDef[] = [
     description:
       'Moves a lane to another worktree of its code repository, records the pull requests that land the lane, ' +
       'records the base of the lane after a restack, or records the trusted accounts of the lane. A call names one ' +
-      'of base, pull_requests, trusted_accounts and worktree. ' +
+      `of ${joinWith(LANE_SET_KEYS, 'and')}. ` +
       'On an open lane, a call with the worktree on ' +
       'record answers changed as an empty list before the lease and the checks of the move, and writes nothing. ' +
       'Refuses a lane with a run that is prepared, starting or started. Writes the worktree into lane.yaml, and its ' +
@@ -532,9 +534,8 @@ export const TOOLS: ToolDef[] = [
         trusted_accounts: {
           ...STRINGS,
           description:
-            'The logins whose text the lane reads on its pull requests beside the owners, members and collaborators ' +
-            'of the repository and the login of gh, in place of choices.trusted_accounts of the profile. An empty ' +
-            'list names none.',
+            `The logins whose text the lane reads on its pull requests beside ${TRUSTED_STANDING}, in place of ` +
+            'choices.trusted_accounts of the profile. An empty list names none.',
         },
       },
       required: ['lane'],

@@ -21,11 +21,14 @@ import { leased } from './lease'
 import type { Locked } from './lock'
 import type { Call, Input, Ports } from './ports'
 import { type Project, projectIn } from './project'
-import { branchOf, gitLine, HEADS, isHeld, numberText, revParse, writeYaml } from './records'
+import { branchOf, gitLine, HEADS, isHeld, joinWith, numberText, revParse, writeYaml } from './records'
 import { Refusal } from './refusal'
 import { checkCommit, textOf, textsOf } from './schema'
 import type { LaneFile, Profile, State } from './types'
 import { print } from './yaml'
+
+/** The inputs of lane_set beside lane, of which a call names one. */
+export const LANE_SET_KEYS = ['base', 'pull_requests', 'trusted_accounts', 'worktree'] as const
 
 /** Refuses while one of the `open` lanes holds a run that is prepared, starting or started. */
 function checkIdle(open: ReadonlyArray<{ lane: LaneRef; state: State }>, what: string): void {
@@ -178,12 +181,14 @@ export async function setLane(ports: Ports, project: Project, call: Call, input:
   if ([base, urls, accounts, input['worktree']].filter(value => value !== undefined).length !== 1) {
     throw new Refusal(
       'A lane_set moves the worktree of a lane, records its pull requests, records its base or records its trusted ' +
-        'accounts, and the call names none of base, pull_requests, trusted_accounts and worktree or more than one.',
-      'Call again with one of base, pull_requests, trusted_accounts and worktree.',
+        `accounts, and the call names none of ${joinWith(LANE_SET_KEYS, 'and')} or more than one.`,
+      `Call again with one of ${joinWith(LANE_SET_KEYS, 'and')}.`,
     )
   }
   if (urls !== undefined) return setPullRequests(ports, project, call, input['lane'] as number, urls)
-  if (accounts !== undefined) return setTrustedAccounts(ports, project, call, input['lane'] as number, accounts)
+  if (accounts !== undefined) {
+    return recordList(ports, project, call, input['lane'] as number, 'trusted_accounts', accounts)
+  }
   if (base !== undefined) return setBase(ports, project, call, input['lane'] as number, base)
   const worktree = worktreeOfInput(input)
   const given = await laneOf(ports, project, input['lane'] as number)
@@ -218,10 +223,7 @@ export async function setLane(ports: Ports, project: Project, call: Call, input:
   })
 }
 
-/**
- * The call of lane_set that records the pull requests of lane `number`, from the bottom of the stack up. It reads no
- * run, since it moves no folder.
- */
+/** The call of lane_set that records the pull requests of lane `number`, from the bottom of the stack up. */
 async function setPullRequests(
   ports: Ports,
   project: Project,
@@ -236,50 +238,34 @@ async function setPullRequests(
     )
   }
   for (const url of urls) checkPullRequest(url)
-  const given = await laneOf(ports, project, number)
-
-  return writeAndCommit(ports, project, async locked => {
-    const lane = await laneFileIn(locked, given)
-    const state = await openLeased(locked, project, call, lane)
-    const file: LaneFile = { ...lane.file, pull_requests: [...urls] }
-    await writeLaneFile(locked, lane, file, state, { pull_requests: urls })
-    return {
-      paths: [pathOf(lane)],
-      subject: `Record the pull requests of lane ${numberText(lane.number)}`,
-      answer: print({
-        changed: ['pull_requests'],
-        pull_requests: pullRequestsOf(locked, project.profile, { ...lane, file }),
-      }),
-    }
-  })
+  return recordList(ports, project, call, number, 'pull_requests', urls)
 }
 
 /**
- * The call of lane_set that records the trusted accounts of lane `number`, which the commands of its pull requests
- * name in place of the list of the profile. It reads no run, since it moves no folder.
+ * The call of lane_set that writes `values` under `key` into lane.yaml of lane `number`: its pull requests, or its
+ * trusted accounts, which the commands of its pull requests name in place of the list of the profile. It reads no run,
+ * since it moves no folder.
  */
-async function setTrustedAccounts(
+async function recordList(
   ports: Ports,
   project: Project,
   call: Call,
   number: number,
-  accounts: readonly string[],
+  key: 'pull_requests' | 'trusted_accounts',
+  values: readonly string[],
 ): Promise<string> {
   const given = await laneOf(ports, project, number)
 
   return writeAndCommit(ports, project, async locked => {
     const lane = await laneFileIn(locked, given)
     const state = await openLeased(locked, project, call, lane)
-    const file: LaneFile = { ...lane.file, trusted_accounts: [...accounts] }
-    await writeLaneFile(locked, lane, file, state, { trusted_accounts: accounts })
+    const file: LaneFile = { ...lane.file, [key]: [...values] }
+    await writeLaneFile(locked, lane, file, state, { [key]: values })
     const pullRequests = pullRequestsOf(locked, project.profile, { ...lane, file })
     return {
       paths: [pathOf(lane)],
-      subject: `Record the trusted accounts of lane ${numberText(lane.number)}`,
-      answer: print({
-        changed: ['trusted_accounts'],
-        ...(pullRequests.length > 0 ? { pull_requests: pullRequests } : {}),
-      }),
+      subject: `Record the ${key.replace('_', ' ')} of lane ${numberText(lane.number)}`,
+      answer: print({ changed: [key], ...(pullRequests.length > 0 ? { pull_requests: pullRequests } : {}) }),
     }
   })
 }
