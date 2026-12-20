@@ -526,8 +526,11 @@ the commit, because the dispatch wraps a brief file of yours with no slot for a 
 where the head of the branch of the upstream lane moved since the commit that the lane last read, which the report of
 the last run that read it names. Check whether that head moved before each push of the lane branch. The step runs once
 more after the upstream lane has landed, from the default branch that then holds the landed commit. After a sync step
-that changed the tree, run the full gate again and record it, as "When the base moved" says for a rebase. The commit of
-the step takes no review of its own.
+that changed the tree, run the full gate again and record it, as "When the base moved" says for a rebase, where a pass
+of the full gate is on record for the lane and none holds the tree of the head after the step. Where the wave of "A
+change from an upstream lane" of `pipeline:folding-review-findings` follows the sync step, that gate runs once, after
+the wave. Where no pass is on record, the first run of the gate at `final-gate` covers the sync step. The commit of the
+step takes no review of its own.
 
 **After the landing of the upstream lane.** The dependent lane runs these steps in order:
 
