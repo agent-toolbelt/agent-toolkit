@@ -77,7 +77,8 @@ each ruled change that the message names as the next paragraph says, and change 
 
 **A ruled change.** In the jobs `outline`, `plan` and `fold`, the controller's message can name rulings that change the
 spec or the plan. Write each of them into the text that it changes, the spec included, and change no other part of the
-spec, because the seats of review point 1 read the two texts without the rulings.
+spec than the rulings and, in the job `fold`, the rows `fix` name, because the seats of review point 1 read the two
+texts without the rulings.
 
 Each test that a spec or an entry names passes the gate of `conventions:writing-tests`: write the break that it catches
 and the input that shows it, or leave the test out. Each case that a spec or an entry handles passes the gate of
