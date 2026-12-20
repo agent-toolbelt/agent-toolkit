@@ -895,6 +895,23 @@ test('the report of 012/07/implement/1 with item_states is refused', async () =>
   expect(await world.files.read(LANE_ITEMS)).toBe(M_01)
 })
 
+// The reading run drafts its rows from the text of a pull request, which parties outside the lane write. Catches a
+// report that lets its finding through as a lane item, which lane_close then files as a register item, and a refusal of
+// each report of the purpose.
+test('the report of 012/-/triage-draft/1 at done with a minor finding is refused and adds no lane item, and the same report without the finding lands', async () => {
+  const triage = '012/-/triage-draft/1'
+  const world = laneAt(
+    `stage: landing\ntasks: {}\ndispatches:\n  ${triage}: {state: started, role: host-reader, model: opus, brief: ${LANE}/b.md}\n`,
+  )
+  const report = { ref: triage, attempt: 1, status: 'done', text: 'R1 asks for a stable sort key at orders::sort_key.' }
+  const finding = { severity: 'minor', title: 'Name the sort key', site: 'orders::sort_key', fix: 'Call it order_key' }
+
+  await expect(submitReport(world.ports(), PROJECT, CALL, { ...report, findings: [finding] })).rejects.toThrow(Refusal)
+  expect(await world.files.exists(LANE_ITEMS)).toBe(false)
+  await submitReport(world.ports(), PROJECT, CALL, report)
+  expect((await laneState(world, LANE)).dispatches[triage]?.state).toBe('ended')
+})
+
 // Catches a parse that trusts the schema of the adapter below its top level, so that an item reads filed with no
 // register item and lane_close files it as no residual.
 test('the report of 012/-/minor-pass/1 that gives M-01 the state filed is refused and leaves M-01 open', async () => {

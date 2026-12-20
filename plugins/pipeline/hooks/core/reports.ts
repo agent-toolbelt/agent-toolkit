@@ -42,8 +42,10 @@ const REVIEW_FOLDERS: Readonly<Record<string, string>> = {
   'final-review': 'reviews/final',
   'simplify-angle': 'reviews/simplify',
   'test-gate-scan': 'reviews/test-gate',
+  'triage-draft': 'reviews/pull-request',
 }
 const REVIEWS = 'reviews'
+const TRIAGE_DRAFT: Purpose = 'triage-draft'
 
 type TaskState = State['tasks'][number]['state']
 /** A lane item before it has its id. */
@@ -79,6 +81,14 @@ export async function submitReport(ports: Ports, project: Project, call: Call, i
     throw new Refusal(
       `A report of the purpose ${purpose} takes no item_states, which a report of ${MINOR_PASS} gives.`,
       'Call again without item_states, and set a lane item with item_set.',
+    )
+  }
+  // The reading run drafts from text that parties outside the lane write. A minor finding becomes a lane item, which
+  // the close of the lane files in the register, so that text would reach the records with no ruling in between.
+  if (input['findings'] !== undefined && purpose === TRIAGE_DRAFT) {
+    throw new Refusal(
+      `A report of the purpose ${TRIAGE_DRAFT} takes no findings, since a minor finding becomes a lane item.`,
+      'Call again without findings, and put each request into a row of the text.',
     )
   }
   const itemStates = itemStatesOf(input['item_states'])

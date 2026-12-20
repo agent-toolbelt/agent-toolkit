@@ -27,9 +27,9 @@ export type ToolDef = {
   description: string
   inputSchema: Record<string, unknown>
   /**
-   * A role agent of the plugin, a subagent of one of the four agent types of the roles, is offered the tool and may
-   * call it. A subagent of another type is offered no pipeline tool, apart from a fork, which keeps the list of the
-   * loop that it forks from.
+   * A role agent of the plugin, a subagent of one of the five agent types of the roles, is offered the tool and may
+   * call it, but for the host reader, which holds the tools that its definition lists. A subagent of another type is
+   * offered no pipeline tool, apart from a fork, which keeps the list of the loop that it forks from.
    */
   isForRoleAgents: boolean
   run(ports: Ports, call: Call, input: Input): Promise<string>
@@ -880,6 +880,7 @@ export const TOOLS: ToolDef[] = [
       'minor finding of a lane run becomes a lane item. A report of minor-pass gives each lane item of its brief ' +
       'that the run fixed or declined under item_states, and the module sets the state and the note of each named ' +
       'item with a journal line per item, as item_set does. It refuses item_states in a report of another purpose, ' +
+      'findings in a report of triage-draft, ' +
       'an entry declined with no note, an id that two entries share, an id that names no open item of the lane, ' +
       'and a report of minor-pass at done that declines an item or leaves an item of the lane open, before it ' +
       'writes the report. Marks the dispatch ended and records the commits on the ' +

@@ -1,4 +1,4 @@
-export type Role = 'author' | 'implementer' | 'reader' | 'reviewer'
+export type Role = 'author' | 'host-reader' | 'implementer' | 'reader' | 'reviewer'
 
 /** How hard a run asks its model to think: the levels of `ModelEffort` of the engine. */
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'

@@ -72,6 +72,7 @@ const LANE_TEMPLATES: Readonly<Record<string, string>> = {
   'simplify-angle': 'brief-simplify-angle.md',
   spec: 'brief-author.md',
   'test-gate-scan': 'brief-reviewer.md',
+  'triage-draft': 'brief-triage-draft.md',
   [WALK_DRAFT]: 'brief-walk-draft.md',
   wave: 'brief-implementer.md',
 } satisfies Partial<Record<Purpose, string>>

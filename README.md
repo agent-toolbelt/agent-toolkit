@@ -17,9 +17,11 @@ Plannotator review in the browser before its pull request opens.
 
 **pipeline.** Runs a lane of planned work from its spec to its close. The root skill `pipeline:running-lanes` holds the
 order of the stages, and twelve more skills hold the work of a stage or of the owner's open items, among them
-`pipeline:init`, which sets a project up. The four agent types author, implementer, reader and reviewer start through
-`mcp__pipeline__dispatch` alone. A hooks module registers 24 tools under `mcp__pipeline__`. A role agent, an agent of
-one of the four types, is offered the three tools that it calls (`register_add`, `report_submit` and `status`), and a
+`pipeline:init`, which sets a project up. The five agent types author, host-reader, implementer, reader and reviewer
+start through `mcp__pipeline__dispatch` alone, and an agent of one of these types is a role agent. A hooks module
+registers 24 tools under `mcp__pipeline__`. The host reader holds the tools that its definition lists, `Read` and
+`report_submit`, beside the hand-back tool of the engine, so it holds no tool to write, push or send. Each other role
+agent is offered the three tools of the plugin that it calls (`register_add`, `report_submit` and `status`), and a
 subagent of another type is offered no tool of the plugin, apart from a fork, which keeps the list of the loop that it
 forks from. A loop that started before a load of the plugin keeps the list that it was sent until a new thread or a
 compaction. The hooks module keeps the records of a project under `pipeline/` on the product branch of its product
@@ -263,12 +265,14 @@ The start context of a role holds the skills that its agent definition preloads:
 
 - Author: `conventions:justifying-handling`, `conventions:writing-markdown`, `conventions:writing-prose` and
   `conventions:writing-tests`.
+- Host reader: none.
 - Implementer: `conventions:justifying-handling`, `conventions:writing-comments`, `conventions:writing-markdown`,
   `conventions:writing-prose` and `conventions:writing-tests`.
 - Reader: none.
 - Reviewer: `conventions:justifying-handling`, `conventions:writing-comments`, `conventions:writing-prose` and
   `conventions:writing-tests`.
 
-The reader starts without the instruction files (`omitClaudeMd`), and that includes the file that `conventions` adds. In
-the smoke run at `2694770` the reader named no instruction file and quoted nothing of the section "Workflow: lanes",
-which the other three roles and the session each quoted.
+The reader starts without the instruction files (`omitClaudeMd`), and that includes the file that `conventions` adds.
+The host reader starts without them as the reader does, and its definition lists its tools. In the smoke run at
+`2694770` the reader named no instruction file and quoted nothing of the section "Workflow: lanes", which the author,
+the implementer, the reviewer and the session each quoted.

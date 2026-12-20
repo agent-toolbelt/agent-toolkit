@@ -25,6 +25,7 @@ const PURPOSE_ROLES = {
   sources: 'reader',
   spec: 'author',
   'test-gate-scan': 'reviewer',
+  'triage-draft': 'host-reader',
   [WALK_DRAFT]: 'reader',
   wave: 'implementer',
 } satisfies Readonly<Record<string, Role>>

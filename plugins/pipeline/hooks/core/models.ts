@@ -115,6 +115,7 @@ const PROFILE: ShapeOf<Profile> = {
       [EACH]: {
         text: 'string',
         'author?': 'string',
+        'host-reader?': 'string',
         'implementer?': 'string',
         'reader?': 'string',
         'reviewer?': 'string',
@@ -125,7 +126,13 @@ const PROFILE: ShapeOf<Profile> = {
       'default?': 'string',
       'runs?': { [EACH]: 'string' },
       'classes?': {
-        [EACH]: { 'author?': 'string', 'implementer?': 'string', 'reader?': 'string', 'reviewer?': 'string' },
+        [EACH]: {
+          'author?': 'string',
+          'host-reader?': 'string',
+          'implementer?': 'string',
+          'reader?': 'string',
+          'reviewer?': 'string',
+        },
       },
     },
   },

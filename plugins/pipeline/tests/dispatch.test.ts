@@ -258,6 +258,22 @@ test('a dispatch with a brief file cuts a wrapper that names pipeline/guidance.m
   expect(await world.files.read(`${LANE}/scratch/wrappers/read-1.md`)).toBe('/product/pipeline/guidance.md\n')
 })
 
+// The reading run of a round on a pull request reads text that parties outside the lane write. Catches a purpose that
+// an edit gives the role reader, whose agent holds Bash, and a purpose with no kit template, which refuses each such
+// dispatch.
+test('a triage-draft of lane 012 with the slots files and lines answers the agent type pipeline:host-reader', async () => {
+  const world = await laneAt('stage: landing\ntasks: {}\n')
+  world.put('/plugin/kit/brief-triage-draft.md', 'Dispatch {{ref}}.\n{{files}}\n{{lines}}\n')
+  const pullRequest = 'https://github.com/acme/shop-api/pull/7'
+  const slots = {
+    files: `${pullRequest}\n${LANE}/scratch/pull-request-1.text`,
+    lines: `${pullRequest}\ncomment 2101 ann MEMBER trusted`,
+  }
+  expect(await dispatchIn(world, { purpose: 'triage-draft', slots })).toMatchObject({
+    agent_type: 'pipeline:host-reader',
+  })
+})
+
 // The first half catches a slot with no check of the kind of the lane, and the second a check that gives none to each
 // lane.
 test('the implement brief of a hotfix lane holds none for the spec, and the one of a plan lane holds the path of its spec.md', async () => {
