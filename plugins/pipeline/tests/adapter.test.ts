@@ -585,7 +585,7 @@ test('a pipeline:implementer is offered report_submit and not dispatch', async (
 })
 
 // Catches an offer hook that takes each subagent, or each agent type with the prefix of the plugin, for a role agent,
-// so an agent that is none of the four roles carries the texts of the tools for role agents.
+// so an agent that is none of the roles carries the texts of the tools for role agents.
 test('status is offered to a pipeline:reviewer and not to a pipeline:observer', async ($, on) => {
   engineOffers(on)
   const status = { ...OFFER, tool: 'mcp__pipeline__status' }
