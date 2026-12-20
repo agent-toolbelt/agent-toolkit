@@ -7,6 +7,7 @@ import { checkPlan } from '../hooks/core/plan'
 import type { Ports } from '../hooks/core/ports'
 import { bind, type Project } from '../hooks/core/project'
 import { splitHead } from '../hooks/core/records'
+import { Refusal } from '../hooks/core/refusal'
 import { setLaneItem, submitReport } from '../hooks/core/reports'
 import { addRuling } from '../hooks/core/rulings'
 import { decideSpawn, recordSpawn, releaseStart } from '../hooks/core/spawn'
@@ -174,6 +175,22 @@ test('closeTask of task 7 before a failed run of the gate unit that follows its 
   await closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'complete' })
   expect((await laneState(world, LANE)).checks).toEqual([fail])
   expect(await lastJournalLine(world, LANE)).toMatchObject(line)
+})
+
+// The HEAD of /work/shop-api stands on a line that lacks 9f1c2d3e4b5a, the commit of task 7. Catches a complete close
+// with no check of the commit, or with one that asks whether the clone holds it, after which the range of the lane
+// lacks the work that the close records.
+test('closeTask of task 7 refuses a complete close while the HEAD of /work/shop-api does not descend from its commit 9f1c2d3e4b5a, and leaves task 7 approved', async () => {
+  const { world, ports } = await lane012()
+  world.put(`${LANE}/tasks/07/report.md`, '---\nstatus: done\n---\n')
+  world.put(`${LANE}/tasks/07/review.md`, '---\nstatus: approved\n---\n')
+  world.put(STATE, APPROVED_STATE)
+  const ancestor = ['git', '-C', '/work/shop-api', 'merge-base', '--is-ancestor', '9f1c2d3e4b5a', 'HEAD']
+  world.script(ancestor, { exitCode: 1, stdout: '', stderr: '' })
+  const close = closeTask(ports, PROJECT, CALL, { lane: 12, task: 7, outcome: 'complete' })
+  await expect(close).rejects.toBeInstanceOf(Refusal)
+  const task7 = { state: 'approved', class: 'design', round: 0, commits: ['9f1c2d3e4b5a'] }
+  expect((await laneState(world, LANE)).tasks[7]).toEqual(task7)
 })
 
 const ITEMS = '/product/pipeline/register/items'
