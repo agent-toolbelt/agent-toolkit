@@ -104,6 +104,11 @@ export type LaneFile = {
   pull_requests?: string[]
   /** The one URL of a lane.yaml that holds no list, which reads as a list of that URL. */
   pull_request?: string
+  /**
+   * The logins whose text the lane reads on its pull requests beside the trusted standing, in place of
+   * choices.trusted_accounts of the profile, once lane_set recorded them. An empty list names none.
+   */
+  trusted_accounts?: string[]
 }
 
 /** A line of `ledger/open-items.yaml` of a lane: a minor finding of a report, or a point that the controller added. */

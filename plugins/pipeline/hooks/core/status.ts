@@ -225,6 +225,9 @@ async function openLaneItems(locked: Locked, lane: LaneRef): Promise<LaneItem[]>
  */
 async function laneStatus(ports: Ports, project: Project, call: Call, lane: LaneRef, isTake: boolean): Promise<string> {
   const isMainLoop = call.agentId === undefined
+  // Before the lock, so a refusal of a hand-edited lane.yaml comes before the write of the lease, the take of the inbox
+  // notes and the binding of the session.
+  const pullRequests = pullRequestsOf(ports, project.profile, lane)
   const records = await withLock(ports, project.gitDir, async locked => {
     const read = await readState(locked, lane)
     const taken = isTake ? await takeLease(locked, project.product, call, lane, read) : undefined
@@ -265,7 +268,6 @@ async function laneStatus(ports: Ports, project: Project, call: Call, lane: Lane
   const resume = isMoved && code !== undefined ? code.resume : []
   const { lease } = state
   const use = laneUse(state, lines)
-  const pullRequests = pullRequestsOf(ports, lane)
   return print({
     lane: lane.number,
     name: lane.file.name,

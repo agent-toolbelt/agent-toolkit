@@ -137,7 +137,8 @@ const CHOICES = {
     ...STRINGS,
     description:
       'The logins whose text a lane reads on its pull requests beside the owners, members and collaborators of the ' +
-      'repository and the login of gh, as a review bot. An empty list names none.',
+      'repository and the login of gh, as a review bot. An empty list names none. A lane takes a list of its own ' +
+      'with lane_set.',
   },
 }
 
@@ -482,8 +483,9 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'lane_set',
     description:
-      'Moves a lane to another worktree of its code repository, records the pull requests that land the lane, or ' +
-      'records the base of the lane after a restack. A call names one of base, pull_requests and worktree. ' +
+      'Moves a lane to another worktree of its code repository, records the pull requests that land the lane, ' +
+      'records the base of the lane after a restack, or records the trusted accounts of the lane. A call names one ' +
+      'of base, pull_requests, trusted_accounts and worktree. ' +
       'On an open lane, a call with the worktree on ' +
       'record answers changed as an empty list before the lease and the checks of the move, and writes nothing. ' +
       'Refuses a lane with a run that is prepared, starting or started. Writes the worktree into lane.yaml, and its ' +
@@ -494,12 +496,17 @@ export const TOOLS: ToolDef[] = [
       'A call with pull_requests reads no run of the lane. It refuses a closed lane, an empty list and a list with a ' +
       `text that is no ${PULL_REQUEST_FORM}, writes the list into lane.yaml beside the keys that the file holds, ` +
       'adds a journal line with the URLs and commits the lane folder. It answers changed and pull_requests, one ' +
-      'entry per URL with url and the commands read and watch, as status does. A second call replaces the list. ' +
+      'entry per URL with url and the commands read, watch and text, as status does. A second call replaces the ' +
+      'list. ' +
       'A call with base reads no run of the lane. It refuses a closed lane, a text that is no commit of ' +
       `${COMMIT_DIGITS}, a worktree of the lane with a detached HEAD or on another branch than the one of the lane, ` +
       'and a base that the HEAD of that worktree does not descend from. It writes the base into lane.yaml beside the ' +
       'keys that the file holds, adds a journal line with the base and the base before it, commits the lane folder ' +
-      'and answers changed and base.' +
+      'and answers changed and base. ' +
+      'A call with trusted_accounts reads no run of the lane. It refuses a closed lane and a list with a blank ' +
+      'text, writes the list into lane.yaml beside the keys that the file holds, adds a journal line with the list ' +
+      'and commits the lane folder. It answers changed and, for a lane with pull requests on record, pull_requests ' +
+      'as status does. A second call replaces the list.' +
       HELD,
     inputSchema: {
       type: 'object',
@@ -521,6 +528,13 @@ export const TOOLS: ToolDef[] = [
           type: 'string',
           description:
             `The commit that the lane stands on after a restack, of ${COMMIT_DIGITS}, as git rev-parse prints it.`,
+        },
+        trusted_accounts: {
+          ...STRINGS,
+          description:
+            'The logins whose text the lane reads on its pull requests beside the owners, members and collaborators ' +
+            'of the repository and the login of gh, in place of choices.trusted_accounts of the profile. An empty ' +
+            'list names none.',
         },
       },
       required: ['lane'],
@@ -1143,9 +1157,10 @@ export const TOOLS: ToolDef[] = [
     description:
       'Answers where a lane, a prep or the project stands. For a lane: its stage, head (of its worktree), code_path ' +
       '(the absolute path of its code repository, null where the profile names none), pull_requests where lane.yaml ' +
-      'names them, from the bottom of the stack up (each with its url and the commands read and watch of ' +
-      'landing/pull-request.sh with a view file of its own, each a bare command for the shell of the controller), ' +
-      'tasks by state, fix_rounds, ' +
+      'names them, from the bottom of the stack up (each with its url and the commands read, watch and text of ' +
+      'landing/pull-request.sh with a view file and a text file of its own, each followed by the logins of the list ' +
+      'in force for the lane, which is the list that lane_set recorded or else choices.trusted_accounts of the ' +
+      'profile, and each a bare command for the shell of the controller), tasks by state, fix_rounds, ' +
       "what waits for a ruling or the owner's words, the new inbox notes, open lane items, use, the rulings and " +
       "journal lines for the owner's eye under eye and eye_journal, the next step and the stages of its kind. The " +
       'next step of a lane at landing with pull requests names them. The ' +

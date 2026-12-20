@@ -80,22 +80,23 @@ purpose `minor-pass`.
 choices of a lane" below says. Then it calls `mcp__pipeline__create_worktree` with `code` and the name of the lane, then
 `mcp__pipeline__lane_open` with `name`, `kind` (`hotfix` or `plan`) as the owner answered the choice of the kind, `code`
 and `worktree` of the answer of `mcp__pipeline__create_worktree`, and with `prep` for a lane that a prep handed over.
-Right after `mcp__pipeline__lane_open`, in the same turn, record the ruling of the choices as that section says, then
-run the setup. A hotfix skips the stages that the list marks for it. Run each command of `setup` of the answer of
-`mcp__pipeline__create_worktree` in the worktree in your own shell, in the order of the list, as a background command as
-you run the full gate, because a command such as the first build of a code index runs for minutes. Record the run with
-`mcp__pipeline__check_record`, `kind: setup`, `name: setup` and the result, and a `fail` names the failed command in
-`note`. An empty list takes no run and no record. A failed setup holds the lane at `open` until a pass or a `reason`.
-For a lane that `status` shows at the stage `open`, the worktree and the lane exist, so call no
-`mcp__pipeline__create_worktree`: run the setup of its code row in `project.yaml` where the list holds a command and the
-lane holds no pass of it, record the run and move the lane on. Where that lane holds no ruling of its choices, as after
-a session that ended between `mcp__pipeline__lane_open` and `mcp__pipeline__ruling_add`, send the message of "The
-choices of a lane" without the choice of the kind, which `lane.yaml` holds, and record the ruling of the choices before
-the dispatch of the spec, or before the plan of a hotfix. A pass of the setup is on record in `checks` of
-`ledger/state.yaml` in the folder of the lane, since the answer of `status` holds no check and its next step names the
-setup only while its run failed. For a lane whose hand-over holds a line in the form of "The lanes of one design" below
-that names it, as a dependent lane, as a lane that builds a part of a register item or as an upstream lane, record the
-rulings of that section before the dispatch of its spec, and open a stacked lane as that section says.
+Right after `mcp__pipeline__lane_open`, in the same turn, record the ruling of the choices as that section says, with
+its call of `mcp__pipeline__lane_set` where "The choices of a lane" orders one, then run the setup. A hotfix skips the
+stages that the list marks for it. Run each command of `setup` of the answer of `mcp__pipeline__create_worktree` in the
+worktree in your own shell, in the order of the list, as a background command as you run the full gate, because a
+command such as the first build of a code index runs for minutes. Record the run with `mcp__pipeline__check_record`,
+`kind: setup`, `name: setup` and the result, and a `fail` names the failed command in `note`. An empty list takes no run
+and no record. A failed setup holds the lane at `open` until a pass or a `reason`. For a lane that `status` shows at the
+stage `open`, the worktree and the lane exist, so call no `mcp__pipeline__create_worktree`: run the setup of its code
+row in `project.yaml` where the list holds a command and the lane holds no pass of it, record the run and move the lane
+on. Where that lane holds no ruling of its choices, as after a session that ended between `mcp__pipeline__lane_open` and
+`mcp__pipeline__ruling_add`, send the message of "The choices of a lane" without the choice of the kind, which
+`lane.yaml` holds, and record the ruling of the choices before the dispatch of the spec, or before the plan of a hotfix.
+A pass of the setup is on record in `checks` of `ledger/state.yaml` in the folder of the lane, since the answer of
+`status` holds no check and its next step names the setup only while its run failed. For a lane whose hand-over holds a
+line in the form of "The lanes of one design" below that names it, as a dependent lane, as a lane that builds a part of
+a register item or as an upstream lane, record the rulings of that section before the dispatch of its spec, and open a
+stacked lane as that section says.
 
 **`outline`.** `pipeline:authoring-specs-and-plans` has the author write the outline block of `plan.md` with the
 staffing options, and `mcp__pipeline__staffing_propose` writes a waiting staffing whose table the owner approves. The
@@ -238,11 +239,12 @@ the owner in one message, as the whole final message of a turn, each choice with
 | 5. Opening the pull requests | `landing.push` |
 | 6. A review, a comment or a failed check on a pull request | `choices.reaction` |
 | 7. Merges | `choices.merges` |
+| 8. Trusted accounts | `choices.trusted_accounts` |
 
-Under `landing.merge: squash-pr` the message holds the seven choices, with `<name>` for the name of the lane and
+Under `landing.merge: squash-pr` the message holds the eight choices, with `<name>` for the name of the lane and
 `<target>` for `choices.size_target`:
 
-> Before the lane `<name>` opens: 7 choices, each with the default of the project. Answer with the numbers that you
+> Before the lane `<name>` opens: 8 choices, each with the default of the project. Answer with the numbers that you
 > change, or with "defaults".
 >
 > 1. **Kind.** A lane of the kind `plan` (default), or a `hotfix`, which leaves out the spec, the review points, the
@@ -260,6 +262,9 @@ Under `landing.merge: squash-pr` the message holds the seven choices, with `<nam
 > 7. **Merges.** I merge on your word for each merge (default), I merge a pull request once the host shows it ready,
 >    or the merge happens on the host: I start no merge and ask for no word, and go on once the host shows the pull
 >    request as merged.
+> 8. **Trusted accounts.** I read the text of a review or a comment on a pull request where the owners, members and
+>    collaborators of the repository or your own login wrote it (default), or also where accounts that you name wrote
+>    it, as a review bot.
 >
 > A reply on the host takes your word each time, whatever you choose here.
 
@@ -283,13 +288,13 @@ first and marked "(default)". Where the profile holds another answer, that answe
 choice with the mark, and the default of the plugin follows it.
 
 The owner answers with the numbers to change, each with its answer where the choice has more than two answers or takes a
-figure, an effort or a launcher, or with "defaults". A failed seat, a review beyond the two review points and a reply on
-the host stay outside the message, as "The cadence" and `pipeline:closing-out-lanes` hold them.
+figure, an effort, a launcher or logins, or with "defaults". A failed seat, a review beyond the two review points and a
+reply on the host stay outside the message, as "The cadence" and `pipeline:closing-out-lanes` hold them.
 
 **The session.** The message goes out in the session that opens the lane, also for a lane that a prep handed over to
 that session. Where `lanes` in `prep.yaml` of the prep holds a row that has no lane yet and that this session opens
 later, as a dependent lane of "The lanes of one design" below, the one message names each such lane beside the first.
-Its first line names the lanes, as in "Before the lanes `<first>` and `<second>` open: 7 choices for each lane, each
+Its first line names the lanes, as in "Before the lanes `<first>` and `<second>` open: 8 choices for each lane, each
 with the default of the project." The choices stand once, since the defaults of one project are the same for each lane,
 and the owner answers for each lane by its name. So a lane that opens in the middle of a run stops for no message.
 
@@ -307,20 +312,27 @@ message with its name and its answer in the words below, also where the owner ke
 | Opening the pull requests | on the owner's word | no word |
 | A review, a comment or a failed check | a question before the reaction | the triage and the fix with no word |
 | Merges | on the owner's word for each merge | once the host shows it ready, on the host |
+| Trusted accounts | none | the logins that the owner names |
 
 The text of a lane that kept each default under `squash-pr`:
 
 ```
 The choices of the lane. Kind: plan. Staffing: the table and a stop. Review seats: each seat of the matrix. Pull
 requests: several, with a size target of 500 changed lines. Opening the pull requests: on the owner's word. A review, a
-comment or a failed check: a question before the reaction. Merges: on the owner's word for each merge.
+comment or a failed check: a question before the reaction. Merges: on the owner's word for each merge. Trusted
+accounts: none.
 ```
 
 Under `ff-only` the text ends with the review seats. The ruling of the choices of a lane is its ruling whose text opens
 with "The choices of the lane." and that no later ruling revises. It is the one record of the choices, and the module
-holds no key and no input for them. `mcp__pipeline__status` shows it under `eye` at each take-up, and each brief that
-the module cuts from a template of the kit holds it among its rulings, where it binds over each other source, so the
-authors read the cut and its figure there.
+holds no key and no input for them, with one exception: the module prints the logins of the trusted accounts into the
+commands of each pull request. So under `landing.merge: squash-pr` call `mcp__pipeline__lane_set` with `lane` and
+`trusted_accounts`, the logins of the ruling or an empty list, right after the ruling of the choices, and again after
+the ruling of each later word that changes them. `lane.yaml` then holds the list of the ruling in force, also where it
+equals `choices.trusted_accounts` of `project.yaml`, so a later `mcp__pipeline__profile_set` of that key leaves the lane
+with the list that its ruling names. `mcp__pipeline__status` shows the ruling of the choices under `eye` at each
+take-up, and each brief that the module cuts from a template of the kit holds it among its rulings, where it binds over
+each other source, so the authors read the cut and its figure there.
 
 **A later word.** A word of the owner during the lane that changes a choice goes on record as a ruling by the owner with
 `eye: true`, whose text opens with "The choices of the lane." as well and states each choice again, and which names the
@@ -348,7 +360,7 @@ whose first sentence becomes "The choices of the lane.", and with its words.
 opened without this skill, holds none. For such a lane the staffing keeps its table and its stop, since
 `mcp__pipeline__staffing_apply` takes the owner's words and the profile holds none. The review seats take the matrix,
 and each other choice that a key of the profile holds takes the value of that key. A choice that the ruling of the
-choices of a lane does not name, as each of the choices 4 to 7 under `ff-only`, takes the key of the profile in the same
+choices of a lane does not name, as each of the choices 4 to 8 under `ff-only`, takes the key of the profile in the same
 way.
 
 ## The lanes of one design

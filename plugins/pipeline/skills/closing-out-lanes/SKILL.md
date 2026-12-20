@@ -182,7 +182,9 @@ and each review holds the login of its author, the association that the host ans
 `trusted` or `outside`. `read` and `watch` write `trusted` for an author in the trusted set of the pull request and
 `outside` for each other author. The set holds each author at the association `COLLABORATOR`, `MEMBER` or `OWNER`, the
 login of `gh` on the machine and each account that the command names after its view file. `mcp__pipeline__status`
-answers both commands of each pull request, `read` and `watch`, under `pull_requests` at each take-up.
+answers the three commands of each pull request, `read`, `watch` and `text`, under `pull_requests` at each take-up, each
+followed by the logins of the list in force: the list that `mcp__pipeline__lane_set` recorded for the lane, or else
+`choices.trusted_accounts` of `project.yaml`. These logins are the accounts that the command names after its file.
 
 **3. The watch.** While a pull request of the stack is open, keep its command `watch` running as a background command of
 its own, as you run the full gate, so its end wakes the session and a watch that waits costs no turn. A merged or closed
@@ -195,7 +197,15 @@ your next message. When you take the lane up, run `read` of each pull request an
 each round whose fold file under `reviews/pull-request/` lacks its closing line. After each `read`, at a take-up as
 after an act of your own, take each line of a check, a comment or a review that no fold file under
 `reviews/pull-request/` lists under the URL of its pull request through "An action on the pull request" before the watch
-starts again.
+starts again. A watch keeps the accounts of its start. Where `mcp__pipeline__status` or `mcp__pipeline__lane_set`
+answers a command `watch` other than the one that runs, as after `mcp__pipeline__lane_set` with `trusted_accounts`, stop
+that watch, run the new `read` and start the new `watch`. A line whose word the new accounts changed is a line that no
+fold file lists, so the rule after each `read` takes it through "An action on the pull request", and the earlier actions
+of an account that the list names now take a round in which their text is read. At a take-up, where the accounts in the
+commands of `mcp__pipeline__status` differ from the trusted accounts that the ruling of the choices in force names, call
+`mcp__pipeline__lane_set` with the list of that ruling before the first `read`, since a session can end between the
+ruling of a later word and its call of `mcp__pipeline__lane_set`. The call is safe to repeat, since a second call
+replaces the list.
 
 **4. The merge.** The pull requests merge from the bottom up, as the merges of the lane say:
 

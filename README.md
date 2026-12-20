@@ -45,8 +45,9 @@ cache writes, and the part of the cache writes for one hour. A second press on t
 Where the process holds two lanes or more, the pane holds one tab per lane, and the digits 1 to 9 press the tabs while
 the pane holds the keys. The command `/lanes` opens the pane and gives it the keys, also while a turn runs. `kit/` holds
 the angle texts of a simplify round, the brief templates, the rubrics and the templates of the project profile, the spec
-and the plan. `landing/` holds the script that reads and watches a pull request of a lane, and `seats/` holds the runner
-of the review seats. The manifest names `conventions` as a dependency.
+and the plan. `landing/` holds the script that reads and watches a pull request of a lane and that writes the text of
+its trusted authors, the logs of its failed checks and the commits of a push by another person into a file. The script
+needs `gh` and `jq`. `seats/` holds the runner of the review seats. The manifest names `conventions` as a dependency.
 
 ## Install on a new machine
 
@@ -155,9 +156,12 @@ The rules go into `permissions.allow` of `~/.claude/settings.json`:
 ```
 
 `mcp__pipeline__seat_commands` answers each seat command as `bash <plugin root>/seats/<script> <arguments>`.
-`mcp__pipeline__status` and `mcp__pipeline__lane_set` answer the two commands of each pull request of a lane in the same
-form, as `read` and `watch` of each entry under `pull_requests`:
-`bash <plugin root>/landing/pull-request.sh <mode> <url> <view file>`.
+`mcp__pipeline__status` and `mcp__pipeline__lane_set` answer the three commands of each pull request of a lane in the
+same form, as `read`, `watch` and `text` of each entry under `pull_requests`:
+`bash <plugin root>/landing/pull-request.sh <mode> <url> <file> [<account>...]`. The controller builds the command
+`commits` from the path of the script in those commands, as
+`bash <plugin root>/landing/pull-request.sh commits <worktree> <old head> <head> <commits file>`, which the same rule
+matches.
 An allow rule matches the bare command alone, so the controller runs each command as the tool printed it, one per call,
 with no leading `cd`, no `&&` chain and no suffix. `<plugin root>` is the absolute folder that the session loaded
 `pipeline` from, and it depends on how the plugin got there:

@@ -390,7 +390,7 @@ const STATUS_PROJECT: Project = { ...PROJECT, profile: { ...PROFILE, code: CODE,
 // unquoted. Catches one view file for both pull requests, with which the watch of one treats the lines of the other as
 // already seen, a lane_set that drops the key or still needs a worktree, and a status that leaves the pull requests
 // out.
-test('lane_set records the pull requests 7 and 8 of lane 012, and status answers each with its two commands and a view file of its own', async () => {
+test('lane_set records the pull requests 7 and 8 of lane 012, and status answers each with its three commands, a view file and a text file of its own', async () => {
   const world = await laneToMove(onBranch('batch-15-api'))
   const ports = world.ports()
   const urls = ['https://github.com/shop/api/pull/7?a=$(id)', 'https://github.com/shop/api/pull/8']
@@ -401,15 +401,65 @@ test('lane_set records the pull requests 7 and 8 of lane 012, and status answers
       url: 'https://github.com/shop/api/pull/7?a=$(id)',
       read: "bash /plugin/landing/pull-request.sh read 'https://github.com/shop/api/pull/7?a=$(id)' /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-1.view",
       watch: "bash /plugin/landing/pull-request.sh watch 'https://github.com/shop/api/pull/7?a=$(id)' /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-1.view",
+      text: "bash /plugin/landing/pull-request.sh text 'https://github.com/shop/api/pull/7?a=$(id)' /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-1.text",
     },
     {
       url: 'https://github.com/shop/api/pull/8',
       read: 'bash /plugin/landing/pull-request.sh read https://github.com/shop/api/pull/8 /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-2.view',
       watch: 'bash /plugin/landing/pull-request.sh watch https://github.com/shop/api/pull/8 /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-2.view',
+      text: 'bash /plugin/landing/pull-request.sh text https://github.com/shop/api/pull/8 /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-2.text',
     },
   ]
   expect(status['pull_requests']).toEqual(pullRequests)
   expect(set).toEqual({ changed: ['pull_requests'], pull_requests: pullRequests })
+})
+
+/** STATUS_PROJECT with the account review-bot under choices.trusted_accounts of its profile. */
+const BOT_PROJECT: Project = {
+  ...STATUS_PROJECT,
+  profile: { ...STATUS_PROJECT.profile, choices: { ...PROFILE.choices, trusted_accounts: ['review-bot'] } },
+}
+
+// The profile trusts review-bot, and the lane then records an empty list of its own. Catches commands that never get
+// the names, a list of the profile that wins over the list of the lane, an empty list of the lane that falls back to
+// the profile, with which the lane reads accounts that the owner took out, and an answer of lane_set built from
+// lane.yaml before its write.
+test('status of lane 012 ends the commands of pull request 7 with review-bot of the profile, and after lane_set with no trusted accounts lane_set and status end each command with its file', async () => {
+  const world = await laneToMove(onBranch('batch-15-api'))
+  const ports = world.ports()
+  await setLane(ports, BOT_PROJECT, CALL, { lane: 12, pull_requests: ['https://github.com/shop/api/pull/7'] })
+  const pullRequestsOfStatus = async (): Promise<unknown> =>
+    (parse(await statusText(ports, BOT_PROJECT, CALL, { lane: 12 })) as Record<string, unknown>)['pull_requests']
+  expect(await pullRequestsOfStatus()).toEqual([
+    {
+      url: 'https://github.com/shop/api/pull/7',
+      read: 'bash /plugin/landing/pull-request.sh read https://github.com/shop/api/pull/7 /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-1.view review-bot',
+      watch: 'bash /plugin/landing/pull-request.sh watch https://github.com/shop/api/pull/7 /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-1.view review-bot',
+      text: 'bash /plugin/landing/pull-request.sh text https://github.com/shop/api/pull/7 /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-1.text review-bot',
+    },
+  ])
+  const set = parse(await setLane(ports, BOT_PROJECT, CALL, { lane: 12, trusted_accounts: [] }))
+  const unnamed = [
+    {
+      url: 'https://github.com/shop/api/pull/7',
+      read: 'bash /plugin/landing/pull-request.sh read https://github.com/shop/api/pull/7 /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-1.view',
+      watch: 'bash /plugin/landing/pull-request.sh watch https://github.com/shop/api/pull/7 /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-1.view',
+      text: 'bash /plugin/landing/pull-request.sh text https://github.com/shop/api/pull/7 /product/pipeline/lanes/012-batch-15-api/scratch/pull-request-1.text',
+    },
+  ]
+  expect(set).toEqual({ changed: ['trusted_accounts'], pull_requests: unnamed })
+  expect(await pullRequestsOfStatus()).toEqual(unnamed)
+})
+
+// A person wrote the text review-bot into lane.yaml by hand, which the commands would take letter by letter as the
+// names r, e, v and on. Catches a read of trusted_accounts with no check of its form.
+test('status of lane 012 with pull request 7 is refused with trusted_accounts named while lane.yaml holds the text review-bot under that key', async () => {
+  const world = await laneToMove(onBranch('batch-15-api'))
+  const ports = world.ports()
+  await setLane(ports, STATUS_PROJECT, CALL, { lane: 12, pull_requests: ['https://github.com/shop/api/pull/7'] })
+  const file = (await readYaml(ports, `${LANE_FOLDER}/lane.yaml`)) as Record<string, unknown>
+  world.put(`${LANE_FOLDER}/lane.yaml`, print({ ...file, trusted_accounts: 'review-bot' }))
+  await expect(statusText(ports, STATUS_PROJECT, CALL, { lane: 12 })).rejects.toThrow('trusted_accounts')
 })
 
 // gh reads the short form shop/api#7 as the name of a branch, and a single quote in the URL ends the quotes around it
