@@ -171,8 +171,12 @@ that is still open as a residual of the register.
 
 ## Stops
 
-- `tasks` ends when each task is complete or dropped, and `minor-pass` ends with a report of its run at `done` or
-  `done-with-concerns`. Then call `mcp__pipeline__lane_stage` with the next stage.
-- A failed check of the worktree stops the task loop of each open lane of that worktree until the owner repaired it, as
-  the section on stopped tasks says.
-- A question that only the owner can answer stops the lane as the whole final message of a turn.
+After the report of a run of a task or of the minor pass you go on in the same turn. The lane stops:
+
+- At a failed check of the worktree, which stops the task loop of each open lane of that worktree until the owner
+  repaired it, as the section on stopped tasks says.
+- At a question that only the owner can answer, which is the whole final message of a turn.
+
+`tasks` ends when each task is complete or dropped, and `minor-pass` ends with a report of its run at `done` or
+`done-with-concerns`. Then call `mcp__pipeline__lane_stage` with the next stage, and the stage list hands the lane to
+the skill of that stage.

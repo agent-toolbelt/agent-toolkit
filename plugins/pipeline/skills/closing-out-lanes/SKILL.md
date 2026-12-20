@@ -714,6 +714,8 @@ the setting of the host or the guidance of the product.
 
 ## Stops
 
+After the report of a run, and after the end of a command that a step runs, you go on in the same turn. The lane stops:
+
 - At `landing`, before the merge and the push of a fast-forward merge while `landing.push` is `ask`, and before the push
   that opens the stack of pull requests while the lane takes the opening on the owner's word, each until the owner gave
   the word for this lane.

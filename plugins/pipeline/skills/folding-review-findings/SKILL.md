@@ -171,8 +171,12 @@ as the wave of a round does.
 
 ## Stops
 
-- At review point 1, after the author's report on the fold and the stage move to `tasks`.
-- At the stage `fold`, after the wave, its scoped review and the full gate, or after the ruling on a finding that stayed
-  open.
+After the report of a run of a fold, and after the end of a run of the full gate, you go on in the same turn. The lane
+stops:
+
 - At a question that the owner alone can answer, which is the whole final message of a turn, as `pipeline:running-lanes`
   orders.
+
+At review point 1 this skill ends with the stage move to `tasks` after the author's report on the fold, and at the stage
+`fold` with the move to the next stage after the wave, its scoped review and the full gate, or after the ruling on a
+finding that stayed open. The stage list then hands the lane to the skill of its next stage.
