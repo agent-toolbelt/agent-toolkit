@@ -105,7 +105,7 @@ seats:
 
 | Key         | What it holds                                                                                        |
 |-------------|------------------------------------------------------------------------------------------------------|
-| `effort`    | The effort of the seats of the row, `max` or `xhigh`.                                                |
+| `effort`    | The effort of the seats of the row, `low`, `medium`, `high`, `xhigh` or `max`.                       |
 | `launcher`  | The name of the seat launcher that starts the seats of the row.                                      |
 | `model`     | The model that the runner hands to the launcher as `--model`. Without it the launcher sets its own.  |
 | `name`      | The name of the row, of lowercase letters, digits and hyphens. A seat is named `<template>-<name>`.  |

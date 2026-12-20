@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs one review seat as a headless CLI process that it starts through a seat launcher. The report goes to a file.
-# Usage: run-seat.sh <launcher> <regular|adversarial> <max|xhigh> <dispatch-block-file> <report-output-file> [<model>]
+# Usage: run-seat.sh <launcher> <regular|adversarial> <low|medium|high|xhigh|max> <dispatch-block-file>
+#   <report-output-file> [<model>]
 # The launcher is the name of an executable file in the folder seat-launchers of the config folder ($CLAUDE_CONFIG_DIR,
 # or ~/.claude without it), which starts the CLI with its own credentials and routing and hands its arguments on.
 # find-launcher.sh beside this script finds it. With a model, the launcher gets it as --model behind its own arguments,
@@ -17,7 +18,7 @@ set -euo pipefail
 launcher="${1:?launcher: the name of a file in the folder seat-launchers of the config folder \
 (\$CLAUDE_CONFIG_DIR, or ~/.claude without it)}"
 seat="${2:?seat: regular or adversarial}"
-effort="${3:?effort: max or xhigh}"
+effort="${3:?effort: low, medium, high, xhigh or max}"
 block="${4:?dispatch block file}"
 out="${5:?report output file}"
 model="${6:-}"
@@ -32,10 +33,11 @@ esac
 # Absolute, because the path goes to the CLI, which starts in the folder of the report file.
 template="$here/templates/${seat}.md"
 [ -f "$template" ] || { echo "no template at $template" >&2; exit 2; }
-# The CLI accepts other efforts too, and a report from a run at one of them reads like any other report.
+# The list holds the efforts of a run that the module takes for a seat row and for seat_commands. A CLI that does not
+# take one of them ends with a code other than 0, so its seat fails with exit 4.
 case "$effort" in
-  max | xhigh) ;;
-  *) echo "effort must be max or xhigh, not $effort" >&2; exit 2 ;;
+  low | medium | high | xhigh | max) ;;
+  *) echo "effort must be low, medium, high, xhigh or max, not $effort" >&2; exit 2 ;;
 esac
 [ -f "$block" ] || { echo "no dispatch block at $block" >&2; exit 2; }
 # Ends the run with 2 and one line that names <what> and <path> where that checkout path breaks a rule below.

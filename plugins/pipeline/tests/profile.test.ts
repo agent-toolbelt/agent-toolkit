@@ -129,14 +129,16 @@ test('checkProfile refuses the blank worktrees folder of the code repository api
   expect(() => checkProfile({ ...PROFILE, code: [{ ...API, worktrees: '' }] })).toThrow('blank worktrees')
 })
 
-// A launcher is a name in the folder of the owner's launchers, so the path of a script is no launcher.
-test('checkProfile refuses the launcher /home/me/launch.sh and the effort high and passes spare with xhigh', () => {
+// A launcher is a name in the folder of the owner's launchers, so the path of a script is no launcher. Catches a check
+// of the effort that keeps the list of max and xhigh, which refuses high, and a check that an edit drops, which passes
+// hi.
+test('checkProfile refuses the launcher /home/me/launch.sh and the effort hi and passes spare with high', () => {
   const withSeats = (launcher: string, effort: string) => ({ ...PROFILE, seats: [{ name: 'main', launcher, effort }] })
 
   expect(() => checkProfile(withSeats('/home/me/launch.sh', 'max'))).toThrow(Refusal)
-  expect(() => checkProfile(withSeats('default', 'high'))).toThrow(Refusal)
-  const passed = checkProfile(withSeats('spare', 'xhigh')).seats
-  expect(passed).toEqual([{ name: 'main', launcher: 'spare', effort: 'xhigh' }])
+  expect(() => checkProfile(withSeats('default', 'hi'))).toThrow(Refusal)
+  const passed = checkProfile(withSeats('spare', 'high')).seats
+  expect(passed).toEqual([{ name: 'main', launcher: 'spare', effort: 'high' }])
 })
 
 const ROW = { name: 'main', launcher: 'default', effort: 'max' }

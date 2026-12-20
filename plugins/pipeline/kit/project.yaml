@@ -31,9 +31,10 @@ landing: {merge: ff-only, push: ask}
 choices: {merges: ask, pull_requests: several, reaction: ask, size_target: 500, staffing: table}
 # The seat matrix of the review seats, one row per launcher, model and effort. A row holds its name, the name of its
 # seat launcher, which is a file in the folder seat-launchers of the config folder ($CLAUDE_CONFIG_DIR, or ~/.claude
-# without it), and its effort, max or xhigh. It can also hold `model`, the model that the runner hands to the launcher,
-# and `templates`, the list of the templates that it runs, without which it runs adversarial and regular. Each template
-# of each row is one seat, and the seats of a review point run side by side. A second row reads:
+# without it), and its effort, one of low, medium, high, xhigh and max. It can also hold `model`, the model that the
+# runner hands to the launcher, and `templates`, the list of the templates that it runs, without which it runs
+# adversarial and regular. Each template of each row is one seat, and the seats of a review point run side by side. A
+# second row reads:
 # {name: second, launcher: default, model: "<model>", effort: xhigh}
 seats:
   - {name: default, launcher: default, effort: max}

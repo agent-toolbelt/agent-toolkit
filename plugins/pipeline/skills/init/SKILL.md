@@ -148,12 +148,12 @@ of `runs` or of `efforts.runs` that the plugin does not know, an effort of the s
 `go`, a word of a key of `choices` that the table of "The defaults of a lane" does not hold, a class under
 `efforts.classes` that `classes` does not name, a seat matrix with no row, a seat row with a template that the plugin
 does not know, with a name that another row has or that is no word of lowercase letters, digits and hyphens, with a
-launcher that is no plain file name, with an effort other than `max` or `xhigh` or with a model that is no single word,
-a model below the floor or of no known family, two code repositories of one name, or a first lane below 1. The refusal
-names the branch, the key, the model, the name or the path. Correct a value that you read from the repository yourself,
-and take a value that the owner gave back to the owner. Then call again. For the clone, the refusal asks you to merge
-that remote-tracking branch into the branch of the checkout, which then holds the records, and to change the profile
-with `mcp__pipeline__profile_set` in place of a second `mcp__pipeline__project_init`.
+launcher that is no plain file name, with an effort that is none of `low`, `medium`, `high`, `xhigh` and `max` or with a
+model that is no single word, a model below the floor or of no known family, two code repositories of one name, or a
+first lane below 1. The refusal names the branch, the key, the model, the name or the path. Correct a value that you
+read from the repository yourself, and take a value that the owner gave back to the owner. Then call again. For the
+clone, the refusal asks you to merge that remote-tracking branch into the branch of the checkout, which then holds the
+records, and to change the profile with `mcp__pipeline__profile_set` in place of a second `mcp__pipeline__project_init`.
 
 **No remote and no push.** The skill creates no remote and pushes nothing, because a push leaves the machine and waits
 for the owner's word for that act.

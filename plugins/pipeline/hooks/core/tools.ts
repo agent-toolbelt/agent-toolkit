@@ -3,7 +3,7 @@ import { dispatch, LANE_KIT_PURPOSES, PREP_KIT_PURPOSES, runOf } from './dispatc
 import { sendInbox } from './inbox'
 import { PULL_REQUEST_FORM } from './landing'
 import { createWorktree, LANE_KINDS, moveStage, openLane, parseRef } from './lanes'
-import { EFFORTS, LANDING_MERGES, MODEL_FORM, PROFILE_WORDS, rowFields, TEMPLATES } from './models'
+import { EFFORT_LEVELS, LANDING_MERGES, MODEL_FORM, PROFILE_WORDS, rowFields, TEMPLATES } from './models'
 import { setLane } from './moves'
 import { checkPlan, RECOMMENDED } from './plan'
 import type { Call, Input, Ports } from './ports'
@@ -92,7 +92,7 @@ const SEAT_ROW = {
     description: `A ${NAME_FORM}. Each seat of the row and its report file take the name <template>-<name>.`,
   },
   launcher: { type: 'string', description: `${LAUNCHER_FILE}.` },
-  effort: { type: 'string', enum: [...EFFORTS] },
+  effort: { type: 'string', enum: [...EFFORT_LEVELS] },
   model: {
     type: 'string',
     description: 'The model that goes to the launcher as --model. Without it the launcher sets its own.',
@@ -1059,7 +1059,7 @@ export const TOOLS: ToolDef[] = [
         },
         effort: {
           type: 'string',
-          enum: [...EFFORTS],
+          enum: [...EFFORT_LEVELS],
           description: 'The effort of each seat of the call. Without it the effort of the row of the seat.',
         },
         launcher: {

@@ -135,7 +135,8 @@ seats: `regular-first`, `adversarial-first` and `adversarial-second`.
 
 - `find-launcher.sh <name>`: the path of a seat launcher.
 - `make-seat-blocks.sh REPO BASE_REF HEAD OUT_DIR PREFIX [FOCUS_FILE]`: the two dispatch blocks for a range.
-- `run-seat.sh <launcher> <regular|adversarial> <max|xhigh> <block-file> <report-file> [<model>]`: one seat.
+- `run-seat.sh <launcher> <regular|adversarial> <low|medium|high|xhigh|max> <block-file> <report-file> [<model>]`: one
+  seat.
 - `seat-block.example.md`: the shape of a block.
 - `session-env.sh`: `env_without_session`, which runs `env` without the session variables of the calling session, so a
   nested CLI starts a session of its own.

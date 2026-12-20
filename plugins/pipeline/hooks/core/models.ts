@@ -5,7 +5,6 @@ import { Refusal } from './refusal'
 import { isMapping, NAME, NAME_FORM, TYPES } from './schema'
 import type { Effort, Profile, Role, SeatRow } from './types'
 
-export const EFFORTS = ['max', 'xhigh'] as const
 /** The efforts of a run, which the engine takes on a request. */
 export const EFFORT_LEVELS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
 /** The templates of seats/templates/, each the system prompt of one kind of seat. */
@@ -361,8 +360,8 @@ function checkSeats(rows: readonly SeatRow[]): void {
         FIX,
       )
     }
-    if (!EFFORTS.some(known => known === effort)) {
-      throw new Refusal(`The seat effort ${effort} is none of ${EFFORTS.join(', ')}.`, FIX)
+    if (!isEffort(effort)) {
+      throw new Refusal(`The seat effort ${effort} is none of ${EFFORT_LEVELS.join(', ')}.`, FIX)
     }
     if (model !== undefined && !MODEL.test(model)) {
       throw new Refusal(`${label} names the model ${model}, which is no ${MODEL_FORM}.`, FIX)

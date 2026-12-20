@@ -15,7 +15,7 @@ command. Those commands run the Codex CLI, a different mechanism, and are not a 
 Nothing in the codex plugin or in `~/.codex/config.toml` affects a seat, so there is nothing there to read before a run.
 
 The runner's seat argument picks the template, `adversarial.md` or `regular.md`, and its effort argument sets the effort
-of the run, `max` or `xhigh`.
+of the run, one of `low`, `medium`, `high`, `xhigh` and `max`.
 
 **The seat matrix.** `seats` of the project's profile holds the matrix, one row per launcher, model and effort. A row
 has a `name`, a `launcher` and an `effort`. It can also name a `model`, which the runner hands to the launcher, and its
@@ -35,11 +35,11 @@ launcher, its path and the launchers that are installed. Give the user that line
 and say that no seat started. Pick no other launcher then, because the user decides which launcher a seat runs through.
 
 **One effort per request.** The effort the user names applies to every seat that request dispatches, wherever in the
-sentence it appears. A request that names no effort passes none, and each seat runs at the effort of its row. Only max
-and xhigh exist: a request that names "xhigh" runs at xhigh, and "lighter", "cheaper", "high", "quick", or "don't burn
-the expensive model" name no effort and run each seat at the effort of its row, because the seat's value is the depth of
-its read and a lighter pass is a different request (say so and offer the regular template alone). Per-seat efforts apply
-only when the user names one for each seat.
+sentence it appears. A request that names no effort passes none, and each seat runs at the effort of its row. A request
+that names `low`, `medium`, `high`, `xhigh` or `max` runs each seat at that effort. "Lighter", "cheaper", "quick" or
+"don't burn the expensive model" name no effort and run each seat at the effort of its row, because the user decides the
+effort of a seat and a lighter pass is a different request. Say so, and offer what the user can name for a lighter pass:
+a lower effort, or the template `regular` alone. Per-seat efforts apply only when the user names one for each seat.
 
 **Which seats.** "Codex review" or "code review" is the template `regular`. "Adversarial review" is the template
 `adversarial`. "Both", "the review seats", or a bare "review it" runs both. Each template of the request runs on each
@@ -119,7 +119,7 @@ command calls `make-seat-blocks.sh`, which writes both blocks, and the README in
 documents its arguments. Each other command starts one seat and writes its report to `<name of the seat>.md`:
 
 ```
-bash <plugin root>/seats/run-seat.sh <launcher> <regular|adversarial> <max|xhigh> <block-file> <report-file> [<model>]
+bash <plugin root>/seats/run-seat.sh <launcher> <regular|adversarial> <low|medium|high|xhigh|max> <block-file> <report-file> [<model>]
 ```
 
 Run each command as printed, by its absolute path as the bare command, one call per command, with no leading `cd`, no
