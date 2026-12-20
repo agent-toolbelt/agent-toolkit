@@ -177,7 +177,11 @@ printed, from the bottom up, and run the command `read` of each entry under `pul
 printed it. `read` writes the view of its pull request to `scratch/pull-request-<k>.view` of the lane folder, with `<k>`
 the place of its URL in the list from 1, and prints it. The view holds one line per fact: the `state`, with the merge
 commit once the pull request is merged, the `head` commit of its branch, its `merge-state` as the host names it, each
-finished `check` of the head, each `comment` of the conversation and each submitted `review`. `mcp__pipeline__status`
+finished `check` of the head, each `comment` of the conversation and each submitted `review`. The line of each comment
+and each review holds the login of its author, the association that the host answers for that author and the word
+`trusted` or `outside`. `read` and `watch` write `trusted` for an author in the trusted set of the pull request and
+`outside` for each other author. The set holds each author at the association `COLLABORATOR`, `MEMBER` or `OWNER`, the
+login of `gh` on the machine and each account that the command names after its view file. `mcp__pipeline__status`
 answers both commands of each pull request, `read` and `watch`, under `pull_requests` at each take-up.
 
 **3. The watch.** While a pull request of the stack is open, keep its command `watch` running as a background command of
