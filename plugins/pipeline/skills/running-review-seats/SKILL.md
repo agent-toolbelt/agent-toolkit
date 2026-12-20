@@ -12,9 +12,9 @@ template, regular or adversarial, on one row of the seat matrix, `seats` of the 
 launcher, model and effort. At both points run each seat of the matrix over the same range, side by side, and wait for
 the verdict of each seat before the lane moves on.
 
-**REQUIRED SUB-SKILL:** Use `pipeline:running-codex-reviews` to run the seats. It names the runner, the seat launcher,
-the seat matrix, the template of each seat, the efforts of a run, the inputs a run carries, and how a report is
-recognised and relayed. A review point is one request to that skill: each seat of the matrix, with the commands from
+**REQUIRED SUB-SKILL:** Use `pipeline:running-external-reviews` to run the seats. It names the runner, the seat
+launcher, the seat matrix, the template of each seat, the efforts of a run, the inputs a run carries, and how a report
+is recognised and relayed. A review point is one request to that skill: each seat of the matrix, with the commands from
 `mcp__pipeline__seat_commands` with `lane` and `point` (`1` or `2`) in place of `repo`, `base` and `head`. The effort
 that the ruling of the choices of the lane names for its review seats, as "The choices of a lane" of
 `pipeline:running-lanes` says, goes into `effort` of each call of `mcp__pipeline__seat_commands` of the lane, and the
@@ -36,8 +36,9 @@ nothing into the worktree.
 
 **The adversarial focus is the range's primary target and the failure classes to attack.** Name the file or function the
 range centres on and the ways a change of that kind fails, in one line, derived from the diff, and pass it as `focus`.
-Nothing from the plan, the task list, or the fix history goes into it. The codex review skill keeps that narrative out
-of the dispatch, and the focus line is not an exception. The adversarial seats of the rows share the one focus line.
+Nothing from the plan, the task list, or the fix history goes into it. `pipeline:running-external-reviews` keeps that
+narrative out of the dispatch, and the focus line is not an exception. The adversarial seats of the rows share the one
+focus line.
 
 **Each run of a seat goes on record.** When a seat delivers its complete report, call `mcp__pipeline__check_record` with
 `lane`, `kind: seat`, its `name` from the answer of `mcp__pipeline__seat_commands`, `result: pass` and `head`: the
@@ -55,7 +56,7 @@ and into the first line of your next message to the owner. Never let the failure
 tool: the seat runs again when the owner says so. The new run takes the place of the failed one and is no third pass.
 The seats of the other rows stay as they are.
 
-**The new run** (`pipeline:running-codex-reviews`, "A new run of a failed seat") takes its commands from
+**The new run** (`pipeline:running-external-reviews`, "A new run of a failed seat") takes its commands from
 `mcp__pipeline__seat_commands` with each input of the first call (`lane`, `point`, and `effort` and `focus` where it had
 them), `seats` set to the template of the failed seat, `rows` set to the list of its one row, and `launcher` where the
 owner names one for the new run. So the block keeps its focus and the run its effort, and once a seat of the point is on

@@ -1,12 +1,12 @@
 ---
-name: running-codex-reviews
-description: Use when the user asks for a codex code review, a codex adversarial review, or a regular or adversarial review seat over a branch, a commit range, or uncommitted changes, with or without a named effort level, model or row of the seat matrix.
+name: running-external-reviews
+description: Use when the user asks for a codex code review, a codex adversarial review, a review by an external CLI through a seat launcher, or a regular or adversarial review seat over a branch, a commit range, or uncommitted changes, with or without a named effort level, model or row of the seat matrix.
 ---
 
-# Running codex reviews
+# Running external reviews
 
-A codex review is one run of the seat runner `run-seat.sh` per seat, and `mcp__pipeline__seat_commands` prints the call
-of each run. A seat is one template on one row of the seat matrix, and the seats of a request run side by side. The
+An external review is one run of the seat runner `run-seat.sh` per seat, and `mcp__pipeline__seat_commands` prints the
+call of each run. A seat is one template on one row of the seat matrix, and the seats of a request run side by side. The
 runner starts a headless CLI process through the seat launcher of the row, with the seat's template from the folder
 `seats/templates/` of the plugin as the system prompt. The row names the model, and where it names none the launcher
 sets it. A seat never runs as an in-session subagent, so the run takes no Agent tool dispatch, no model override, no

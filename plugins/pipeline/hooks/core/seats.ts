@@ -112,7 +112,7 @@ export async function seatCommands(ports: Ports, call: Call, input: Input): Prom
     const project = await projectOrNone(ports, call)
     const setup = await setupOf(ports, input, project)
     const folder = await reviewFolder(ports, project)
-    // The lines of the two blocks of a working tree diff, in the form of the skill running-codex-reviews.
+    // The lines of the two blocks of a working tree diff, in the form of the skill pipeline:running-external-reviews.
     const lines = [
       `Repository: ${repo}`,
       'Target: working tree diff',
