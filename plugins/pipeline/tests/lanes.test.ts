@@ -484,6 +484,27 @@ test('lane_set refuses the base main of lane 012 and leaves lane.yaml as it was'
   expect(await world.files.read(`${LANE_FOLDER}/lane.yaml`)).toBe(before)
 })
 
+// Git takes main as an ancestor of HEAD, so the check of the form alone can refuse. Catches a lane that records the
+// name of a branch as its base, after which each range of the lane moves with the branch.
+test('lane_open refuses the base main and opens no lane', async () => {
+  const world = await laneWorld(STAGES)
+  const ancestor = ['git', '-C', WORKTREE, 'merge-base', '--is-ancestor', 'main', 'HEAD']
+  world.script(ancestor, { exitCode: 0, stdout: '', stderr: '' })
+  await expect(openLane(world.ports(), LANE_PROJECT, CALL, { ...LANE, base: 'main' })).rejects.toBeInstanceOf(Refusal)
+  expect(await world.files.list('/product/pipeline/lanes')).toEqual([])
+})
+
+// The worktree stands on a line that does not hold 4ceddc98c632. Catches a lane that opens with no check of the
+// ancestor, after which each range from the base to HEAD holds commits of another line.
+test('lane_open refuses the base 4ceddc98c632, which the HEAD of the worktree does not descend from, and opens no lane', async () => {
+  const world = await laneWorld(STAGES)
+  const ancestor = ['git', '-C', WORKTREE, 'merge-base', '--is-ancestor', '4ceddc98c632', 'HEAD']
+  world.script(ancestor, { exitCode: 1, stdout: '', stderr: '' })
+  const open = openLane(world.ports(), LANE_PROJECT, CALL, { ...LANE, base: '4ceddc98c632' })
+  await expect(open).rejects.toBeInstanceOf(Refusal)
+  expect(await world.files.list('/product/pipeline/lanes')).toEqual([])
+})
+
 // MOVED is a worktree that the move takes, and the worktree of the lane takes the base, so a call with both inputs that
 // runs either branch changes lane.yaml. Catches a count that still compares worktree and pull_requests alone, so that a
 // call with base and worktree runs one branch and drops the other input, and a count that lets a call with no input

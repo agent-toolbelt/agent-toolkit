@@ -74,6 +74,23 @@ export async function revParse(ports: Ports, path: string, args: readonly string
   return gitLine(ports, path, ['rev-parse', ...args])
 }
 
+/**
+ * How a checkout holds a commit of a lane: in its clone, as an ancestor of its HEAD, or as an ancestor of its HEAD or
+ * a patch-equivalent change in it.
+ */
+type Held = 'clone' | 'ancestor' | 'change'
+
+export async function isHeld(ports: Ports, path: string, commit: string, held: Held): Promise<boolean> {
+  const git = (args: readonly string[]) => ports.host.run(['git', '-C', path, ...args])
+  if (held === 'clone') return (await git(['cat-file', '-e', `${commit}^{commit}`])).exitCode === 0
+  if ((await git(['merge-base', '--is-ancestor', commit, 'HEAD'])).exitCode === 0) return true
+  if (held === 'ancestor') return false
+  // git cherry lists the commit with - where HEAD holds a patch-equivalent change and with + where it does not.
+  const cherry = await git(['cherry', 'HEAD', commit, `${commit}^`])
+  const lines = cherry.stdout.split('\n').filter(line => line !== '')
+  return cherry.exitCode === 0 && lines.length > 0 && lines.every(line => line.startsWith('- '))
+}
+
 /** The prefix of the full ref of a branch. */
 export const HEADS = 'refs/heads/'
 

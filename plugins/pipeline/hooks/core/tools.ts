@@ -1,4 +1,4 @@
-import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, COMMIT_DIGITS, OUTCOMES, recordCheck } from './closes'
+import { CHECK_KINDS, CHECK_RESULTS, closeLane, closeTask, OUTCOMES, recordCheck } from './closes'
 import { dispatch, LANE_KIT_PURPOSES, PREP_KIT_PURPOSES, runOf } from './dispatch'
 import { sendInbox } from './inbox'
 import { PULL_REQUEST_FORM } from './landing'
@@ -16,7 +16,7 @@ import { addItem, KINDS, ORIGINS, setItem, STATES } from './registry'
 import { REPORT_STATUSES, statusesOf } from './reportform'
 import { ITEM_STATES, PASS_STATES, SEVERITIES, setLaneItem, submitReport } from './reports'
 import { addRuling, ANSWER_WORDS, MARKS, NEEDED, recordRulings, RULERS } from './rulings'
-import { NAME_FORM } from './schema'
+import { COMMIT_DIGITS, NAME_FORM } from './schema'
 import { POINTS, SEAT_CHOICES, seatCommands } from './seats'
 import { projectOfCall, useProduct } from './selection'
 import { apply, propose } from './staffing'
@@ -453,8 +453,9 @@ export const TOOLS: ToolDef[] = [
         base: {
           type: 'string',
           description:
-            "The commit that the lane starts from. Without it the merge base of the worktree's HEAD and the default " +
-            'branch of the code repository.',
+            `The commit that the lane starts from, of ${COMMIT_DIGITS}, as git rev-parse prints it. The call ` +
+            'refuses a text that is no such commit and a commit that the HEAD of the worktree does not descend ' +
+            "from. Without it the merge base of the worktree's HEAD and the default branch of the code repository.",
         },
         branch: {
           type: 'string',

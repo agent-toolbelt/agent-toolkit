@@ -28,7 +28,7 @@ import { changeItem, headsById, isTakeable, type ItemChange, writeIndex } from '
 import { isDone, newestReportHead, newestReview } from './reportform'
 import { fileOpenItems } from './reports'
 import { forTheEye, hasTaskRuling, loadRulings, type Ruling, rulingsFile, unrevised } from './rulings'
-import { isText, neededText, textOf } from './schema'
+import { checkCommit, isText, neededText, SHORT, textOf } from './schema'
 import { forgetLane } from './spawn'
 import { loadStages, stagesOf } from './stages'
 import type { Check, Dispatch, State } from './types'
@@ -46,22 +46,6 @@ export const OUTCOMES: readonly Outcome[] = ['complete', 'dropped']
  * commit.
  */
 const FULL = 'full'
-/** The shortest abbreviation of a commit that a check or a close can name, as git prints it. */
-const SHORT = 7
-// A branch or a tag name moves while it keeps its name, so a landed commit, the base of a lane and the head of a run of
-// the gate full take the digits of a commit alone.
-const COMMIT = new RegExp(`^[0-9a-f]{${SHORT},40}$`)
-/** `COMMIT` in words, for a refusal or a tool description. */
-export const COMMIT_DIGITS = `${SHORT} to 40 lowercase hex digits`
-
-/** Refuses `value`, the input `key` of `label`, where it is no commit. `printed` names the commit that the call wants. */
-export function checkCommit(key: string, value: string, label: string, printed: string): void {
-  if (COMMIT.test(value)) return
-  throw new Refusal(
-    `The ${key} ${value} of ${label} is no commit of ${COMMIT_DIGITS}.`,
-    `Call again with ${key} as git rev-parse prints ${printed}.`,
-  )
-}
 
 export async function recordCheck(ports: Ports, project: Project, call: Call, input: Input): Promise<string> {
   const lane = await laneOf(ports, project, input['lane'] as number)

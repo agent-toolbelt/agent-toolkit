@@ -9,6 +9,7 @@ import {
   branchOf,
   digestOf,
   entryLine,
+  isHeld,
   laneFolderOf,
   LANES,
   lastLine,
@@ -31,7 +32,7 @@ import {
 } from './records'
 import { Refusal } from './refusal'
 import { TASK_PURPOSES } from './reportform'
-import { checkName, pathOfInput, textOf } from './schema'
+import { checkCommit, checkName, pathOfInput, textOf } from './schema'
 import { loadStages, needsReason, type Stage, stageList, stagesOf } from './stages'
 import type { Check, Dispatch, InboxEntry, LaneFile, LaneItem, Ledger, State } from './types'
 import { print } from './yaml'
@@ -280,9 +281,20 @@ export async function openLane(ports: Ports, project: Project, call: Call, input
   const code = codeRowOf(project, input['code'])
   const codePath = codePathOf(project, code)
   await checkWorktree(ports, worktree, code.name, codePath)
+  const given = textOf(input, 'base')
+  if (given !== undefined) {
+    checkCommit('base', given, `the lane ${name}`, 'the commit that the lane starts from')
+    if (!(await isHeld(ports, worktree, given, 'ancestor'))) {
+      throw new Refusal(
+        `The HEAD of ${worktree} does not descend from the commit ${given}, the base of the lane ${name} that ` +
+          'the call names.',
+        `Call again with a base that the HEAD of ${worktree} descends from, or with no base.`,
+      )
+    }
+  }
   // A later lane_set holds the lane to the branch on record, so a lane records the branch of its worktree.
   const branch = textOf(input, 'branch') ?? (await branchOf(ports, worktree)) ?? null
-  const base = textOf(input, 'base') ?? (await mergeBase(ports, worktree, code.branch))
+  const base = given ?? (await mergeBase(ports, worktree, code.branch))
   const stages = stagesOf(await loadStages(ports), kind)
   const first = stages[0]
   if (first === undefined) throw new Error(`The kit holds no stage for a lane of the kind ${kind}.`)
